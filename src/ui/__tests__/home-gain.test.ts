@@ -328,7 +328,12 @@ it("crosses checkpoint boundaries on the count-up clock while retaining paid rew
   }
   expect(sawSecond).toBe(true);
   expect(sawThird).toBe(true);
-  expect(parseFloat(banner.querySelector<HTMLElement>(".tr-fill")!.style.width)).toBe(40);
+  // The bar is the whole chapter now, so the figure to read is the segment still
+  // filling — the checkpoint being climbed — rather than the bar's single old fill.
+  const widths = Array.from(
+    banner.querySelectorAll<HTMLElement>(".tr-seg .tr-fill"), (f) => parseFloat(f.style.width),
+  );
+  expect(widths.find((p) => p < 100)).toBe(40);
   expect(store.get().roadClaimed).toEqual([first, second]);
   expect(store.get().pendingHomeGain).toBeNull();
 });

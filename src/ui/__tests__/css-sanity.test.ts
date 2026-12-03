@@ -1044,14 +1044,51 @@ describe("the colony bar and the tab tray", () => {
   /*
    * TWO DESIGN PIXELS OF RADIUS, ON BOTH. It was a 30px pill, which rounds five
    * hard-edged fifths back into one object — the corner is what lets the ruled bar read
-   * as five pieces. The fill takes the same corner as the track or the two disagree at
-   * the ends.
+   * as five pieces. The fill takes the same corner as its track or the two disagree at
+   * the ends. The track is the SEGMENT now: the bar itself is the flex row holding the
+   * five, so a radius on it would round the outside of a shape that has none.
    */
   it("gives the track and the fill the same barely-rounded corner", () => {
-    for (const sel of ["#home .col-rail .tr-bar", "#home .col-rail .tr-fill"]) {
+    for (const sel of ["#home .col-rail .tr-seg", "#home .col-rail .tr-fill"]) {
       expect(ruleFor(css, sel), `${sel} is not on the design's 2px corner`)
         .toMatch(dp("border-radius", 2));
     }
+  });
+
+  /*
+   * THE BAR IS A CHAPTER, CUT INTO ITS FIVE CHECKPOINTS, and the cuts are four real
+   * GAPS between five elements. A repeating gradient is the obvious way to rule a bar
+   * into fifths and is silently nothing here: the blanket clears every background IMAGE
+   * in the app with `!important` and exempts four whole screens, none of which the bar
+   * is (§10). Same trap the old `.tr-cut` hairlines were written around.
+   */
+  it("rules the chapter bar into five segments with gaps, never a gradient", () => {
+    const bar = ruleFor(css, "#home .col-rail .tr-bar");
+    expect(bar, "the bar is not a flex row of segments").toMatch(/display:\s*flex/);
+    expect(bar, "there is no gap between the segments").toMatch(/gap:\s*calc\(2 \* var\(--u\)\)/);
+    expect(bar, "the bar still paints a track of its own").not.toMatch(/background:\s*#000/);
+    expect(css, "the fifths are drawn as a gradient the blanket would clear")
+      .not.toMatch(/\.tr-bar[^{}]*\{[^{}]*repeating-linear-gradient/);
+  });
+
+  /*
+   * A SEGMENT THE PLAYER HAS EARNED AND NOT TAKEN IS GOLD AND SAYS CLAIM, and claiming
+   * takes both away. The word is hidden on every other segment — in the markup from the
+   * start, because the bar is built once and only ever restyled — so the default has to
+   * be `display: none` and the claim rule has to outrank it. jsdom has no cascade, so
+   * reading the file is the only thing that can see this.
+   */
+  it("golds and labels only the segment that is waiting on the player", () => {
+    expect(ruleFor(css, "#home .col-rail .tr-seg.claim .tr-fill"), "a claimable segment is not gold")
+      .toMatch(/background:\s*var\(--gold\)/);
+    expect(ruleFor(css, "#home .col-rail .tr-claim"), "the word shows on every segment")
+      .toMatch(/display:\s*none/);
+    const word = ruleFor(css, "#home .col-rail .tr-seg.claim .tr-claim");
+    expect(word, "the word is not shown on the segment that is waiting").toMatch(/display:\s*flex/);
+    expect(word, "the word is not in the game's display face")
+      .toMatch(/font-family:\s*var\(--font-display\)/);
+    expect(word, "the word would swallow a tap meant for the banner")
+      .toMatch(/pointer-events:\s*none/);
   });
 
   /*

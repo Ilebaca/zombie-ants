@@ -10,8 +10,18 @@ import { buildColonyRoad } from "../road";
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
 const opts = { onProfile: () => {}, onShop: () => {}, onColonyRoad: () => {} };
-const fill = (banner: HTMLElement): number =>
-  parseFloat(banner.querySelector<HTMLElement>(".tr-fill")!.style.width);
+/*
+ * THE BAR IS FIVE SEGMENTS, ONE PER CHECKPOINT OF THE CHAPTER, so there is no longer a
+ * single fill to read: what these tests are about is the checkpoint being CLIMBED, which
+ * is the one segment somewhere between empty and full.
+ */
+const fill = (banner: HTMLElement): number => {
+  const all = Array.from(
+    banner.querySelectorAll<HTMLElement>(".tr-seg .tr-fill"), (f) => parseFloat(f.style.width),
+  );
+  const n = all.findIndex((p) => p < 100);
+  return n < 0 ? 100 : all[n]!;
+};
 const reward = (banner: HTMLElement): HTMLElement => banner.querySelector<HTMLElement>(".col-pay")!;
 const render = (store: ProfileStore): HTMLElement =>
   topBar(store.get(), opts).querySelector<HTMLElement>("#colonyHero")!;
@@ -58,6 +68,23 @@ describe("Home checkpoint rewards", () => {
     expect(reward(banner).classList.contains("claimed")).toBe(true);
     expect(banner.dataset.rewardClaimed).toBe("true");
     expect(reward(banner).title).toBe("Already claimed");
+  });
+
+  /*
+   * AND THE GOLD GOES WHEN THE REWARD IS TAKEN, with nothing else moving.
+   *
+   * Claiming changes neither the colony nor the rung being climbed, so the banner's
+   * redraw guard has to carry the SEGMENTS as well — watching only those two leaves a
+   * gold CLAIM standing on a checkpoint the player has already collected.
+   */
+  it("clears a gold segment on the claim alone, with the colony unchanged", () => {
+    const banner = colonyBanner(102, () => {});
+    const gold = (): number[] => Array.from(
+      banner.querySelectorAll(".tr-seg"), (seg, n) => (seg.classList.contains("claim") ? n + 1 : 0),
+    ).filter(Boolean);
+    expect(gold(), "the passed checkpoint is not flagged as owed").toEqual([1]);
+    updateColonyBanner(banner, 102, 102, [roadKey("free", 1)]);
+    expect(gold(), "the gold survived the claim").toEqual([]);
   });
 
   it("keeps mapped rewards claimed across losses, reloads and reaching the same milestone again", () => {
