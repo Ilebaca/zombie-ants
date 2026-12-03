@@ -1365,6 +1365,34 @@ deliberately the ORDINARY setup flow, entered from the friend rather than from h
   "Today" is right for one. A challenge lives for minutes, and "Today" says nothing about
   whether the person who sent it is still sitting there.
 
+**THE CLOCK WARNS IN ITS LAST FIVE SECONDS** (`.low`, `@keyframes timelow`). Asked for
+directly: "when time is low, on the last 5 seconds the whole timer block should blink red
+as a warning that the time is running out."
+- **`.low` ALREADY EXISTED AND DID THE ONE THING THAT CANNOT WORK.** It turned the FILL
+  red — and the fill is the part of the clock that is disappearing at exactly that
+  moment, so with two seconds left there is almost none of it to be red. The warning has
+  to be the whole card.
+- **ONE PULSE A SECOND, which is the clock's own tick.** The class is added on the frame
+  the count reaches five, so the animation starts on a second boundary and beats with the
+  numbers running out.
+- **IT ANIMATES A COLOUR AND NOTHING ELSE.** The ledge is a `box-shadow` the blanket
+  clears with `!important` (§10), so animating that would quietly flatten the card on
+  every frame of the warning — and a test fails on any transform, opacity or shadow in
+  that rule.
+- **AND BOTH THINGS WRITTEN ON IT HAVE TO SURVIVE THE PEAK.** The label is the colony's
+  own glow and the low fill was a red of its own, which at the top of the pulse is the two
+  things the player is reading vanishing into the warning telling them to read. Both are
+  cream: 11.4:1 on the card and 4.9:1 on `--danger`. The RED is the block, which is what
+  carries the alarm.
+- **REDUCED MOTION GETS A STEADY RED, never nothing.** The warning is the point; the
+  blinking is how it is delivered, and somebody who asked for no motion still has five
+  seconds left.
+- **AND `!isAI` IS NOT BELT AND BRACES.** The local search answers inside a few seconds,
+  so the AI's own turn can never run the clock down — which made the guard look dead, and
+  a mutation of it passed every test until the case was written with a `RemoteOpponent`
+  whose turn never arrives (§9b). A slow turn from somewhere else leaves the band counting
+  down to a warning aimed at a player with nothing to hurry for.
+
 **FINDING AN OPPONENT is a screen, and the seam is real** (`platform/matchmaking.ts`,
 `ui/matchmaking.ts`). It sits between the formation pick and the board: a vertical split,
 you on the left, the seat across the board on the right, and the right half REELS —
@@ -1385,6 +1413,15 @@ them and the halves part onto the board.
   road is retuned. Seeded on the CHAPTER, so a chapter always fields the same twenty (a
   familiar ladder, not noise) and climbing meets new names rather than the same ones
   resized.
+- **THE RATING SITS ON THE TROOPS LINE, not on the face** (`.mmk-stats`), asked for
+  directly. It was pinned over the top of the avatar, where it covered the picture and
+  read as a badge stuck on somebody's portrait. What the colony is WORTH and what it is
+  MADE of are two readings of one colony, so they sit on one line; the face is a face. It
+  un-absolutes itself the way the species page's name row already does.
+- **AND A SEATED OPPONENT CARRIES NO CAPTION**, asked for in the same breath. The card is
+  already a face, a name and a colony size, so "Your opponent" was a caption for a picture
+  that captions itself. The status line survives for the WAIT, which is the one moment
+  nothing else on the screen explains — and which the store requirement is about.
 - **The one it stops on is the one that turns up.** The board is dressed in that
   opponent's species and their name goes on the nameplate — the head the reel stopped on
   has to be the colony across the board, or the search was showing something it did not

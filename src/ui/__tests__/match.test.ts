@@ -599,6 +599,73 @@ describe("the opening", () => {
  * tile you already hold emits `move` and no capture, and for a long time it played nothing
  * at all — which is a large fraction of everything a player does.
  */
+/*
+ * THE LAST FIVE SECONDS WARN, asked for directly: "when time is low, on the last 5
+ * seconds the whole timer block should blink red as a warning that the time is running
+ * out." The class is the mechanism and `css-sanity` holds what it draws — jsdom runs no
+ * animations, so nothing here can see the blink itself.
+ */
+describe("running out of time", () => {
+  const band = (w: Watch): HTMLElement => w.host.querySelector<HTMLElement>("#timeBand")!;
+
+  it("marks the clock low for the last five seconds of the player's turn", async () => {
+    vi.useFakeTimers();
+    const w = watch();
+    w.state.current = "you";
+    w.screen.start();
+    // The clock starts when the opening hands the turn over, and the turn is 15s long;
+    // the warning is its last five. Sampled either side of that boundary rather than
+    // assumed — the opening's own hold is in the number.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(band(w).classList.contains("low"), "the warning came early").toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(band(w).classList.contains("low"), "the clock never warned").toBe(true);
+    // And a fresh turn clears it rather than carrying the alarm over.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(band(w).classList.contains("low"), "the warning outlived the turn").toBe(false);
+    w.screen.destroy();
+  });
+
+  /*
+   * AND IT NEVER WARNS ON THE ENEMY'S CLOCK, which only bites after a turn the player
+   * nearly ran out of: the count is not reset when the turn is handed over, so a player
+   * who ends on two seconds leaves `timeLeft` at two. Read off the time alone, the
+   * enemy's turn would then open blinking red at somebody who has nothing to hurry for.
+   */
+  /*
+   * AND IT NEVER WARNS ON THE ENEMY'S CLOCK.
+   *
+   * The local search answers inside a few seconds, so the AI's own turn can never run
+   * the clock down and the guard looks like belt and braces against it. It is not: a
+   * turn can arrive from somewhere ELSE (`ui/opponent.ts` lands a remote turn through
+   * the same path), and one that is slow leaves the band counting down to a warning
+   * aimed at a player who has nothing to hurry for. Tested with the shape a real
+   * opponent has, which is the whole argument for that class existing before a server
+   * does.
+   */
+  it("never warns on the enemy's clock", async () => {
+    vi.useFakeTimers();
+    const w = watch(() => new RemoteOpponent(
+      "ai",
+      () => new Promise<Move[]>(() => {}),            // a turn that never arrives
+      { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } },
+      defaultContext(),
+    ));
+    w.screen.start();
+    let sawEnemy = false;
+    for (let t = 0; t < 20_000; t += 250) {
+      await vi.advanceTimersByTimeAsync(250);
+      const classes = band(w).classList;
+      if (!classes.contains("ai")) continue;
+      sawEnemy = true;
+      expect(classes.contains("low"),
+        "the player was warned about a turn that is not theirs").toBe(false);
+    }
+    expect(sawEnemy, "the enemy never took the clock").toBe(true);
+    w.screen.destroy();
+  });
+});
+
 describe("what a batch sounds like", () => {
   const cue = (...events: EngineEvent[]): string | null => loudestOf(events);
   const at = { c: 1, r: 1 };

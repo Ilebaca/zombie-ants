@@ -1917,6 +1917,49 @@ describe("every block is padded the same", () => {
     expect(ruleFor(pad, ".match .brow .btn.end")).toMatch(/background:\s*var\(--hud-go\)/);
     expect(ruleFor(pad, ".match .brow .btn.surr")).toMatch(/background:\s*var\(--hud-card\)/);
   });
+
+  /*
+   * AND THE LAST FIVE SECONDS BLINK THE WHOLE CLOCK RED, asked for directly. `.low`
+   * already existed and turned only the FILL red — the part of the bar that is
+   * disappearing at exactly that moment, so with two seconds left there is almost none
+   * of it to be red. jsdom runs no animations, so the class toggle is held in
+   * `match.test.ts` and what it DRAWS can only be read out of the file.
+   */
+  it("blinks the whole clock in the last five seconds", () => {
+    const sheet = read("skin.css");
+    expect(sheet, "the warning's keyframes are gone").toMatch(/@keyframes timelow\s*\{/);
+    const frames = sheet.slice(sheet.indexOf("@keyframes timelow"));
+    expect(frames.slice(0, frames.indexOf("}\n}")), "the blink is not red")
+      .toMatch(/background-color:\s*var\(--danger\)/);
+    const low = ruleFor(sheet, ".match .timeband.low");
+    expect(low, "the clock does not animate").toMatch(/animation:\s*timelow/);
+    expect(low, "the blink does not repeat").toMatch(/infinite/);
+    // The ledge is a box-shadow the blanket clears with `!important` (§10), so animating
+    // one would flatten the card on every frame of the warning. Colour only.
+    expect(low, "the warning animates something other than its colour")
+      .not.toMatch(/box-shadow|transform|opacity/);
+    /*
+     * AND BOTH THINGS WRITTEN ON IT SURVIVE THE PEAK. The label is the colony's own glow
+     * and the low fill was a red of its own, which at the top of the pulse is the two
+     * things the player is reading vanishing into the warning telling them to read.
+     */
+    expect(ruleFor(sheet, ".match .timeband.low .timelabel"), "the label is lost at the peak")
+      .toMatch(/color:\s*var\(--hud-ink\)/);
+    expect(ruleFor(sheet, ".match .timeband.low .timebar i"), "the bar is lost at the peak")
+      .toMatch(/background:\s*var\(--hud-ink\)/);
+    /*
+     * Reduced motion gets the warning WITHOUT the blink, never nothing: the five
+     * seconds are still running out. `ruleFor` anchors to the start of a line, so a
+     * rule nested in a media query has to be sliced out by hand.
+     */
+    const query = sheet.indexOf("prefers-reduced-motion", sheet.indexOf("@keyframes timelow"));
+    expect(query, "the no-motion fallback is gone").toBeGreaterThan(-1);
+    const at = sheet.indexOf(".match .timeband.low", query);
+    expect(at, "no-motion says nothing about the warning").toBeGreaterThan(-1);
+    const still = sheet.slice(at, sheet.indexOf("}", at));
+    expect(still, "no-motion loses the warning entirely").toMatch(/animation:\s*none/);
+    expect(still, "no-motion is left with no red at all").toMatch(/var\(--danger\)/);
+  });
 });
 
 /**

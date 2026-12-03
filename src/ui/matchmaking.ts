@@ -143,9 +143,13 @@ export class MatchmakingScreen {
     this.reel.remove();
     this.foeCard.appendChild(seatCard({...foe,power:this.opts.opponentPower?.(foe),level:this.opts.opponentLevel?.(foe)}));
     this.foeCard.classList.add("on");
-    this.status.textContent = this.opts.awaiting
-      ? `${this.opts.awaiting} is ready`
-      : "Your opponent";
+    /*
+     * AND THE LINE GOES WHEN SOMEBODY IS SEATED, asked for directly. It said "Your
+     * opponent" under a card that is already a face, a name and a colony size — a
+     * caption for a picture that captions itself. What the line is FOR is the wait,
+     * which is the one moment nothing else on the screen explains.
+     */
+    this.status.textContent = "";
     this.root.classList.add("found");
 
     this.after(HOLD_MS, () => {
@@ -183,12 +187,23 @@ function seatCard(seat: Seat): HTMLElement {
   const portrait = el("div", "mmk-head");
   portrait.setAttribute("aria-hidden", "true");
   portrait.appendChild(avatarFace(faceOf(seat.avatar), 112));
-  const troops = el("div", "mmk-colony", `${compact(seat.colony)} troops`);
+  /*
+   * THE RATING SITS ON THE LINE WITH THE TROOPS, not on the face.
+   *
+   * It was pinned over the top of the avatar, where it covered the picture and read as
+   * a badge stuck on somebody's portrait. The two numbers on this card are what the
+   * colony is WORTH and what it is MADE of, so they belong on one line beside each
+   * other; the face is a face. Same shape the species page's name row already uses, and
+   * the tag un-absolutes itself the same way.
+   */
+  const troops = el("span", "mmk-colony", `${compact(seat.colony)} troops`);
   troops.style.color = (SPECIES_COL[seat.species] ?? SPECIES_COL.fire)[1] as string;
-  const avatar = el("div", "mmk-avatar power-host");
-  avatar.append(portrait, powerTag(seat.power ?? combatPower(seat.species, NEUTRAL_MODS).total,
+  const stats = el("div", "mmk-stats");
+  stats.append(troops, powerTag(seat.power ?? combatPower(seat.species, NEUTRAL_MODS).total,
     {context:SPECIES[seat.species].name,level:seat.level ?? 0,owned:true}));
-  profile.append(avatar, el("div", "mmk-name", seat.name), troops);
+  const avatar = el("div", "mmk-avatar");
+  avatar.appendChild(portrait);
+  profile.append(avatar, el("div", "mmk-name", seat.name), stats);
   const art = cutCoverFor(seat.species);
   if (art) {
     const body = document.createElement("img");

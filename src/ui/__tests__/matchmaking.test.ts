@@ -214,3 +214,44 @@ it("does not start a match when leaving during the two-second opponent hold", as
   expect(found).toEqual([]);
   expect(host.querySelector(".mmk")).toBeNull();
 });
+
+describe("the seat card's two numbers", () => {
+  /*
+   * THE RATING IS ON THE TROOPS LINE, asked for directly — "total power indicator
+   * should be on the specie in line with troops instead on icon."
+   *
+   * It was pinned over the avatar, where it covered the picture and read as a badge
+   * stuck on somebody's portrait. What the colony is WORTH and what it is MADE of are
+   * two readings of the same colony, so they sit on one line; the face is a face.
+   */
+  it("puts the rating beside the troops rather than over the face", () => {
+    const { host, screen } = open();
+    const card = host.querySelector<HTMLElement>(".mmk-you .mmk-card")!;
+    const stats = card.querySelector<HTMLElement>(".mmk-stats")!;
+    expect(stats, "the troops and the rating are not on one line").toBeTruthy();
+    expect(stats.querySelector(".mmk-colony")?.textContent).toMatch(/troops$/);
+    expect(stats.querySelector(".power-tag"), "the rating left the troops line").toBeTruthy();
+    expect(card.querySelector(".mmk-avatar .power-tag"),
+      "the rating is back on the avatar").toBeNull();
+    expect(card.querySelector(".mmk-avatar")?.classList.contains("power-host"),
+      "the avatar still reserves itself for a badge it does not carry").toBe(false);
+    screen.destroy();
+  });
+
+  /*
+   * AND THE CAPTION UNDER A SEATED OPPONENT IS GONE, asked for in the same breath. The
+   * card is already a face, a name and a colony size — "Your opponent" was a caption
+   * for a picture that captions itself. The line stays for the WAIT, which is the one
+   * moment nothing else on the screen explains.
+   */
+  it("drops the caption once somebody is seated, keeping the one for the wait", async () => {
+    const { host, screen } = open(async () => FOE);
+    expect(host.querySelector(".mmk-status")?.textContent,
+      "the wait says nothing at all").toBeTruthy();
+    await vi.waitFor(() => expect(host.querySelector(".mmk-found .mmk-card")).not.toBeNull());
+    expect(host.querySelector(".mmk-status")?.textContent).toBe("");
+    expect(host.textContent, "the seated card is still captioned")
+      .not.toMatch(/your opponent/i);
+    screen.destroy();
+  });
+});

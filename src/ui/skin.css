@@ -8377,6 +8377,43 @@ button:not(.playbtn):active,
 }
 .match .timelabel { padding-bottom: 0; }
 
+/*
+ * THE LAST FIVE SECONDS BLINK, asked for directly: "when time is low, on the last 5
+ * seconds the whole timer block should blink red as a warning that the time is running
+ * out."
+ *
+ * `.low` already existed and did one thing — it turned the FILL red, which is the part
+ * of the clock that is disappearing at exactly that moment. On a bar with two seconds
+ * left there is almost nothing of it to be red. The warning has to be the whole card.
+ *
+ * ONE PULSE A SECOND, which is the clock's own tick: `.low` is added on the frame the
+ * count reaches five, so the animation starts on a second boundary and beats with the
+ * numbers running out. It is a background-colour animation and nothing else — the
+ * ledge is a `box-shadow` the blanket clears with `!important` (§10), so animating that
+ * would quietly flatten the card on every frame of the warning.
+ */
+@keyframes timelow {
+  0%, 100% { background-color: var(--hud-card); }
+  50% { background-color: var(--danger); }
+}
+.match .timeband.low { animation: timelow 1000ms ease-in-out infinite; }
+/*
+ * AND BOTH THINGS WRITTEN ON IT HAVE TO SURVIVE THE PEAK. The label is the colony's own
+ * glow and the low fill was `#ff5a3c` — a red on a red, which at the top of the pulse is
+ * the two things the player is reading vanishing into the warning that is telling them
+ * to read. Cream measures 11.4:1 on the card and 4.9:1 on `--danger`, so both ends of
+ * the blink are legible; the RED is the block, which is what carries the alarm.
+ */
+.match .timeband.low .timelabel { color: var(--hud-ink); }
+.match .timeband.low .timebar i { background: var(--hud-ink); }
+.match .timeband.low .timebar { background: rgba(0, 0, 0, .3); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* A STEADY RED RATHER THAN NOTHING. The warning is the point; the blinking is how it
+     is delivered, and somebody who has asked for no motion still has five seconds left. */
+  .match .timeband.low { animation: none; background: var(--danger); }
+}
+
 /* ======================================================================
    THE AVATAR PICKER — the face beside your own name (§ NINETY-EIGHT AVATARS)
    ======================================================================
