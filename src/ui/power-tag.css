@@ -68,7 +68,8 @@
 #app .spgname-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 #app .spgname-row .spgname { min-width: 0; overflow-wrap: anywhere; }
 #app .spgname-row > .power-tag { position: relative; inset: auto; flex: none; margin-inline-end: 8px; }
-#app .pf-hero.power-host { overflow: visible; padding-top: 44px; }
+/* THE PROFILE HERO NO LONGER WEARS ONE. The 44px of head room that used to hold the
+   badge went with it, or the card keeps a band of nothing above the player's face. */
 #app .setup-colony-preview {
   position: relative;
   width: 100%;

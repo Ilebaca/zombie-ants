@@ -324,6 +324,26 @@ describe("profile screen", () => {
     expect(fig?.textContent, "the profile still rounds the colony").not.toBe(compact(1_234_567));
   });
 
+  /*
+   * NO COMBAT RATING ON THE PROFILE, asked for directly: "that's only for species."
+   *
+   * The tag is a COLONY's rating, so it belongs where a colony is picked or improved —
+   * the Antarium, a colony's own page, the setup preview, the seat across the board.
+   * This screen is about the PLAYER, and a rating for whichever colony they last
+   * fielded is a fact about something else parked in the corner of it. The hero also
+   * drops the 44px of head room that held the badge, or the card keeps a band of
+   * nothing above the face.
+   */
+  it("leaves the colony's combat rating to the screens about a colony", () => {
+    const root = buildProfile(played(), nowhere);
+    expect(root.querySelector(".power-tag"), "the power tag is back on the profile").toBeNull();
+    expect(root.querySelector(".pf-hero")?.classList.contains("power-host"),
+      "the hero still reserves room for a badge it does not carry").toBe(false);
+    // And it is still where it belongs: a colony's own page has not lost it.
+    expect(buildSpeciesPage(played(), { species: "fire", onBack: () => {} }).querySelector(".power-tag"),
+      "removing it from the profile took it off the species page too").toBeTruthy();
+  });
+
   it("says nothing rather than zero for a win that has never happened", () => {
     const root = buildProfile(played({ bestMs: 0 }), nowhere);
     const cell = Array.from(root.querySelectorAll<HTMLElement>(".pf-stat"))

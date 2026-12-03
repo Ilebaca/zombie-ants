@@ -31,7 +31,6 @@ import {
 import type { ProfileStore, TraitScope } from "../platform";
 import { antPortrait, avatarFace, clockOf, el, levelRewardChip, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
-import { powerTag } from "./power-tag";
 
 export interface ProfileOptions {
   onBack: () => void;
@@ -160,7 +159,16 @@ function who(
   const profile = store.get();
   const progress = store.level();
 
-  const box = el("div", "pf-hero power-host");
+  /*
+   * NO POWER TAG HERE, asked for directly: "that's only for species."
+   *
+   * The number is a COLONY'S combat rating — what the Fire Ant hits for once its
+   * research and traits are counted — so it belongs where a colony is being chosen or
+   * improved: the Antarium, a colony's own page, the setup preview and the seat across
+   * the board. This hero is about the PLAYER, and a rating for whichever colony they
+   * happened to field last is a fact about something else, stuck in the corner of it.
+   */
+  const box = el("div", "pf-hero");
 
   // THE FACE IS A CONTROL NOW, because there is something to choose.
   const face = el("button", "pf-face") as HTMLButtonElement;
@@ -196,7 +204,7 @@ function who(
   side.append(bar,
     el("div", "pf-xp", `${progress.into} / ${progress.need} XP to level ${progress.level + 1}`));
 
-  box.append(face, side, powerTag(store.powerFor(profile.lastSpecies).total, {context:SPECIES[profile.lastSpecies].name, level:profile.research[profile.lastSpecies]?.level ?? 0, owned:store.isUnlocked(profile.lastSpecies)}));
+  box.append(face, side);
 
   // Level rewards are tapped, not auto-paid: reaching a level should feel like collecting.
   const unclaimed = store.unclaimedLevels();
