@@ -143,7 +143,16 @@ describe("Home match reward presentation", () => {
     expect(restored.get().pendingHomeGain).toBeNull();
   });
 
-  it("fills smoothly on the count's clock and finishes on the same frame", () => {
+  /*
+   * THE BAR RUNS THE WHOLE FLIGHT, AND IT LEADS THE COUNTER.
+   *
+   * It used to be driven off the packets the icons deliver, so it sat still for the
+   * first two thirds of the animation and then did all its travel in about 320ms. It
+   * has one eased ramp of its own now, from the first icon leaving PLAY to the last one
+   * settling: a bar is the quantity and the figure is the tally of what has landed, so
+   * the bar is ahead of the number in the middle and the two finish together.
+   */
+  it("fills across the whole flight and lands with the count", () => {
     const { store, animation, root, number } = fixture();
     const banner = root.querySelector<HTMLElement>("#colonyHero")!;
     const fill = (): number => parseFloat(banner.querySelector<HTMLElement>(".tr-fill")!.style.width);
@@ -153,32 +162,84 @@ describe("Home match reward presentation", () => {
     });
     const final = parseFloat(expected.querySelector<HTMLElement>(".tr-fill")!.style.width);
     animation.start(root, store, () => true);
-    step(0); step(200); step(900);
+    // The flight only launches once the screen has stopped sliding (180ms), and the
+    // ramp starts from that frame — so the bar is still untouched on the launch frame
+    // itself and moving on the next one.
+    step(0); step(200);
+    expect(fill(), "the bar moved before the icons launched").toBe(initial);
+    step(300);
+    // Already filling while the first icons are in the air, with nothing yet counted.
+    const early = fill();
+    expect(early, "the bar waits for the first icon to land").toBeGreaterThan(initial);
     expect(number()).toBe(52);
-    expect(fill()).toBe(initial);
-    step(930);
-    const first = fill();
-    expect(first).toBeGreaterThan(initial);
+    step(600);
+    expect(fill()).toBeGreaterThan(early);
     expect(number()).toBe(52);
-    step(940);
-    expect(fill()).toBeGreaterThan(first);
-    expect(number()).toBe(52);
-    // Sample through every impact, including the final packet settling.
-    for (let now = 950; now <= 1600; now += 10) {
+    // Through the deliveries the bar never overshoots and never goes backwards.
+    let previous = fill();
+    for (let now = 620; now <= 1600; now += 10) {
       step(now);
-      if (number() < 60) {
-        expect(Number(banner.dataset.progressColony)).toBeLessThan(60);
-        expect(fill()).toBeLessThanOrEqual(final);
-      } else {
-        expect(fill()).toBe(final);
-        break;
-      }
+      expect(fill(), "the fill went backwards").toBeGreaterThanOrEqual(previous);
+      expect(fill(), "the fill overshot the real total").toBeLessThanOrEqual(final);
+      previous = fill();
+      if (number() >= 60) break;
+      // AND IT MUST NOT ARRIVE EARLY. The bar leads the counter through the middle,
+      // which is the point of it having a clock of its own — but a bar sitting full
+      // while the figure is still climbing reads as the count being stuck. Both end on
+      // the frame the last icon has finished settling, which is what `lastSettled`
+      // measures and the one thing that keeps them together.
+      expect(fill(), "the bar finished before the count did").toBeLessThan(final);
     }
-    expect(number()).toBe(60);
-    expect(fill()).toBe(final);
+    expect(number(), "the count never finished").toBe(60);
+    expect(fill(), "the bar did not land with the count").toBe(final);
     step(2200);
     expect(store.get().pendingHomeGain).toBeNull();
     expect(store.get().colony).toBe(60);
+  });
+
+  /*
+   * AND THE MOTION IS MEASURED, because "smooth" is not something a jsdom test can see
+   * and not something a reviewer can read off a curve.
+   *
+   * The figure is the fastest single frame against the average moving frame. A cubic
+   * ease-in-out reaches 3x and lurches through the middle of its own travel; the packet
+   * ramps it replaced measured 2.87 to 3.05. Smoothstep is the flattest curve that
+   * still leaves and arrives at rest, and it holds at 1.5 whatever the gain is.
+   */
+  it("fills on a curve that never races through the middle", () => {
+    for (const amount of [4, 8, 30]) {
+      const store = new ProfileStore(new MemoryStore());
+      store.update((p) => {
+        p.colony = 52 + amount;
+        p.pendingHomeGain = { from: 52, amount };
+        p.tourSeen = TOUR_VERSION;
+      });
+      const animation = new HomeGainAnimation();
+      animations.push(animation);
+      const root = document.createElement("section");
+      root.id = "home";
+      root.appendChild(topBar({ ...store.get(), colony: animation.displayedColony(store) }, {
+        onProfile: () => {}, onShop: () => {}, onColonyRoad: () => {},
+      }));
+      const play = document.createElement("button");
+      play.id = "goPlay";
+      root.appendChild(play);
+      document.body.replaceChildren(root);
+      const banner = root.querySelector<HTMLElement>("#colonyHero")!;
+      animation.start(root, store, () => true);
+      const widths: number[] = [];
+      for (let now = 0; now <= 2600; now += 16) {
+        step(now);
+        const bar = banner.querySelector<HTMLElement>(".tr-fill");
+        if (bar) widths.push(parseFloat(bar.style.width));
+      }
+      const moving = widths.slice(1)
+        .map((w, i) => w - widths[i]!)
+        .filter((d) => d > 1e-6);
+      expect(moving.length, `a gain of ${amount} barely moved the bar`).toBeGreaterThan(40);
+      const mean = moving.reduce((sum, d) => sum + d, 0) / moving.length;
+      expect(Math.max(...moving) / mean, `a gain of ${amount} lurches`).toBeLessThan(1.8);
+    }
   });
 
   it("flies multiple swords from Play and counts only as they arrive, without crediting twice", () => {
@@ -328,12 +389,7 @@ it("crosses checkpoint boundaries on the count-up clock while retaining paid rew
   }
   expect(sawSecond).toBe(true);
   expect(sawThird).toBe(true);
-  // The bar is the whole chapter now, so the figure to read is the segment still
-  // filling — the checkpoint being climbed — rather than the bar's single old fill.
-  const widths = Array.from(
-    banner.querySelectorAll<HTMLElement>(".tr-seg .tr-fill"), (f) => parseFloat(f.style.width),
-  );
-  expect(widths.find((p) => p < 100)).toBe(40);
+  expect(parseFloat(banner.querySelector<HTMLElement>(".tr-fill")!.style.width)).toBe(40);
   expect(store.get().roadClaimed).toEqual([first, second]);
   expect(store.get().pendingHomeGain).toBeNull();
 });

@@ -2756,32 +2756,17 @@ button:not(.playbtn):active,
 .col-rail { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .col-rail .tr-bar {
   flex: 1;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
   height: 6px;
-}
-/* FIVE SEGMENTS, ONE PER CHECKPOINT. The gap between them is the divider — four real
-   gaps rather than a repeating gradient, which the background-image blanket would
-   silently clear (§10). */
-.col-rail .tr-seg {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  border-radius: 2px;
+  border-radius: 99px;
   background: rgba(0, 0, 0, .34);
   overflow: hidden;
 }
 .col-rail .tr-fill {
   display: block;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 99px;
   background: var(--grass);
 }
-/* A SEGMENT THE PLAYER HAS EARNED AND NOT TAKEN. Gold is the app's "waiting on you"
-   colour, and it goes back to plain green the moment the road pays it out. */
-.col-rail .tr-seg.claim .tr-fill { background: var(--gold); }
-.col-rail .tr-claim { display: none; }
 /* What filling the bar pays. One glyph, so the track's end never moves. */
 .col-pay {
   flex: 0 0 auto;
@@ -7218,21 +7203,6 @@ button:not(.playbtn):active,
   align-self: center;
   width: 100%;
   height: var(--colink);
-  display: flex;
-  align-items: stretch;
-  gap: calc(2 * var(--u));
-  overflow: visible;
-  border: none;
-  border-radius: 0;
-  background: none;
-}
-/* ONE SEGMENT PER CHECKPOINT, so the bar is read as a chapter rather than as a rung.
-   Each keeps the black track and the hairline the single bar used to carry, and the
-   gaps between them are the four dividers. */
-#home .col-rail .tr-seg {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
   overflow: hidden;
   border: 1px solid #000;
   border-radius: calc(2 * var(--u));
@@ -7252,44 +7222,6 @@ button:not(.playbtn):active,
   background: var(--hud-go);
   box-shadow: inset 0 calc(var(--colink) / 3) 0 rgba(255, 255, 255, .22) !important;
 }
-/*
- * A REWARD THE PLAYER HAS EARNED AND NOT TAKEN.
- *
- * Gold is this app's "waiting on you" colour and it is the only thing on the home screen
- * that outranks the green — so a checkpoint that has paid out but not been collected is
- * the one segment that is not the colony's own colour. It says CLAIM on it, because gold
- * alone is a colour difference on a 30px bar and the word is what makes it an
- * instruction. Claiming is what takes both away: the segment is plain green afterwards.
- */
-#home .col-rail .tr-seg.claim .tr-fill { background: var(--gold); }
-/* THE WORD IS LAID OVER THE SEGMENT, not inside the fill — the fill is a width, so text
-   in it would be clipped to however much of the segment is painted. It takes no taps:
-   the whole banner is one button and the word must not become a second target. */
-#home .col-rail .tr-seg.claim .tr-claim {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  font-family: var(--font-display);
-  font-weight: 400;
-  /* Sized against the segment rather than the banner: five of them share the bar, so a
-     label scaled to the figure beside it would not fit one. */
-  /* MEASURED AGAINST THE SEGMENT, not guessed at. Five of them share the bar, so a label
-     scaled to the figure beside them would not fit one — and the first try, scaled down
-     to be safe, left the word at half the segment's width and unreadable on a phone.
-     At 9.5 design px it measures 25.4 of the narrowest segment's 33, which is a word
-     filling its box with a clear margin at every width from 320 to 430. */
-  font-size: calc(9.5 * var(--u));
-  line-height: 1;
-  letter-spacing: .02em;
-  /* Dark ink on the gold, which measures 9.6:1 — the same pairing the "New" pill on a
-     news card uses, for the same reason. */
-  color: #2a1a00;
-  text-shadow: none !important;
-}
-#home .col-rail .tr-claim { display: none; }
 #home .col-pay {
   flex: 0 0 auto;
   align-self: center;

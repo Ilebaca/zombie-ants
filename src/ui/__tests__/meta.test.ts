@@ -772,21 +772,7 @@ describe("species page", () => {
  * checkpoint, how far into it, and what filling the bar pays.
  */
 describe("the colony banner", () => {
-  const banner = (colony: number, claimed: string[] = []): HTMLElement =>
-    colonyBanner(colony, () => {}, claimed);
-  /** How full each of the chapter's five checkpoint segments is drawn. */
-  const segs = (box: HTMLElement): number[] => Array.from(
-    box.querySelectorAll<HTMLElement>(".tr-seg .tr-fill"), (f) => parseFloat(f.style.width),
-  );
-  /** The one segment between empty and full: the checkpoint being climbed. */
-  const pct = (colony: number, claimed: string[] = []): number => {
-    const all = segs(banner(colony, claimed));
-    const n = all.findIndex((p) => p < 100);
-    return n < 0 ? 100 : all[n]!;
-  };
-  const golden = (box: HTMLElement): number[] => Array.from(
-    box.querySelectorAll(".tr-seg"), (seg, n) => (seg.classList.contains("claim") ? n + 1 : 0),
-  ).filter(Boolean);
+  const banner = (colony: number): HTMLElement => colonyBanner(colony, () => {});
 
   it("leads with the colony, compact", () => {
     expect(banner(1_284_000).querySelector(".col-n")?.textContent).toBe("1.2M");
@@ -800,18 +786,9 @@ describe("the colony banner", () => {
    * for what the next rung pays.
    */
   it("writes nothing on the rail", () => {
-    const rail = banner(1_284_000).querySelector(".col-rail")!;
-    expect(rail.querySelector(".col-t"), "the chapter label is back").toBeNull();
-    // THE CLAIM LABELS DO NOT COUNT, and they are the one exception. The bar is built
-    // once and only ever restyled, so all five words are in the markup from the start
-    // and the stylesheet shows the one that is owed — a fact no jsdom test can see, so
-    // `css-sanity` holds it. What this is still about is the chapter label that used to
-    // be written over the bar.
-    const copy = rail.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll(".tr-claim").forEach((w) => w.remove());
-    expect(copy.textContent?.trim(), "there is text on the rail").toBe("");
-    expect(Array.from(rail.querySelectorAll(".tr-claim"), (w) => w.textContent))
-      .toEqual(["CLAIM", "CLAIM", "CLAIM", "CLAIM", "CLAIM"]);
+    const rail = banner(1_284_000).querySelector(".col-rail");
+    expect(rail?.querySelector(".col-t"), "the chapter label is back").toBeNull();
+    expect(rail?.textContent?.trim(), "there is text on the rail").toBe("");
   });
 
   /*
@@ -830,61 +807,22 @@ describe("the colony banner", () => {
   });
 
   it("fills the whole bar toward each individual checkpoint", () => {
+    const pct = (colony: number): number =>
+      parseFloat((banner(colony).querySelector(".tr-fill") as HTMLElement).style.width);
     expect(pct(80)).toBe(80);
     expect(pct(100)).toBe(0);
     expect(pct(102)).toBe(50);
     expect(pct(104)).toBe(0);
     expect(pct(106.5)).toBe(50);
-    // 6 is deliberately NOT in this list: its midpoint sits past an unclaimed chapter
-    // closer, where the bar holds on the chapter that is owed rather than on the one
-    // being climbed. That rule has its own test below.
-    for (const index of [2, 5, 7, 49, 249]) {
+    for (const index of [2, 5, 6, 49, 249]) {
       const from = stopColony(index - 1);
       const to = stopColony(index);
       expect(pct((from + to) / 2)).toBeCloseTo(50, 3);
     }
   });
 
-  /*
-   * THE BAR IS A WHOLE CHAPTER, and the five checkpoints inside it are the scale the
-   * fill is read against. It measured ONE rung, which sweeps its whole width five times
-   * a chapter and never says where in the chapter the colony stands.
-   */
-  it("cuts the bar into one segment per checkpoint of the chapter", () => {
-    expect(segs(banner(80))).toHaveLength(ROAD_CHAPTER_STOPS);
-    // Chapter 1, two checkpoints banked: two full, the third filling, two empty.
-    expect(segs(banner(106.5))).toEqual([100, 100, 50, 0, 0]);
-    // Chapter 2 opens empty again, with its closer claimed so the bar does not hold.
-    const over = segs(banner(stopColony(5) + 1, [roadKey("free", 5)]));
-    expect(over[0]).toBeGreaterThan(0);
-    expect(over.slice(1)).toEqual([0, 0, 0, 0]);
-  });
-
-  /*
-   * A CHECKPOINT PASSED AND NOT CLAIMED IS THE ONE THING WAITING ON THE PLAYER, so it
-   * is the one segment drawn in gold. Claiming turns it back into ordinary green.
-   */
-  it("golds a passed checkpoint until its reward is taken", () => {
-    expect(golden(banner(106.5)), "nothing is owed on a fresh save").toEqual([1, 2]);
-    expect(golden(banner(106.5, [roadKey("free", 1)]))).toEqual([2]);
-    expect(golden(banner(106.5, [roadKey("free", 1), roadKey("free", 2)]))).toEqual([]);
-  });
-
-  /*
-   * AND IT HOLDS ON A CHAPTER WHOSE CLOSER IS STILL OWED. Crossing the fifth checkpoint
-   * is the moment a chapter pays, and the chapter being climbed is the NEXT one by
-   * then — so the gold the player just earned would appear on a bar replaced in the
-   * same frame. It looks back exactly one chapter and clears itself on the claim.
-   */
-  it("holds the bar on a chapter whose closing reward is still waiting", () => {
-    const past = stopColony(5) + 1;
-    const held = banner(past);
-    expect(held.dataset.chapter, "the bar moved on with the reward unclaimed").toBe("1");
-    expect(segs(held)).toEqual([100, 100, 100, 100, 100]);
-    expect(golden(held)).toEqual([1, 2, 3, 4, 5]);
-    const taken = banner(past, [1, 2, 3, 4, 5].map((n) => roadKey("free", n)));
-    expect(taken.dataset.chapter, "claiming did not release the bar").toBe("2");
-    expect(golden(taken)).toEqual([]);
+  it("shows a continuous checkpoint track without chapter dividers", () => {
+    expect(banner(80).querySelector(".tr-bar .tr-cut")).toBeNull();
   });
 
 });

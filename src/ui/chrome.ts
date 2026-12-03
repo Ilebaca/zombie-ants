@@ -9,8 +9,8 @@
  * player-chosen name, and a template string would happily inject it as markup.
  */
 import {
-  ROAD_CHAPTER_STOPS, ROAD_STOPS, chapterAt, compact, freeReward, isChapterEnd,
-  levelReward, roadKey, rewardText, stopColony, stopReached, tierOf,
+  ROAD_STOPS, compact, freeReward, levelReward, roadKey, rewardText, stopColony,
+  stopReached, tierOf,
 } from "../platform";
 import { faceOf } from "../platform";
 import type { Profile, ProfileStore, RoadReward } from "../platform";
@@ -313,16 +313,7 @@ export function colonyBanner(
   size.append(iconSlot("col-mark", "swords", 21), el("b", "col-n"));
 
   const track = el("span", "tr-bar");
-  // ONE SEGMENT PER CHECKPOINT, built once and only ever restyled. The bar measures a
-  // whole CHAPTER and a chapter pays five times, so the five are the scale the player
-  // reads the fill against — a single continuous rule says how far along *something* you
-  // are without saying along what. The CLAIM word lives inside its own segment rather
-  // than over the bar, or two rewards waiting would be one label.
-  for (let n = 0; n < ROAD_CHAPTER_STOPS; n++) {
-    const seg = el("i", "tr-seg");
-    seg.append(el("b", "tr-fill"), el("span", "tr-claim", "CLAIM"));
-    track.appendChild(seg);
-  }
+  track.appendChild(el("i", "tr-fill"));
   const mid = el("div", "col-mid");
   mid.appendChild(track);
   const rail = el("div", "col-rail");
@@ -333,50 +324,18 @@ export function colonyBanner(
   return box;
 }
 
-/** One checkpoint's share of the chapter bar: how full, and whether it is owed. */
-interface ColonySegment { pct: number; claim: boolean }
-
-/**
- * THE BAR IS A WHOLE CHAPTER, CUT INTO ITS FIVE CHECKPOINTS.
- *
- * It used to measure ONE rung, which is a bar that sweeps its whole width five times a
- * chapter and never says where in the chapter the colony stands. Five segments say both:
- * the one filling is the rung, and how many sit full behind it is the chapter.
- *
- * A segment the colony has passed and not yet claimed is the one thing on this screen
- * that is WAITING on the player, so it is the one thing drawn in gold.
- */
-function chapterSegments(
-  colony: number, claimedKeys: readonly string[],
-): { chapter: number; segs: ColonySegment[] } {
-  const reached = stopReached(colony);
-  const claimed = (index: number): boolean => claimedKeys.includes(roadKey("free", index));
-  // IT HOLDS ON A CHAPTER WHOSE CLOSING REWARD IS STILL WAITING. Crossing the fifth
-  // checkpoint is the moment a chapter pays — and by then the chapter being climbed is
-  // already the NEXT one, so the gold the player just earned would appear on a bar that
-  // is replaced in the same frame. It looks back exactly one chapter and clears itself
-  // the moment the reward is taken, so it can never strand the player behind the road.
-  const chapter = reached >= 1 && isChapterEnd(reached) && !claimed(reached)
-    ? chapterAt(reached)
-    : chapterAt(Math.min(ROAD_STOPS, reached + 1));
-  const first = (chapter - 1) * ROAD_CHAPTER_STOPS;
-  const segs: ColonySegment[] = [];
-  for (let n = 1; n <= ROAD_CHAPTER_STOPS; n++) {
-    const index = first + n;
-    const from = index > 1 ? stopColony(index - 1) : 0;
-    const next = stopColony(index);
-    segs.push({
-      pct: Math.max(0, Math.min(1, (colony - from) / (next - from))),
-      claim: colony >= next && !claimed(index),
-    });
-  }
-  return { chapter, segs };
-}
-
-/** The rung being climbed, independent of whether its reward was already paid. */
-function colonyProgress(colony: number): { key: string; reward: RoadReward | null } {
+/** Current troop interval, independent of whether its reward was already paid. */
+function colonyProgress(colony: number): {
+  key: string; reward: RoadReward | null; pct: number;
+} {
   const index = Math.min(ROAD_STOPS, stopReached(colony) + 1);
-  return { key: roadKey("free", index), reward: freeReward(index) };
+  const from = index > 1 ? stopColony(index - 1) : 0;
+  const next = stopColony(index);
+  return {
+    key: roadKey("free", index),
+    reward: freeReward(index),
+    pct: Math.max(0, Math.min(1, (colony - from) / (next - from))),
+  };
 }
 
 /** The troop counter and checkpoint fill share one animation clock. Claims never reset. */
@@ -385,16 +344,10 @@ export function updateColonyBanner(
 ): void {
   const value = Math.max(0, Math.round(colony));
   const progress = Math.max(0, progressColony);
-  const { key, reward } = colonyProgress(progress);
+  const { key, reward, pct } = colonyProgress(progress);
   const claimed = roadClaimed.includes(key);
-  const { chapter, segs } = chapterSegments(progress, roadClaimed);
-  // THE CACHE KEY HAS TO CARRY THE SEGMENTS. Claiming a reward changes nothing about the
-  // colony or the rung being climbed, so a guard that watched only those would leave a
-  // gold segment on the bar after the player had taken it.
-  const shape = `${chapter}:${segs.map((s) => `${s.pct.toFixed(4)}${s.claim ? "!" : ""}`).join(",")}`;
   if (box.dataset.colony === String(value) && box.dataset.progressColony === String(progress)
-    && box.dataset.rewardKey === key && box.dataset.rewardClaimed === String(claimed)
-    && box.dataset.segments === shape) return;
+    && box.dataset.rewardKey === key && box.dataset.rewardClaimed === String(claimed)) return;
 
   if (box.dataset.colony !== String(value)) {
     box.dataset.colony = String(value);
@@ -404,16 +357,8 @@ export function updateColonyBanner(
   box.dataset.progressColony = String(progress);
   box.dataset.rewardKey = key;
   box.dataset.rewardClaimed = String(claimed);
-  box.dataset.segments = shape;
-  box.dataset.chapter = String(chapter);
-  const bars = box.querySelectorAll<HTMLElement>(".tr-seg");
-  segs.forEach((seg, n) => {
-    const bar = bars[n];
-    if (!bar) return;
-    bar.classList.toggle("claim", seg.claim);
-    const fill = bar.querySelector<HTMLElement>(".tr-fill");
-    if (fill) fill.style.width = `${(seg.pct * 100).toFixed(4)}%`;
-  });
+  const fill = box.querySelector<HTMLElement>(".tr-fill");
+  if (fill) fill.style.width = `${(pct * 100).toFixed(4)}%`;
 
   const mark = reward?.avatar ? `avatar:${reward.avatar}`
     : reward?.pheromone ? "pheromone" : reward?.mycel ? "mycel" : "check";

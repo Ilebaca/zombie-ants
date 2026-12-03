@@ -3628,43 +3628,25 @@ and lands on the design's figure exactly.
   - **No label.** The chapter was the one fact on this banner the bar itself cannot
     show, and it is said in full on the screen the banner opens. What is lost is home
     naming the chapter anywhere — the artwork behind it is still keyed on one.
-  - **THE BAR MEASURES THE CHAPTER, NOT THE RUNG — and it is FIVE SEPARATE BARS, one
-    per checkpoint** (`chapterSegments` in `chrome.ts`). It ran 0 to 100% between every
+  - **THE BAR MEASURES THE CHAPTER, NOT THE RUNG.** It ran 0 to 100% between every
     single checkpoint, so it swept the whole width five times a chapter and said nothing
-    about where in the chapter the colony stood. Each segment is its own little track:
-    the ones behind are full, the one being climbed is part-filled, the ones ahead are
-    black. **The five are drawn once and only ever RESTYLED** — the bar is rebuilt by
-    nobody, so `updateColonyBanner` toggles classes and widths rather than replacing
-    markup.
-  - **AND THE FIFTHS ARE CUT BY FOUR REAL GAPS, never a gradient.** A repeating gradient
-    is the obvious way to rule a bar into fifths and is silently nothing here: the
-    blanket clears every background IMAGE with `!important` and exempts four whole
-    SCREENS, none of which the bar is (§10). Five elements with a 2-design-px flex gap
-    is the honest shape, and it is what lets a single segment be coloured on its own.
-  - **A SEGMENT EARNED AND NOT CLAIMED IS GOLD AND SAYS CLAIM**, asked for directly, and
-    claiming takes both away — it is plain green afterwards, with nothing written on it.
-    Gold is this app's "waiting on you" colour and the only thing on home that outranks
-    the green, so the one checkpoint waiting on the player is the one segment that is
-    not the colony's own colour. The WORD is what makes it an instruction: gold alone is
-    a colour difference on a 20px bar.
-    - **The label is LAID OVER the segment, never inside the fill.** The fill is a
-      width, so text in it is clipped to however much of the segment is painted.
-    - **IT WAS SIZED BY MEASUREMENT, twice.** Five labels share the bar, so one scaled
-      to the figure beside them does not fit — and the first try, scaled down to be
-      safe, left the word at half its segment and unreadable on a phone (`scrollWidth`
-      on a box with `inset: 0` reports the BOX, which is what made it look full; a
-      `Range` over the text is what actually measures it). At 9.5 design px it is 25.4
-      of the narrowest segment's 33 from 320 to 430 wide. Dark ink on the gold measures
-      **9.6:1**.
-  - **AND THE BAR HOLDS ON A CHAPTER WHOSE CLOSING REWARD IS STILL OWED.** Crossing the
-    fifth checkpoint is the moment a chapter pays — and the chapter being CLIMBED is
-    already the next one by then, so the gold just earned would appear on a bar replaced
-    in the same frame. It looks back exactly one chapter and clears itself the instant
-    the reward is taken, so it can never strand the player behind the road.
-  - **AND THE REDRAW GUARD HAS TO CARRY THE SEGMENTS.** Claiming changes neither the
-    colony nor the rung being climbed, so a guard watching only those two leaves a gold
-    CLAIM standing on a checkpoint already collected. A mutation of that line passed
-    every test in the suite until `home-road.test.ts` was given the case.
+    about where in the chapter the colony stood. It is `(rungs banked in this chapter +
+    the fraction toward the next) / 5` now, so it fills one fifth at a time and is empty
+    again on the first rung of a new chapter.
+    - **IT WAS CUT INTO FIVE SEGMENTS FOR ONE BUILD AND PUT BACK.** One bar per
+      checkpoint, with the one that was owed drawn gold and saying CLAIM; it worked and
+      was reverted on sight — "I don't actually like it, let's just have it back the
+      same way with just one progress bar." Recorded rather than left as a hole, with
+      what it cost: `.tr-cut` had to go, the segments carried the track and the radius,
+      and `updateColonyBanner`'s redraw guard needed the segment shape in it or a
+      claimed checkpoint stayed gold. What came out of it and STAYED is the fill's own
+      clock below — the bar being obviously steppy is what made the segments look worse.
+  - **AND THE FIFTHS ARE CUT BY FOUR REAL ELEMENTS, never a gradient.** A repeating
+    gradient is the obvious way to rule a bar into fifths and is silently nothing here:
+    the blanket clears every background IMAGE with `!important` and exempts four whole
+    SCREENS, none of which a `.tr-cut` is (§10). A 1px hairline in the banner's own green
+    is a background COLOUR, and it reads as a gap between five pieces over the filled
+    part AND over the empty track.
   - **ONE HEIGHT DOWN THE WHOLE ROW, AND IT IS THE INK RATHER THAN THE EM BOX**
     (`--colink`), asked for directly — twice. The crossed swords mark was 21 against a 30
     figure, which reads as a small picture stuck on the front of a big number; matched to
@@ -4193,6 +4175,38 @@ silence. Three cues: `hatch` (the shell giving way, under the rocking), `prize`,
   `lose` as the wash begins. `ui/__tests__/moments.test.ts` holds the whole path a player
   takes to it, because the way that breaks is not the cue failing but the app ceasing to
   reach it. Still silent, and open: the Colony Road, the quests, and every purchase.
+
+**THE WINNINGS FLY HOME, AND THE BAR FILLS ON ITS OWN CLOCK** (`ui/home-gain.ts`). A win
+is credited the moment the match ends; what home does is SHOW it — a handful of crossed
+swords leaving the PLAY button, arcing up to the figure, and the colony counting as each
+one lands.
+- **THE BAR IS NOT DRIVEN BY THE PACKETS.** `shown` is a sum of per-icon ramps: each unit
+  lands 65ms after the one before and eases in over 120ms, which is exactly right for a
+  COUNTER — a figure that ticks as each icon arrives. The bar inherited those ramps, so
+  it sat still for the first two thirds of the animation and then did all its travel in
+  about 320ms, in one visible step per icon. A win pays few enough units that most
+  flights are three or four of them.
+- **SO IT RUNS ONE EASED RAMP ACROSS THE WHOLE FLIGHT**, from the first icon leaving to
+  the last one settling. Measured on a 4-troop gain, the bar moves for **63 frames rather
+  than 18**.
+- **AND THE CURVE IS SMOOTHSTEP, NOT A CUBIC EASE-IN-OUT.** Both leave and arrive at
+  rest, which is what stops the fill snapping on and stopping dead — but the cubic
+  reaches **three times** the average speed at the middle and lurches through the centre
+  of its own travel. Smoothstep peaks at **1.5**, measured, and holds there at every gain
+  size. The packet-driven fill it replaced measured 2.87 to 3.05.
+- **IT LEADS THE COUNTER AND LANDS WITH IT.** A bar is the quantity and the figure is the
+  tally of what has actually arrived, so the bar is ahead in the middle — but a bar
+  sitting full while the figure is still climbing reads as the count being stuck. Both
+  finish on the frame the last icon has settled, which is what `lastSettled` is for: the
+  icon launched LAST is not always the one that lands last, because each flight carries a
+  0/35/70ms jitter, so the end is a max over the set rather than the final index's clock.
+- **ONE PLACE SAYS WHEN A UNIT LEAVES AND HOW LONG IT FLIES** (`leaveMs`, `flyMs`).
+  Three things read it now — the icon's curve, the counter's packet and the bar's ramp —
+  and it was written out at the point the icon is drawn, which is two chances to disagree.
+- **"SMOOTH" IS MEASURED, because nothing a jsdom test can see would notice.** The
+  tripwire samples the fill at 16ms and holds the fastest frame under 1.8x the average
+  moving frame. Every curve in this feature renders perfectly whatever it does, so a
+  reviewer reading the code is the only other thing that could catch a regression.
 
 **A MATCH SURVIVES THE APP BEING CLOSED** (`platform/suspend.ts`, the band on home). A
 phone call, a low battery, a swipe away — and twenty minutes of play was gone, with the
