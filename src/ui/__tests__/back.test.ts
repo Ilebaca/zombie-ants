@@ -95,10 +95,16 @@ describe("going up one", () => {
   });
 
   /**
-   * A MATCH GOES HOME RATHER THAN NOWHERE, and it only can because a match survives being
-   * left now: it is written down after every move and waiting on home (§suspend).
+   * A LIVE MATCH SWALLOWS THE PRESS, and this reverses what stood here.
+   *
+   * It used to go home, which was right while a match WAITED there to be picked back up.
+   * Nothing waits there any more (§suspend: a match holds thirty seconds and is then
+   * forfeited), so going home would abandon it with nothing paid — the exact failure the
+   * suspension feature exists to prevent. The way out is Surrender, one control in the
+   * corner of the board that says what it costs. Same answer the tour gives, for the
+   * same reason: closing the app is not what somebody meant by a back press.
    */
-  it("leaves a match without closing the app, and without ending it", () => {
+  it("holds a live match rather than walking away from it", () => {
     vi.useFakeTimers();
     const host = document.createElement("div");
     host.id = "app";
@@ -113,10 +119,10 @@ describe("going up one", () => {
     host.querySelector<HTMLButtonElement>(".challplay")?.click();
     expect(host.querySelector("#cv"), "no match opened").not.toBeNull();
 
-    expect(app.goBack()).toBe(true);
-    expect(host.querySelector("#cv"), "the match was still on screen").toBeNull();
-    // WALKING AWAY IS NOT A DEFEAT. No result card, and nothing paid or taken — the match
-    // is waiting on home instead (§suspend).
+    // Consumed, so the press never reaches the shell and the app stays open...
+    expect(app.goBack(), "the press fell through and would have closed the app").toBe(true);
+    // ...and the board is still there, with nothing settled either way.
+    expect(host.querySelector("#cv"), "back walked away from a live match").not.toBeNull();
     expect(host.querySelector(".resultcard"), "it was settled as a loss").toBeNull();
     expect(profile.get().colony, "the colony moved for a match nobody finished").toBe(colony);
     app.destroy();

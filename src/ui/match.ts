@@ -1211,6 +1211,28 @@ export class MatchScreen {
 
   /* ------------------------------------------------------------------- SURRENDER */
 
+  /**
+   * THE PLAYER LEFT AND DID NOT COME BACK IN TIME.
+   *
+   * A match left by closing the app holds for thirty seconds and is then forfeited to
+   * the enemy (platform/suspend.ts). That is a SURRENDER as far as everything downstream
+   * is concerned — the same engine call, the same reason on the result card, the same
+   * settlement — because it is the same thing: a match conceded rather than played out.
+   * Calling it anything else would be a second kind of defeat for the career, the quests
+   * and the history to learn about.
+   *
+   * IT DOES NOT ASK, which is the whole difference from the button. The two-tap confirm
+   * exists so a fat finger cannot throw a match away; there is nobody here to ask, and
+   * the question was already answered by not coming back. It also does not care whose
+   * turn it is — a disconnect on the enemy's turn is still a disconnect.
+   */
+  forfeit(): void {
+    if (this.state.over) return;
+    this.disarmSurrender();
+    this.consume(surrender(this.state, "you"));
+    this.finish();
+  }
+
   private onSurrender(): void {
     if (this.state.over || this.state.current !== "you") return;
     if (!this.surrenderArmed) {

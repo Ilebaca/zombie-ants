@@ -4245,7 +4245,61 @@ one lands.
   moving frame. Every curve in this feature renders perfectly whatever it does, so a
   reviewer reading the code is the only other thing that could catch a regression.
 
-**A MATCH SURVIVES THE APP BEING CLOSED** (`platform/suspend.ts`, the band on home). A
+**LEAVING A MATCH LOSES IT IN THIRTY SECONDS** (`DISCONNECT_MS`, `standing` in
+`platform/suspend.ts`). Asked for directly, and it REPLACES the resume band below: "remove
+the possibility to resume the match... when a player leaves the match by closing the app
+there is a 30 seconds disconnect timer pause. If he doesn't return in that period of time
+match is forfeited in the enemy favor. When player closes the app and goes back to it
+within the 30 seconds he always goes straight to the match that's being played."
+- **THE BAND WAS A SOLITAIRE RULE.** A match waited on home indefinitely, with the map and
+  the turn on it and a way to put it down. That works against a bot and cannot work against
+  a person, who would be sitting across the board for as long as the other player felt like
+  leaving them there. Everything the suspension machinery does is KEPT — it is what makes
+  the thirty seconds possible at all — only what happens at the end of it changed.
+- **THE CLOCK STARTS WHEN THE APP GOES OFF SCREEN, and `leftAt` is the whole rule.** Every
+  move rewrites the record WITHOUT a leave stamp, so "is there a stamp on this" is also
+  "did they leave rather than play on", with nothing to clear and nothing that can
+  disagree. Leaving twice without playing in between keeps the FIRST stamp, or an OS waking
+  and sleeping the app would hold the window open for ever.
+- **`visibilitychange` IS THE EVENT, and it is the only one there is.** It is what a
+  backgrounded WebView and a switched-away tab both report, and it is the last thing the
+  app hears before the OS is free to kill the process. The listener was already there for
+  the music (§ OFF SCREEN IS NOT CLOSED).
+- **COMING BACK IS WHERE THE THIRTY SECONDS ARE SETTLED, by one function on both paths.**
+  The process surviving the wait changes nothing about the answer, so a relaunch and a
+  return to a still-running app both ask `standing()`. Inside the window the app opens
+  straight onto the board; past it the match is forfeited.
+- **A FORFEIT IS A SURRENDER**, the same engine call, the same reason on the card and the
+  same settlement. It is the same thing — a match conceded rather than played out — and
+  calling it anything else would be a second kind of defeat for the career, the quests and
+  the history to learn about. `MatchScreen.forfeit()` is the button's path without the
+  two-tap confirm: there is nobody to ask, and the question was answered by not coming back.
+- **AND THE BOARD IS REBUILT TO CONCEDE IT, never settled headlessly.** The result card
+  reports the armies and the ground as they actually stood, and a card about a match the
+  player will never see again is the one place that has to be true. They watch the enemy's
+  colour take the board exactly as they would from a surrender.
+- **A RECORD WITH NO LEAVE STAMP IS DROPPED, NEVER CHARGED FOR.** It cannot be judged: the
+  app was killed without the browser reporting it, or it was written by the build BEFORE
+  this rule, where leaving cost nothing. A colony must never shrink for a rule that did not
+  exist when the match was put down — and every player updating into this build has exactly
+  such a record in storage. `standing()` reports it as `stale` and the BOOT PATH clears it;
+  it does not clear it itself, because a question that quietly deletes the thing it was
+  asked about is one nobody can ask twice (which is how the first version failed its own
+  first test).
+- **THE RECORD IS REWRITTEN THE MOMENT A MATCH OPENS, not on its first move.** `keep` is
+  otherwise `onProgress`, so a RESUMED match carried the record it was resumed from —
+  leave stamp and all — until the player next moved. Come back inside the window, think
+  for a minute, and a killed app would forfeit a match the player had actually returned to.
+- **IT OPENS BEFORE THE TOUR AND THE WHAT'S-NEW CARD**, and that order is the point. Both
+  of those are things to READ, and a player who closed the app mid-turn has twenty seconds
+  to get back to a board.
+- **AND BACK NO LONGER LEAVES A LIVE MATCH** (`App.goBack`). It went home, which was right
+  while a match waited there; now it would abandon one with nothing paid — the exact
+  failure the suspension feature exists to prevent. The press is swallowed, the way the
+  tour swallows it, and the way out is Surrender. A REPLAY still goes home: it is a
+  recording of a match already settled.
+
+**A MATCH SURVIVES THE APP BEING CLOSED** (`platform/suspend.ts`). A
 phone call, a low battery, a swipe away — and twenty minutes of play was gone, with the
 colony unpaid for it. That was the worst thing the game could do to somebody and it did it
 silently: nothing anywhere kept a match that had not finished.
@@ -4278,10 +4332,9 @@ silently: nothing anywhere kept a match that had not finished.
   a board that is half played, or the record stops replaying.
 - **The tutorial is never suspended.** It is a walkthrough with an overlay counting through
   it, and half of one is not something to hand back to anybody.
-- **The band wears the save guard's row**, because they are the same thing seen twice: one
-  strip under the top bar saying something is waiting. It names the map and the turn — a
-  button that only says "resume" is one a player presses to find out what it is — and it
-  can be put down on the same button twice, the pattern the reset row already uses.
+- **The band it used to be offered by is GONE** (see the section above). Nothing on home
+  mentions a waiting match: inside the window the player never reaches home, and outside
+  it there is no match left to offer.
 - **A new match replaces it the moment it OPENS**, not on its first move, or an app closed
   on turn one reopens offering the match before this one.
 

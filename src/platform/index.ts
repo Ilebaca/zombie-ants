@@ -82,8 +82,8 @@ export {
   levelProgress, levelReward, msUntilRollover, questDef, rollQuests, unclaimedLevels, xpForLevel,
 } from "./quests";
 export type { LevelProgress, QuestDef, QuestKind, QuestReward, QuestState } from "./quests";
-export { SuspendStore, suspendKey } from "./suspend";
-export type { Resumed, SuspendDifficulty, SuspendFoe, Suspended } from "./suspend";
+export { DISCONNECT_MS, SuspendStore, suspendKey } from "./suspend";
+export type { Resumed, MatchStanding, SuspendDifficulty, SuspendFoe, Suspended } from "./suspend";
 export { LocalResults, verify } from "./results";
 export type { MatchOutcome, RecordedResult, ResultsService } from "./results";
 export { HISTORY_MAX, RECORD_MAX_MOVES, addToHistory, canReplay, fitRecord, outcomeOf } from "./history";

@@ -5,7 +5,7 @@
  * match — a match is created from the choices, handed to MatchScreen, and reported back
  * through `onExit`.
  */
-import { MAPS, START_SHAPES, NEUTRAL_MODS, combatPower, arrangeTutorial, createGame, startsFirst } from "../engine";
+import { START_SHAPES, NEUTRAL_MODS, combatPower, arrangeTutorial, createGame, startsFirst } from "../engine";
 import type { MatchSetup, Player, SpeciesId } from "../engine";
 import type { ShapeId } from "../engine";
 import {
@@ -408,6 +408,15 @@ export class App {
     this.dropAwake = onAwake((awake) => {
       this.feedback.setAwake(awake);
       if (awake) this.presentHomeGain(); else this.homeGain.cancel();
+      // AND A LIVE MATCH STARTS ITS DISCONNECT CLOCK (platform/suspend.ts). Going off
+      // screen is the ONE event that means "the player has left this match" — it is what
+      // a backgrounded WebView and a switched-away tab both report, and it is the last
+      // thing the app hears before the OS is free to kill it. Coming back is where the
+      // thirty seconds are settled; the process surviving the wait changes nothing about
+      // the answer, which is why both ways in ask the same function.
+      if (!this.match) return;
+      if (!awake) { this.suspended.leave(); return; }
+      if (this.suspended.standing().kind === "lost") this.match.forfeit();
     });
     // ASK THE BROWSER TO KEEP THE STORAGE, and settle what it said. Chromium grants this
     // silently and a granted origin is never evicted; iOS refuses, which is the answer
@@ -417,6 +426,25 @@ export class App {
     // read the save, so a device with no account signed in gets the sign-in screen and
     // nothing else — and it hands over to exactly this path once it has one.
     if (!this.given && !this.accounts.current()) { this.showSignIn(); return; }
+    /*
+     * AND A MATCH LEFT MOMENTS AGO IS WHERE THE APP OPENS, asked for directly: "when
+     * player closes the app and goes back to it within the 30 seconds he always goes
+     * straight to the match that's being played instead of home screen."
+     *
+     * BEFORE the tour and the what's-new card, and that order is the point. Both of them
+     * are things to read, and a player who closed the app mid-turn has twenty seconds to
+     * get back to a board — putting anything in front of that is the app costing them the
+     * match it is about to tell them they lost.
+     *
+     * A record that will not replay gives nothing back and falls through to home, so a
+     * save from a build that spelled this differently cannot strand anybody here.
+     */
+    const standing = this.suspended.standing();
+    // A record with no leave stamp cannot be judged, so it is dropped rather than
+    // charged for (platform/suspend.ts) — including every record written by the build
+    // before this rule, which is what every updating player has in storage right now.
+    if (standing.kind === "stale") this.suspended.clear();
+    else if (standing.kind !== "none" && this.resumeMatch(standing.kind === "lost")) return;
     this.show("home");
     // First run only. `tourSeen` is written when the walk finishes OR is skipped, so a
     // player who knows the game sees it once and never again.
@@ -797,7 +825,21 @@ export class App {
       return true;
     }
     if (this.menu && !this.menu.classList.contains("hidden")) { this.closeMenu(); return true; }
-    if (this.match || this.replay) { this.show("home"); return true; }
+    /*
+     * A LIVE MATCH SWALLOWS THE PRESS, and that is new with the disconnect rule.
+     *
+     * It used to go home, which was fine while a match waited there to be picked back
+     * up. Nothing waits there any more: leaving the board would abandon the match with
+     * nothing paid for it, which is the exact failure the whole suspension feature was
+     * written against. The way out of a match is Surrender — one control, in the corner
+     * of the board, that says what it costs. Same answer the tour gives for the same
+     * reason: closing the app is not what somebody meant by a back press.
+     *
+     * A REPLAY is not a match. It is a recording of one already settled, so there is
+     * nothing to lose by leaving it.
+     */
+    if (this.match) return true;
+    if (this.replay) { this.show("home"); return true; }
 
     // A PAGE OVER THE DECK GOES WHERE ITS OWN BACK BUTTON GOES. Pressing the one the
     // player can see is the whole rule: a second table of "which screen is above which"
@@ -1308,71 +1350,39 @@ export class App {
     return row;
   }
 
-  /**
-   * "PICK YOUR MATCH BACK UP" — the one thing on home that is about a game already going.
+  /*
+   * THERE IS NO "PICK YOUR MATCH BACK UP" BAND ANY MORE, asked for directly, and the
+   * feature it belonged to is gone with it.
    *
-   * A phone call used to cost the whole match; it is written down after every move now
-   * (platform/suspend.ts) and this is the way back into it. It rides in the header block
-   * beside the save guard and wears its row, because they are the same thing seen twice:
-   * one band under the top bar saying something is waiting on the player.
+   * A match used to wait on this screen indefinitely, with the map and the turn on it and
+   * a way to put it down. That is a solitaire rule: it works against a bot and it cannot
+   * work against a person, who would be sitting across the board for as long as the other
+   * player felt like leaving them there. A match left now holds for thirty seconds and is
+   * then forfeited (platform/suspend.ts), and the way back into it is not a button —
+   * coming back inside the window puts the player straight onto the board.
    *
-   * IT SAYS WHERE IT WAS LEFT. "Resume match" alone is a button somebody presses to find
-   * out what it is; the map and the turn are what make it recognisable as the game they
-   * were losing on the bus.
-   *
-   * AND IT CAN BE PUT DOWN, on the same button, twice — the pattern the reset row and
-   * removing a friend already use. Abandoning a match throws away everything it would have
-   * paid, so it asks; and without a way to say no the band would sit there for ever on a
-   * match the player has decided not to finish. PLAY starts a new one and replaces it,
-   * which is a choice made with this band on screen right above the button.
+   * Which is why nothing on home mentions it: inside the window the player never reaches
+   * home, and outside it there is no match left to offer.
    */
-  private resumeBand(): HTMLElement | null {
-    const held = this.suspended.peek();
-    if (!held) return null;
 
-    const row = el("div", "saveguard resumeband");
-    row.id = "resumeBand";
-
-    const go = el("button", "sg-go") as HTMLButtonElement;
-    go.type = "button";
-    go.id = "resumeGo";
-    const wrap = el("div", "rb-w");
-    wrap.append(
-      el("span", "sg-t", "Resume your match"),
-      el("span", "rb-sub", `${MAPS[held.setup.map].name} · turn ${held.turn}`),
-    );
-    go.append(icon("board", 16), wrap, icon("next", 13));
-    go.onclick = () => this.resumeMatch();
-
-    let armed = false;
-    const drop = el("button", "sg-x") as HTMLButtonElement;
-    drop.type = "button";
-    drop.id = "resumeDrop";
-    drop.setAttribute("aria-label", "Abandon this match");
-    drop.appendChild(icon("cross", 14));
-    drop.onclick = () => {
-      if (!armed) {
-        armed = true;
-        drop.replaceChildren(el("span", "sg-t", "Sure?"));
-        drop.style.width = "auto";
-        drop.style.padding = "0 12px";
-        return;
-      }
-      this.suspended.clear();
-      this.rebuildHomeBar();
-    };
-
-    row.append(go, drop);
-    return row;
-  }
-
-  /** Open the match that was left unfinished, on the board it was left on. */
-  private resumeMatch(): void {
+  /**
+   * Open the match that was left unfinished, on the board it was left on.
+   *
+   * `forfeited` is the second of the two ways back in: the player did not return inside
+   * the window, so the board is rebuilt and conceded on the spot. It is rebuilt rather
+   * than settled headlessly because the result card reports the armies and the ground as
+   * they actually stood, and a card about a match the player never sees again is the one
+   * place that has to be true. They watch the enemy's colour take the board, exactly as
+   * they would have from a surrender.
+   */
+  private resumeMatch(forfeited = false): boolean {
     const held = this.suspended.resume();
     // A record that will not replay is not resumed onto a board the match never reached
-    // (platform/suspend.ts) — `resume` has already dropped it, so the band goes with it.
-    if (!held) { this.rebuildHomeBar(); return; }
+    // (platform/suspend.ts) — `resume` has already dropped it, so there is nothing owed.
+    if (!held) return false;
     this.startMatch(undefined, held);
+    if (forfeited) this.match?.forfeit();
+    return true;
   }
 
   /**
@@ -1436,8 +1446,6 @@ export class App {
     row.appendChild(fabs);
     bar.appendChild(row);
 
-    const waiting = this.resumeBand();
-    if (waiting) bar.appendChild(waiting);
     const guard = this.saveGuard();
     if (guard) bar.appendChild(guard);
     return bar;
@@ -1890,6 +1898,16 @@ export class App {
         this.showResult(winner, recap);
       },
     });
+    /*
+     * AND IT IS WRITTEN DOWN AT ONCE, not left to the first move.
+     *
+     * `keep` is otherwise `onProgress`, so a RESUMED match carried the record it was
+     * resumed from — leave stamp and all — until the player next moved. Come back inside
+     * the window, think for a minute, and a killed app would forfeit a match the player
+     * had actually returned to. Rewriting here is what clears the stamp, because the
+     * record a match being played writes never has one (platform/suspend.ts).
+     */
+    keep();
     this.match.start();
   }
 

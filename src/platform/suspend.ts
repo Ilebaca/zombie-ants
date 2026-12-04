@@ -63,9 +63,42 @@ export interface Suspended {
    * when the PLAYER's turn begins). Two answers to "which turn is it" is one too many.
    */
   turn: number;
-  /** When it was put down. Shown to the player, never used to expire it. */
+  /** When it was put down. Rewritten after every move, so it is the last move's time. */
   at: number;
+  /**
+   * WHEN THE PLAYER WENT AWAY, and the whole disconnect rule turns on it.
+   *
+   * Stamped when the app goes off screen with a match live, and ABSENT the rest of the
+   * time because every move rewrites the record without it — so "is there a leave stamp
+   * on this" is also "did they leave rather than play on", with nothing to clear.
+   *
+   * A record with no stamp cannot be judged: the app was killed without the browser
+   * reporting it, or it was written by the build before this rule, where leaving a match
+   * cost nothing. Those are DROPPED rather than forfeited — a colony must never shrink
+   * for a rule that did not exist when the match was put down.
+   */
+  leftAt?: number;
 }
+
+/**
+ * HOW LONG A MATCH WAITS FOR SOMEBODY WHO HAS LEFT IT.
+ *
+ * Thirty seconds, asked for directly. Long enough to take a call, read a message or have
+ * the OS kill the app and get back into it; short enough that the person across the board
+ * is not sitting there. It is the number this whole feature is, so it is one constant.
+ */
+export const DISCONNECT_MS = 30_000;
+
+/** What should happen to the match that is waiting. */
+export type MatchStanding =
+  /** Nothing waiting at all. */
+  | { kind: "none" }
+  /** A record that cannot be judged. The caller drops it; the player owes nothing. */
+  | { kind: "stale" }
+  /** They are back inside the window: put them straight back on the board. */
+  | { kind: "live"; left: number }
+  /** They did not come back: the match is forfeited to the enemy. */
+  | { kind: "lost"; left: number };
 
 /** A suspended match, rebuilt: the board it left off on, plus what the screen must know. */
 export interface Resumed extends Suspended {
@@ -121,9 +154,52 @@ export class SuspendStore {
     return { ...saved, state: replay.state };
   }
 
-  /** What is waiting, WITHOUT rebuilding it — enough to offer it on the home screen. */
+  /** What is waiting, WITHOUT rebuilding it. */
   peek(): Suspended | null {
     return this.read();
+  }
+
+  /**
+   * THE PLAYER HAS GONE OFF SCREEN WITH A MATCH LIVE. Start the clock.
+   *
+   * Only the stamp is written, onto the record the last move left — the moves, the clock
+   * and everything else are already there and must not be re-derived here. Leaving twice
+   * without playing in between keeps the FIRST stamp, or backgrounding an app the OS is
+   * waking and sleeping would hold the window open for ever.
+   */
+  leave(now = Date.now()): void {
+    const held = this.read();
+    if (!held || held.leftAt) return;
+    this.save({ ...held, leftAt: now });
+  }
+
+  /**
+   * WHAT TO DO WITH THE MATCH THAT IS WAITING — the one answer, so the boot path and the
+   * come-back-to-the-tab path cannot disagree about whether a match is still alive.
+   *
+   * It reads the record only: no replay, because this is asked on every return to the
+   * app and rebuilding a board to find out whether to rebuild it is work for nothing.
+   * Whether the record will actually replay is `resume`'s business, and it drops one
+   * that will not.
+   */
+  standing(now = Date.now()): MatchStanding {
+    const held = this.read();
+    if (!held) return { kind: "none" };
+    // No stamp: killed without the browser saying so, or written before this rule
+    // existed. Not judged, and not kept either — there is no way back into it now.
+    //
+    // IT IS REPORTED RATHER THAN CLEARED HERE, because this is a QUESTION and a question
+    // that quietly deletes the thing it was asked about is one nobody can ask twice. It
+    // was written the other way and the first test of it failed: asking "is anything
+    // waiting" before going off screen threw the match away.
+    if (!held.leftAt) return { kind: "stale" };
+    // A stamp in the FUTURE is a device clock that moved backwards, which must read as
+    // "they are here" rather than as a match lost to a timezone (platform/granary.ts
+    // settles the same two readings the same way).
+    const since = Math.max(0, now - held.leftAt);
+    return since <= DISCONNECT_MS
+      ? { kind: "live", left: DISCONNECT_MS - since }
+      : { kind: "lost", left: 0 };
   }
 
   /**
@@ -161,6 +237,7 @@ export class SuspendStore {
         ...(parsed.challenge ? { challenge: parsed.challenge } : {}),
         turn: Number(parsed.turn) || 1,
         at: Number(parsed.at) || 0,
+        ...(Number(parsed.leftAt) ? { leftAt: Number(parsed.leftAt) } : {}),
       };
     } catch {
       // A save outlives the code that wrote it, so a record from a build that spelled this
