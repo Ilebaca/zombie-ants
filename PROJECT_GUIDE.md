@@ -3860,6 +3860,28 @@ screens like font size, gap, corner radius".
     why a shelf that was painted and is not shown is INVISIBLE**: the fallback looks
     identical. `shelf.test.ts` holds the naming from both ends — every product can be
     painted, and no file in the folder belongs to nothing.
+  - **AND THERE IS A SECOND FOLDER FOR THE SAME PILES PAINTED BIG** (`src/ui/shelf-xl/`,
+    `shelfXl`). Reported from a phone: the reward pop-ups look poor and compressed.
+    **They are not compressed — they are lossless PNGs.** The supplied artwork is **100
+    square**, which is right for the 70px shop tile it was painted for and is the whole
+    of the problem anywhere else: the full-screen reward reveal draws that pile as its
+    HERO, measured at **265 CSS pixels**, which on a three-times phone is an **8.0x**
+    blow-up of a hundred-pixel picture. No re-encoding fixes a picture that does not
+    have the pixels.
+    - **TWO SETS, FOR THE SAME REASON THE COLONY COVERS ARE TWO SETS**: the two boxes
+      are not the same box. Keyed identically, so painting one is dropping a file in —
+      **at 1000 square**, which covers the largest reveal on a three-times screen.
+    - **THE FOLDER IS EMPTY, and until it is not the reveal draws the pile SMALL rather
+      than soft.** `data-art="small"` caps the card's ART BOX (not the picture inside
+      it — a capped picture in a card-sized hole reads as a layout that failed), which
+      measures 163.8 CSS pixels: a **4.9x** upscale instead of 8.0. It lifts by itself
+      the day a file lands, which is why it is set from the lookup rather than written
+      into the stylesheet as a number.
+    - **AND THE EMPTY FOLDER IS ITS OWN TRIPWIRE**, the shape the chapter backdrops used
+      while they were empty. While nothing is in it, `shelfXl` answers null for
+      everything and the line that PREFERS it cannot be tested at all — deleting the
+      preference passes every test, which was checked. The day that test fails is the
+      day to replace it with the real precedence test.
 - **THE ODDS PANEL IS DRESSED ON BOTH SCREENS THAT SHOW IT.** It is one panel
   (`ui/odds.ts`) on the hatch, where the roll is, and in the shop, where the PURCHASE
   is — which is the store requirement it exists for (§ LOOT BOX ODDS GO BEFORE THE

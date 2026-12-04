@@ -5,7 +5,7 @@ import { SPECIES, TIERS } from "../engine";
 import type { SpeciesId } from "../engine";
 import { antPortrait, avatarFace, el, hudMark } from "./chrome";
 import { traitEmblem } from "./trait-emblem";
-import { shelfArt } from "./shelf";
+import { shelfArt, shelfXl } from "./shelf";
 import { cutCoverFor } from "./covers";
 
 export type RevealedReward =
@@ -32,20 +32,36 @@ export function hatchReward(prize: HatchPrize): RevealedReward | null {
   return { kind: "avatar", id: prize.id };
 }
 
-/** Use the existing large resource pile, with its currency mark as a fallback. */
-function resourceArt(mark: "mycel" | "pheromone"): HTMLElement {
+/**
+ * THE PILE, AS BIG AS THE ARTWORK CAN ACTUALLY BE.
+ *
+ * The shop's shelf art is 100 square — right for a 70px tile and nothing else — and this
+ * reveal is a full-screen moment that wants 320, which on a three-times phone is 960
+ * device pixels from a hundred. Reported from a phone as the pop-up images looking
+ * compressed: they are lossless PNGs, so nothing was lost to an encoder. They are small.
+ *
+ * `shelf-xl/` is where the big versions go (`ui/shelf.ts`) and it is empty today. Until
+ * a file lands there the pile is drawn SMALL rather than soft — `small` caps the card's
+ * art box, so the composition closes around the picture instead of leaving a tenfold
+ * blow-up in a hole the right size. The cap lifts by itself the day the art arrives,
+ * which is the whole reason it is a data attribute rather than a number in the CSS.
+ */
+function resourceArt(mark: "mycel" | "pheromone", item: HTMLElement): HTMLElement {
   const art = el("div", "reward-art");
   const products = { mycel: "mycel.1500", pheromone: "pher.900" };
   const product = products[mark];
-  const source = product ? shelfArt(product) : null;
+  const big = shelfXl(product);
+  const source = big ?? shelfArt(product);
   if (source) {
     const image = el("img", "reward-pile");
     image.src = source;
     image.alt = "";
     image.decoding = "async";
     art.appendChild(image);
+    if (!big) item.dataset.art = "small";
   } else {
     art.appendChild(hudMark(mark, 180));
+    item.dataset.art = "small";
   }
   return art;
 }
@@ -57,7 +73,7 @@ function rewardItem(reward: RevealedReward): HTMLElement {
   let art: HTMLElement;
   if (reward.kind === "resource") {
     name = reward.name;
-    art = resourceArt(reward.mark);
+    art = resourceArt(reward.mark, item);
   } else {
     art = el("div", "reward-art");
     if (reward.kind === "avatar") {

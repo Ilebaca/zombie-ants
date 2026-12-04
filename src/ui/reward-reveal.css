@@ -47,6 +47,23 @@
 }
 .reward-name { font-size: max(8px, calc((clamp(24px, 7vw, 38px)) * var(--ui-type-scale, .92))); }
 .reward-amount { font-size: max(8px, calc((clamp(34px, 10vw, 54px)) * var(--ui-type-scale, .92))); }
+/*
+ * A PILE WITH NO BIG PAINTING IS DRAWN SMALL RATHER THAN SOFT.
+ *
+ * The shop's shelf art is 100 square; the card's art box goes to 320, which on a
+ * three-times phone is a tenfold blow-up of a hundred-pixel picture. `data-art="small"`
+ * is set by `reward-reveal.ts` when it could only find the shop-sized file, and it caps
+ * the box so the composition closes around what the artwork can actually carry — 180
+ * instead of 320 roughly halves the upscale.
+ *
+ * IT IS THE BOX THAT SHRINKS, not the image inside it. Capping the picture alone would
+ * leave a small pile floating in a card-sized hole, which reads as a layout that failed
+ * rather than as a smaller picture. And it lifts by itself: drop a file in
+ * `src/ui/shelf-xl/` and the attribute is never set.
+ */
+.reward-item[data-art="small"] {
+  --reward-size: min(42vw, calc(24 * var(--game-vh, 1vh)), 180px);
+}
 .reward-art {
   position: relative;
   display: grid;
