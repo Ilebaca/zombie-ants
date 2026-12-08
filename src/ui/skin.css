@@ -1058,6 +1058,10 @@ body,
 /* One family, one size. `syncFabs` copies the daily button's measured box onto the menu
    button, so only the daily one is sized here. */
 .dailyfab {
+  /* THE STICKER HANGS OFF THE CORNER, so this is its containing box and it
+     must not clip (§ THE "NEW" STICKER). */
+  position: relative;
+  overflow: visible;
   width: 50px;
   padding: 8px 0 7px;
   gap: 2px;
@@ -1080,6 +1084,69 @@ body,
    was a dark shadow over a dark picture rather than the gold edge the daily sits on.
    Carrying `.dailyfab` and nothing else is now the whole of it: one face, one ledge, one
    place they are written. */
+
+/* ============================================================================
+   THE "NEW" STICKER ON THE DAILY BUTTON
+   ============================================================================
+   Up until the day's list has been OPENED, asked for directly. Red, because
+   on this screen gold already means "a thing you can press" (the button it
+   rides is gold) and the sticker has to be a different kind of statement
+   from the control under it.
+
+   IT HANGS OFF THE CORNER and the button does NOT clip, which is the one
+   layout rule here: `.dailyfab` is a 50px tile and a badge inside it would
+   be a label on the mark rather than a flag on the button.
+   ============================================================================ */
+.newtag {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: -8px;
+  padding: 2px 5px 1px;
+  border-radius: 5px;
+  background: #e8302a;
+  /* A hairline of the page's own dark, so it reads as a sticker ON the button
+     rather than as part of it at any button colour. */
+  border: 1.5px solid #1c1e25;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: max(7px, calc((9px) * var(--ui-type-scale, .92)));
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: .4px;
+  pointer-events: none;
+  text-shadow: none !important;
+  /*
+   * A JUGGLE EVERY FEW SECONDS, asked for directly: "some subtle clean and
+   * smooth juggle to draw a bit of attention".
+   *
+   * The whole cycle is four seconds and the movement is the first fifth of
+   * it — so it is three and a bit seconds of stillness and then one quick
+   * wobble, which is what "every few seconds" means. A continuous bounce is
+   * a thing that never stops moving, and a player stops seeing it inside a
+   * minute; a rare one is the only kind that keeps drawing the eye.
+   *
+   * `transform` ONLY. The badge sits over artwork, so animating anything
+   * that repaints the page behind it costs a composite per frame for four
+   * seconds at a time; a transform runs on its own layer.
+   */
+  animation: newtag-juggle 4s ease-in-out infinite;
+  transform-origin: 85% 90%;
+}
+@keyframes newtag-juggle {
+  /* Still for most of the cycle. */
+  0%, 76% { transform: rotate(0deg) scale(1); }
+  /* Then a wind-up, two diminishing swings, and a settle. */
+  81% { transform: rotate(-9deg) scale(1.1); }
+  86% { transform: rotate(7deg) scale(1.08); }
+  91% { transform: rotate(-4deg) scale(1.04); }
+  96% { transform: rotate(2deg) scale(1.01); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The sticker is the point; the wobble is how it asks to be looked at. */
+  .newtag { animation: none; }
+}
 
 /* ----------------------------------------------------------- THE ACTION
    One green, one shape, one place. The play button is the only thing on
@@ -7526,7 +7593,7 @@ button:not(.playbtn):active,
 #anthill .screenbody,
 #anthill .hillwrap,
 #challenges .screenbody,
-#challenges .challist {
+#challenges .antscroll {
   flex: none;
   height: auto;
   overflow: visible;
@@ -9472,3 +9539,69 @@ body,
 @media (min-width: 600px) {
   :root { --ui-type-scale: 1.1; --fs-label: 9px; }
 }
+
+/* ============================================================================
+   THE DAY'S TEN OBJECTIVES (ui/daily.ts)
+   ============================================================================
+   This screen used to be a scripted position to play. It is the day's list
+   now — "daily challenges should not be games you play, it should be things
+   you do in the games you normally play" — so what it needs is the quest card
+   the Colony screen used to carry, plus a head that says how far along the
+   day is.
+
+   The CARD itself is the legacy `.qcard`, untouched: it was already the right
+   row and it is now in a file of its own (ui/questcard.ts) so the two screens
+   that can show one cannot drift apart.
+   ============================================================================ */
+#challenges .dqhead {
+  display: grid;
+  gap: 6px;
+  margin-bottom: var(--block);
+  padding: var(--block);
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  box-shadow: var(--hud-ledge) !important;
+}
+#challenges .dqcount { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#challenges .dqn {
+  font-family: var(--font-display);
+  font-size: max(8px, calc((17px) * var(--ui-type-scale, .92)));
+  font-weight: 400;
+  color: var(--hud-ink);
+}
+/* How long is left, in the muted ink: it is a fact about the day rather than
+   about the player, so it must not compete with the count beside it. */
+#challenges .dqclock { font-size: var(--fs-small); color: var(--hud-mute); }
+#challenges .dqstreak { font-size: var(--fs-small); color: var(--grass-glow); }
+
+/* WHAT CLEARING ALL TEN PAYS, stated rather than discovered. A WELL rather
+   than a card: it is a note about the list, not another thing to press. */
+#challenges .dqsweep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--block);
+  padding: 10px var(--block);
+  border-radius: var(--r-card);
+  background: var(--hud-well);
+  color: var(--hud-mute);
+  font-size: var(--fs-small);
+}
+#challenges .dqsweep.got { color: var(--grass-glow); }
+#challenges .dqsweep svg { flex: none; }
+
+/* A CLAIMED OBJECTIVE IS DONE, not gone: the list is what the day asked for,
+   and a row that vanished on the claim would make the count above it lie. */
+#challenges .qcard.done { opacity: .72; }
+
+/* THE REWARD IS A ROW OF CHIPS, because an objective can pay four different
+   kinds of thing now and "+6 mycelium" spelled out wraps a one-line row on a
+   320px phone. The mark carries the meaning; the figure carries the amount. */
+.qmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.qpay { display: inline-flex; align-items: center; gap: 3px; }
+.qpay :is(svg, img, .hudmark) { flex: none; }
+.qxp-chip { color: var(--grass-glow); font-weight: 900; }
+
+/* The way from the Colony screen into the list. */
+.daily-row { width: 100%; text-align: left; cursor: pointer; }

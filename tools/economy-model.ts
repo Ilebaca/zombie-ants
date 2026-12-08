@@ -8,7 +8,6 @@ import type { SpeciesId } from "../src/engine";
 import { CHAMBERS, SPECIES_ORDER, SPECIES_UNLOCK } from "../src/platform/catalogue";
 import { GRANARY_LEVELS } from "../src/platform/granary";
 import { COLONY_START } from "../src/platform/colony";
-import { CHALLENGE_REWARD, DAILY_BONUS_PHEROMONE } from "../src/platform/challenge-rewards";
 import { ProfileStore } from "../src/platform/profile";
 import { MemoryStore } from "../src/platform/storage";
 import { ROAD_LAST, ROAD_STOPS, chapterOf, roadKey, stopColony } from "../src/platform/road";
@@ -31,13 +30,12 @@ export interface EconomyOptions {
   road?: boolean;
   levels?: boolean;
   league?: boolean;
-  dailyChallenge?: boolean;
   pass?: boolean;
   turns?: number;
 }
 
 export interface Money { mycel: number; pheromone: number; larva: number }
-type Source = "matches" | "gift" | "quests" | "levels" | "road" | "league" | "challenge";
+type Source = "matches" | "gift" | "quests" | "levels" | "road" | "league";
 export interface EconomySnapshot {
   day: number; colony: number; chapter: number; level: number;
   earned: Money; wallet: Money; species: number; chamberLevels: number;
@@ -107,7 +105,7 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
   if (options.league) store.season(START);
   const earned = money();
   const sources = Object.fromEntries(
-    ["matches", "gift", "quests", "levels", "road", "league", "challenge"]
+    ["matches", "gift", "quests", "levels", "road", "league"]
       .map(key => [key, money()]),
   ) as Record<Source, Money>;
   const run: EconomyRun = {
@@ -239,16 +237,24 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
         if (queens) store.questProgress("queen", queens, now);
         if (SPECIES[species].ability.kind === "tunnel") store.questProgress("tunnel", 1, now);
         if (won) { store.questProgress("win", 1, now); store.questProgress("nest", 1, now); }
+        /*
+         * AND THE END-OF-MATCH FACTS, or the model measures an economy where two thirds
+         * of the pool can never be claimed. The figures are a middling match on the 9x9
+         * board: about 20 tiles held with a win and 12 without, an army around the
+         * production those tiles pay for, and two of the four seams on a win.
+         */
+        store.questMatch({
+          won,
+          turns,
+          tiles: won ? 20 : 12,
+          army: won ? 75 : 40,
+          seams: won ? 2 : 1,
+          species,
+        }, now);
         track("quests", () => {
           for (const quest of store.get().quests) store.claimQuest(quest.id, now);
         });
       }
-      if (options.dailyChallenge && game === 0 && won) track("challenge", () => {
-        if (store.beatDaily(Math.floor(now / DAY))) store.update(p => {
-          p.mycel += CHALLENGE_REWARD;
-          p.pheromone += DAILY_BONUS_PHEROMONE;
-        });
-      });
       // Claims happen at the peak reached, before a later defeat can lower eligibility.
       claimRoad();
       if (options.levels !== false) track("levels", () => {

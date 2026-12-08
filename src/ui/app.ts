@@ -31,9 +31,7 @@ import { icon } from "./icons";
 import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, topBar } from "./chrome";
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
-import {
-  CHALLENGES, buildChallenges, buildDaily,
-} from "./challenges";
+import { buildDaily } from "./daily";
 import { buildLeaderboard } from "./leaderboard";
 import { buildShop } from "./shop";
 import { buildQuests } from "./quests";
@@ -90,7 +88,7 @@ import "./hatch.css";  // one frame and shared dividers for related information 
 type ScreenId =
   | "home" | "formation" | "history"
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
-  | "challenges" | "daily" | "rules" | "settings" | "news" | "friends" | "support"
+  | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "leaderboard" | "shop" | "inventory" | "keepsafe"
   | "avatars" | "inbox";
 
@@ -416,7 +414,11 @@ export class App {
       // the answer, which is why both ways in ask the same function.
       if (!this.match) return;
       if (!awake) { this.suspended.leave(); return; }
-      if (this.suspended.standing().kind === "lost") this.match.forfeit();
+      // The verdict FIRST, then the clock is stopped: asking afterwards would be asking
+      // about a stamp this line had just removed.
+      const lost = this.suspended.standing().kind === "lost";
+      this.suspended.arrive();
+      if (lost) this.match.forfeit();
     });
     // ASK THE BROWSER TO KEEP THE STORAGE, and settle what it said. Chromium grants this
     // silently and a granted origin is never evicted; iOS refuses, which is the answer
@@ -722,8 +724,9 @@ export class App {
         "Every colony is a real ant species, with a real behaviour as its ability. "
         + "Unlock them "
         + "here, and spend pheromone crystals on research for the one you field."),
-      deckStep("challenges", ".challist", "Challenges",
-        "Set matches with a twist and a fixed objective, plus a fresh one every day."),
+      deckStep("challenges", "#dailyBody", "Daily challenges",
+        "Ten objectives a day, drawn from thirty — win matches, take ground, crack the "
+        + "Hive. You clear them by playing, not by playing something else."),
       {
         id: "play",
         title: "Into a match",
@@ -866,7 +869,20 @@ export class App {
 
   /* --------------------------------------------------------------------- ROUTER */
 
+  /**
+   * ARRIVING AT THE DAY'S LIST IS WHAT CLEARS ITS STICKER — not BUILDING it.
+   *
+   * The deck builds all five of its slides up front (§9a), so a stamp written inside
+   * `build` was set on the first launch of the day before the player had looked at
+   * anything: the sticker never appeared at all. Navigation is the event that means
+   * "opened", and both ways in go through it.
+   */
+  private seeDaily(id: ScreenId | DeckId): void {
+    if (id === "challenges") this.profile.markDailySeen();
+  }
+
   private show(id: ScreenId): void {
+    this.seeDaily(id);
     dismissTraitPopups(this.host, true);
     dismissAnthillPopup(this.host);
     dismissRewardReveal(this.host);
@@ -927,6 +943,7 @@ export class App {
    * should not slide the whole colony past the player.
    */
   private slideTo(id: DeckId, smooth: boolean): void {
+    this.seeDaily(id);
     const deck = this.deck ?? this.buildDeck();
     deck.hidden = false;
     // The bar marks where the deck is going, not where the router thinks it is: a slide
@@ -1028,16 +1045,15 @@ export class App {
     queueMicrotask(() => { this.presentUpdate(); this.presentHomeGain(); });
   }
 
-  /** Start a challenge: a preset match, plus the objective to judge it by. */
-  private startChallenge(index: number, daily = false): void {
-    const c = CHALLENGES[index];
-    if (!c) return;
-    this.choices.map = c.map;
-    this.choices.species = c.species;
-    this.choices.shape = c.shape;
-    this.challenge = { index, done: false, daily };
-    this.startMatch();
-  }
+  /*
+   * THERE IS NO `startChallenge` ANY MORE.
+   *
+   * It set the map, the colony and the formation from a scripted position and opened a
+   * match with an objective to judge it by. The ladder it drew from is gone — "daily
+   * challenges should not be games you play" — so the only way into a match is the
+   * ordinary one, which is also the only kind of match the day's objectives can be
+   * answered by.
+   */
 
   private onNav(tab: NavId): void {
     if (tab !== "home") this.homeGain.cancel();
@@ -1101,7 +1117,9 @@ export class App {
       });
     }
     if (id === "achievements") return buildColonyRoad(this.profile, () => this.show("home"), () => this.show("shop"));
-    if (id === "quests") return buildQuests(this.profile, () => this.show("profile"));
+    if (id === "quests") {
+      return buildQuests(this.profile, () => this.show("profile"), () => this.onNav("challenges"));
+    }
     if (id === "profile") {
       return buildProfile(this.profile, {
         onBack: () => this.show("home"),
@@ -1127,13 +1145,15 @@ export class App {
     // THE STORE, not a copy of three fields off it: the screen settles the week that has
     // ended and pays what it was worth (platform/league.ts), which is a write.
     if (id === "leaderboard") return buildLeaderboard(this.profile, () => this.show("home"));
-    if (id === "challenges") return buildChallenges(this.profile, (i) => this.startChallenge(i));
-    if (id === "daily") {
-      return buildDaily(
-        this.profile, (i) => this.startChallenge(i, true),
-        () => this.show("home"), () => this.show("challenges"),
-      );
-    }
+    /*
+     * THE FIFTH DECK TAB IS THE DAY'S OBJECTIVES, and the Daily button on home opens the
+     * same screen. One list, two ways in: a tab for somebody browsing and a button for
+     * somebody who came to check what is left. Two builds of one screen would be two
+     * places for the claim handling to drift.
+     */
+    // THE DECK'S FIFTH SLIDE IS THE LIST, and it is the only place it is built: every
+    // way in slides to this tab (`onNav`), so there is never a second copy of it.
+    if (id === "challenges") return buildDaily(this.profile, () => this.show("home"));
     // The one menu entry that really is unbuilt (PROJECT_GUIDE.md §9: the lucky hatch needs the
     if (id === "luckyhatch") {
       return buildHatch(this.profile, {
@@ -1430,7 +1450,33 @@ export class App {
     daily.title = "Daily challenges";
     daily.setAttribute("aria-label", "Daily challenges");
     daily.appendChild(hudMark("calendar", 36, 26));
-    daily.onclick = () => this.show("daily");
+    /*
+     * "NEW" UNTIL TODAY'S LIST HAS BEEN OPENED, asked for directly.
+     *
+     * It is about OPENING, not about anything being claimable: the question the sticker
+     * answers is "have you seen today's ten yet", and a badge that waited for something
+     * to be finishable would say nothing on the one morning it is most useful. The stamp
+     * is a local day index, the same reckoning the list itself rolls over on, so the two
+     * can never disagree about when "today" ended (platform/profile.ts).
+     *
+     * On the BUTTON rather than in the drawer: this is the only route to the list from
+     * home, and a badge nowhere a player looks is a badge nobody is told about.
+     */
+    if (this.profile.dailyUnseen()) {
+      daily.classList.add("hasnew");
+      const tag = el("span", "newtag", "NEW");
+      tag.setAttribute("aria-hidden", "true");   // the button's own name already says it
+      daily.appendChild(tag);
+    }
+    /*
+     * IT SLIDES TO THE TAB rather than opening a second copy of the screen.
+     *
+     * The list is the deck's fifth slide, and the deck builds all of its slides — so
+     * `show("daily")` put a SECOND one on top of it: two `#dailyBody` elements, two sets
+     * of ten cards, and a claim on one leaving the other showing the old state. Measured
+     * in a browser as twenty cards on a ten-objective list.
+     */
+    daily.onclick = () => this.onNav("challenges");
 
     // THE HATCH IS SHOWN BEFORE CHAPTER 10 TOO, when the screen behind it is still shut.
     // That screen NAMES the chapter rather than drawing a padlock (§ the hatch), which is
@@ -1853,28 +1899,14 @@ export class App {
         queensTaken += events.filter(
           (e) => e.type === "hiveCaptured" && e.owner === "you").length;
       },
-      // "Strike the enemy before they strike you" is settled by the first attack of the
-      // match, whoever lands it. Every other objective is decided the ordinary way.
-      judge: (events) => {
-        const goal = this.challenge ? CHALLENGES[this.challenge.index]?.goal : undefined;
-        if (goal !== "attackFirst") return null;
-        const attack = events.find((e) => e.type === "combat");
-        return attack && attack.type === "combat" ? attack.attacker : null;
-      },
       onExit: (winner, reason, played) => {
         // A FINISHED MATCH IS NOT A SUSPENDED ONE. Cleared before anything is paid: a
         // settlement that threw would otherwise leave a decided match on the home screen
         // offering to be played again, and it would pay twice.
         this.suspended.clear();
         // The settlement is its own subject and lives in its own file: the career, the
-        // match record, the quests and the challenge reward all move together and in an
-        // order that matters (ui/settle.ts). What stays here is the screen state — the
-        // latch that stops a challenge paying twice, and putting the card up.
-        const challenge = this.challenge && !this.challenge.done
-          ? { index: this.challenge.index, daily: this.challenge.daily }
-          : null;
-        if (this.challenge && winner === "you") this.challenge.done = true;
-
+        // match record and the quest progress all move together and in an order that
+        // matters (ui/settle.ts). What stays here is putting the card up.
         const recap = settleMatch({
           store: this.profile,
           state,
@@ -1893,7 +1925,6 @@ export class App {
             setup,
             moves: [...(this.match?.record ?? [])],
           },
-          challenge,
         });
         this.showResult(winner, recap);
       },
@@ -1908,6 +1939,9 @@ export class App {
      * record a match being played writes never has one (platform/suspend.ts).
      */
     keep();
+    // AND THE AWAY CLOCK IS STOPPED. A resumed match carries the record it was resumed
+    // from, leave stamp and all; the player is demonstrably here, so it goes.
+    this.suspended.arrive();
     this.match.start();
   }
 

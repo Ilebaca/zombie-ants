@@ -17,6 +17,7 @@ import {
   DISCONNECT_MS, MemoryStore, PROFILE_KEY, ProfileStore, SuspendStore, TOUR_VERSION, suspendKey,
 } from "../../platform";
 import { App } from "../app";
+import { openMatch } from "./openmatch";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -67,45 +68,30 @@ const reopen = (store: MemoryStore): ProfileStore => new ProfileStore(store);
 /**
  * Play a couple of turns of a real match.
  *
- * Through a CHALLENGE rather than the ordinary flow, and that is a shortcut worth naming:
- * an ordinary match goes through the opponent search, which is a deliberate five-second
- * wait with a reel spinning on a timer (ui/matchmaking.ts). Driving that on a fake clock
- * is five thousand timer steps for a screen this file is not about. A challenge opens the
- * same board through the same `startMatch`, and it also proves the challenge latch
- * survives a suspension.
+ * Through the ORDINARY flow, which is now the only one there is: the scripted ladder
+ * that used to offer a one-press shortcut into `startMatch` is gone (ui/daily.ts). The
+ * opponent search really waits, so the clock is advanced through it (`openmatch.ts`).
  */
-function playSome(host: HTMLElement): void {
-  host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-  host.querySelector<HTMLButtonElement>(".challplay")?.click();
-  // Tap through the opening descent, then hand the turn over twice.
+async function playSome(host: HTMLElement): Promise<void> {
+  await openMatch(host);
+  // Tap through the opening, then hand the turn over twice.
   host.querySelector("#cv")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
   for (let i = 0; i < 2; i++) {
     host.querySelector<HTMLButtonElement>("#bEnd")?.click();
-    vi.advanceTimersByTime(6000);
+    await vi.advanceTimersByTimeAsync(6000);
   }
 }
 
-describe("who moves first", () => {
-  /**
-   * A CHALLENGE IS A SCENARIO, NOT AN OPPONENT. A live match flips a coin for the opening
-   * turn — moving first is worth roughly two to one — but a challenge is a fixed position
-   * judged against an objective, so a coin would quietly make the same challenge a
-   * different difficulty on different days. Read off the suspended record, which is what
-   * the match was actually opened from.
-   */
-  it("always gives a challenge to the player", () => {
-    vi.useFakeTimers();
-    // The seed is rolled per match, so this is only worth anything run more than once.
-    for (let i = 0; i < 8; i++) {
-      const store = new MemoryStore();
-      const host = mount();
-      new App(host, played(store)).start();
-      playSome(host);
-      expect(new SuspendStore(store, PROFILE_KEY).peek()?.setup.first).toBe("you");
-      document.body.replaceChildren();
-    }
-  });
-});
+/*
+ * WHO MOVES FIRST IS A COIN, and there is no longer an exception to test here.
+ *
+ * This block held that a CHALLENGE always gives the opening turn to the player: a fixed
+ * position judged against an objective, where a coin would quietly make the same
+ * challenge a different difficulty on different days. The scripted positions are gone
+ * (ui/daily.ts), so every match that is not the tutorial flips the coin — which
+ * `engine/__tests__` already holds.
+ */
+
 
 describe("leaving a match", () => {
   /*
@@ -113,12 +99,13 @@ describe("leaving a match", () => {
    * the record without a leave stamp, so "is there one" is also "did they leave rather
    * than play on" — there is nothing to clear and nothing that can disagree.
    */
-  it("stamps the match only once the app goes off screen", () => {
+  it("stamps the match only once the app goes off screen", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
-    new App(host, played(store)).start();
-    playSome(host);
+    const first = new App(host, played(store));
+    first.start();
+    await playSome(host);
 
     const held = new SuspendStore(store, PROFILE_KEY);
     expect(held.peek()?.leftAt, "a match being played is already counting down")
@@ -133,9 +120,10 @@ describe("leaving a match", () => {
     expect(left, "leaving started no clock").toBeTruthy();
     expect(held.standing().kind).toBe("live");
 
-    // Leaving twice without playing in between keeps the FIRST stamp, or an OS waking
-    // and sleeping the app would hold the window open for ever.
-    vi.advanceTimersByTime(10_000);
+    // Leaving twice WITHOUT PLAYING in between keeps the FIRST stamp, or an OS waking
+    // and sleeping the app would hold the window open for ever. No clock is advanced
+    // between the two: a live match plays on while the timers run, and a move is
+    // exactly what is supposed to clear the stamp.
     leave();
     expect(held.peek()?.leftAt, "the second leave restarted the clock").toBe(left);
   });
@@ -145,18 +133,22 @@ describe("leaving a match", () => {
    * player closes the app and goes back to it within the 30 seconds he always goes
    * straight to the match that's being played instead of home screen."
    */
-  it("opens straight onto the board when the player comes back in time", () => {
+  it("opens straight onto the board when the player comes back in time", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
-    new App(host, played(store)).start();
-    playSome(host);
+    const first = new App(host, played(store));
+    first.start();
+    await playSome(host);
     leave();
     const left = new SuspendStore(store, PROFILE_KEY).peek();
 
-    // The process dies here. Nothing tidies up; the save is all that survives.
+    // THE PROCESS DIES HERE, and it has to actually stop: an App left running keeps its
+    // match going on the fake clock, so the next move clears the leave stamp and the
+    // relaunch finds a record it cannot judge. Clearing the DOM is not killing it.
+    first.destroy();
     document.body.replaceChildren();
-    vi.advanceTimersByTime(DISCONNECT_MS - 1000);
+    await vi.advanceTimersByTimeAsync(DISCONNECT_MS - 1000);
     const again = mount();
     new App(again, reopen(store)).start();
 
@@ -176,16 +168,18 @@ describe("leaving a match", () => {
    * they actually stood, and a card about a match the player will never see again is the
    * one place that has to be true.
    */
-  it("forfeits the match when the player does not come back", () => {
+  it("forfeits the match when the player does not come back", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
     const profile = played(store);
-    new App(host, profile).start();
-    playSome(host);
+    const first = new App(host, profile);
+    first.start();
+    await playSome(host);
     leave();
     const before = profile.get().colony;
 
+    first.destroy();
     document.body.replaceChildren();
     vi.advanceTimersByTime(DISCONNECT_MS + 1000);
     const again = mount();
@@ -207,13 +201,14 @@ describe("leaving a match", () => {
    * running, so coming back finds the match screen exactly where it was — which must not
    * be a way to sit out the clock. Both ways in ask the same function.
    */
-  it("forfeits a backgrounded match the player left running too long", () => {
+  it("forfeits a backgrounded match the player left running too long", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
     const profile = played(store);
-    new App(host, profile).start();
-    playSome(host);
+    const first = new App(host, profile);
+    first.start();
+    await playSome(host);
     const before = profile.get().colony;
 
     leave();
@@ -227,13 +222,14 @@ describe("leaving a match", () => {
   });
 
   /** ...and a short absence costs nothing at all, with the board still there. */
-  it("leaves a briefly backgrounded match alone", () => {
+  it("leaves a briefly backgrounded match alone", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
     const profile = played(store);
-    new App(host, profile).start();
-    playSome(host);
+    const first = new App(host, profile);
+    first.start();
+    await playSome(host);
     const before = profile.get().colony;
 
     leave();
@@ -254,16 +250,18 @@ describe("leaving a match", () => {
    * must never shrink for a rule that did not exist when the match was put down — and
    * every player updating into this build has exactly such a record sitting in storage.
    */
-  it("drops a match it cannot judge rather than charging for it", () => {
+  it("drops a match it cannot judge rather than charging for it", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
     const profile = played(store);
-    new App(host, profile).start();
-    playSome(host);
+    const first = new App(host, profile);
+    first.start();
+    await playSome(host);
     const before = profile.get().colony;
     expect(new SuspendStore(store, PROFILE_KEY).peek()?.leftAt).toBeUndefined();
 
+    first.destroy();
     document.body.replaceChildren();
     vi.advanceTimersByTime(DISCONNECT_MS * 10);
     const again = mount();
@@ -280,14 +278,16 @@ describe("leaving a match", () => {
    * AND HOME NO LONGER OFFERS ONE, which is the band that went away. Inside the window
    * the player never reaches home; outside it there is no match left to offer.
    */
-  it("says nothing about a match on the home screen", () => {
+  it("says nothing about a match on the home screen", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
-    new App(host, played(store)).start();
-    playSome(host);
+    const first = new App(host, played(store));
+    first.start();
+    await playSome(host);
     leave();
 
+    first.destroy();
     document.body.replaceChildren();
     vi.advanceTimersByTime(DISCONNECT_MS + 1000);
     const again = mount();
@@ -305,20 +305,20 @@ describe("leaving a match", () => {
    * on its first move — otherwise an app closed on turn one reopens offering the match
    * before this one, on a board the player has already walked away from.
    */
-  it("drops the waiting match the moment a new one opens", () => {
+  it("drops the waiting match the moment a new one opens", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();
-    new App(host, played(store)).start();
-    playSome(host);
+    const first = new App(host, played(store));
+    first.start();
+    await playSome(host);
     expect(new SuspendStore(store, PROFILE_KEY).peek()).not.toBeNull();
 
     // Another match, closed before a single move is played.
     document.body.replaceChildren();
     const again = mount();
     new App(again, reopen(store)).start();
-    again.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-    again.querySelector<HTMLButtonElement>(".challplay")?.click();
+    await openMatch(again);
 
     // The record is rewritten the moment a match opens rather than on its first move,
     // so what is there is the NEW one — the point being that the previous match can
@@ -329,7 +329,7 @@ describe("leaving a match", () => {
   });
 
   /** A save with no match waiting shows nothing: a band that is always there is noise. */
-  it("shows nothing when no match is waiting", () => {
+  it("shows nothing when no match is waiting", async () => {
     const host = mount();
     new App(host, played(new MemoryStore())).start();
     expect(host.querySelector("#resumeBand")).toBeNull();
@@ -339,7 +339,7 @@ describe("leaving a match", () => {
    * THE TUTORIAL IS NEVER SUSPENDED. It is a walkthrough with an overlay counting through
    * it, and half of one is not something to hand back to anybody.
    */
-  it("does not write down the first-run walkthrough", () => {
+  it("does not write down the first-run walkthrough", async () => {
     vi.useFakeTimers();
     const store = new MemoryStore();
     const host = mount();

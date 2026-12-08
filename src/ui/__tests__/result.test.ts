@@ -13,7 +13,6 @@ import { SPECIES } from "../../engine";
 import { compact } from "../../platform";
 import { buildResultCard } from "../result";
 import type { Recap } from "../result";
-import { CHALLENGES, GOAL_TEXT } from "../challenges";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -29,7 +28,6 @@ const recap = (over: Partial<Recap> = {}): Recap => ({
   larva: null,
   leveledTo: null,
   reason: null,
-  challenge: null,
   ...over,
 });
 
@@ -47,16 +45,19 @@ describe("what happened", () => {
     expect(card(false).querySelector("#overTitle")?.textContent).toBe("Defeat");
   });
 
-  it("names a challenge and whether its objective was met", () => {
-    const c = CHALLENGES[0]!;
-    const won = card(true, { challenge: c });
-    expect(won.querySelector("#overSub")?.textContent).toContain(c.name);
-    expect(won.querySelector("#overSub")?.textContent).toContain(GOAL_TEXT[c.goal]);
-    expect(won.querySelector("#overTitle")?.textContent).toMatch(/complete/i);
-    expect(card(false, { challenge: c }).querySelector("#overTitle")?.textContent)
-      .toMatch(/failed/i);
-    // The tick is a drawn mark, not a glyph typed into the sentence.
-    expect(won.querySelector("#overSub svg")).toBeTruthy();
+  /*
+   * A MATCH IS A MATCH NOW. The scripted ladder is gone (ui/daily.ts), so the card no
+   * longer has a "Challenge complete / failed" state to name — and a day's objectives
+   * are reported on their own list rather than on the card of whichever match happened
+   * to finish one.
+   */
+  it("says nothing about a challenge, because there are none", () => {
+    for (const won of [true, false]) {
+      const sub = card(won).querySelector("#overSub")?.textContent ?? "";
+      expect(sub, "the result card still talks about challenges").not.toMatch(/challenge/i);
+      expect(card(won).querySelector("#overTitle")?.textContent)
+        .toBe(won ? "Victory" : "Defeat");
+    }
   });
 });
 

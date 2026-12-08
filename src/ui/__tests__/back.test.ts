@@ -10,6 +10,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION } from "../../platform";
 import { App } from "../app";
+import { openMatch } from "./openmatch";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -40,13 +41,13 @@ const showing = (host: HTMLElement): string[] =>
 
 describe("going up one", () => {
   /** The only press that closes the app, and it has to stay that way. */
-  it("says no on the home screen with nothing over it", () => {
+  it("says no on the home screen with nothing over it", async () => {
     const { app } = open();
     expect(app.goBack()).toBe(false);
     app.destroy();
   });
 
-  it("dismisses inline trait layers before leaving the owning page", () => {
+  it("dismisses inline trait layers before leaving the owning page", async () => {
     const {host,app,profile}=open(); profile.findTrait("u.mandible","rare");
     host.querySelector<HTMLButtonElement>("[data-nav='anthill']")!.click();
     host.querySelector<HTMLButtonElement>("#hillTraits [data-slot='0']")!.click();
@@ -62,7 +63,7 @@ describe("going up one", () => {
     expect(app.goBack()).toBe(false); app.destroy();
   });
 
-  it("comes back to home from another deck screen", () => {
+  it("comes back to home from another deck screen", async () => {
     const { host, app } = open();
     host.querySelector<HTMLButtonElement>("[data-nav='shop']")?.click();
     expect(app.goBack()).toBe(true);
@@ -75,7 +76,7 @@ describe("going up one", () => {
    * the whole rule — a second table of which screen sits above which would be a second
    * answer to a question the screens already answer, and the one that goes stale.
    */
-  it("presses the screen's own back button on a page over the deck", () => {
+  it("presses the screen's own back button on a page over the deck", async () => {
     const { host, app } = open();
     host.querySelector<HTMLButtonElement>(".settingsfab")?.click();
     host.querySelector<HTMLButtonElement>("[data-go='rules']")?.click();
@@ -85,7 +86,7 @@ describe("going up one", () => {
     app.destroy();
   });
 
-  it("closes the drawer rather than the app", () => {
+  it("closes the drawer rather than the app", async () => {
     const { host, app } = open();
     host.querySelector<HTMLButtonElement>(".settingsfab")?.click();
     expect(app.goBack()).toBe(true);
@@ -104,7 +105,7 @@ describe("going up one", () => {
    * corner of the board that says what it costs. Same answer the tour gives, for the
    * same reason: closing the app is not what somebody meant by a back press.
    */
-  it("holds a live match rather than walking away from it", () => {
+  it("holds a live match rather than walking away from it", async () => {
     vi.useFakeTimers();
     const host = document.createElement("div");
     host.id = "app";
@@ -115,8 +116,7 @@ describe("going up one", () => {
     app.start();
     const colony = profile.get().colony;
 
-    host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-    host.querySelector<HTMLButtonElement>(".challplay")?.click();
+    await openMatch(host);
     expect(host.querySelector("#cv"), "no match opened").not.toBeNull();
 
     // Consumed, so the press never reaches the shell and the app stays open...
@@ -136,11 +136,10 @@ describe("going up one", () => {
    * (`elementFromPoint` at the centre of End turn returned the challenge list); jsdom has
    * no layout, so what is asserted here is the cause rather than the hit test.
    */
-  it("hides the deck under a match started from a deck screen", () => {
+  it("hides the deck under a match started from a deck screen", async () => {
     vi.useFakeTimers();
     const { host } = open();
-    host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-    host.querySelector<HTMLButtonElement>(".challplay")?.click();
+    await openMatch(host);
 
     // The deck hides with the app's own `hidden` class, not the DOM attribute.
     const deck = host.querySelector<HTMLElement>(".deck");
@@ -153,7 +152,7 @@ describe("going up one", () => {
    * THE TOUR IS A GATE OVER EVERYTHING. Closing the app is not the answer to a step
    * somebody is halfway through reading.
    */
-  it("is swallowed while the tutorial is up", () => {
+  it("is swallowed while the tutorial is up", async () => {
     const host = document.createElement("div");
     host.id = "app";
     document.body.appendChild(host);

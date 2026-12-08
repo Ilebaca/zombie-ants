@@ -15,8 +15,9 @@ import { COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId } from "../engine";
 import { SPECIES_UNLOCK } from "./catalogue";
 import {
-  QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, questDef, rollQuests,
-  unclaimedLevels, type QuestKind, type QuestState,
+  QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
+  questTroops, rollQuests, unclaimedLevels,
+  type QuestFacts, type QuestKind, type QuestState,
 } from "./quests";
 import { NEWS, newsLatestAt, unreadNews } from "./news";
 import {
@@ -231,6 +232,15 @@ export interface Profile {
       anything in it. */
   newsSeen: number;
   /**
+   * THE DAY THE DAILY LIST WAS LAST OPENED, so the entry can say when it has not been.
+   *
+   * Asked for directly: a "New" sticker "for when player didn't opened the daily
+   * challenges for the first time in that day yet". A DAY INDEX rather than a timestamp,
+   * because the question is "today?" and the list itself turns over on the local day —
+   * two different clocks answering one question is how a badge ends up stuck on.
+   */
+  dailySeen: number;
+  /**
    * AND THE POSTS ACTUALLY READ, by id.
    *
    * A different question from `newsSeen`, which is why it is a different field. The
@@ -245,17 +255,6 @@ export interface Profile {
   newsRead: string[];
   /** Messages sent to support, kept so nothing a player wrote is thrown away. */
   tickets: Ticket[];
-  /**
-   * CHALLENGES BEATEN, by id.
-   *
-   * Nothing recorded one before, so a challenge paid its reward every time it was replayed
-   * — forty mycelium a run off the easiest position in the game — and the list had no
-   * reason to be opened twice. Keyed by id rather than index, so reordering the table
-   * cannot silently re-award or re-lock one.
-   */
-  challenges: string[];
-  /** The day the daily challenge was last beaten. It pays once a day, not once ever. */
-  dailyDay: number;
   /**
    * Sound and haptics, both on by default.
    *
@@ -371,10 +370,9 @@ export function defaultProfile(): Profile {
     avatar: null,
     friendsOut: [],
     newsSeen: 0,
+    dailySeen: 0,
     newsRead: [],
     tickets: [],
-    challenges: [],
-    dailyDay: 0,
     sound: true,
     music: true,
     haptics: true,
@@ -524,16 +522,13 @@ export function normalise(raw: unknown): Profile {
     ...skinsAndLooks(p),
     ...avatarsAndWorn(p),
     newsSeen: int(p.newsSeen, 0, 1e15, 0),
+    dailySeen: int(p.dailySeen, 0, 1e9, 0),
     // Filtered to the ids the build actually carries: a post dropped from the table is
     // gone, and keeping its id would let the list grow for ever off old saves.
     newsRead: Array.isArray(p.newsRead)
       ? [...new Set(p.newsRead.filter((id): id is string => NEWS.some((n) => n.id === id)))]
       : [],
     tickets: tickets(p.tickets),
-    challenges: Array.isArray(p.challenges)
-      ? p.challenges.filter((c): c is string => typeof c === "string").slice(0, 200)
-      : [],
-    dailyDay: int(p.dailyDay, 0, 1e9, 0),
     // `!== false`, not `=== true`: a save from before these existed has neither field, and
     // reading a missing flag as "off" would silently mute the game for every returning
     // player (the same trap the mycelium fallback fell into — see the note above).
@@ -1393,28 +1388,16 @@ export class ProfileStore {
     return result;
   }
 
-  /* ----------------------------------------------------------- CHALLENGES */
-
-  challengeBeaten(id: string): boolean { return this.profile.challenges.includes(id); }
-
-  /**
-   * Mark a challenge beaten. Returns false when it already was, which is what stops the
-   * reward paying twice — the caller pays only on a true.
+  /*
+   * THERE IS NO CHALLENGE LEDGER ANY MORE.
+   *
+   * Five scripted positions, each beaten once for a reward, plus a daily draw from them
+   * stamped by day. All of it is gone — "daily challenges should not be games you play,
+   * it should be things you do in the games you normally play" — and what replaced it is
+   * the daily objectives above, which are satisfied by playing the game rather than by
+   * opening a scenario. `challenges` and `dailyDay` went off the profile with it; a save
+   * carrying them is simply read without them, which is what `normalise` is for (§12).
    */
-  beatChallenge(id: string): boolean {
-    if (this.challengeBeaten(id)) return false;
-    this.update((p) => { p.challenges = [...p.challenges, id]; });
-    return true;
-  }
-
-  /** The daily pays once a DAY rather than once ever, so it is stamped, not listed. */
-  dailyBeaten(day: number): boolean { return this.profile.dailyDay === day; }
-
-  beatDaily(day: number): boolean {
-    if (this.dailyBeaten(day)) return false;
-    this.update((p) => { p.dailyDay = day; });
-    return true;
-  }
 
   /* -------------------------------------------------------------- FRIENDS */
 
@@ -1496,6 +1479,24 @@ export class ProfileStore {
    * something it did not. Stamping only as far as the newest post it actually showed leaves
    * anything newer still unread, which is exactly right.
    */
+  /**
+   * HAS TODAY'S LIST BEEN OPENED YET?
+   *
+   * The one answer, so the badge on home and the stamp that clears it cannot disagree
+   * about what "today" means — both go through `dayIndex`, which is the same local-day
+   * reckoning the list itself rolls over on.
+   */
+  dailyUnseen(now: number = Date.now()): boolean {
+    return this.profile.dailySeen !== dayIndex(now);
+  }
+
+  /** Opening the list is what clears it. Called by the router, never by the screen. */
+  markDailySeen(now: number = Date.now()): void {
+    const today = dayIndex(now);
+    if (this.profile.dailySeen === today) return;
+    this.update((p) => { p.dailySeen = today; });
+  }
+
   markNewsRead(upTo: number = newsLatestAt()): void {
     if (this.profile.newsSeen < upTo) this.update((p) => { p.newsSeen = upTo; });
   }
@@ -1897,18 +1898,21 @@ export class ProfileStore {
   dailyQuests(now: number = Date.now()): readonly QuestState[] {
     const today = dayIndex(now);
     const canTunnel = this.profile.unlocked.some(id => SPECIES[id].ability.kind === "tunnel");
+    // AND WHICH COLONIES ARE OWNED. "Play 3 matches as the Fire Ant" is undoable without
+    // the Fire Ant, and an objective nobody can clear would sit there all day being
+    // uncleared — the one thing a daily list must not contain.
+    const eligible = { canTunnel, owned: this.profile.unlocked };
     if (this.profile.questDay === today && this.profile.quests.length) {
       // Repair only an untouched, impossible legacy goal. Other progress and claims stay put,
       // and the repaired selection is persisted, so reopening or buying a species cannot reroll it.
       const blocked = !canTunnel && this.profile.quests.find(q =>
         questDef(q.id)?.kind === "tunnel" && !q.claimed && q.progress === 0);
       if (blocked) {
-        const replacement = rollQuests(today, false)
-          .find(q => {
-            const kind = questDef(q.id)?.kind;
-            return (kind === "conquered" || kind === "ability" || kind === "queen")
-              && !this.profile.quests.some(existing => existing.id === q.id);
-          });
+        // ANY eligible objective the day does not already carry. It used to name three
+        // kinds, which worked while a day was three objectives and finds nothing now
+        // that a day of ten has usually drawn all three already.
+        const replacement = rollQuests(today, { ...eligible, canTunnel: false })
+          .find(q => !this.profile.quests.some(existing => existing.id === q.id));
         if (replacement) this.update(p => {
           p.quests = p.quests.map(q => q.id === blocked.id ? replacement : q);
         });
@@ -1923,7 +1927,7 @@ export class ProfileStore {
     this.update((p) => {
       if (!swept || !consecutive) p.questStreak = 0;
       p.questDay = today;
-      p.quests = rollQuests(today, canTunnel);
+      p.quests = rollQuests(today, eligible);
     });
     return this.profile.quests;
   }
@@ -1942,18 +1946,47 @@ export class ProfileStore {
     });
   }
 
+  /**
+   * WHAT A FINISHED MATCH DID, handed to the quests in one call.
+   *
+   * The counting kinds are credited as they happen, because the app is standing right
+   * there when a tile is captured. These are facts about the board the match ENDED on —
+   * ground held, army size, how fast the win came, which colony was fielded — and there
+   * is no moment DURING a match when any of them is true. How much each is worth to each
+   * objective is `matchCredit`, in the pool's own file, because three of them are
+   * thresholds the shell has no business knowing about.
+   */
+  questMatch(facts: QuestFacts, now: number = Date.now()): void {
+    this.dailyQuests(now);
+    if (!this.profile.quests.some((q) => !q.claimed)) return;
+    this.update((p) => {
+      for (const q of p.quests) {
+        const def = questDef(q.id);
+        if (!def || q.claimed) continue;
+        const credit = matchCredit(def, facts);
+        if (credit > 0) q.progress = Math.min(def.goal, q.progress + credit);
+      }
+    });
+  }
+
   /** Claim a finished quest: its reward, its XP, and the sweep bonus on the last one. */
   claimQuest(id: string, now: number = Date.now()): boolean {
     this.dailyQuests(now);
     const state = this.profile.quests.find((q) => q.id === id);
     const def = questDef(id);
     if (!state || !def || !isClaimable(state)) return false;
+    // THE TROOPS ARE WORKED OUT BEFORE THE WRITE, against the colony as it stands. A
+    // share of what a win pays rather than a flat number, so it is "a little" at forty
+    // and at five million (§8a's taper, inherited rather than restated).
+    const troops = questTroops(this.profile.colony, def.reward.troopShare);
     this.update((p) => {
       const q = p.quests.find((x) => x.id === id);
       if (!q) return;
       q.claimed = true;
       p.mycel += def.reward.mycel ?? 0;
       p.pheromone += def.reward.pheromone ?? 0;
+      p.larva += def.reward.larva ?? 0;
+      p.colony += troops;
       p.xp += def.xp;
       if (p.quests.every((x) => x.claimed)) {
         p.questStreak += 1;

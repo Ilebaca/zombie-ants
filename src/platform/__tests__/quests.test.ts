@@ -47,14 +47,38 @@ describe("quest rolling", () => {
     }
   });
 
-  it("prices every quest in the pool", () => {
+  /*
+   * EVERY OBJECTIVE PAYS XP AND EXACTLY ONE OTHER THING, asked for directly: "they
+   * should give different rewards, some player xp, some resources, very little units
+   * (expanding based on player unit count) some give larva."
+   *
+   * Exactly one, because a card shows one reward beside its name — two would be a second
+   * line on a row that is one line tall, and the pool is where that stays true rather
+   * than the screen having to cope.
+   */
+  it("prices every objective with xp and exactly one other reward", () => {
     for (const q of QUEST_POOL) {
-      expect(q.goal).toBeGreaterThan(0);
-      expect((q.reward.mycel ?? 0) + (q.reward.pheromone ?? 0)).toBeGreaterThan(0);
-      expect(q.xp).toBeGreaterThan(0);
-      expect(q.text.length).toBeGreaterThan(0);
-      expect(q.icon.length).toBeGreaterThan(0);
+      expect(q.goal, q.id).toBeGreaterThan(0);
+      expect(q.xp, q.id).toBeGreaterThan(0);
+      expect(q.text.length, q.id).toBeGreaterThan(0);
+      expect(q.icon.length, q.id).toBeGreaterThan(0);
+      const paid = [q.reward.mycel, q.reward.pheromone, q.reward.larva, q.reward.troopShare]
+        .filter((v) => (v ?? 0) > 0);
+      expect(paid.length, `${q.id} pays ${paid.length} things besides xp`).toBe(1);
     }
+  });
+
+  /** All four kinds of reward are actually used, or the variety is a claim and not a fact. */
+  it("spends all four kinds of reward across the pool", () => {
+    const count = (pick: (q: typeof QUEST_POOL[number]) => number | undefined): number =>
+      QUEST_POOL.filter((q) => (pick(q) ?? 0) > 0).length;
+    expect(count((q) => q.reward.mycel), "no mycelium in the pool").toBeGreaterThan(8);
+    expect(count((q) => q.reward.pheromone), "no pheromone in the pool").toBeGreaterThan(6);
+    // Larva and troops are the two that are not ground for, so they are deliberately rare.
+    expect(count((q) => q.reward.larva), "nothing pays a larva").toBeGreaterThan(0);
+    expect(count((q) => q.reward.larva)).toBeLessThan(4);
+    expect(count((q) => q.reward.troopShare), "nothing pays troops").toBeGreaterThan(0);
+    expect(count((q) => q.reward.troopShare)).toBeLessThan(5);
   });
 
   it("counts down to the next local midnight", () => {
@@ -164,7 +188,10 @@ describe("daily rollover", () => {
 
     const tomorrow = s.dailyQuests(at(19_001));
     expect(tomorrow.every((x) => x.progress === 0 && !x.claimed)).toBe(true);
-    expect(tomorrow.map((x) => x.id)).toEqual(rollQuests(dayIndex(at(19_001)), false).map((x) => x.id));
+    // The store rolls against what the player OWNS, so the comparison has to as well.
+    expect(tomorrow.map((x) => x.id)).toEqual(
+      rollQuests(dayIndex(at(19_001)), { canTunnel: false, owned: s.get().unlocked })
+        .map((x) => x.id));
   });
 
   it("extends the streak only for a swept day followed immediately by the next", () => {
@@ -224,16 +251,28 @@ describe("daily rollover", () => {
  */
 describe("the day's spread", () => {
   it("has enough quests that a week is not the same three", () => {
-    expect(QUEST_POOL.length).toBeGreaterThanOrEqual(12);
+    expect(QUEST_POOL.length).toBeGreaterThanOrEqual(30);
     const kinds = new Set(QUEST_POOL.map((q) => q.kind));
-    expect(kinds.size).toBeGreaterThanOrEqual(6);
+    expect(kinds.size).toBeGreaterThanOrEqual(12);
   });
 
-  it("never asks the same kind twice in one day", () => {
+  /*
+   * A DAY SPANS THE BUCKETS. It used to be "never the same KIND twice", which was the
+   * right rule at three a day and is impossible at ten: there are six buckets and ten
+   * draws, so some bucket contributes two. What has to stay true is that a day is not
+   * four tile counts — it asks for most of the sorts of thing the game can be played
+   * for, and never the same OBJECTIVE twice.
+   */
+  it("asks for most of the sorts of thing the game can do", () => {
     for (let day = 0; day < 400; day++) {
-      const kinds = rollQuests(day).map((s) => questDef(s.id)?.kind);
-      expect(new Set(kinds).size, `day ${day} asked one thing twice: ${kinds.join()}`)
-        .toBe(kinds.length);
+      const kinds = rollQuests(day).map((s) => questDef(s.id)?.kind ?? "");
+      expect(new Set(kinds).size, `day ${day} is all of a muchness: ${kinds.join()}`)
+        .toBeGreaterThanOrEqual(7);
+      // ...and no kind may take over the list.
+      for (const kind of new Set(kinds)) {
+        expect(kinds.filter((k) => k === kind).length, `day ${day} is mostly ${kind}`)
+          .toBeLessThanOrEqual(3);
+      }
     }
   });
 
@@ -246,13 +285,27 @@ describe("the day's spread", () => {
     }
   });
 
-  // Easy, real, stretch — in that order, so the card reads as a ladder rather than a heap.
-  it("reads as an easy one, a real one and a stretch", () => {
+  /*
+   * AND IT READS IN THAT ORDER — turn up, win, ground, the Hive, tunnels, colonies — so
+   * the list is a ladder rather than a heap. The buckets are drawn in order and the
+   * order is kept, which is the whole reason they are a list rather than a set.
+   */
+  it("reads in bucket order rather than as a heap", () => {
+    const order = [
+      ["play", "turns", "ability"],
+      ["win", "nest", "fast"],
+      ["conquered", "tiles", "army", "seams"],
+      ["queen"],
+      ["tunnel"],
+      ["playAs", "winAs"],
+    ];
     for (let day = 0; day < 90; day++) {
       const kinds = rollQuests(day).map((s) => questDef(s.id)?.kind ?? "");
-      expect(["play", "turns"], `day ${day}`).toContain(kinds[0]);
-      expect(["win", "nest"], `day ${day}`).toContain(kinds[1]);
-      expect(["conquered", "ability", "queen", "tunnel"], `day ${day}`).toContain(kinds[2]);
+      let bucket = 0;
+      for (const kind of kinds) {
+        while (bucket < order.length && !order[bucket]!.includes(kind)) bucket++;
+        expect(bucket, `day ${day} came out of order: ${kinds.join()}`).toBeLessThan(order.length);
+      }
     }
   });
 
@@ -260,17 +313,18 @@ describe("the day's spread", () => {
   it("works its way through the pool rather than circling a handful", () => {
     const seen = new Set<string>();
     for (let day = 0; day < 14; day++) for (const q of rollQuests(day)) seen.add(q.id);
-    expect(seen.size).toBeGreaterThanOrEqual(9);
+    expect(seen.size).toBeGreaterThanOrEqual(24);
   });
 
-  it("gives every quest something to do and something to pay", () => {
+  it("gives every objective something to do, and never two the same", () => {
     for (const q of QUEST_POOL) {
       expect(q.goal, q.id).toBeGreaterThan(0);
-      expect(q.xp, q.id).toBeGreaterThan(0);
-      expect((q.reward.mycel ?? 0) + (q.reward.pheromone ?? 0), q.id).toBeGreaterThan(0);
       expect(q.text.length, q.id).toBeGreaterThan(6);
     }
     expect(new Set(QUEST_POOL.map((q) => q.id)).size).toBe(QUEST_POOL.length);
+    // THIRTY, asked for directly: "we need 30 different ones so we have 10 random each day."
+    expect(QUEST_POOL.length, "the pool is no longer thirty objectives").toBe(30);
+    expect(QUESTS_PER_DAY).toBe(10);
   });
 });
 

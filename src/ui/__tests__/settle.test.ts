@@ -9,11 +9,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { MemoryStore, ProfileStore, WIN_LARVA, questDef } from "../../platform";
-import { NEUTRAL_MODS, START_SHAPES, createGame } from "../../engine";
+import { NEUTRAL_MODS, START_SHAPES, allTiles, createGame } from "../../engine";
 import type { GameState, Player } from "../../engine";
 import { settleMatch } from "../settle";
 import type { Settlement } from "../settle";
-import { CHALLENGES, CHALLENGE_REWARD } from "../challenges";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -38,7 +37,6 @@ const settle = (over: Partial<Settlement> = {}): { recap: ReturnType<typeof sett
         shape: START_SHAPES.wedge, mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } } },
       moves: [{ do: "end" }, { do: "end" }],
     },
-    challenge: null,
     ...over,
   });
   return { recap, store };
@@ -139,13 +137,39 @@ describe("settling a match", () => {
     // are stated instead: one of every kind a finished match is supposed to answer.
     store.dailyQuests();
     store.update((p) => {
-      p.quests = ["play3", "turns60", "win1", "nest1", "queen1"]
-        .map((id) => ({ id, progress: 0, claimed: false }));
+      // One of every kind a finished match answers, the end-of-match facts included:
+      // ground held, army size, seams still held, how fast the win came, and which
+      // colony was fielded (`questMatch` / `matchCredit`).
+      p.quests = [
+        "play3", "turns80", "win1", "nest1", "queen1",
+        "tiles45", "army70", "seams2", "fast35", "asFire",
+      ].map((id) => ({ id, progress: 0, claimed: false }));
     });
     const before = store.get().quests.map((q) => `${q.id}:${q.progress}`);
-    expect(before.length, "no quests were rolled").toBe(5);
+    expect(before.length, "no quests were rolled").toBe(10);
 
-    settle({ store });
+    /*
+     * A WON POSITION RATHER THAN A STARTING ONE. The end-of-match kinds read the board
+     * the match FINISHED on, so a fresh `createGame` answers none of them: five tiles,
+     * a handful of soldiers and no seams held. Dressed here instead, which is also the
+     * only way the thresholds (`army`, `seams`) can be seen to fire at all.
+     */
+    const state = board();
+    let given = 0;
+    let seams = 0;
+    for (const tile of allTiles(state)) {
+      if (tile.terrain === "blocked" || tile.owner) continue;
+      // The seams are the four gem tiles; two of them have to end up held, or the
+      // threshold kind is asserted against a board that could never answer it.
+      if (tile.terrain === "resource") { if (seams >= 2) continue; seams++; }
+      else if (given >= 14) continue;
+      tile.owner = "you";
+      tile.struct = "stable";
+      tile.soldiers = 9;
+      given++;
+    }
+    expect(seams, "the test board holds no gem seams").toBe(2);
+    settle({ store, state });
     const after = store.get().quests.map((q) => `${q.id}:${q.progress}`);
     expect(after, "a finished match credited nothing").not.toEqual(before);
 
@@ -155,7 +179,8 @@ describe("settling a match", () => {
      * which is most of why the pool only had four kinds in it — so a test that settles for
      * "something moved" is a test that would not have noticed.
      */
-    const ANSWERED = ["play", "turns", "win", "nest", "queen"];
+    const ANSWERED = ["play", "turns", "win", "nest", "queen",
+      "tiles", "army", "seams", "fast", "playAs"];
     for (const q of store.get().quests) {
       const def = questDef(q.id);
       if (!def || !ANSWERED.includes(def.kind)) continue;
@@ -163,65 +188,19 @@ describe("settling a match", () => {
     }
   });
 
-  it("pays a challenge the first time and never again", () => {
-    // A win pays mycelium on its own, so the challenge's share is the DIFFERENCE between
-    // a settled challenge and the same match settled without one.
-    const paidFor = (challenge: { index: number; daily: boolean } | null): number => {
-      const store = new ProfileStore(new MemoryStore());
-      const was = store.get().mycel;
-      settle({ store, challenge });
-      return store.get().mycel - was;
-    };
-    expect(paidFor({ index: 0, daily: false }) - paidFor(null)).toBe(CHALLENGE_REWARD);
 
-    // ...and the second time round it pays only what the match itself pays. Measured
-    // against the same colony replaying the same position WITHOUT the challenge, because
-    // a win's own mycelium grows with the colony and is bigger than the reward by then.
-    const second = (challenge: { index: number; daily: boolean } | null): number => {
-      const store = new ProfileStore(new MemoryStore());
-      settle({ store, challenge: { index: 0, daily: false } });
-      const between = store.get().mycel;
-      settle({ store, challenge });
-      return store.get().mycel - between;
-    };
-    expect(second({ index: 0, daily: false }), "the challenge paid a second time")
-      .toBe(second(null));
-
-    const store = new ProfileStore(new MemoryStore());
-    settle({ store, challenge: { index: 0, daily: false } });
-    expect(store.get().challenges).toContain(CHALLENGES[0]?.id);
-  });
-
-  it("pays nothing for a challenge that was lost", () => {
-    const lost = (challenge: { index: number; daily: boolean } | null): number => {
-      const store = new ProfileStore(new MemoryStore());
-      const was = store.get().mycel;
-      settle({ store, winner: "ai" as Player, challenge });
-      return store.get().mycel - was;
-    };
-    expect(lost({ index: 0, daily: false }), "a lost challenge paid out")
-      .toBe(lost(null));
-
-    const store = new ProfileStore(new MemoryStore());
-    settle({ store, winner: "ai" as Player, challenge: { index: 0, daily: false } });
-    expect(store.get().challenges, "a lost challenge was marked beaten").toEqual([]);
-  });
 
   /** Beating a daily also beats the position it drew, so the ladder moves too. */
-  it("moves the ladder when a daily is beaten", () => {
-    const { store } = settle({ challenge: { index: 1, daily: true } });
-    expect(store.get().challenges).toContain(CHALLENGES[1]?.id);
-  });
 
-  it("hands the card the challenge it was, and the reason it ended", () => {
-    const { recap } = settle({ challenge: { index: 0, daily: false } });
-    expect(recap.challenge?.id).toBe(CHALLENGES[0]?.id);
-    expect(recap.reason).toBe("nest");
-    expect(recap.turns).toBe(1);
-  });
 });
 
 describe("Home presentation after settlement", () => {
+  /*
+   * THE SCRIPTED CHALLENGES ARE GONE, and four tests went with them: paying one the
+   * first time, paying nothing for a lost one, moving the ladder on a daily, and the
+   * card naming the position. A match is a match now — what a day asks for is answered
+   * by playing it (ui/daily.ts), and that is covered by the quest crediting above.
+   */
   it("queues the exact troop gain on the result card without delaying the payout", () => {
     const s = new ProfileStore(new MemoryStore());
     const before = s.get().colony;

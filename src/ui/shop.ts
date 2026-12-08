@@ -71,7 +71,18 @@ export function buildShop(
   const render = (): void => {
     redraw(root);
     // Title only: no subtitle and no arrow (see the note at the head of this file).
-    screenHeader(root, { title: "Shop" });
+    /*
+     * BOTH CURRENCIES, asked for directly: "store should have both resources displayed.
+     * Should look like other screens have it, like antarium, at that top part."
+     *
+     * The rule a header follows is that it shows the purse the SCREEN'S OWN buttons draw
+     * on — which is why the Antarium shows mycelium and a colony's page shows pheromone.
+     * The shop is the one screen that sells against both, so it is the one screen that
+     * owes both: a player deciding whether to buy pheromone should not have to leave to
+     * find out how much they have.
+     */
+    const purse = store.get();
+    screenHeader(root, { title: "Shop", mycel: purse.mycel, pheromone: purse.pheromone });
 
     const body = el("div", "screenbody shopbody");
     body.id = "shopBody";

@@ -13,7 +13,7 @@ import {
 import type { SpeciesId } from "../../engine";
 import {
   COLONY_START, GRANARY_LEVELS, GRANARY_MAX, MemoryStore, ProfileStore, REGIONS,
-  RESEARCH_TOTAL_MAX, ROAD_AVATARS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_STOPS, SPECIES_UNLOCK, TIERS,
+  QUESTS_PER_DAY, RESEARCH_TOTAL_MAX, ROAD_AVATARS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_STOPS, SPECIES_UNLOCK, TIERS,
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
@@ -26,6 +26,7 @@ import { dayIndex, questDef } from "../../platform";
 import { scoreQuestEvents } from "../../platform";
 import { AVATAR_IDS, FREE_AVATARS } from "../../platform";
 import { buildQuests } from "../quests";
+import { buildDaily } from "../daily";
 import { buildColonyRoad } from "../road";
 import { shelfArt } from "../shelf";
 import { buildRules } from "../rules";
@@ -1042,47 +1043,21 @@ describe("colony road screen", () => {
 
 
 describe("colony screen", () => {
-  it("lists today's quests with their progress and the colony level", () => {
-    const s = store();
-    const root = buildQuests(s, () => {});
-    expect(root.querySelectorAll(".qcard").length).toBe(s.dailyQuests().length);
-    expect(root.textContent).toContain("Daily streak · 0 days");
-    expect(root.querySelector(".qbadge b")?.textContent).toBe("1");
-    // Nothing is claimable on a fresh profile.
-    expect(root.querySelectorAll(".qbtn.ready").length).toBe(0);
-  });
-
-  it("claims a finished quest, paying its reward and its XP", () => {
-    const s = store();
-    const first = s.dailyQuests()[0]!;
-    const def = questDef(first.id)!;
-    s.questProgress(def.kind, def.goal);
-
-    const root = buildQuests(s, () => {});
-    const claim = root.querySelector<HTMLButtonElement>(".qbtn.ready");
-    expect(claim?.textContent).toBe("Claim");
-    click(claim);
-    expect(s.get().mycel).toBe(def.reward.mycel ?? 0);
-    expect(s.get().pheromone).toBe(def.reward.pheromone ?? 0);
-    expect(s.get().xp).toBe(def.xp);
-    expect(root.querySelectorAll(".qbtn.claimed").length).toBe(1);
-  });
-
-  /**
-   * The day's three roll from the day NUMBER (§12), so this has to hold whatever today
-   * rolled. It used to take quest one and step it once — and on a day whose first quest
-   * takes a single step, one step CLAIMS it, so the first in-progress button on the screen
-   * belonged to a different quest and read 0/5. Pick a quest that cannot be finished in one.
+  /*
+   * THE DAY'S OBJECTIVES MOVED TO THE DAILY SCREEN. This one rolled three a day and
+   * listed them under the level hero; ten a day from a pool of thirty live on their own
+   * screen now (ui/daily.ts), and two daily lists in one app is one of them being
+   * ignored. What stays here is the LEVEL the XP pays into, and the way to the list.
    */
-  it("shows progress on the button while a quest is unfinished", () => {
+  it("keeps the level and points at the day's objectives", () => {
     const s = store();
-    const def = s.dailyQuests().map((q) => questDef(q.id)!).find((d) => d.goal > 1);
-    expect(def, "no daily quest today takes more than one step").toBeTruthy();
-    s.questProgress(def!.kind, 1);
     const root = buildQuests(s, () => {});
-    // Two quests can share a kind, so one step can move more than one button.
-    const labels = Array.from(root.querySelectorAll(".qbtn.wip")).map((b) => b.textContent);
-    expect(labels).toContain(`1/${def!.goal}`);
+    expect(root.querySelectorAll(".qcard").length, "the list came back to this screen").toBe(0);
+    expect(root.querySelector(".qbadge b")?.textContent).toBe("1");
+    expect(root.textContent).toContain("Daily streak · 0 days");
+    const row = root.querySelector<HTMLButtonElement>("#toDaily");
+    expect(row, "no way through to the day's objectives").toBeTruthy();
+    expect(row?.textContent).toContain("Daily challenges");
   });
 
   it("offers a level reward to claim once one is reached", () => {
@@ -1095,6 +1070,53 @@ describe("colony screen", () => {
     click(chip);
     expect(s.get().mycel).toBeGreaterThan(before);
     expect(s.get().claimedLevels).toContain(1);
+  });
+
+  /*
+   * AND THE LIST ITSELF IS THE DAILY SCREEN'S. The same assertions that used to stand
+   * on the Colony screen, repointed: the cards, the claim, and the progress on the
+   * button while an objective is unfinished.
+   */
+  it("lists the day's ten objectives with their progress", () => {
+    const s = store();
+    const root = buildDaily(s, () => {});
+    expect(root.querySelectorAll(".qcard").length).toBe(s.dailyQuests().length);
+    expect(root.querySelectorAll(".qcard").length).toBe(QUESTS_PER_DAY);
+    // Nothing is claimable on a fresh profile.
+    expect(root.querySelectorAll(".qbtn.ready").length).toBe(0);
+    expect(root.querySelector(".dqn")?.textContent).toBe(`0 of ${QUESTS_PER_DAY} done`);
+  });
+
+  it("claims a finished objective, paying its reward and its XP", () => {
+    const s = store();
+    const first = s.dailyQuests()[0]!;
+    const def = questDef(first.id)!;
+    s.questProgress(def.kind, def.goal);
+
+    const root = buildDaily(s, () => {});
+    const claim = root.querySelector<HTMLButtonElement>(".qbtn.ready");
+    expect(claim?.textContent).toBe("Claim");
+    click(claim);
+    expect(s.get().mycel).toBe(def.reward.mycel ?? 0);
+    expect(s.get().pheromone).toBe(def.reward.pheromone ?? 0);
+    expect(s.get().xp).toBe(def.xp);
+    expect(root.querySelectorAll(".qbtn.claimed").length).toBe(1);
+  });
+
+  /**
+   * The day's ten roll from the day NUMBER (§12), so this has to hold whatever today
+   * rolled. Pick an objective that cannot be finished in one step, or a single step
+   * claims it and the first in-progress button on screen belongs to a different one.
+   */
+  it("shows progress on the button while an objective is unfinished", () => {
+    const s = store();
+    const def = s.dailyQuests().map((q) => questDef(q.id)!).find((d) => d.goal > 1);
+    expect(def, "nothing today takes more than one step").toBeTruthy();
+    s.questProgress(def!.kind, 1);
+    const root = buildDaily(s, () => {});
+    // Two objectives can share a kind, so one step can move more than one button.
+    const labels = Array.from(root.querySelectorAll(".qbtn.wip")).map((b) => b.textContent);
+    expect(labels).toContain(`1/${def!.goal}`);
   });
 
   /** Opening the screen must never be worth anything on its own. */
@@ -1115,9 +1137,9 @@ describe("scoring quests from engine events", () => {
     s.update((p) => {
       // Pin today's set, or the store rerolls it the moment progress is recorded.
       p.questDay = dayIndex();
-      p.quests = [{ id: "conq30", progress: 0, claimed: false }];
+      p.quests = [{ id: "conq25", progress: 0, claimed: false }];
     });
-    return { store: s, goal: questDef("conq30")!.goal };
+    return { store: s, goal: questDef("conq25")!.goal };
   };
 
   const at = { c: 1, r: 1 };
@@ -1130,7 +1152,7 @@ describe("scoring quests from engine events", () => {
       { type: "veinLaid", at, owner: "you" },
     ];
     scoreQuestEvents(s, events);
-    expect(s.get().quests.find((q) => q.id === "conq30")?.progress).toBe(2);
+    expect(s.get().quests.find((q) => q.id === "conq25")?.progress).toBe(2);
     // The same count feeds the career total, from the same call: a quest that credits a
     // capture the profile does not is a pair of numbers that disagree on screen.
     expect(s.get().stats.conquered, "the career total was not credited").toBe(2);
@@ -1142,7 +1164,7 @@ describe("scoring quests from engine events", () => {
       { type: "capture", at, owner: "ai", from: "L", previous: "you" },
       { type: "capture", at, owner: "ai", from: "R", previous: null },
     ]);
-    expect(s.get().quests.find((q) => q.id === "conq30")?.progress).toBe(0);
+    expect(s.get().quests.find((q) => q.id === "conq25")?.progress).toBe(0);
     expect(s.get().stats.conquered, "the enemy's captures fed the player's record").toBe(0);
   });
 
@@ -1254,14 +1276,29 @@ describe("legacy markup parity", () => {
     expect(root.querySelector("#aupCover img")).toBeTruthy();
   });
 
-  it("keeps the Colony screen's qhero → qcard skeleton", () => {
+  /*
+   * THE SKELETON SPLIT IN TWO when the day's objectives moved off this screen. The
+   * Colony screen keeps the hero the legacy stylesheet drives (`qhero → qtop → qbadge`),
+   * and the CARD half of it — the row a quest is drawn as — moved to the Daily screen
+   * with the list. Both halves are still the legacy build's markup, which is the whole
+   * point of holding them: `game.css` is a verbatim copy of its stylesheet (§10).
+   */
+  it("keeps the Colony screen's qhero skeleton", () => {
     const root = buildQuests(store(), () => {});
     expect(root.id).toBe("quests");
-    for (const cls of ["antscroll", "qhero", "qtop", "qbadge", "qti", "qbar", "qxp",
-      "qstreak", "secthead", "qcard", "qic", "qb", "qn", "qp", "qmeta", "qact", "qbtn"]) {
+    for (const cls of ["antscroll", "qhero", "qtop", "qbadge", "qti", "qbar", "qxp", "qstreak"]) {
       expect(landmarks(root), `.${cls} missing`).toContain(cls);
     }
     expect(root.querySelector("#questBody")).toBeTruthy();
+  });
+
+  it("keeps the quest card's skeleton on the Daily screen", () => {
+    const root = buildDaily(store(), () => {});
+    expect(root.id).toBe("challenges");
+    for (const cls of ["antscroll", "qcard", "qic", "qb", "qn", "qp", "qmeta", "qact", "qbtn"]) {
+      expect(landmarks(root), `.${cls} missing`).toContain(cls);
+    }
+    expect(root.querySelector("#dailyBody")).toBeTruthy();
   });
 
   /**

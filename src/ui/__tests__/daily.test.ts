@@ -1,0 +1,225 @@
+/**
+ * THE DAY'S TEN OBJECTIVES, AND THE STICKER THAT POINTS AT THEM.
+ *
+ * This screen was a scripted position to play; it is the day's list now, asked for
+ * directly: "daily challenges should not be games you play, it should be things you do
+ * in the games you normally play."
+ *
+ * What is held here is the screen's side of that — the list, the claim, the head that
+ * counts it, and the "New" sticker that says today's ten have not been looked at. The
+ * POOL's side (thirty objectives, ten a day, what each pays) is `platform/__tests__`.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_SWEEP_BONUS, TOUR_VERSION, dayIndex,
+  questDef,
+} from "../../platform";
+import { App } from "../app";
+import { buildDaily, untilRollover } from "../daily";
+
+HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
+
+const css = (): string => readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+
+beforeEach(() => { document.body.replaceChildren(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const store = (): ProfileStore => {
+  const s = new ProfileStore(new MemoryStore());
+  s.update((p) => { p.mycel = 0; p.pheromone = 0; p.larva = 0; p.tourSeen = TOUR_VERSION; });
+  return s;
+};
+
+/** Finish everything on today's list, so the sweep is reachable. */
+const finishAll = (s: ProfileStore): void => {
+  for (const q of [...s.dailyQuests()]) {
+    const def = questDef(q.id)!;
+    s.questProgress(def.kind, def.goal);
+    // The end-of-match kinds are not counters, so they are set directly.
+    s.update((p) => {
+      const live = p.quests.find((x) => x.id === q.id);
+      if (live) live.progress = def.goal;
+    });
+  }
+};
+
+describe("the day's list", () => {
+  it("shows ten objectives and counts how many are done", () => {
+    const s = store();
+    const root = buildDaily(s, () => {});
+    expect(root.querySelectorAll(".qcard").length).toBe(QUESTS_PER_DAY);
+    expect(root.querySelector(".dqn")?.textContent).toBe(`0 of ${QUESTS_PER_DAY} done`);
+    // The countdown is a fact about the day, and it has to be on the screen.
+    expect(root.querySelector(".dqclock")?.textContent).toMatch(/^\d+h \d+m$/);
+  });
+
+  /*
+   * NOTHING ON THIS SCREEN ADVANCES PROGRESS. It comes from what a match actually did,
+   * so opening the list can never be worth anything by itself — the rule the quest
+   * machinery has always had, and the reason it could be pointed at this screen
+   * unchanged when the scenario was removed.
+   */
+  it("never advances an objective by being opened", () => {
+    const s = store();
+    buildDaily(s, () => {});
+    buildDaily(s, () => {});
+    expect(s.dailyQuests().every((q) => q.progress === 0)).toBe(true);
+    expect(s.get().mycel).toBe(0);
+    expect(s.get().xp).toBe(0);
+  });
+
+  /*
+   * EVERY KIND OF REWARD REACHES THE CARD. An objective pays XP and exactly one other
+   * thing, and there are four kinds of other thing now — so a card that could only draw
+   * two of them would be silent on the two a player actually chases.
+   */
+  it("writes out whatever an objective pays, troops resolved against the colony", () => {
+    const s = store();
+    s.update((p) => { p.colony = 5000; });
+    for (const id of ["win3", "win5", "play3", "turns80"]) {
+      // Pin the day, or `dailyQuests` rerolls the moment the screen reads it.
+      s.update((p) => {
+        p.questDay = dayIndex();
+        p.quests = [{ id, progress: 0, claimed: false }];
+      });
+      const def = questDef(id)!;
+      const card = buildDaily(s, () => {}).querySelector(".qcard")!;
+      const meta = card.querySelector(".qmeta")!;
+      expect(meta.textContent, `${id} never says what it pays`).toContain(`+${def.xp} XP`);
+      if (def.reward.larva) expect(meta.textContent).toContain("larva");
+      if (def.reward.troopShare) {
+        expect(meta.textContent, "a share was printed instead of a number of troops")
+          .toMatch(/\+\d+ troops/);
+        expect(meta.textContent).not.toContain("0.");
+      }
+      if (def.reward.mycel) expect(meta.textContent).toContain(`+${def.reward.mycel}`);
+      if (def.reward.pheromone) expect(meta.textContent).toContain(`+${def.reward.pheromone}`);
+    }
+  });
+
+  it("states the sweep bonus, and says so once it is banked", () => {
+    const s = store();
+    expect(buildDaily(s, () => {}).querySelector(".dqsweep")?.textContent)
+      .toContain(String(QUEST_SWEEP_BONUS.mycel));
+    finishAll(s);
+    for (const q of [...s.dailyQuests()]) s.claimQuest(q.id);
+    const swept = buildDaily(s, () => {});
+    expect(swept.querySelector(".dqsweep")?.classList.contains("got")).toBe(true);
+    expect(swept.querySelector(".dqn")?.textContent).toBe(`${QUESTS_PER_DAY} of ${QUESTS_PER_DAY} done`);
+  });
+
+  it("counts down to the next local midnight", () => {
+    expect(untilRollover()).toMatch(/^\d+h \d+m$/);
+  });
+
+  /*
+   * THE SCREEN IS NAMED AFTER ITS TAB, and that is load-bearing rather than tidy.
+   *
+   * The deck's five slides reserve room for the tab tray BY ID, so a screen built under
+   * any other name scrolls its last element behind the tiles. Built as `daily` it did
+   * exactly that — measured in a browser, the sweep note ended 42px under the top of the
+   * tray; named `challenges` it clears by 26.
+   */
+  it("is built under the id the tab tray reserves room for", () => {
+    expect(buildDaily(store(), () => {}).id).toBe("challenges");
+    const reserve = css();
+    const at = reserve.indexOf("#shop, #anthill, #antarium, #challenges");
+    expect(at, "the deck screens no longer reserve room for the tray").toBeGreaterThan(-1);
+    expect(reserve.slice(at, reserve.indexOf("}", at)))
+      .toMatch(/padding-bottom:\s*var\(--nav-space\)/);
+  });
+});
+
+/**
+ * THE "NEW" STICKER.
+ *
+ * Asked for directly: a sticker "for when player didn't opened the daily challenges for
+ * the first time in that day yet", and then "it should be animated every few seconds,
+ * some subtle clean and smooth juggle to draw a bit of attention".
+ */
+describe("the New sticker on the daily button", () => {
+  const mount = (s: ProfileStore): HTMLElement => {
+    const host = document.createElement("div");
+    host.id = "app";
+    document.body.appendChild(host);
+    new App(host, s).start();
+    return host;
+  };
+
+  it("rides the daily button until the list has been opened today", () => {
+    vi.useFakeTimers();
+    const s = store();
+    const host = mount(s);
+    const tag = host.querySelector(".dailyfab .newtag");
+    expect(tag, "a fresh day says nothing about its list").toBeTruthy();
+    expect(tag?.textContent).toBe("NEW");
+    // It is the BUTTON's own name that is announced; the sticker is decoration over it.
+    expect(tag?.getAttribute("aria-hidden")).toBe("true");
+
+    host.querySelector<HTMLButtonElement>(".dailyfab")?.click();
+    // ONE list, not two: the button slides to the deck's fifth slide rather than opening
+    // a second copy over it (measured in a browser as twenty cards on a ten-item list).
+    expect(host.querySelectorAll("#dailyBody").length, "a second copy of the list opened").toBe(1);
+    expect(host.querySelectorAll("#dailyBody .qcard").length).toBe(QUESTS_PER_DAY);
+    expect(s.dailyUnseen(), "opening the list did not clear the stamp").toBe(false);
+  });
+
+  it("stays away for the rest of the day and comes back on the next one", () => {
+    vi.useFakeTimers();
+    const s = store();
+    s.markDailySeen();
+    expect(mount(s).querySelector(".newtag"), "it came back the same day").toBeNull();
+
+    document.body.replaceChildren();
+    // Tomorrow. The stamp is a local day index, the same reckoning the list rolls on.
+    vi.setSystemTime(Date.now() + 36 * 3_600_000);
+    expect(mount(s).querySelector(".newtag"), "a new day said nothing").toBeTruthy();
+  });
+
+  /*
+   * AND IT JUGGLES EVERY FEW SECONDS. jsdom runs no animations, so what it does can only
+   * be read out of the file — and the thing worth holding is the SHAPE: a long still
+   * stretch and then a short wobble. A continuous bounce is something a player stops
+   * seeing inside a minute, which is the opposite of drawing attention.
+   */
+  it("holds still for most of a long cycle and then wobbles", () => {
+    const sheet = css();
+    const rule = sheet.slice(sheet.indexOf(".newtag {"), sheet.indexOf("@keyframes newtag-juggle"));
+    expect(rule, "the sticker does not animate").toMatch(/animation:\s*newtag-juggle/);
+    const seconds = Number(/animation:\s*newtag-juggle\s+([\d.]+)s/.exec(rule)?.[1]);
+    expect(seconds, "the juggle is not a few seconds apart").toBeGreaterThanOrEqual(3);
+    expect(rule, "the juggle does not repeat").toMatch(/infinite/);
+
+    const frames = sheet.slice(sheet.indexOf("@keyframes newtag-juggle"));
+    const body = frames.slice(0, frames.indexOf("}\n}") + 3);
+    // STILL for most of the cycle: the first keyframe pair has to run well past halfway.
+    const hold = Number(/0%,\s*(\d+)%/.exec(body)?.[1]);
+    expect(hold, "it is moving for most of the cycle").toBeGreaterThanOrEqual(60);
+    // TRANSFORM ONLY — the badge sits over artwork, and anything else repaints it.
+    expect(body.replace(/transform:[^;]*;/g, ""), "the juggle animates more than a transform")
+      .not.toMatch(/:\s*[^\s};]/);
+    expect(body, "the wobble does not swing both ways").toMatch(/rotate\(-/);
+    // And somebody who asked for no motion still gets the sticker, without the wobble.
+    const quiet = sheet.indexOf("prefers-reduced-motion", sheet.indexOf("@keyframes newtag-juggle"));
+    expect(sheet.slice(quiet, quiet + 220)).toMatch(/\.newtag \{ animation: none/);
+  });
+});
+
+/**
+ * BOTH CURRENCIES AT THE TOP OF THE SHOP, asked for directly. A header shows the purse
+ * the screen's own buttons draw on; the shop is the one screen that sells against both.
+ */
+describe("the shop's purse", () => {
+  it("shows mycelium and pheromone in the header", async () => {
+    const { buildShop } = await import("../shop");
+    const { DemoGateway } = await import("../../platform");
+    const s = store();
+    s.update((p) => { p.mycel = 123; p.pheromone = 456; });
+    const head = buildShop(s, new DemoGateway()).querySelector(".screentop")!;
+    const chips = Array.from(head.querySelectorAll<HTMLElement>(".mycelchip"));
+    expect(chips.map((c) => c.dataset.purse)).toEqual(["mycel", "pheromone"]);
+    expect(chips.map((c) => c.querySelector(".mycelv")?.textContent)).toEqual(["123", "456"]);
+  });
+});

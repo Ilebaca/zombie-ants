@@ -79,9 +79,12 @@ export { DemoGateway, SHOP_PRODUCTS, productById } from "./purchases";
 export type { Grant, Product, ProductKind, PurchaseGateway, PurchaseResult } from "./purchases";
 export {
   QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, dayIndex, isClaimable, isComplete,
-  levelProgress, levelReward, msUntilRollover, questDef, rollQuests, unclaimedLevels, xpForLevel,
+  levelProgress, levelReward, matchCredit, msUntilRollover, questDef, questTroops, rollQuests,
+  unclaimedLevels, xpForLevel,
 } from "./quests";
-export type { LevelProgress, QuestDef, QuestKind, QuestReward, QuestState } from "./quests";
+export type {
+  LevelProgress, QuestDef, QuestEligibility, QuestFacts, QuestKind, QuestReward, QuestState,
+} from "./quests";
 export { DISCONNECT_MS, SuspendStore, suspendKey } from "./suspend";
 export type { Resumed, MatchStanding, SuspendDifficulty, SuspendFoe, Suspended } from "./suspend";
 export { LocalResults, verify } from "./results";

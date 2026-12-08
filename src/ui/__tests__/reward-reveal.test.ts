@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHOP_PRODUCTS, DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, questDef, productById, SPECIES_UNLOCK } from "../../platform";
 import { avatarArt } from "../avatars";
+import { buildDaily } from "../daily";
 import { buildQuests } from "../quests";
 import { buildShop } from "../shop";
 import { buildProfile } from "../profile";
@@ -77,7 +78,9 @@ describe("full-screen reward reveals", () => {
         ...q, progress: questDef(q.id)!.goal, claimed: q.id !== id,
       }));
     });
-    const root = buildQuests(store, () => {});
+    // The list is the Daily screen's now (ui/daily.ts); the Colony screen keeps the
+    // level the XP pays into and a row through to it.
+    const root = buildDaily(store, () => {});
     root.querySelector<HTMLButtonElement>(".qbtn.ready")!.click();
     const mycel = (def.reward.mycel ?? 0) + QUEST_SWEEP_BONUS.mycel;
     expect(store.get().mycel).toBe(mycel);

@@ -14,8 +14,6 @@ import type { GameOverReason, Player, SpeciesId } from "../engine";
 import { compact } from "../platform";
 import { clockOf, el, hudMark, RESOURCE_MARKS, resourceMark } from "./chrome";
 import { icon } from "./icons";
-import { GOAL_TEXT } from "./challenges";
-import type { Challenge } from "./challenges";
 
 /** Everything the card reports. Assembled by the shell from what the match actually did. */
 export interface Recap {
@@ -38,7 +36,12 @@ export interface Recap {
   larva: number | null;
   leveledTo: number | null;
   reason: GameOverReason | null;
-  challenge: Challenge | null;
+  /*
+   * THERE IS NO CHALLENGE ON A RESULT CARD ANY MORE. The scripted ladder is gone
+   * (ui/daily.ts), so a match is a match: "Victory" or "Defeat", never "Challenge
+   * complete". What a day asks for is now answered by playing, and the card that
+   * reports it is the daily list rather than this one.
+   */
 }
 
 /** What its three buttons do. The card neither knows nor cares how. */
@@ -59,21 +62,11 @@ winner: Player | null, recap: Recap, act: ResultActions,
   const card = el("div", "card result " + (won ? "win" : "lose"));
   card.id = "overCard";
 
-  const h1 = el("h1", undefined,
-    recap.challenge ? (won ? "Challenge complete!" : "Challenge failed.") : (won ? "Victory" : "Defeat"));
+  const h1 = el("h1", undefined, won ? "Victory" : "Defeat");
   h1.id = "overTitle";
   const tag = el("div", "tag");
   tag.id = "overSub";
-  if (recap.challenge) {
-    // The tick is a MARK, not a glyph: ✓ and ✗ are two characters from whatever font the
-    // device picked, sitting in the one line that says whether the objective was met.
-    tag.append(
-      document.createTextNode(`${recap.challenge.name} — ${GOAL_TEXT[recap.challenge.goal]} `),
-      icon(won ? "check" : "cross", 14),
-    );
-  } else {
-    tag.textContent = resultFlavour(won, recap.reason, recap.turns);
-  }
+  tag.textContent = resultFlavour(won, recap.reason, recap.turns);
   card.append(h1, tag);
 
   // WHAT IT PAID. Three cells, equal width, each one a currency the player recognises

@@ -98,11 +98,15 @@ describe("progress at three daily matches and an even record", () => {
     }
   });
 
-  it("includes optional daily-challenge and league prizes in the engaged scenario", () => {
+  /*
+   * THE DAILY CHALLENGE IS NO LONGER A FAUCET OF ITS OWN. It was a scripted position
+   * paying once a day; the day's objectives replaced it, and those are already counted
+   * under `quests`. What is left in this scenario is the league prize.
+   */
+  it("includes the optional league prize in the engaged scenario", () => {
     const run = simulateEconomy({ days: 90, gamesPerDay: 3, winRate: .5,
-      seed: 7, dailyChallenge: true, league: true });
-    expect(run.sources.challenge.mycel).toBeGreaterThan(0);
-    expect(run.sources.challenge.pheromone).toBeGreaterThan(0);
+      seed: 7, league: true });
+    expect(run.sources.league.mycel).toBeGreaterThan(0);
     expect(run.earned.mycel).toBeGreaterThan(day(90).earned.mycel);
     expect(run.mainMaxDay).toBeLessThanOrEqual(regular.mainMaxDay!);
   });

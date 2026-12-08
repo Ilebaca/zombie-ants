@@ -21,6 +21,7 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION } from "../../platform";
 import { App } from "../app";
+import { openMatch } from "./openmatch";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -63,7 +64,7 @@ function unnamed(host: HTMLElement): string[] {
 }
 
 describe("everything on screen says what it is", () => {
-  it("names every control on the five deck screens", () => {
+  it("names every control on the five deck screens", async () => {
     const { host, app } = open();
     expect(unnamed(host), "home").toEqual([]);
     for (const tab of ["shop", "anthill", "antarium", "challenges"]) {
@@ -73,7 +74,7 @@ describe("everything on screen says what it is", () => {
     app.destroy();
   });
 
-  it("names every control behind the drawer", () => {
+  it("names every control behind the drawer", async () => {
     const { host, app } = open();
     host.querySelector<HTMLButtonElement>(".settingsfab")?.click();
     expect(unnamed(host), "the drawer itself").toEqual([]);
@@ -93,7 +94,7 @@ describe("everything on screen says what it is", () => {
     app.destroy();
   });
 
-  it("names the manual and the board", () => {
+  it("names the manual and the board", async () => {
     vi.useFakeTimers();
     const { host, app } = open();
     // Through the DRAWER, which is the only route to the manual now — it used to be a
@@ -102,8 +103,7 @@ describe("everything on screen says what it is", () => {
     host.querySelector<HTMLButtonElement>("[data-go='rules']")?.click();
     expect(unnamed(host), "how to play").toEqual([]);
 
-    host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-    host.querySelector<HTMLButtonElement>(".challplay")?.click();
+    await openMatch(host);
     expect(host.querySelector("#cv"), "no board opened").not.toBeNull();
     expect(unnamed(host), "the match").toEqual([]);
     app.destroy();
@@ -115,11 +115,10 @@ describe("everything on screen says what it is", () => {
    * are already on the screen; the board IS the screen, so it is the one canvas that has to
    * carry a name rather than be hidden.
    */
-  it("gives the board itself a name rather than hiding it", () => {
+  it("gives the board itself a name rather than hiding it", async () => {
     vi.useFakeTimers();
     const { host, app } = open();
-    host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-    host.querySelector<HTMLButtonElement>(".challplay")?.click();
+    await openMatch(host);
     const board = host.querySelector("#cv");
     expect(board?.getAttribute("aria-hidden")).not.toBe("true");
     expect(board?.getAttribute("aria-label")).toMatch(/board/i);

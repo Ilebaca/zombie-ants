@@ -13,12 +13,11 @@
  * reports have to be read BEFORE it and again after — a card that reported the totals
  * rather than the deltas would say "18K troops" where it means "+40".
  */
-import { armyOf } from "../engine";
+import { armyOf, tilesOwnedBy } from "../engine";
 import type { GameOverReason, MapId, Player, SpeciesId } from "../engine";
 import type { GameState, MatchRecord } from "../engine";
 import { WIN_LARVA } from "../platform";
 import type { ProfileStore } from "../platform";
-import { CHALLENGES, CHALLENGE_REWARD, DAILY_BONUS_PHEROMONE, dayNumber } from "./challenges";
 import type { Recap } from "./result";
 
 export interface Settlement {
@@ -36,8 +35,11 @@ export interface Settlement {
   foe: { species: SpeciesId; name: string; human: boolean };
   /** The setup and the moves, so the match can be watched back (platform/history.ts). */
   record: MatchRecord;
-  /** The challenge this match was, if it has not already paid out. */
-  challenge: { index: number; daily: boolean } | null;
+  /*
+   * THERE IS NO CHALLENGE TO PAY ANY MORE. The scripted ladder and its once-a-day draw
+   * are gone (ui/daily.ts); what a day pays is its objectives, and those are credited
+   * through `questProgress`/`questMatch` above like everything else a match does.
+   */
 }
 
 export function settleMatch(s: Settlement): Recap {
@@ -93,6 +95,25 @@ export function settleMatch(s: Settlement): Recap {
     store.questProgress("win");
     if (s.reason === "nest") store.questProgress("nest");
   }
+  /*
+   * AND THE REST ARE FACTS ABOUT THE BOARD THIS MATCH ENDED ON, in one call.
+   *
+   * Ground held, how big the army got, how many seams were still held, which colony was
+   * fielded, how fast the win came — none of them is true at any moment DURING a match,
+   * so none can be counted as it runs. How much each is worth to each objective belongs
+   * to the pool rather than here (`matchCredit`), because three of them are thresholds:
+   * "win inside 25 turns" is not something this file can add to without first reading
+   * what every live objective asked for.
+   */
+  const mine = tilesOwnedBy(s.state, "you");
+  store.questMatch({
+    won,
+    turns: s.state.turn,
+    tiles: mine.length,
+    army: armyOf(s.state, "you"),
+    seams: mine.filter((t) => t.terrain === "resource").length,
+    species: s.species,
+  });
 
   /*
    * A WIN PAYS A LARVA, WHICH IS ONE LUCKY HATCH.
@@ -106,12 +127,10 @@ export function settleMatch(s: Settlement): Recap {
    */
   if (won) store.update((p) => { p.larva += WIN_LARVA; });
 
-  if (s.challenge && won) payChallenge(store, s.challenge);
 
   const after = store.get();
   const level = store.level().level;
   return {
-    challenge: s.challenge ? CHALLENGES[s.challenge.index] ?? null : null,
     turns: s.state.turn,
     played: s.playedMs,
     youArmy: armyOf(s.state, "you"),
@@ -126,22 +145,3 @@ export function settleMatch(s: Settlement): Recap {
   };
 }
 
-/**
- * A CHALLENGE PAYS ONCE, and the profile is what remembers it.
- *
- * It used to be guarded by a flag on the match, which only stopped it paying twice for the
- * same match — replaying the easiest position paid forty mycelium every single run.
- * `beatChallenge` returns false when it was already beaten and the reward hangs off that;
- * the daily is stamped by DAY, because it is meant to come back.
- */
-function payChallenge(store: ProfileStore, c: { index: number; daily: boolean }): void {
-  const def = CHALLENGES[c.index];
-  const first = c.daily ? store.beatDaily(dayNumber()) : !!def && store.beatChallenge(def.id);
-  // Beating a daily also beats the position it drew, so the ladder moves too.
-  if (c.daily && def) store.beatChallenge(def.id);
-  if (!first) return;
-  store.update((p) => {
-    p.mycel += CHALLENGE_REWARD;
-    if (c.daily) p.pheromone += DAILY_BONUS_PHEROMONE;
-  });
-}

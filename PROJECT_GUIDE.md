@@ -1084,31 +1084,102 @@ Ten numbered sections now, with a picture beside the rules that need one.
   scroll position. The road opens around the next checkpoint. The game font is used
   throughout. Nothing pulses.
 
-**CHALLENGES ARE A LADDER, AND BEATING ONE IS REMEMBERED** (`src/ui/challenges.ts`). Five
-identical cards — a title, a run-on grey sentence, a green Play button — and nothing
-recorded a win, so the forty-mycelium reward paid again on EVERY replay of the easiest
-position in the game, and the screen had no reason to be opened twice.
-- **A challenge is beaten once.** `profile.challenges` holds the ids and
-  `ProfileStore.beatChallenge` returns false when it was already there; the reward hangs
-  off that return, which is the only thing making it pay once. Keyed by ID, never by index
-  — reordering the table would otherwise re-award or re-lock every one of them (§8a's rung
-  lesson).
-- **The daily is the repeatable half**, stamped by DAY rather than listed, because it is
-  meant to come back. Beating it also beats the position it drew, so the ladder moves.
-- **Each rung opens when the one before it falls, and the lock is NAMED.** "Beat Hold the
-  Line first" says what to do; a padlock says only that you cannot. A win out of order (a
-  daily can draw any of them) counts as beaten without opening the ones below it.
-- **The cards carried a drawn preview and it was REMOVED.** At the size a list row allows,
-  a corner of the board says only "this is the game", which every other card says too. The
-  map, the colony and the difficulty are what tell one challenge from another, so those are
-  what a card carries. (`drawSnapshot`'s `hideCounts` was added for those previews and is
-  kept — a thumbnail anywhere else wants it.)
-- **Where, who and what-to-do are three different KINDS of fact.** They were one grey
-  sentence, which is most of why every card looked the same: the map and the colony are
-  chips now and the objective is the line that gets read.
-- **The daily screen has a second half.** It was one card floating in an empty page; it
-  carries the ladder's progress and the way into it, because the daily draws its position
-  from there.
+**DAILY CHALLENGES ARE TEN OBJECTIVES A DAY, NOT A MATCH TO PLAY** (`platform/quests.ts`,
+`ui/daily.ts`, `ui/questcard.ts`). This screen was a SCENARIO — a scripted position drawn
+from a ladder of five, played once a day for a reward — and the whole of it is gone, asked
+for directly: "daily challenges should not be games you play, it should be things you do in
+the games you normally play. Like control 100 tiles, capture 10 zombie queens, win 5
+matches, play 5 matches with *race name*... We need 30 different ones so we have 10 random
+each day."
+- **A SCENARIO IS A DETOUR; AN OBJECTIVE IS A REASON TO PLAY.** That is the whole argument,
+  and it is also what makes the feature survivable against a real opponent: a scripted
+  position is a solitaire thing, and the ten things a day asks for are satisfied by playing
+  whatever match the player was going to play anyway.
+- **THE POOL IS THIRTY AND A DAY DRAWS TEN**, from six buckets in the order the list reads:
+  turn up, win, ground, the Hive, tunnels, colonies. Derived from the day number like the
+  three it replaced (§11), so a reload cannot reroll.
+  - **A BUCKET SPENDS ITS SHARE ON DIFFERENT KINDS FIRST.** The ground bucket takes three
+    of four kinds, so drawn flat it regularly handed out three tile counts in a row — the
+    fault the buckets exist to prevent, reappearing inside one of them.
+  - **"NEVER THE SAME KIND TWICE" HAD TO GO.** It was right at three a day and is
+    impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
+    instead is that a day spans at least seven kinds and no kind takes more than three.
+- **SIX KINDS ARE NEW, and three of them are THRESHOLDS** — which is why `matchCredit` is
+  in the pool's own file rather than in the settler. "Win inside 35 turns" and "hold 2 gem
+  seams" are not counters the shell can add to without first reading what each live
+  objective asked for; spread across `settle.ts` they would be the pool's rules written
+  somewhere the pool cannot see. `questMatch(facts)` is one call with the board the match
+  ENDED on: ground held, army size, seams held, which colony was fielded, how fast the win
+  came. None of those is true at any moment DURING a match, which is why none can be
+  counted as one runs.
+- **"PLAY 3 MATCHES AS THE FIRE ANT" IS ONLY EVER DRAWN FOR A COLONY THE PLAYER OWNS.** An
+  objective nobody can clear is the one thing a daily list must not contain — it would sit
+  there all day being uncleared. Same gate tunnelling already had, generalised.
+- **EACH PAYS XP AND EXACTLY ONE OTHER THING**, asked for directly: "they should give
+  different rewards, some player xp, some resources, very little units (expanding based on
+  player unit count) some give larva." Exactly one, because a card shows its reward on a
+  line that is one line tall.
+  - **TROOPS ARE A SHARE OF WHAT A WIN PAYS, never a flat number** (`questTroops`). A flat
+    +10 is a quarter of a starting colony and invisible at five million, and it would have
+    to be retuned every time the win curve moved; a share of `winnings()` inherits §8a's
+    taper for free. Floored at one, or an objective announces a reward the save never took.
+  - **LARVA AND TROOPS ARE DELIBERATELY RARE** — two and three of the thirty. They are the
+    two things a player does not grind for, and a tested spread holds the counts.
+- **THE BUDGET IS THE MEASURED BASELINE.** Three objectives and a sweep paid **31.4
+  mycelium and 10.2 pheromone a day**; ten pay about the same — which is why nothing here
+  is the 9-to-34 the old pool handed out. **More objectives is more to DO, not more to
+  earn**, and tripling the count without dividing the payout is exactly how §8c's "no
+  single faucet carries this economy" gets broken. Measured after: 24.3 mycelium, 8.0
+  pheromone and 0.13 larva a day.
+- **AND HOW MANY A DAY ACTUALLY CLEARS WAS MEASURED TOO**, because "doable on a daily basis
+  if someone plays enough" is a number rather than a feeling: **2.8 of 10 at two matches a
+  day, 5.3 at three (the tuned player, §8c), 8.5 at six.** The first pass measured 3.0 at
+  three and the goals came down; the simulator had to be fixed first, because it fielded a
+  uniformly random colony per match and reported every "play 3 as X" as impossible.
+- **THE SWEEP IS STATED ON THE SCREEN.** Clearing three was a quiet bonus; clearing ten is
+  a real day's play, so the thing being worked toward is written down — and it says CLAIMED
+  once taken, or the note offers a bonus already banked.
+- **THE LIST IS THE DECK'S FIFTH SLIDE, and the Daily button SLIDES to it.** `show("daily")`
+  put a second copy on top: two `#dailyBody` elements, two sets of ten cards, and a claim on
+  one leaving the other stale. Measured in a browser as twenty cards on a ten-item list.
+  - **AND THE SCREEN IS BUILT UNDER THE TAB'S OWN ID.** The deck's slides reserve room for
+    the tab tray BY ID, so built as `daily` it scrolled its last element behind the tiles —
+    the sweep note ended 42px under the top of the tray, and clears it by 26 as
+    `challenges`.
+- **THE COLONY SCREEN KEEPS THE LEVEL AND STOPS LISTING QUESTS.** Two daily lists in one app
+  is one of them being ignored, and the one with three on it was always going to be it. The
+  XP those objectives pay still goes there, a level reward is still claimed there, and a row
+  carrying how many are left is the way through.
+- **THE CARD IS ITS OWN FILE** (`ui/questcard.ts`). It was a closure inside the Colony
+  screen; two screens can show one now, and a reward gained two kinds in one go (§7).
+
+**AND THE "NEW" STICKER SAYS TODAY'S TEN HAVE NOT BEEN LOOKED AT** (`profile.dailySeen`,
+`.newtag`). Asked for directly, then animated on a second ask: "it should be animated every
+few seconds, some subtle clean and smooth juggle to draw a bit of attention."
+- **IT IS ABOUT OPENING, NOT ABOUT ANYTHING BEING CLAIMABLE.** A badge that waited for
+  something to be finishable would say nothing on the one morning it is most useful. The
+  stamp is a LOCAL DAY INDEX, the same reckoning the list itself rolls over on, so the two
+  can never disagree about when today ended.
+- **ARRIVING CLEARS IT; BUILDING DOES NOT.** The deck builds all five of its slides up
+  front (§9a), so a stamp written inside `build` was set on the first launch of the day
+  before the player had looked at anything — the sticker never appeared at all. Navigation
+  is the event that means "opened", and both ways in go through `seeDaily`.
+- **THE JUGGLE IS THREE SECONDS OF STILLNESS AND THEN A WOBBLE.** The cycle is four seconds
+  and the movement is its last fifth. A continuous bounce is something a player stops seeing
+  inside a minute, which is the opposite of drawing attention; a rare one keeps working.
+  TRANSFORM ONLY — the badge sits over the home artwork, and anything that repaints costs a
+  composite per frame for four seconds at a time. Reduced motion gets the sticker without
+  the wobble, because the sticker is the point.
+- **RED, not the gold it rides on.** The button under it is gold, which on that screen
+  already means "a thing you can press"; a sticker has to be a different kind of statement
+  from the control it is stuck to. It hangs off the CORNER and the button does not clip —
+  a badge inside a 50px tile is a label on the mark rather than a flag on the button.
+
+**AND BOTH CURRENCIES SIT AT THE TOP OF THE SHOP**, asked for directly: "store should have
+both resources displayed. Should look like other screens have it, like antarium." The rule
+a header follows is that it shows the purse the SCREEN'S OWN buttons draw on — which is why
+the Antarium shows mycelium and a colony's page shows pheromone. The shop is the one screen
+that sells against both, so it is the one screen that owes both.
 
 **THE ANTARIUM'S HERO PUTS THE LEVEL ON THE NAME LINE.** It led a row of four chips, where
 it was the widest of them and pushed the cooldown onto a second line — 3 + 1, which reads
@@ -2084,8 +2155,8 @@ field notes.
 - **THE CHALLENGE IT FIELDED MOVED RATHER THAN GOING WITH IT.** "Hold the Line" was played
   as the Weaver; it is the Carpenter now — the fortress, whose Fortify braces the whole
   colony, which is a better read of that objective than the expansionist ever was. The ID
-  is unchanged, so a player who has beaten it keeps it beaten (§ CHALLENGES ARE A LADDER:
-  a rung is remembered by id, never by index).
+  is unchanged — and the ladder itself has since been removed outright (§ DAILY CHALLENGES
+  ARE TEN OBJECTIVES A DAY), so this is a record of what was done rather than of what is.
 - **IT MOVED A BALANCE NUMBER, and that is the part that was nearly missed.** Pheromone
   buys exactly ONE thing, so its whole sink is the research tree — and taking a colony out
   took an eighth of that away while the income feeding it did not move. Supply went to

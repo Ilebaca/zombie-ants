@@ -900,7 +900,7 @@ describe("the home screen's ledge survives the blanket", () => {
     // element down, wearing a different selector.
     const inner = rulesFor(css,
       "#shop .screenbody,\n#antarium .screenbody,\n#anthill .screenbody,\n#anthill .hillwrap,"
-      + "\n#challenges .screenbody,\n#challenges .challist");
+      + "\n#challenges .screenbody,\n#challenges .antscroll");
     expect(inner, "an inner box still scrolls on its own").toMatch(/overflow:\s*visible/);
     expect(inner, "an inner box still takes the leftover height").toMatch(/flex:\s*none/);
   });

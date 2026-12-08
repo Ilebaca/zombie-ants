@@ -8,12 +8,13 @@
  * match actually did (app.ts), so opening this screen can never award anything by itself.
  */
 import { groupSections } from "./groups";
-import { isClaimable, isComplete, questDef } from "../platform";
 import type { ProfileStore, QuestState } from "../platform";
 import { el, levelRewardChip, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
 
-export function buildQuests(store: ProfileStore, onBack: () => void): HTMLElement {
+export function buildQuests(
+  store: ProfileStore, onBack: () => void, onDaily: () => void = onBack,
+): HTMLElement {
   const root = screenEl("quests");
 
   const render = (): void => {
@@ -26,10 +27,18 @@ export function buildQuests(store: ProfileStore, onBack: () => void): HTMLElemen
     const list = el("div", "antscroll");
     list.id = "questBody";
 
-    const head = el("div", "secthead", "Today's quests");
-    head.style.marginBottom = "var(--sp3)";  // as the legacy build sets it inline
-    list.append(hero(), streakLine(profile.questStreak), head);
-    for (const q of quests) list.appendChild(questCard(q));
+    /*
+     * THE DAY'S OBJECTIVES ARE NOT LISTED HERE ANY MORE.
+     *
+     * This screen rolled three a day and showed them under the level hero; the Daily
+     * screen now rolls TEN from a pool of thirty and is the one place they live
+     * (ui/daily.ts). Two daily lists in one app is one of them being ignored, and the
+     * one with three on it was always going to be the one.
+     *
+     * What stays is the LEVEL — this screen is where the XP those objectives pay goes,
+     * and a level reward is tapped here. The row below is the way to the list.
+     */
+    list.append(hero(), streakLine(profile.questStreak), dailyRow(quests));
 
     body.appendChild(list);
     root.appendChild(body);
@@ -82,50 +91,26 @@ export function buildQuests(store: ProfileStore, onBack: () => void): HTMLElemen
   const streakLine = (streak: number): HTMLElement =>
     el("div", "qstreak", `Daily streak · ${streak} day${streak === 1 ? "" : "s"}`);
 
-  const questCard = (state: QuestState): HTMLElement => {
-    const def = questDef(state.id);
-    const card = el("div", "qcard");
-    if (!def) return card;
-
-    const qmark = el("span", "qic");
-    qmark.appendChild(icon(def.icon, 22));
-    card.appendChild(qmark);
-
-    const info = el("div", "qb");
-    info.appendChild(el("div", "qn", def.text));
-
-    const bar = el("div", "qp");
-    const fill = el("i");
-    fill.style.width = `${Math.round(Math.min(1, state.progress / def.goal) * 100)}%`;
-    bar.appendChild(fill);
-    info.appendChild(bar);
-
-    const rewards = [
-      def.reward.mycel ? `+${def.reward.mycel} mycelium` : "",
-      def.reward.pheromone ? `+${def.reward.pheromone} pheromone crystals` : "",
-    ].filter(Boolean).join("  ");
-    info.appendChild(el("div", "qmeta", `+${def.xp} XP · ${rewards}`));
-    card.appendChild(info);
-
-    const act = el("div", "qact");
-    if (state.claimed) {
-      act.appendChild(el("button", "qbtn claimed", "Claimed"));
-    } else if (isClaimable(state)) {
-      const claim = el("button", "qbtn ready", "Claim");
-      claim.onclick = () => {
-        if (store.claimQuest(state.id)) {
-          render();
-          toast(root, `Claimed: ${def.text}`, "good");
-        }
-      };
-      act.appendChild(claim);
-    } else {
-      // Progress doubles as the button label while a quest is unfinished, exactly as legacy.
-      act.appendChild(el("button", "qbtn wip",
-        isComplete(state) ? "Claim" : `${Math.min(state.progress, def.goal)}/${def.goal}`));
-    }
-    card.appendChild(act);
-    return card;
+  /** The way into the day's objectives, carrying how many are left. */
+  const dailyRow = (quests: readonly QuestState[]): HTMLElement => {
+    const left = quests.filter((q) => !q.claimed).length;
+    const row = el("button", "pf-row daily-row") as HTMLButtonElement;
+    row.type = "button";
+    row.id = "toDaily";
+    const mark = el("span", "pf-rowic");
+    mark.appendChild(icon("trophy", 20));
+    const body = el("div", "pf-rowb");
+    body.append(
+      el("div", "pf-rowt", "Daily challenges"),
+      el("div", "pf-rows", left > 0
+        ? `${left} of ${quests.length} still to clear`
+        : "All ten cleared today"),
+    );
+    const go = el("span", "pf-rowgo");
+    go.appendChild(icon("next", 13));
+    row.append(mark, body, go);
+    row.onclick = onDaily;
+    return row;
   };
 
   render();

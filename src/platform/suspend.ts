@@ -174,6 +174,25 @@ export class SuspendStore {
   }
 
   /**
+   * THE PLAYER IS BACK. Stop the clock.
+   *
+   * Explicit, because the stamp CANNOT be cleared by playing on: a backgrounded app is
+   * still running, so the opponent takes its turn while nobody is watching and the
+   * per-move save would wipe the stamp the player is being timed against. The match
+   * would then never be forfeited however long they stayed away — the feature quietly
+   * doing nothing, which is the worst way for it to fail.
+   */
+  arrive(): void {
+    const held = this.read();
+    if (!held?.leftAt) return;
+    const { leftAt: _gone, ...rest } = held;
+    // STRAIGHT TO THE STORE, not through `save`: that one carries an existing stamp
+    // FORWARD, which is exactly what this is trying to remove. Written the other way the
+    // clock could never be stopped and every resumed match stayed disconnected.
+    this.write(rest);
+  }
+
+  /**
    * WHAT TO DO WITH THE MATCH THAT IS WAITING — the one answer, so the boot path and the
    * come-back-to-the-tab path cannot disagree about whether a match is still alive.
    *
@@ -207,6 +226,16 @@ export class SuspendStore {
    * a list of half-played matches is a screen this game does not have.
    */
   save(match: Suspended): void {
+    // AND A SAVE KEEPS THE LEAVE STAMP. Every move rewrites this record, including the
+    // opponent's — and a backgrounded app goes on taking turns, so a save that dropped
+    // the stamp would be the away clock being reset by the very absence it is timing.
+    // `arrive()` is the one thing that clears it.
+    const held = !match.leftAt ? this.read() : null;
+    this.write(held?.leftAt ? { ...match, leftAt: held.leftAt } : match);
+  }
+
+  /** The actual write. The one place the record's shape is spelled out. */
+  private write(match: Suspended): void {
     try {
       this.store.set(this.key, JSON.stringify({...match,setup:{...match.setup,rulesVersion:match.setup.rulesVersion ?? 2}}));
     } catch {

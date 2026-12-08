@@ -13,6 +13,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION } from "../../platform";
 import type { Cue, Feedback, Track } from "../../platform";
 import { App } from "../app";
+import { openMatch } from "./openmatch";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -36,7 +37,7 @@ function listener(): {
 }
 
 /** Play a challenge and surrender it, which is the shortest real route to a result card. */
-function playAndSurrender(): { cues: Cue[]; music: (Track | null)[]; host: HTMLElement } {
+async function playAndSurrender(): Promise<{ cues: Cue[]; music: (Track | null)[]; host: HTMLElement }> {
   vi.useFakeTimers();
   const host = document.createElement("div");
   host.id = "app";
@@ -46,10 +47,13 @@ function playAndSurrender(): { cues: Cue[]; music: (Track | null)[]; host: HTMLE
   const { cues, music, feedback } = listener();
   new App(host, profile, undefined, feedback).start();
 
-  host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-  host.querySelector<HTMLButtonElement>(".challplay")?.click();
+  await openMatch(host);
   // Tap through the opening descent: the action bar is inert while the camera comes down.
   host.querySelector("#cv")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+  // AND WAIT FOR THE PLAYER'S TURN. Who opens is a coin now that the scripted positions
+  // are gone (§4.11), and Surrender refuses on the opponent's turn — so without this the
+  // whole file passes or fails on the seed.
+  await vi.advanceTimersByTimeAsync(8000);
   // Surrender asks twice on the same button, the way the reset row does.
   host.querySelector<HTMLButtonElement>("#bSurr")?.click();
   host.querySelector<HTMLButtonElement>("#bSurr")?.click();
@@ -68,7 +72,7 @@ function playAndSurrender(): { cues: Cue[]; music: (Track | null)[]; host: HTMLE
  * happen is never asking.
  */
 describe("opening the game", () => {
-  it("asks for the audio device before anything is pressed", () => {
+  it("asks for the audio device before anything is pressed", async () => {
     const host = document.createElement("div");
     host.id = "app";
     document.body.appendChild(host);
@@ -82,8 +86,8 @@ describe("opening the game", () => {
 });
 
 describe("the end of a match", () => {
-  it("sounds, and sounds like a defeat when it is one", () => {
-    const { cues, host } = playAndSurrender();
+  it("sounds, and sounds like a defeat when it is one", async () => {
+    const { cues, host } = await playAndSurrender();
     expect(host.querySelector("#over"), "no result card came up").not.toBeNull();
     expect(cues, "the card arrived in silence").toContain("lose");
     expect(cues, "a surrender played the victory cue").not.toContain("win");
@@ -102,15 +106,15 @@ describe("the end of a match", () => {
    * the fanfare landed on top of a drum kit — two pieces of music at once, on the one
    * moment the whole match was played for.
    */
-  it("stops the match music when the match is decided", () => {
-    const { music } = playAndSurrender();
+  it("stops the match music when the match is decided", async () => {
+    const { music } = await playAndSurrender();
     expect(music, "the board never got its own bed").toContain("match");
     expect(music[music.length - 1], "the war bed played on under the card").not.toBe("match");
     expect(music, "the bed was never stopped").toContain(null);
   });
 
-  it("puts the menu bed back on the way home", () => {
-    const { music, host } = playAndSurrender();
+  it("puts the menu bed back on the way home", async () => {
+    const { music, host } = await playAndSurrender();
     host.querySelector<HTMLButtonElement>("#overHome")?.click();
     expect(music[music.length - 1]).toBe("menu");
   });
@@ -121,14 +125,14 @@ describe("the end of a match", () => {
    * match under menu music. Order, not idempotency.
    */
   it("plays the war bed again when the next match starts", async () => {
-    const { music, host } = playAndSurrender();
+    const { music, host } = await playAndSurrender();
     host.querySelector<HTMLButtonElement>("#again")?.click();
     // Play again goes through the opponent search, which really waits (platform/matchmaking).
     await vi.advanceTimersByTimeAsync(9000);
     expect(music[music.length - 1], "the rematch is playing menu music").toBe("match");
   });
 
-  it("says nothing until the match is decided", () => {
+  it("says nothing until the match is decided", async () => {
     vi.useFakeTimers();
     const host = document.createElement("div");
     host.id = "app";
@@ -138,9 +142,12 @@ describe("the end of a match", () => {
     const { cues, feedback } = listener();
     new App(host, profile, undefined, feedback).start();
 
-    host.querySelector<HTMLButtonElement>("[data-nav='challenges']")?.click();
-    host.querySelector<HTMLButtonElement>(".challplay")?.click();
+    await openMatch(host);
     host.querySelector("#cv")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    // WAIT FOR THE PLAYER'S TURN. Who opens is a coin now that the scripted positions
+    // are gone (§4.11), and Surrender refuses on the opponent's turn — so a test that
+    // pressed it immediately passed or failed on the seed.
+    await vi.advanceTimersByTimeAsync(8000);
     // The board is up and nothing is decided: the match must not be announcing anything.
     expect(cues, "it sounded while the match was still being played").not.toContain("lose");
     expect(cues).not.toContain("win");

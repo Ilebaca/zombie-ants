@@ -10,7 +10,7 @@ const scenarios: [string, Partial<EconomyOptions>][] = [
   ["active", { gamesPerDay: 5 }],
   ["learning", { gamesPerDay: 3, winRate: .4 }],
   ["experienced", { gamesPerDay: 3, winRate: .6 }],
-  ["engaged", { gamesPerDay: 3, league: true, dailyChallenge: true }],
+  ["engaged", { gamesPerDay: 3, league: true }],
 ];
 const cohort = Array.from({ length: 12 }, (_, i) => {
   const r = simulateEconomy({ days, gamesPerDay: 3, winRate: .5, seed: i + 1 });

@@ -1,0 +1,120 @@
+/**
+ * THE DAY'S TEN OBJECTIVES — and what it replaced.
+ *
+ * This screen used to be a SCENARIO: a preset board drawn from a ladder of five scripted
+ * positions, played once a day for a reward. It is gone, asked for directly: "daily
+ * challenges should not be games you play, it should be things you do in the games you
+ * normally play." A scenario is a detour from the game; an objective is a reason to play
+ * it, and the second is what a daily list is for.
+ *
+ * TEN A DAY, FROM A POOL OF THIRTY (platform/quests.ts). The pool decides what they are
+ * and what they pay; this screen shows them, takes the claims, and says when the day
+ * turns over. Progress NEVER moves here — it comes from what a match actually did, so
+ * opening this screen can never award anything by itself. That rule predates the list
+ * and is the whole reason the quest machinery could be pointed at this screen unchanged.
+ */
+import { QUESTS_PER_DAY, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover } from "../platform";
+import type { ProfileStore, QuestState } from "../platform";
+import { el, redraw, resourceMark, screenEl, screenHeader, toast } from "./chrome";
+import { groupSections } from "./groups";
+import { icon } from "./icons";
+import { questCard } from "./questcard";
+
+/** "0h 35m" — the countdown the old scenario screen carried, kept for the same reason. */
+export function untilRollover(now: number = Date.now()): string {
+  const ms = Math.max(0, msUntilRollover(now));
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  return `${hours}h ${minutes}m`;
+}
+
+export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement {
+  /*
+   * THE SCREEN IS `challenges`, WHICH IS THE TAB IT IS.
+   *
+   * It was `daily`, and that quietly cost it the bottom-bar reservation: the deck's five
+   * slides reserve room for the tray by ID (`#shop, #anthill, #antarium, #challenges`),
+   * so a screen under a different name scrolled its last element behind the tiles.
+   * Measured in a browser — the sweep note ended 42px under the top of the tray.
+   */
+  const root = screenEl("challenges");
+
+  const render = (): void => {
+    const quests = [...store.dailyQuests()];
+    redraw(root);
+    screenHeader(root, { title: "Daily challenges", onBack });
+
+    const body = el("div", "screenbody sb-top");
+    const list = el("div", "antscroll");
+    list.id = "dailyBody";
+
+    list.appendChild(banner(quests));
+    for (const q of quests) {
+      list.appendChild(questCard(q, {
+        store,
+        onClaimed: (def) => { render(); toast(root, `Claimed: ${def.text}`, "good"); },
+      }));
+    }
+    list.appendChild(sweepNote(quests));
+
+    body.appendChild(list);
+    root.appendChild(body);
+    groupSections(root);
+  };
+
+  /**
+   * HOW MANY ARE DONE, AND HOW LONG IS LEFT — the two facts a daily list owes.
+   *
+   * "3 of 10 done" is the one number a player opens this screen for, and the countdown is
+   * what makes an unfinished one urgent rather than a standing chore. The streak rides
+   * here too: it is about this list and nothing else now that the Colony screen has
+   * stopped carrying one.
+   */
+  const banner = (quests: readonly QuestState[]): HTMLElement => {
+    const done = quests.filter((q) => q.claimed).length;
+    const box = el("div", "dqhead");
+    const row = el("div", "dqcount");
+    row.append(
+      el("b", "dqn", `${done} of ${quests.length} done`),
+      el("span", "dqclock", untilRollover()),
+    );
+    const bar = el("div", "qp");
+    const fill = el("i");
+    fill.style.width = `${Math.round((done / Math.max(1, quests.length)) * 100)}%`;
+    bar.appendChild(fill);
+    box.append(row, bar);
+    const streak = store.get().questStreak;
+    if (streak > 0) {
+      box.appendChild(el("div", "dqstreak",
+        `${streak} day${streak === 1 ? "" : "s"} in a row`));
+    }
+    return box;
+  };
+
+  /**
+   * WHAT CLEARING ALL TEN PAYS, stated rather than discovered.
+   *
+   * It was three objectives and a quiet bonus; ten is a real day's play, so the thing a
+   * player is working toward has to be written down. It says CLAIMED once taken, because
+   * a note that still offers a bonus already banked is the screen lying about the day.
+   */
+  const sweepNote = (quests: readonly QuestState[]): HTMLElement => {
+    const swept = quests.length > 0 && quests.every((q) => q.claimed);
+    const note = el("div", "dqsweep" + (swept ? " got" : ""));
+    note.append(icon(swept ? "check" : "trophy", 15), el("span", undefined,
+      swept ? "All ten cleared — bonus banked" : `Clear all ${QUESTS_PER_DAY} for`));
+    if (!swept) {
+      const pay = el("span", "qpay");
+      pay.append(resourceMark("mycel", 13), el("span", undefined, `+${QUEST_SWEEP_BONUS.mycel}`));
+      note.appendChild(pay);
+    }
+    return note;
+  };
+
+  render();
+  return root;
+}
+
+/** Whether anything on today's list is sitting there finished and unclaimed. */
+export const dailyWaiting = (store: ProfileStore): boolean =>
+  store.dailyQuests().some((q) => isClaimable(q));
