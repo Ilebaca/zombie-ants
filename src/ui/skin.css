@@ -9717,9 +9717,36 @@ body,
    signal, and ten tiles that each change colour is a page that shouts. */
 .dqc.ready { cursor: pointer; }
 .dqc.ready .dqc-bar > i { background: var(--hud-go); }
-/* The bar is FULL on an earned tile, so CLAIM is written on the green rather
-   than on the well: the light ink measured 1.80 there, the dark 8.7. */
-.dqc.ready .dqc-count { color: #0d2103; letter-spacing: .04em; }
+/* ...AND CLAIM IS A STICKER TAPED OVER THE BAR, asked for directly: "can a
+   claim be white sticker with black outline taped over the progress bar?"
+   It is the one place in the app where a label sits ON something rather than
+   in it, which is exactly why it reads as a thing to peel off — a full bar
+   with a word printed inside it is still a bar, and a sticker is a label
+   somebody put there.
+   THE BAR UNCLIPS FOR IT. `.dqc-bar` hides its overflow so a part-full fill
+   keeps the pill's corners; an earned bar is FULL, so there is nothing left
+   to clip and the sticker can hang over both edges. */
+.dqc.ready .dqc-bar { overflow: visible; }
+.dqc.ready .dqc-count {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  /* Taped on by hand, so it is a couple of degrees off true. More than this
+     and it reads as a tile that failed to lay out. */
+  transform: translate(-50%, -50%) rotate(-2.5deg);
+  display: block;
+  width: max-content;
+  padding: 3px 15px;
+  border: 2px solid #000;
+  border-radius: 3px;
+  background: #fff;
+  color: #000;
+  font-size: max(8px, calc((11.5px) * var(--ui-type-scale, .92)));
+  letter-spacing: .06em;
+  /* The ledge the rest of the app's raised things wear, shrunk to a sticker's
+     lift — and `!important` because of the blanket `box-shadow: none`. */
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
+}
 .dqc.ready:active { transform: translateY(1px); }
 
 /* THE RED EXCLAMATION — the home screen's "New" sticker, as a circle.

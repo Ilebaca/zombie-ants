@@ -1338,10 +1338,23 @@ describe("legacy markup parity", () => {
       .not.toMatch(/\.dqc\.ready \{[^}]*background/);
     expect(ready, "the earned tile's bar is not filled with the go green")
       .toMatch(/\.dqc\.ready \.dqc-bar > i \{ background: var\(--hud-go\); \}/);
-    // CLAIM is written ON that green, so it takes the dark ink: the light measured 1.80
-    // against it in Chromium and the dark 8.7.
-    expect(ready, "CLAIM is written in an ink the green swallows")
-      .toMatch(/\.dqc\.ready \.dqc-count \{ color: #0d2103;/);
+    // CLAIM IS A STICKER TAPED OVER THE BAR — white, outlined, and a couple of degrees
+    // off true. The bar has to unclip for it, because it hides its overflow so a
+    // part-full fill keeps the pill's corners.
+    expect(ready, "the bar still clips the sticker that hangs over it")
+      .toMatch(/\.dqc\.ready \.dqc-bar \{ overflow: visible; \}/);
+    const sticker = ready.slice(ready.indexOf(".dqc.ready .dqc-count {"));
+    const body = sticker.slice(0, sticker.indexOf("}"));
+    expect(body, "the sticker is not white").toMatch(/background:\s*#fff/);
+    expect(body, "the sticker has no outline").toMatch(/border:\s*2px solid #000/);
+    // A NON-ZERO angle, because `rotate(0deg)` is a squared-up sticker that still
+    // matches the word "rotate" — which is what a first pass at this assertion did.
+    const deg = Number(/transform:[^;]*rotate\((-?[\d.]+)deg\)/.exec(body)?.[1] ?? 0);
+    expect(Math.abs(deg), "the sticker is squared up rather than taped on")
+      .toBeGreaterThan(0);
+    // ...and only a couple of degrees: more reads as a tile that failed to lay out.
+    expect(Math.abs(deg), "the sticker is tilted far enough to look broken")
+      .toBeLessThanOrEqual(6);
     const done = sheet.slice(sheet.indexOf("\n.dqc.done {"));
     expect(done.slice(0, done.indexOf("}")), "a claimed tile is not greyed out")
       .toMatch(/background:\s*#23242a/);

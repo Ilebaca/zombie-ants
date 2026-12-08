@@ -1195,9 +1195,14 @@ separate block. Reward needs to be bigger."
     the reason is the same one that killed the light mode: ten tiles that each change
     colour is a page that shouts. Two things mark it instead. The red `!` is the home
     screen's `.newtag`, same face, same hairline, same 4s juggle, so "you have not taken
-    this yet" is one object everywhere in the app. And its bar reads **CLAIM** rather
-    than `3/3`, because a full bar printing its own arithmetic is the one fact on a
-    finished objective that has stopped mattering.
+    this yet" is one object everywhere in the app. And a white **CLAIM** STICKER, black
+    outlined and a couple of degrees off true, is TAPED over its bar in place of the
+    `3/3` — asked for directly, and the only place in the app where a label sits ON
+    something rather than in it, which is exactly why it reads as a thing to peel off. A
+    full bar printing its own arithmetic is the one fact on a finished objective that
+    has stopped mattering; a word printed inside that bar is still a bar. `.dqc-bar`
+    hides its overflow so a part-full fill keeps the pill's corners, and an earned bar
+    is FULL — nothing left to clip — so it unclips and the sticker hangs over both ends.
   - CLAIMED is `.dqc.done`: `#23242a` with `--hud-mute` ink, and the reward line is
     REPLACED by `Resets in 6h 2m`. A tile that still prints a reward it has already
     handed over is the screen offering something it has none of.
