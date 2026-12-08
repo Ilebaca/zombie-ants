@@ -9592,29 +9592,33 @@ body,
 }
 
 /* ---- ONE OBJECTIVE ----
-   SQUARE-ISH and light. `min-height` rather than `aspect-ratio`: the name
-   runs to two lines on about half the pool and to three on the longest, and
-   a locked ratio would either clip those or leave the short ones hollow. */
+   SQUARE-ISH, and the app's ordinary card. It was a white tile for one build
+   and came straight back: "I don't like it being entirely white, make it gray
+   as usual." The light mode is gone with it; what the tile needed was not a
+   different material, it was a different SHAPE.
+
+   `min-height` rather than `aspect-ratio`: the name runs to two lines on about
+   half the pool and to three on the longest, and a locked ratio would either
+   clip those or leave the short ones hollow. 132 left a 41px hole in a
+   one-line tile, measured; 112 with two lines RESERVED for the name leaves 17
+   and lines the bars up across a row. */
 .dqc {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* TALL ENOUGH FOR THE CLAIM BUTTON, and no taller. It was 132, which on a one-line
-     name left a 41px hole in the middle of the tile — measured, and it read as a tile
-     that had not finished loading. The grid equalises each ROW anyway, so a name that
-     runs to two or three lines still gets a taller pair; this is the floor for the
-     short ones. */
   min-height: 112px;
   padding: 10px;
-  border-radius: var(--r-card);
-  /* THE INNER FILL IS WHITE and the ink is black, asked for directly. Not a
-     pure #fff: a flat white tile on a near-black page is a hole punched in
-     the screen, and the hairline of warmth is what makes it read as paper. */
-  background: #f4f1e8;
   border: none;
-  color: #15171c;
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  color: var(--hud-ink);
+  text-align: left;
+  font: inherit;
   box-shadow: var(--hud-ledge) !important;
+  /* It is a BUTTON once there is something to take, so it must not be clipped:
+     the exclamation hangs off its corner. */
+  overflow: visible;
 }
 /* THE MARK AND THE NAME ARE ONE LINE. The mark keeps a tinted disc so it is
    still a mark rather than a glyph in the sentence, but it is no longer a
@@ -9636,11 +9640,11 @@ body,
   font-size: max(8px, calc((12.5px) * var(--ui-type-scale, .92)));
   font-weight: 400;
   line-height: 1.2;
-  /* TWO LINES OF ROOM WHETHER THE NAME NEEDS THEM OR NOT, so the bar and the reward
-     line up across a row rather than one tile's name pushing its own bar down. About
-     half the pool is one line and half is two. */
+  /* TWO LINES OF ROOM WHETHER THE NAME NEEDS THEM OR NOT, so the bar and the
+     reward line up across a row rather than one tile's name pushing its own
+     bar down. About half the pool is one line and half is two. */
   min-height: 2.4em;
-  color: #15171c;
+  color: var(--hud-ink);
   text-shadow: none !important;
   overflow-wrap: anywhere;
 }
@@ -9654,7 +9658,7 @@ body,
   margin-top: auto;
   height: 17px;
   border-radius: 999px;
-  background: #d9d4c6;
+  background: rgba(0, 0, 0, .42);
   overflow: hidden;
 }
 .dqc-bar > i {
@@ -9671,10 +9675,9 @@ body,
   place-items: center;
   font-size: max(7px, calc((10px) * var(--ui-type-scale, .92)));
   font-weight: 900;
-  color: #15171c;
-  /* It is read over both the fill and the track, so it takes no tap and no
-     colour of its own — the two grounds are close enough in value that one
-     dark ink clears AA on both. */
+  /* It is read over both the fill and the track — one ink has to clear AA on
+     both, and the cream does: 10.9 on the track, 6.2 on the green. */
+  color: var(--hud-ink);
   pointer-events: none;
 }
 /* ---- WHAT IT PAYS ----
@@ -9694,7 +9697,7 @@ body,
   align-items: center;
   gap: 4px;
   font-size: max(8px, calc((15px) * var(--ui-type-scale, .92)));
-  color: #15171c;
+  color: var(--hud-ink);
 }
 .dqc-chip :is(svg, img, .hudmark) { flex: none; }
 /* The XP every objective pays, so it is the part that tells one apart from
@@ -9702,43 +9705,65 @@ body,
 .dqc-xp {
   margin-left: auto;
   font-size: max(7px, calc((10px) * var(--ui-type-scale, .92)));
-  /* Measured 4.51 against the tile at #4b7a2e, which is over AA by a hair on text this
-     small. #3f6827 is 5.6 and still reads as the green every reward in the app is. */
-  color: #3f6827;
+  color: var(--grass-glow);
 }
-/* ---- THE ONE CONTROL ----
-   Only a finished objective carries a button. An unfinished tile has nothing
-   to press, and the old card used its progress count as a dead one. */
-.dqc-claim {
-  padding: 7px 0;
-  border: none;
-  border-radius: var(--r-btn);
+
+/* ---- EARNED: THE WHOLE TILE IS THE CLAIM ----
+   Asked for directly: "no need for claim button, let's have whole inner fill
+   green and with the red circle with exclamation mark in it." A button inside
+   a tile that is entirely about one action is a smaller target than the tile,
+   and the green says what the button used to. */
+.dqc.ready {
   background: var(--hud-go);
-  color: #0d2103;
-  font-family: var(--font-display);
-  font-size: max(8px, calc((13px) * var(--ui-type-scale, .92)));
-  font-weight: 400;
   cursor: pointer;
-  box-shadow: 0 3px 0 #2f8505 !important;
 }
-.dqc-claim:active { transform: translateY(1px); }
-.dqc-done {
-  padding: 7px 0;
-  border-radius: var(--r-btn);
-  background: #ddd8ca;
-  color: #6a6558;
-  text-align: center;
-  font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
+.dqc.ready .dqc-name,
+.dqc.ready .dqc-chip { color: #0d2103; }
+.dqc.ready .dqc-xp { color: #19460a; }
+.dqc.ready .dqc-ic { background: rgba(0, 0, 0, .22); color: #0d2103; }
+/* The bar is FULL on an earned tile, so its track never shows — what would
+   read on green is the fill, and a green fill on green is nothing. It is a
+   deep well instead, and the count on it goes back to the light ink: the
+   dark ink the rest of the tile wears measured 1.24 against this bar, which
+   is a count a player cannot read at all. */
+.dqc.ready .dqc-bar,
+.dqc.ready .dqc-bar > i { background: rgba(0, 0, 0, .58); }
+.dqc.ready .dqc-count { color: var(--hud-ink); }
+.dqc.ready:active { transform: translateY(1px); }
+
+/* THE RED EXCLAMATION — the home screen's "New" sticker, as a circle.
+   It inherits `.newtag` for the face, the hairline and the juggle, so the one
+   thing in this app that means "you have not taken this yet" is the same
+   object wherever it appears. */
+.dqc-bang {
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: max(9px, calc((13px) * var(--ui-type-scale, .92)));
+  line-height: 1;
 }
-/* A CLAIMED OBJECTIVE IS DONE, NOT GONE: the list is what the day asked for,
-   and a tile that vanished on the claim would make the count above it lie.
-   A colour change rather than opacity — a see-through tile on this page
-   reads as a tile that failed to paint (the rule the road's claimed rewards
-   and the read news posts already follow). */
-.dqc.done { background: #ddd8ca; }
-.dqc.done .dqc-name, .dqc.done .dqc-chip { color: #55505f; }
-.dqc.done .dqc-ic { background: #c9c3b2; color: #6a6558; }
+
+/* ---- CLAIMED: GREY, AND IT SAYS WHEN IT COMES BACK ----
+   A colour change rather than opacity — a see-through tile on this page reads
+   as a tile that failed to paint, the rule the road's claimed rewards and the
+   read news posts already follow. It stays on the list, because the list is
+   what the day asked for and a tile that vanished would make the count above
+   it lie. */
+.dqc.done { background: #23242a; }
+.dqc.done .dqc-name,
+.dqc.done .dqc-count { color: var(--hud-mute); }
+.dqc.done .dqc-ic { background: #2c2e36; color: #6a6e78; }
+.dqc.done .dqc-bar > i { background: #3f4753; }
+.dqc-reset {
+  font-size: max(7px, calc((10.5px) * var(--ui-type-scale, .92)));
+  font-weight: 700;
+  color: var(--hud-mute);
+}
 
 /* WHAT CLEARING ALL TEN PAYS, stated rather than discovered. A WELL rather
    than a card: it is a note about the list, not another thing to press. */

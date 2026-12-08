@@ -1153,21 +1153,34 @@ each day."
 - **THE CARD IS ITS OWN FILE** (`ui/questcard.ts`). It was a closure inside the Colony
   screen; two screens can show one now, and a reward gained two kinds in one go (§7).
 
-**AND THE TILES ARE A FULL LIGHT MODE, TWO IN A ROW** (`.dqc` in `skin.css`) — a
-deliberate deviation (§10), asked for directly: "challenges need to be 2 in a row. Each
-challenge block needs to be more square. Icon and title next to eachother, 0/5 dont need
-it's own separate block. Reward needs to be bigger. And let's make inner fill of each
-challenge white and the text black. Make a fully light mode of the block."
+**AND THE TILES ARE THREE STATES, TWO IN A ROW** (`.dqc` in `skin.css`) — a deliberate
+deviation (§10), asked for directly: "challenges need to be 2 in a row. Each challenge
+block needs to be more square. Icon and title next to eachother, 0/5 dont need it's own
+separate block. Reward needs to be bigger."
 - **THE CLASSES ARE OURS (`dqc-*`), not the legacy `.q*` row.** Keeping the legacy names
   was only ever worth it because the legacy stylesheet styled them, and that stops being
-  an argument the moment the design is deliberately not that one — a white card wearing
-  the dark-row rules is a fight at every line.
-- **IT IS THE ONLY LIGHT SURFACE IN THE APP**, and that is the point: ten pale tiles on
-  the charcoal page read as a sheet of things to do, where ten dark rows read as more of
-  the same screen. Not a pure `#fff` — a flat white tile on a near-black page is a hole
-  punched in the screen, and `#f4f1e8` is the hairline of warmth that makes it paper.
-  Measured on it: the name and the reward figure at **15.9**, the count over its track at
-  **12.1**, the XP at **5.8** (it was 4.51 at the first green, over AA by a hair).
+  an argument the moment the design is deliberately not that one.
+- **IT WAS A FULL LIGHT MODE FOR EXACTLY ONE BUILD** (`272adb5`) and came straight back:
+  "I dont like it being entirely white, make it gray as usual." Recorded because the
+  reasoning for it still reads well — ten pale tiles on a charcoal page as a sheet of
+  things to do — and was wrong anyway: a single light surface in a dark app is a hole in
+  it, not a sheet on it. The tile is `--hud-card` like every other card in the game.
+- **RUNNING / EARNED / CLAIMED, and the TILE is the control.** Asked for directly: "no
+  need for claim button, let's have whole inner fill green and with the red circle with
+  exclamation mark in it. Same animation and type like the 'new' sticker we added.
+  Clicking will claim it and we then need to grayout whole that challange with the timer
+  reset on it."
+  - RUNNING is a `<div>`: an unfinished tile is not a control, and a DISABLED button is
+    still announced as a button to anybody listening to the screen.
+  - EARNED is a `<button class="dqc ready">`: the whole fill is `--hud-go`, the ink goes
+    dark, and the red `!` is the home screen's `.newtag` — same face, same hairline, same
+    4s juggle — so "you have not taken this yet" is one object everywhere in the app.
+  - CLAIMED is `.dqc.done`: `#23242a` with `--hud-mute` ink, and the reward line is
+    REPLACED by `Resets in 6h 2m`. A tile that still prints a reward it has already
+    handed over is the screen offering something it has none of.
+  - Measured in Chromium at 390: name **7.66** on green and **5.65** on grey; the count
+    on the earned tile needed the LIGHT ink — the dark ink the rest of that tile wears
+    measured **1.24** against its own bar, which is a count nobody can read.
 - **`1fr 1fr`, never auto-fit.** The answer is TWO at every width this game runs at; a
   third column on a tablet makes the tiles small rather than the grid roomy.
 - **A MIN-HEIGHT, NOT AN ASPECT RATIO.** About half the pool's names run to two lines and

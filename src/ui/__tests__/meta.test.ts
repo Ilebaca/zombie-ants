@@ -1085,7 +1085,7 @@ describe("colony screen", () => {
     expect(root.querySelectorAll(".dqc").length).toBe(s.dailyQuests().length);
     expect(root.querySelectorAll(".dqc").length).toBe(QUESTS_PER_DAY);
     // Nothing is claimable on a fresh profile.
-    expect(root.querySelectorAll(".dqc-claim").length).toBe(0);
+    expect(root.querySelectorAll(".dqc.ready").length).toBe(0);
     expect(root.querySelector(".dqn")?.textContent).toBe(`0 of ${QUESTS_PER_DAY} done`);
   });
 
@@ -1096,13 +1096,15 @@ describe("colony screen", () => {
     s.questProgress(def.kind, def.goal);
 
     const root = buildDaily(s, () => {});
-    const claim = root.querySelector<HTMLButtonElement>(".dqc-claim");
-    expect(claim?.textContent).toBe("Claim");
+    // THE WHOLE TILE IS THE CLAIM once there is something to take — no button inside it.
+    const claim = root.querySelector<HTMLButtonElement>(".dqc.ready");
+    expect(claim?.tagName, "an earned tile is not pressable").toBe("BUTTON");
+    expect(claim?.getAttribute("aria-label")).toMatch(/^Claim: /);
     click(claim);
     expect(s.get().mycel).toBe(def.reward.mycel ?? 0);
     expect(s.get().pheromone).toBe(def.reward.pheromone ?? 0);
     expect(s.get().xp).toBe(def.xp);
-    expect(root.querySelectorAll(".dqc-done").length).toBe(1);
+    expect(root.querySelectorAll(".dqc.done").length).toBe(1);
   });
 
   /**
@@ -1303,7 +1305,7 @@ describe("legacy markup parity", () => {
    * squarer, the mark and the name on one line, the count on the bar, a bigger reward,
    * and a white fill with black text.
    */
-  it("draws the day's objectives as light square tiles, two in a row", () => {
+  it("draws the day's objectives as square tiles, two in a row", () => {
     const root = buildDaily(store(), () => {});
     expect(root.id).toBe("challenges");
     expect(root.querySelector("#dailyBody")).toBeTruthy();
@@ -1323,12 +1325,23 @@ describe("legacy markup parity", () => {
     expect(tile.querySelector("button"), "an unfinished tile offers something to press")
       .toBeNull();
 
-    // The light mode itself can only be read out of the stylesheet.
+    // The three states can only be read out of the stylesheet.
     const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
     const rule = sheet.slice(sheet.indexOf("\n.dqc {"), sheet.indexOf("\n.dqc-head"));
-    expect(rule, "the tile is not a light block").toMatch(/background:\s*#f4f1e8/);
-    expect(rule, "the ink is not dark").toMatch(/color:\s*#15171c/);
+    // GREY AS USUAL — it was white for one build and came straight back.
+    expect(rule, "the tile is not the app's own card").toMatch(/background:\s*var\(--hud-card\)/);
     expect(rule, "the tile is not squared up").toMatch(/min-height:\s*\d+px/);
+    const ready = sheet.slice(sheet.indexOf("\n.dqc.ready {"));
+    expect(ready.slice(0, ready.indexOf("}")), "an earned tile is not filled green")
+      .toMatch(/background:\s*var\(--hud-go\)/);
+    // AND THE COUNT ON AN EARNED TILE IS THE LIGHT INK, not the dark the rest of that
+    // tile wears: its bar is a deep well over the green, and the dark ink measured 1.24
+    // against it in Chromium — a count nobody can read.
+    expect(ready, "the earned tile's count keeps the dark ink its bar swallows")
+      .toMatch(/\.dqc\.ready \.dqc-count \{ color: var\(--hud-ink\); \}/);
+    const done = sheet.slice(sheet.indexOf("\n.dqc.done {"));
+    expect(done.slice(0, done.indexOf("}")), "a claimed tile is not greyed out")
+      .toMatch(/background:\s*#23242a/);
     const grid = sheet.slice(sheet.indexOf("#challenges .dqgrid {"));
     expect(grid.slice(0, grid.indexOf("}")), "the tiles are not two in a row")
       .toMatch(/grid-template-columns:\s*1fr 1fr/);

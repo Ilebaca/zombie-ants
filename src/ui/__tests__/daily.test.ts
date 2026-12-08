@@ -106,6 +106,58 @@ describe("the day's list", () => {
     }
   });
 
+  /*
+   * THREE STATES, AND THE TILE ITSELF IS THE CONTROL.
+   *
+   * Asked for directly: "no need for claim button, let's have whole inner fill green and
+   * with the red circle with exclamation mark in it. Same animation and type like the
+   * 'new' sticker we added. Clicking will claim it and we then need to grayout whole
+   * that challenge with the timer reset on it."
+   */
+  it("turns an earned objective into the claim, and greys it out once taken", () => {
+    const s = store();
+    const first = s.dailyQuests()[0]!;
+    const def = questDef(first.id)!;
+
+    // RUNNING: not a control at all, and nothing red on it.
+    let root = buildDaily(s, () => {});
+    let tile = root.querySelector(`.dqc[data-quest="${def.id}"]`)!;
+    expect(tile.tagName, "an unfinished tile is pressable").toBe("DIV");
+    expect(tile.querySelector(".dqc-bang"), "an unfinished tile is flagged").toBeNull();
+    expect(tile.querySelector("button"), "an unfinished tile offers something to press")
+      .toBeNull();
+
+    // EARNED: the whole tile is the button, and it wears the exclamation.
+    s.questProgress(def.kind, def.goal);
+    root = buildDaily(s, () => {});
+    tile = root.querySelector(`.dqc[data-quest="${def.id}"]`)!;
+    expect(tile.classList.contains("ready")).toBe(true);
+    expect(tile.tagName, "an earned tile is not the claim").toBe("BUTTON");
+    expect(tile.getAttribute("aria-label")).toBe(`Claim: ${def.text}`);
+    const bang = tile.querySelector(".dqc-bang")!;
+    expect(bang.textContent).toBe("!");
+    // THE SAME OBJECT AS THE HOME SCREEN'S STICKER, asked for by name — so it inherits
+    // the face, the hairline and the juggle rather than carrying a second copy of them.
+    expect(bang.classList.contains("newtag"), "the flag is not the New sticker").toBe(true);
+    expect(bang.getAttribute("aria-hidden")).toBe("true");
+
+    // ...and pressing the TILE claims it.
+    (tile as HTMLButtonElement).click();
+    expect(s.get().xp, "pressing the tile paid nothing").toBe(def.xp);
+
+    // CLAIMED: grey, not a control, and it says when the day comes back.
+    root = buildDaily(s, () => {});
+    tile = root.querySelector(`.dqc[data-quest="${def.id}"]`)!;
+    expect(tile.classList.contains("done")).toBe(true);
+    expect(tile.tagName, "a claimed tile can still be pressed").toBe("DIV");
+    expect(tile.querySelector(".dqc-bang"), "a claimed tile is still flagged").toBeNull();
+    expect(tile.querySelector(".dqc-reset")?.textContent, "a claimed tile never says when it resets")
+      .toMatch(/^Resets in \d+[hm]/);
+    // The reward is spent, so the tile stops offering it.
+    expect(tile.querySelector(".dqc-pay"), "a claimed tile still advertises its reward")
+      .toBeNull();
+  });
+
   it("states the sweep bonus, and says so once it is banked", () => {
     const s = store();
     expect(buildDaily(s, () => {}).querySelector(".dqsweep")?.textContent)

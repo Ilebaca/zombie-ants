@@ -1,5 +1,5 @@
 /**
- * ONE OBJECTIVE, AS A SQUARE LIGHT TILE — and this is a deliberate deviation (§10).
+ * ONE OBJECTIVE, AS A SQUARE TILE — and this is a deliberate deviation (§10).
  *
  * It was the legacy build's `.qcard`: a wide dark ROW, a mark in a box on the left, the
  * text and a bar in the middle, and the progress count in a bordered block of its own on
@@ -8,15 +8,23 @@
  *
  * Asked for directly: "challenges need to be 2 in a row. Each challenge block needs to be
  * more square. Icon and title next to eachother, 0/5 dont need it's own separate block.
- * Reward needs to be bigger. And let's make inner fill of each challange white and the
- * text black. Make a fully light mode of the block for this challenges."
+ * Reward needs to be bigger."
  *
- * So the classes are OURS (`dqc-*`) rather than the legacy `.q*` ones. A white card
- * wearing the legacy dark-row rules would be a fight at every line, and the point of
- * keeping those names was that the legacy stylesheet styled them — which stops being an
- * argument the moment the design is deliberately not that one.
+ * THREE STATES, AND THE TILE ITSELF IS THE CONTROL.
+ *   - RUNNING: the app's ordinary dark card. (It was white for one build and came
+ *     straight back — "I don't like it being entirely white, make it gray as usual.")
+ *   - EARNED: the whole inner fill goes GREEN and the tile wears a red exclamation,
+ *     juggling on the same clock as the home screen's "New" sticker. There is no Claim
+ *     BUTTON — "no need for claim button" — because a button inside a tile that is
+ *     entirely about one action is a smaller target than the thing it sits in.
+ *   - CLAIMED: the whole tile greys out and the reward line is replaced by when the day
+ *     resets, which is the only thing left to say about it.
+ *
+ * The classes are OURS (`dqc-*`) rather than the legacy `.q*` ones: keeping those names
+ * was only worth it while the legacy stylesheet was what styled them, and that stops
+ * being an argument the moment the design is deliberately not that one.
  */
-import { isClaimable, isComplete, questDef, questTroops } from "../platform";
+import { isClaimable, isComplete, msUntilRollover, questDef, questTroops } from "../platform";
 import type { ProfileStore, QuestDef, QuestState } from "../platform";
 import { el, resourceMark } from "./chrome";
 import { icon } from "./icons";
@@ -61,12 +69,33 @@ export interface QuestCardOptions {
   onClaimed: (def: QuestDef) => void;
 }
 
+/** How long until the day turns over and a fresh ten is drawn. */
+function resetsIn(now: number = Date.now()): string {
+  const ms = Math.max(0, msUntilRollover(now));
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor((ms % 3_600_000) / 60_000);
+  return hours > 0 ? `Resets in ${hours}h ${minutes}m` : `Resets in ${minutes}m`;
+}
+
 /** One objective: its mark and name, how far along it is, and what it pays. */
 export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElement {
   const def = questDef(state.id);
-  const card = el("div", "dqc");
-  if (!def) return card;
+  if (!def) return el("div", "dqc");
+  const earned = !state.claimed && (isClaimable(state) || isComplete(state));
+
+  /*
+   * THE WHOLE TILE IS THE BUTTON once there is something to take, asked for directly.
+   * A `<button>` only then: an unfinished tile is not a control, and a disabled one is
+   * still announced as a button to anybody listening to the screen.
+   */
+  const card = el(earned ? "button" : "div", "dqc");
   card.dataset.quest = def.id;
+  if (earned) {
+    card.classList.add("ready");
+    (card as HTMLButtonElement).type = "button";
+    card.setAttribute("aria-label", `Claim: ${def.text}`);
+    card.onclick = () => { if (opts.store.claimQuest(state.id)) opts.onClaimed(def); };
+  }
   if (state.claimed) card.classList.add("done");
 
   // THE MARK AND THE NAME ARE ONE LINE, asked for directly. They are one fact — what
@@ -89,19 +118,28 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
     `${Math.min(state.progress, def.goal)}/${def.goal}`));
   card.appendChild(track);
 
-  card.appendChild(rewardLine(def, opts.store.get().colony));
+  /*
+   * A CLAIMED TILE SAYS WHEN IT COMES BACK, not what it paid.
+   *
+   * The reward is spent — printing it on a tile that has already handed it over is the
+   * screen offering something it has no more of. What is still true about it is that the
+   * day turns over, which is also the answer to "why is this one grey".
+   */
+  card.appendChild(state.claimed
+    ? el("div", "dqc-reset", resetsIn())
+    : rewardLine(def, opts.store.get().colony));
 
-  // AND THE CLAIM IS THE ONLY BUTTON ON THE TILE. There is nothing to press while an
-  // objective is unfinished, so an unfinished tile carries no control at all — the old
-  // card used the progress count as a dead button, which is a thing shaped like an
-  // action that is not one.
-  if (state.claimed) {
-    card.appendChild(el("div", "dqc-done", "Claimed"));
-  } else if (isClaimable(state) || isComplete(state)) {
-    const claim = el("button", "dqc-claim", "Claim") as HTMLButtonElement;
-    claim.type = "button";
-    claim.onclick = () => { if (opts.store.claimQuest(state.id)) opts.onClaimed(def); };
-    card.appendChild(claim);
+  /*
+   * AND THE RED EXCLAMATION IS THE WHOLE "there is something here".
+   *
+   * Same mark, same juggle and same clock as the home screen's "New" sticker, asked for
+   * by name — so the one thing in this app that means "you have not taken this yet"
+   * looks the same wherever it turns up.
+   */
+  if (earned) {
+    const bang = el("span", "newtag dqc-bang", "!");
+    bang.setAttribute("aria-hidden", "true");   // the tile's own name already says it
+    card.appendChild(bang);
   }
   return card;
 }
