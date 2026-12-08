@@ -126,6 +126,8 @@ describe("the day's list", () => {
     expect(tile.querySelector(".dqc-bang"), "an unfinished tile is flagged").toBeNull();
     expect(tile.querySelector("button"), "an unfinished tile offers something to press")
       .toBeNull();
+    expect(tile.querySelector(".dqc-count")?.textContent,
+      "an unfinished tile stops saying how far along it is").toBe(`0/${def.goal}`);
 
     // EARNED: the whole tile is the button, and it wears the exclamation.
     s.questProgress(def.kind, def.goal);
@@ -140,6 +142,10 @@ describe("the day's list", () => {
     // the face, the hairline and the juggle rather than carrying a second copy of them.
     expect(bang.classList.contains("newtag"), "the flag is not the New sticker").toBe(true);
     expect(bang.getAttribute("aria-hidden")).toBe("true");
+    // AND THE BAR SAYS CLAIM, not the count, asked for directly: a full bar reading
+    // "3/3" is arithmetic about a thing that is already finished.
+    expect(tile.querySelector(".dqc-count")?.textContent,
+      "an earned tile still prints its count instead of the claim").toBe("CLAIM");
 
     // ...and pressing the TILE claims it.
     (tile as HTMLButtonElement).click();

@@ -1172,15 +1172,21 @@ separate block. Reward needs to be bigger."
   reset on it."
   - RUNNING is a `<div>`: an unfinished tile is not a control, and a DISABLED button is
     still announced as a button to anybody listening to the screen.
-  - EARNED is a `<button class="dqc ready">`: the whole fill is `--hud-go`, the ink goes
-    dark, and the red `!` is the home screen's `.newtag` — same face, same hairline, same
-    4s juggle — so "you have not taken this yet" is one object everywhere in the app.
+  - EARNED is a `<button class="dqc ready">` that KEEPS ITS ORDINARY FACE. It was filled
+    green for one build and came straight back — "actually dont do green, just the red
+    circle with exclamation, and we'll have claim instead of the 0/3 for example" — and
+    the reason is the same one that killed the light mode: ten tiles that each change
+    colour is a page that shouts. Two things mark it instead. The red `!` is the home
+    screen's `.newtag`, same face, same hairline, same 4s juggle, so "you have not taken
+    this yet" is one object everywhere in the app. And its bar reads **CLAIM** rather
+    than `3/3`, because a full bar printing its own arithmetic is the one fact on a
+    finished objective that has stopped mattering.
   - CLAIMED is `.dqc.done`: `#23242a` with `--hud-mute` ink, and the reward line is
     REPLACED by `Resets in 6h 2m`. A tile that still prints a reward it has already
     handed over is the screen offering something it has none of.
-  - Measured in Chromium at 390: name **7.66** on green and **5.65** on grey; the count
-    on the earned tile needed the LIGHT ink — the dark ink the rest of that tile wears
-    measured **1.24** against its own bar, which is a count nobody can read.
+  - Measured in Chromium at 390: the name at **13.51** on a live tile and **5.65** on a
+    claimed one; CLAIM is written on the green fill, so it takes the DARK ink — the light
+    measured **1.80** there and the dark **8.7**.
 - **`1fr 1fr`, never auto-fit.** The answer is TWO at every width this game runs at; a
   third column on a tablet makes the tiles small rather than the grid roomy.
 - **A MIN-HEIGHT, NOT AN ASPECT RATIO.** About half the pool's names run to two lines and

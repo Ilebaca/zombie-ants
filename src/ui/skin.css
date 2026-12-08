@@ -9709,26 +9709,17 @@ body,
 }
 
 /* ---- EARNED: THE WHOLE TILE IS THE CLAIM ----
-   Asked for directly: "no need for claim button, let's have whole inner fill
-   green and with the red circle with exclamation mark in it." A button inside
-   a tile that is entirely about one action is a smaller target than the tile,
-   and the green says what the button used to. */
-.dqc.ready {
-  background: var(--hud-go);
-  cursor: pointer;
-}
-.dqc.ready .dqc-name,
-.dqc.ready .dqc-chip { color: #0d2103; }
-.dqc.ready .dqc-xp { color: #19460a; }
-.dqc.ready .dqc-ic { background: rgba(0, 0, 0, .22); color: #0d2103; }
-/* The bar is FULL on an earned tile, so its track never shows — what would
-   read on green is the fill, and a green fill on green is nothing. It is a
-   deep well instead, and the count on it goes back to the light ink: the
-   dark ink the rest of the tile wears measured 1.24 against this bar, which
-   is a count a player cannot read at all. */
-.dqc.ready .dqc-bar,
-.dqc.ready .dqc-bar > i { background: rgba(0, 0, 0, .58); }
-.dqc.ready .dqc-count { color: var(--hud-ink); }
+   Asked for directly: "no need for claim button". A button inside a tile that
+   is entirely about one action is a smaller target than the tile itself.
+   THE TILE KEEPS ITS ORDINARY FACE — it was filled green for one build and
+   came straight back ("actually dont do green, just the red circle with
+   exclamation"). The red `!` and the word CLAIM on the bar are the whole
+   signal, and ten tiles that each change colour is a page that shouts. */
+.dqc.ready { cursor: pointer; }
+.dqc.ready .dqc-bar > i { background: var(--hud-go); }
+/* The bar is FULL on an earned tile, so CLAIM is written on the green rather
+   than on the well: the light ink measured 1.80 there, the dark 8.7. */
+.dqc.ready .dqc-count { color: #0d2103; letter-spacing: .04em; }
 .dqc.ready:active { transform: translateY(1px); }
 
 /* THE RED EXCLAMATION — the home screen's "New" sticker, as a circle.

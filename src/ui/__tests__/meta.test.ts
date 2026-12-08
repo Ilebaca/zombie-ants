@@ -1331,14 +1331,17 @@ describe("legacy markup parity", () => {
     // GREY AS USUAL — it was white for one build and came straight back.
     expect(rule, "the tile is not the app's own card").toMatch(/background:\s*var\(--hud-card\)/);
     expect(rule, "the tile is not squared up").toMatch(/min-height:\s*\d+px/);
-    const ready = sheet.slice(sheet.indexOf("\n.dqc.ready {"));
-    expect(ready.slice(0, ready.indexOf("}")), "an earned tile is not filled green")
-      .toMatch(/background:\s*var\(--hud-go\)/);
-    // AND THE COUNT ON AN EARNED TILE IS THE LIGHT INK, not the dark the rest of that
-    // tile wears: its bar is a deep well over the green, and the dark ink measured 1.24
-    // against it in Chromium — a count nobody can read.
-    expect(ready, "the earned tile's count keeps the dark ink its bar swallows")
-      .toMatch(/\.dqc\.ready \.dqc-count \{ color: var\(--hud-ink\); \}/);
+    // AN EARNED TILE KEEPS ITS ORDINARY FACE — it was filled green for one build and
+    // came straight back. What marks it is the red `!` and the word CLAIM on its bar.
+    const ready = sheet.slice(sheet.indexOf("\n.dqc.ready {"), sheet.indexOf("/* THE RED"));
+    expect(ready, "the earned tile is painted a colour of its own again")
+      .not.toMatch(/\.dqc\.ready \{[^}]*background/);
+    expect(ready, "the earned tile's bar is not filled with the go green")
+      .toMatch(/\.dqc\.ready \.dqc-bar > i \{ background: var\(--hud-go\); \}/);
+    // CLAIM is written ON that green, so it takes the dark ink: the light measured 1.80
+    // against it in Chromium and the dark 8.7.
+    expect(ready, "CLAIM is written in an ink the green swallows")
+      .toMatch(/\.dqc\.ready \.dqc-count \{ color: #0d2103;/);
     const done = sheet.slice(sheet.indexOf("\n.dqc.done {"));
     expect(done.slice(0, done.indexOf("}")), "a claimed tile is not greyed out")
       .toMatch(/background:\s*#23242a/);

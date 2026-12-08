@@ -13,10 +13,11 @@
  * THREE STATES, AND THE TILE ITSELF IS THE CONTROL.
  *   - RUNNING: the app's ordinary dark card. (It was white for one build and came
  *     straight back — "I don't like it being entirely white, make it gray as usual.")
- *   - EARNED: the whole inner fill goes GREEN and the tile wears a red exclamation,
- *     juggling on the same clock as the home screen's "New" sticker. There is no Claim
- *     BUTTON — "no need for claim button" — because a button inside a tile that is
- *     entirely about one action is a smaller target than the thing it sits in.
+ *   - EARNED: the tile keeps its ordinary face and wears a red exclamation, juggling on
+ *     the same clock as the home screen's "New" sticker, and its progress bar says CLAIM
+ *     instead of the count. There is no Claim BUTTON — "no need for claim button" —
+ *     because a button inside a tile that is entirely about one action is a smaller
+ *     target than the thing it sits in, and the whole tile IS the button.
  *   - CLAIMED: the whole tile greys out and the reward line is replaced by when the day
  *     resets, which is the only thing left to say about it.
  *
@@ -114,8 +115,14 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
   const track = el("div", "dqc-bar");
   const fill = el("i");
   fill.style.width = `${Math.round(Math.min(1, state.progress / def.goal) * 100)}%`;
-  track.append(fill, el("span", "dqc-count",
-    `${Math.min(state.progress, def.goal)}/${def.goal}`));
+  /*
+   * AND ON AN EARNED TILE THE BAR SAYS "CLAIM", asked for directly. A full bar reading
+   * "3/3" is arithmetic about a thing that is finished; the only fact left on a finished
+   * objective is that there is something to take, so the count makes way for it.
+   */
+  track.append(fill, el("span", "dqc-count", earned
+    ? "CLAIM"
+    : `${Math.min(state.progress, def.goal)}/${def.goal}`));
   card.appendChild(track);
 
   /*
