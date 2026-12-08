@@ -9736,12 +9736,12 @@ body,
   transform: translate(-50%, -50%) rotate(-2.5deg);
   display: block;
   width: max-content;
-  padding: 3px 15px;
+  padding: 2px 9px;
   border: 2px solid #000;
   border-radius: 3px;
   background: #fff;
   color: #000;
-  font-size: max(8px, calc((11.5px) * var(--ui-type-scale, .92)));
+  font-size: max(7px, calc((9.5px) * var(--ui-type-scale, .92)));
   letter-spacing: .06em;
   /* The ledge the rest of the app's raised things wear, shrunk to a sticker's
      lift — and `!important` because of the blanket `box-shadow: none`. */
