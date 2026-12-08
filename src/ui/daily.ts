@@ -49,13 +49,15 @@ export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement
     list.id = "dailyBody";
 
     list.appendChild(banner(quests));
+    // TWO IN A ROW, asked for directly — which is also what lets a tile be square.
+    const grid = el("div", "dqgrid");
     for (const q of quests) {
-      list.appendChild(questCard(q, {
+      grid.appendChild(questCard(q, {
         store,
         onClaimed: (def) => { render(); toast(root, `Claimed: ${def.text}`, "good"); },
       }));
     }
-    list.appendChild(sweepNote(quests));
+    list.append(grid, sweepNote(quests));
 
     body.appendChild(list);
     root.appendChild(body);
@@ -63,29 +65,24 @@ export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement
   };
 
   /**
-   * HOW MANY ARE DONE, AND HOW LONG IS LEFT — the two facts a daily list owes.
+   * HOW MANY ARE DONE, AND HOW LONG IS LEFT — as TEXT, not as a card.
    *
-   * "3 of 10 done" is the one number a player opens this screen for, and the countdown is
-   * what makes an unfinished one urgent rather than a standing chore. The streak rides
-   * here too: it is about this list and nothing else now that the Colony screen has
-   * stopped carrying one.
+   * Asked for directly: "0 of 10 done and the time dont need block like that, it can
+   * just be text." It is a caption for the grid under it rather than an object in its
+   * own right, and a plate around it made it compete with the ten tiles it introduces.
+   * The progress bar went with the plate: ten tiles that each say where they stand are
+   * already the progress, and an eleventh bar summarising them is the same fact twice.
    */
   const banner = (quests: readonly QuestState[]): HTMLElement => {
     const done = quests.filter((q) => q.claimed).length;
     const box = el("div", "dqhead");
-    const row = el("div", "dqcount");
-    row.append(
+    box.append(
       el("b", "dqn", `${done} of ${quests.length} done`),
       el("span", "dqclock", untilRollover()),
     );
-    const bar = el("div", "qp");
-    const fill = el("i");
-    fill.style.width = `${Math.round((done / Math.max(1, quests.length)) * 100)}%`;
-    bar.appendChild(fill);
-    box.append(row, bar);
     const streak = store.get().questStreak;
     if (streak > 0) {
-      box.appendChild(el("div", "dqstreak",
+      box.appendChild(el("span", "dqstreak",
         `${streak} day${streak === 1 ? "" : "s"} in a row`));
     }
     return box;
@@ -104,7 +101,9 @@ export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement
     note.append(icon(swept ? "check" : "trophy", 15), el("span", undefined,
       swept ? "All ten cleared — bonus banked" : `Clear all ${QUESTS_PER_DAY} for`));
     if (!swept) {
-      const pay = el("span", "qpay");
+      // The tiles' own reward chip, so the mark and the figure sit on one line here
+      // too — `.qpay` was the old dark card's class and its rule went with the card.
+      const pay = el("span", "dqc-chip");
       pay.append(resourceMark("mycel", 13), el("span", undefined, `+${QUEST_SWEEP_BONUS.mycel}`));
       note.appendChild(pay);
     }

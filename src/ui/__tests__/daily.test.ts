@@ -49,7 +49,7 @@ describe("the day's list", () => {
   it("shows ten objectives and counts how many are done", () => {
     const s = store();
     const root = buildDaily(s, () => {});
-    expect(root.querySelectorAll(".qcard").length).toBe(QUESTS_PER_DAY);
+    expect(root.querySelectorAll(".dqc").length).toBe(QUESTS_PER_DAY);
     expect(root.querySelector(".dqn")?.textContent).toBe(`0 of ${QUESTS_PER_DAY} done`);
     // The countdown is a fact about the day, and it has to be on the screen.
     expect(root.querySelector(".dqclock")?.textContent).toMatch(/^\d+h \d+m$/);
@@ -85,13 +85,20 @@ describe("the day's list", () => {
         p.quests = [{ id, progress: 0, claimed: false }];
       });
       const def = questDef(id)!;
-      const card = buildDaily(s, () => {}).querySelector(".qcard")!;
-      const meta = card.querySelector(".qmeta")!;
+      const card = buildDaily(s, () => {}).querySelector(".dqc")!;
+      const meta = card.querySelector(".dqc-pay")!;
       expect(meta.textContent, `${id} never says what it pays`).toContain(`+${def.xp} XP`);
-      if (def.reward.larva) expect(meta.textContent).toContain("larva");
+      // THE MARK CARRIES THE KIND and the figure carries the amount — the tile is half a
+      // phone wide, so "+1 larva" spelled out is a second line on a reward row that is
+      // one line tall. A painted mark is also the rule every currency follows anyway.
+      if (def.reward.larva) {
+        expect(card.querySelector('.dqc-pay img[src*="brood"], .dqc-pay .hudmark'),
+          "a larva reward drew no mark").toBeTruthy();
+        expect(meta.textContent).toContain(`+${def.reward.larva}`);
+      }
       if (def.reward.troopShare) {
         expect(meta.textContent, "a share was printed instead of a number of troops")
-          .toMatch(/\+\d+ troops/);
+          .toMatch(/\+\d+/);
         expect(meta.textContent).not.toContain("0.");
       }
       if (def.reward.mycel) expect(meta.textContent).toContain(`+${def.reward.mycel}`);
@@ -162,7 +169,7 @@ describe("the New sticker on the daily button", () => {
     // ONE list, not two: the button slides to the deck's fifth slide rather than opening
     // a second copy over it (measured in a browser as twenty cards on a ten-item list).
     expect(host.querySelectorAll("#dailyBody").length, "a second copy of the list opened").toBe(1);
-    expect(host.querySelectorAll("#dailyBody .qcard").length).toBe(QUESTS_PER_DAY);
+    expect(host.querySelectorAll("#dailyBody .dqc").length).toBe(QUESTS_PER_DAY);
     expect(s.dailyUnseen(), "opening the list did not clear the stamp").toBe(false);
   });
 

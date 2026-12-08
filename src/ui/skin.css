@@ -9541,38 +9541,204 @@ body,
 }
 
 /* ============================================================================
-   THE DAY'S TEN OBJECTIVES (ui/daily.ts)
+   THE DAY'S TEN OBJECTIVES (ui/daily.ts, ui/questcard.ts)
    ============================================================================
    This screen used to be a scripted position to play. It is the day's list
    now — "daily challenges should not be games you play, it should be things
-   you do in the games you normally play" — so what it needs is the quest card
-   the Colony screen used to carry, plus a head that says how far along the
-   day is.
+   you do in the games you normally play."
 
-   The CARD itself is the legacy `.qcard`, untouched: it was already the right
-   row and it is now in a file of its own (ui/questcard.ts) so the two screens
-   that can show one cannot drift apart.
+   AND THE TILES ARE A FULL LIGHT MODE, asked for directly: "make inner fill
+   of each challenge white and the text black. Make a fully light mode of the
+   block for this challenges." It is the only light surface in the app, and
+   it is deliberate: ten pale tiles on the charcoal page read as a sheet of
+   things to do, where ten dark rows read as more of the same screen.
+
+   The classes are OURS (`dqc-*`), not the legacy `.q*` row — see the header
+   of `ui/questcard.ts` for why.
    ============================================================================ */
+
+/* ---- THE HEAD IS TEXT, NOT A BLOCK ----
+   Asked for directly. It is a caption for the grid under it; a plate around
+   it made it compete with the ten tiles it introduces. */
 #challenges .dqhead {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   margin-bottom: var(--block);
-  padding: var(--block);
-  border-radius: var(--r-card);
-  background: var(--hud-card);
-  box-shadow: var(--hud-ledge) !important;
+  padding: 0 2px;
 }
-#challenges .dqcount { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 #challenges .dqn {
   font-family: var(--font-display);
-  font-size: max(8px, calc((17px) * var(--ui-type-scale, .92)));
+  font-size: max(8px, calc((19px) * var(--ui-type-scale, .92)));
   font-weight: 400;
   color: var(--hud-ink);
 }
-/* How long is left, in the muted ink: it is a fact about the day rather than
-   about the player, so it must not compete with the count beside it. */
-#challenges .dqclock { font-size: var(--fs-small); color: var(--hud-mute); }
-#challenges .dqstreak { font-size: var(--fs-small); color: var(--grass-glow); }
+/* How long is left, in the muted ink: a fact about the day rather than about
+   the player, so it must not compete with the count beside it. */
+#challenges .dqclock { font-size: var(--fs-small); color: var(--hud-mute); margin-left: auto; }
+#challenges .dqstreak { flex: 1 0 100%; font-size: var(--fs-small); color: var(--grass-glow); }
+
+/* ---- TWO IN A ROW ----
+   Asked for directly, and it is what lets a tile be square: one column of
+   wide rows can only ever be a list to scroll. `1fr 1fr` rather than
+   auto-fit, because the answer is TWO at every width this game runs at —
+   a third column at 1024 would make the tiles tiny rather than roomy. */
+#challenges .dqgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--inrow);
+  align-items: stretch;
+}
+
+/* ---- ONE OBJECTIVE ----
+   SQUARE-ISH and light. `min-height` rather than `aspect-ratio`: the name
+   runs to two lines on about half the pool and to three on the longest, and
+   a locked ratio would either clip those or leave the short ones hollow. */
+.dqc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* TALL ENOUGH FOR THE CLAIM BUTTON, and no taller. It was 132, which on a one-line
+     name left a 41px hole in the middle of the tile — measured, and it read as a tile
+     that had not finished loading. The grid equalises each ROW anyway, so a name that
+     runs to two or three lines still gets a taller pair; this is the floor for the
+     short ones. */
+  min-height: 112px;
+  padding: 10px;
+  border-radius: var(--r-card);
+  /* THE INNER FILL IS WHITE and the ink is black, asked for directly. Not a
+     pure #fff: a flat white tile on a near-black page is a hole punched in
+     the screen, and the hairline of warmth is what makes it read as paper. */
+  background: #f4f1e8;
+  border: none;
+  color: #15171c;
+  box-shadow: var(--hud-ledge) !important;
+}
+/* THE MARK AND THE NAME ARE ONE LINE. The mark keeps a tinted disc so it is
+   still a mark rather than a glyph in the sentence, but it is no longer a
+   box beside the text — it is the first thing ON the line. */
+.dqc-head { display: flex; align-items: flex-start; gap: 7px; }
+.dqc-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #19381c;
+  color: var(--grass-glow);
+}
+.dqc-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(8px, calc((12.5px) * var(--ui-type-scale, .92)));
+  font-weight: 400;
+  line-height: 1.2;
+  /* TWO LINES OF ROOM WHETHER THE NAME NEEDS THEM OR NOT, so the bar and the reward
+     line up across a row rather than one tile's name pushing its own bar down. About
+     half the pool is one line and half is two. */
+  min-height: 2.4em;
+  color: #15171c;
+  text-shadow: none !important;
+  overflow-wrap: anywhere;
+}
+/* ---- THE BAR, WITH THE COUNT ON IT ----
+   "0/5 dont need it's own separate block": it is a reading OF the bar, so it
+   sits on it. `margin-top: auto` pins the bottom half of the tile down, so
+   two tiles side by side line their bars and rewards up however many lines
+   their names took. */
+.dqc-bar {
+  position: relative;
+  margin-top: auto;
+  height: 17px;
+  border-radius: 999px;
+  background: #d9d4c6;
+  overflow: hidden;
+}
+.dqc-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--hud-go);
+  transition: width 240ms ease-out;
+}
+.dqc-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: max(7px, calc((10px) * var(--ui-type-scale, .92)));
+  font-weight: 900;
+  color: #15171c;
+  /* It is read over both the fill and the track, so it takes no tap and no
+     colour of its own — the two grounds are close enough in value that one
+     dark ink clears AA on both. */
+  pointer-events: none;
+}
+/* ---- WHAT IT PAYS ----
+   "Reward needs to be bigger": the mark is 20px against the name's 12.5 and
+   the figure is the biggest number on the tile. It is the thing a player
+   scans the grid FOR. */
+.dqc-pay {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+.dqc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: max(8px, calc((15px) * var(--ui-type-scale, .92)));
+  color: #15171c;
+}
+.dqc-chip :is(svg, img, .hudmark) { flex: none; }
+/* The XP every objective pays, so it is the part that tells one apart from
+   another least — quieter, and at the end. */
+.dqc-xp {
+  margin-left: auto;
+  font-size: max(7px, calc((10px) * var(--ui-type-scale, .92)));
+  /* Measured 4.51 against the tile at #4b7a2e, which is over AA by a hair on text this
+     small. #3f6827 is 5.6 and still reads as the green every reward in the app is. */
+  color: #3f6827;
+}
+/* ---- THE ONE CONTROL ----
+   Only a finished objective carries a button. An unfinished tile has nothing
+   to press, and the old card used its progress count as a dead one. */
+.dqc-claim {
+  padding: 7px 0;
+  border: none;
+  border-radius: var(--r-btn);
+  background: var(--hud-go);
+  color: #0d2103;
+  font-family: var(--font-display);
+  font-size: max(8px, calc((13px) * var(--ui-type-scale, .92)));
+  font-weight: 400;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #2f8505 !important;
+}
+.dqc-claim:active { transform: translateY(1px); }
+.dqc-done {
+  padding: 7px 0;
+  border-radius: var(--r-btn);
+  background: #ddd8ca;
+  color: #6a6558;
+  text-align: center;
+  font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
+  font-weight: 900;
+}
+/* A CLAIMED OBJECTIVE IS DONE, NOT GONE: the list is what the day asked for,
+   and a tile that vanished on the claim would make the count above it lie.
+   A colour change rather than opacity — a see-through tile on this page
+   reads as a tile that failed to paint (the rule the road's claimed rewards
+   and the read news posts already follow). */
+.dqc.done { background: #ddd8ca; }
+.dqc.done .dqc-name, .dqc.done .dqc-chip { color: #55505f; }
+.dqc.done .dqc-ic { background: #c9c3b2; color: #6a6558; }
 
 /* WHAT CLEARING ALL TEN PAYS, stated rather than discovered. A WELL rather
    than a card: it is a note about the list, not another thing to press. */
@@ -9589,19 +9755,11 @@ body,
   font-size: var(--fs-small);
 }
 #challenges .dqsweep.got { color: var(--grass-glow); }
+/* The note is a line of quiet text, so its reward chip is the tiles' at the note's own
+   size rather than the tile's 15px — the sweep is a thing to work toward, not a thing
+   to scan a grid for. */
+#challenges .dqsweep .dqc-chip { font-size: inherit; color: inherit; gap: 3px; }
 #challenges .dqsweep svg { flex: none; }
-
-/* A CLAIMED OBJECTIVE IS DONE, not gone: the list is what the day asked for,
-   and a row that vanished on the claim would make the count above it lie. */
-#challenges .qcard.done { opacity: .72; }
-
-/* THE REWARD IS A ROW OF CHIPS, because an objective can pay four different
-   kinds of thing now and "+6 mycelium" spelled out wraps a one-line row on a
-   320px phone. The mark carries the meaning; the figure carries the amount. */
-.qmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.qpay { display: inline-flex; align-items: center; gap: 3px; }
-.qpay :is(svg, img, .hudmark) { flex: none; }
-.qxp-chip { color: var(--grass-glow); font-weight: 900; }
 
 /* The way from the Colony screen into the list. */
 .daily-row { width: 100%; text-align: left; cursor: pointer; }

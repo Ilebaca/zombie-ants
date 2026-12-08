@@ -6,6 +6,8 @@
  * hidden tab (PROJECT_GUIDE.md §10). Everything asserted here is structure and state, never looks.
  */
 import { describe, expect, it, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   CHAMBER_MAX, DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, MAPS, PROD, SPECIES_LEVEL_MAX,
   SPECIES, TIERS as RARITY, TRAVEL_RANGE, chamberCost, researchCost,
@@ -1052,7 +1054,7 @@ describe("colony screen", () => {
   it("keeps the level and points at the day's objectives", () => {
     const s = store();
     const root = buildQuests(s, () => {});
-    expect(root.querySelectorAll(".qcard").length, "the list came back to this screen").toBe(0);
+    expect(root.querySelectorAll(".dqc").length, "the list came back to this screen").toBe(0);
     expect(root.querySelector(".qbadge b")?.textContent).toBe("1");
     expect(root.textContent).toContain("Daily streak · 0 days");
     const row = root.querySelector<HTMLButtonElement>("#toDaily");
@@ -1080,10 +1082,10 @@ describe("colony screen", () => {
   it("lists the day's ten objectives with their progress", () => {
     const s = store();
     const root = buildDaily(s, () => {});
-    expect(root.querySelectorAll(".qcard").length).toBe(s.dailyQuests().length);
-    expect(root.querySelectorAll(".qcard").length).toBe(QUESTS_PER_DAY);
+    expect(root.querySelectorAll(".dqc").length).toBe(s.dailyQuests().length);
+    expect(root.querySelectorAll(".dqc").length).toBe(QUESTS_PER_DAY);
     // Nothing is claimable on a fresh profile.
-    expect(root.querySelectorAll(".qbtn.ready").length).toBe(0);
+    expect(root.querySelectorAll(".dqc-claim").length).toBe(0);
     expect(root.querySelector(".dqn")?.textContent).toBe(`0 of ${QUESTS_PER_DAY} done`);
   });
 
@@ -1094,13 +1096,13 @@ describe("colony screen", () => {
     s.questProgress(def.kind, def.goal);
 
     const root = buildDaily(s, () => {});
-    const claim = root.querySelector<HTMLButtonElement>(".qbtn.ready");
+    const claim = root.querySelector<HTMLButtonElement>(".dqc-claim");
     expect(claim?.textContent).toBe("Claim");
     click(claim);
     expect(s.get().mycel).toBe(def.reward.mycel ?? 0);
     expect(s.get().pheromone).toBe(def.reward.pheromone ?? 0);
     expect(s.get().xp).toBe(def.xp);
-    expect(root.querySelectorAll(".qbtn.claimed").length).toBe(1);
+    expect(root.querySelectorAll(".dqc-done").length).toBe(1);
   });
 
   /**
@@ -1115,7 +1117,7 @@ describe("colony screen", () => {
     s.questProgress(def!.kind, 1);
     const root = buildDaily(s, () => {});
     // Two objectives can share a kind, so one step can move more than one button.
-    const labels = Array.from(root.querySelectorAll(".qbtn.wip")).map((b) => b.textContent);
+    const labels = Array.from(root.querySelectorAll(".dqc-count")).map((b) => b.textContent);
     expect(labels).toContain(`1/${def!.goal}`);
   });
 
@@ -1292,13 +1294,44 @@ describe("legacy markup parity", () => {
     expect(root.querySelector("#questBody")).toBeTruthy();
   });
 
-  it("keeps the quest card's skeleton on the Daily screen", () => {
+  /*
+   * THE DAY'S TILES ARE A DELIBERATE DEVIATION (§10), so what is held is that they are
+   * NOT the legacy row any more and that the light-mode design is intact.
+   *
+   * The legacy `.qcard` is a wide dark row with the progress count in a bordered block
+   * of its own; ten of those is a list to scroll. Asked for directly: two in a row,
+   * squarer, the mark and the name on one line, the count on the bar, a bigger reward,
+   * and a white fill with black text.
+   */
+  it("draws the day's objectives as light square tiles, two in a row", () => {
     const root = buildDaily(store(), () => {});
     expect(root.id).toBe("challenges");
-    for (const cls of ["antscroll", "qcard", "qic", "qb", "qn", "qp", "qmeta", "qact", "qbtn"]) {
-      expect(landmarks(root), `.${cls} missing`).toContain(cls);
-    }
     expect(root.querySelector("#dailyBody")).toBeTruthy();
+    expect(root.querySelectorAll(".dqgrid .dqc").length, "the tiles are not in the grid")
+      .toBe(QUESTS_PER_DAY);
+    expect(root.querySelector(".qcard"), "the legacy dark row is back").toBeNull();
+
+    const tile = root.querySelector(".dqc")!;
+    // The mark and the name share a line, and the count rides on the bar.
+    expect(tile.querySelector(".dqc-head .dqc-ic"), "the mark left the name's line").toBeTruthy();
+    expect(tile.querySelector(".dqc-head .dqc-name")?.textContent?.length).toBeGreaterThan(6);
+    expect(tile.querySelector(".dqc-bar .dqc-count")?.textContent).toMatch(/^\d+\/\d+$/);
+    expect(tile.querySelector(".dqc-pay"), "a tile that says nothing about its reward")
+      .toBeTruthy();
+    // AND AN UNFINISHED TILE CARRIES NO BUTTON. The old card used its progress count as
+    // a dead one, which is a thing shaped like an action that is not one.
+    expect(tile.querySelector("button"), "an unfinished tile offers something to press")
+      .toBeNull();
+
+    // The light mode itself can only be read out of the stylesheet.
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    const rule = sheet.slice(sheet.indexOf("\n.dqc {"), sheet.indexOf("\n.dqc-head"));
+    expect(rule, "the tile is not a light block").toMatch(/background:\s*#f4f1e8/);
+    expect(rule, "the ink is not dark").toMatch(/color:\s*#15171c/);
+    expect(rule, "the tile is not squared up").toMatch(/min-height:\s*\d+px/);
+    const grid = sheet.slice(sheet.indexOf("#challenges .dqgrid {"));
+    expect(grid.slice(0, grid.indexOf("}")), "the tiles are not two in a row")
+      .toMatch(/grid-template-columns:\s*1fr 1fr/);
   });
 
   /**

@@ -1153,6 +1153,41 @@ each day."
 - **THE CARD IS ITS OWN FILE** (`ui/questcard.ts`). It was a closure inside the Colony
   screen; two screens can show one now, and a reward gained two kinds in one go (§7).
 
+**AND THE TILES ARE A FULL LIGHT MODE, TWO IN A ROW** (`.dqc` in `skin.css`) — a
+deliberate deviation (§10), asked for directly: "challenges need to be 2 in a row. Each
+challenge block needs to be more square. Icon and title next to eachother, 0/5 dont need
+it's own separate block. Reward needs to be bigger. And let's make inner fill of each
+challenge white and the text black. Make a fully light mode of the block."
+- **THE CLASSES ARE OURS (`dqc-*`), not the legacy `.q*` row.** Keeping the legacy names
+  was only ever worth it because the legacy stylesheet styled them, and that stops being
+  an argument the moment the design is deliberately not that one — a white card wearing
+  the dark-row rules is a fight at every line.
+- **IT IS THE ONLY LIGHT SURFACE IN THE APP**, and that is the point: ten pale tiles on
+  the charcoal page read as a sheet of things to do, where ten dark rows read as more of
+  the same screen. Not a pure `#fff` — a flat white tile on a near-black page is a hole
+  punched in the screen, and `#f4f1e8` is the hairline of warmth that makes it paper.
+  Measured on it: the name and the reward figure at **15.9**, the count over its track at
+  **12.1**, the XP at **5.8** (it was 4.51 at the first green, over AA by a hair).
+- **`1fr 1fr`, never auto-fit.** The answer is TWO at every width this game runs at; a
+  third column on a tablet makes the tiles small rather than the grid roomy.
+- **A MIN-HEIGHT, NOT AN ASPECT RATIO.** About half the pool's names run to two lines and
+  the longest to three, so a locked square either clips those or leaves the short ones
+  hollow. 132px was the first try and left a **41px hole** in the middle of a one-line
+  tile, measured — it reads as a tile that has not finished loading. It is 112 with two
+  lines of room RESERVED for the name, which also lines the bars and rewards up across a
+  row; the hole is 17.
+- **THE COUNT RIDES ON THE BAR** and the mark rides on the NAME's line. Both were boxes of
+  their own, and a third column is exactly what made the old tile a wide row.
+- **AN UNFINISHED TILE CARRIES NO BUTTON AT ALL.** The old card used its progress count as
+  a dead one, which is a thing shaped like an action that is not one.
+- **A CLAIMED TILE GOES GREY, never transparent** — the rule the road's claimed rewards and
+  the read news posts already follow. It stays on the list, because the list is what the
+  day asked for and a tile that vanished would make the count above it lie.
+- **AND THE HEAD IS TEXT, NOT A BLOCK**, asked for in the same breath. It is a caption for
+  the grid; a plate around it made it compete with the ten tiles it introduces. The
+  progress bar that was on it went too — ten tiles that each say where they stand ARE the
+  progress, and an eleventh bar summarising them is the same fact twice.
+
 **AND THE "NEW" STICKER SAYS TODAY'S TEN HAVE NOT BEEN LOOKED AT** (`profile.dailySeen`,
 `.newtag`). Asked for directly, then animated on a second ask: "it should be animated every
 few seconds, some subtle clean and smooth juggle to draw a bit of attention."
