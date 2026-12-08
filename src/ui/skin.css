@@ -9779,3 +9779,30 @@ body,
 
 /* The way from the Colony screen into the list. */
 .daily-row { width: 100%; text-align: left; cursor: pointer; }
+
+/* THE COLONY BANNER'S RED `!`, and the daily button's.
+   Asked for directly: "we need same indicator with red circle for the colony
+   road progress bar when there's an award that needs to be claimed." It is the
+   same `.newtag` the daily tiles and the "New" sticker wear — one object, one
+   juggle, one meaning — drawn as a circle rather than a stamp. */
+.colhero-bang,
+.dailyfab-bang {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: max(9px, calc((13px) * var(--ui-type-scale, .92)));
+  line-height: 1;
+}
+/* INSIDE the banner's top-right corner, not hanging off it. The tile badges
+   overhang because they sit in a scrolling grid with room around them; the
+   banner is the full width of the top bar, and an overhanging mark there was
+   measured in a browser as HALF a circle, sheared off by an ancestor's clip.
+   Where it lands is the prize mark at the end of the bar, which is the thing
+   with something to claim — a notification dot on the reward itself.
+   `.colhero` is a grid with no positioning context of its own, so it gets one
+   here. */
+.colhero { position: relative; }
+.colhero-bang { top: 4px; right: 6px; }

@@ -25,7 +25,8 @@ import {
 } from "./league";
 import type { Season, SeasonResult } from "./league";
 import {
-  ROAD_STOPS, chapterOf, freeReward, isPassKey, passReward, rewardFor, roadColony, stopReached,
+  ROAD_STOPS, chapterOf, freeReward, isPassKey, passReward, rewardFor, roadColony, roadKey,
+  stopReached,
 } from "./road";
 import {
   GRANARY_MAX, granaryFillsIn, granaryFull, granaryLevel, granaryNext, granaryRate,
@@ -1676,6 +1677,24 @@ export class ProfileStore {
     if (!reward || (reward.trait && this.profile.bag.length >= BAG_MAX)) return false;
     if (isPassKey(key) && !this.profile.pass) return false;
     return this.profile.colony >= roadColony(key);
+  }
+
+  /**
+   * IS ANYTHING ON THE ROAD SITTING THERE EARNED AND UNTAKEN?
+   *
+   * What the home screen's red `!` asks. It walks the REACHED stops only — a player at
+   * stop 4 cannot have earned stop 40, so there is nothing past the frontier to look at
+   * — and it asks `canClaimRoad` for each, which is the one place that knows about a
+   * full trait bag and an unbought pass. A badge that counted those would point a player
+   * at a reward the road itself refuses to pay.
+   */
+  roadWaiting(): boolean {
+    const reached = stopReached(this.profile.colony);
+    for (let i = 1; i <= reached; i++) {
+      if (this.canClaimRoad(roadKey("free", i))) return true;
+      if (this.canClaimRoad(roadKey("pass", i))) return true;
+    }
+    return false;
   }
 
   /**

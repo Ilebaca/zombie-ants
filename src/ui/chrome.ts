@@ -255,6 +255,8 @@ export interface TopBarOptions {
   onProfile: () => void;
   onColonyRoad: () => void;
   onShop: () => void;
+  /** True when something on the Colony Road is earned and untaken (§ the red `!`). */
+  roadWaiting?: boolean;
 }
 
 /**
@@ -287,7 +289,8 @@ export function topBar(profile: Readonly<Profile>, opts: TopBarOptions): HTMLEle
   nav.appendChild(cur);
   head.appendChild(nav);
 
-  head.appendChild(colonyBanner(profile.colony, opts.onColonyRoad, profile.roadClaimed));
+  head.appendChild(colonyBanner(profile.colony, opts.onColonyRoad, profile.roadClaimed,
+    opts.roadWaiting === true));
   return head;
 }
 
@@ -304,6 +307,7 @@ export function topBar(profile: Readonly<Profile>, opts: TopBarOptions): HTMLEle
  */
 export function colonyBanner(
   colony: number, onClick: () => void, roadClaimed: readonly string[] = [],
+  waiting = false,
 ): HTMLElement {
   const box = el("button", "colhero");
   box.id = "colonyHero";
@@ -320,7 +324,7 @@ export function colonyBanner(
   rail.append(mid, el("span", "col-pay"));
   box.append(size, rail);
   box.onclick = onClick;
-  updateColonyBanner(box, colony, colony, roadClaimed);
+  updateColonyBanner(box, colony, colony, roadClaimed, waiting);
   return box;
 }
 
@@ -341,7 +345,26 @@ function colonyProgress(colony: number): {
 /** The troop counter and checkpoint fill share one animation clock. Claims never reset. */
 export function updateColonyBanner(
   box: HTMLElement, colony: number, progressColony = colony, roadClaimed: readonly string[] = [],
+  waiting = false,
 ): void {
+  /*
+   * THE RED `!`, asked for directly: "we need same indicator with red circle for the
+   * colony road progress bar when there's an award that needs to be claimed."
+   *
+   * It is the daily tile's exclamation and the home button's "New" sticker — one
+   * `.newtag`, one juggle, one meaning — so a player who has learnt what the red circle
+   * means on one screen has learnt it everywhere. It is set BEFORE the early return
+   * below, because that return is about the NUMBER not having moved, and a claim taken
+   * on the road screen changes neither the colony nor the checkpoint.
+   */
+  const bang = box.querySelector(".colhero-bang");
+  if (waiting && !bang) {
+    const tag = el("span", "newtag colhero-bang", "!");
+    tag.setAttribute("aria-hidden", "true");   // the banner's own title already says it
+    box.appendChild(tag);
+  } else if (!waiting && bang) {
+    bang.remove();
+  }
   const value = Math.max(0, Math.round(colony));
   const progress = Math.max(0, progressColony);
   const { key, reward, pct } = colonyProgress(progress);

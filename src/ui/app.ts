@@ -31,7 +31,7 @@ import { icon } from "./icons";
 import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, topBar } from "./chrome";
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
-import { buildDaily } from "./daily";
+import { buildDaily, dailyWaiting } from "./daily";
 import { buildLeaderboard } from "./leaderboard";
 import { buildShop } from "./shop";
 import { buildQuests } from "./quests";
@@ -1421,6 +1421,7 @@ export class App {
     const bar = topBar({ ...this.profile.get(), colony: this.homeGain.displayedColony(this.profile) }, {
       onProfile: () => this.show("profile"),
       onColonyRoad: () => this.show("achievements"),
+      roadWaiting: this.profile.roadWaiting(),
       onShop: () => this.show("shop"),
     });
 
@@ -1462,7 +1463,18 @@ export class App {
      * On the BUTTON rather than in the drawer: this is the only route to the list from
      * home, and a badge nowhere a player looks is a badge nobody is told about.
      */
-    if (this.profile.dailyUnseen()) {
+    /*
+     * ...AND A RED `!` ONCE SOMETHING ON THE LIST IS EARNED, asked for directly. The two
+     * say different things and the claim WINS when both are true: "there is a reward
+     * sitting here" is worth more to a player than "you have not looked yet", and two
+     * badges on one 48px button is a smudge.
+     */
+    if (dailyWaiting(this.profile)) {
+      daily.classList.add("hasnew");
+      const tag = el("span", "newtag dailyfab-bang", "!");
+      tag.setAttribute("aria-hidden", "true");   // the button's own name already says it
+      daily.appendChild(tag);
+    } else if (this.profile.dailyUnseen()) {
       daily.classList.add("hasnew");
       const tag = el("span", "newtag", "NEW");
       tag.setAttribute("aria-hidden", "true");   // the button's own name already says it

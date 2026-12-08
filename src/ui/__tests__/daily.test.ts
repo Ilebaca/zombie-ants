@@ -243,6 +243,53 @@ describe("the New sticker on the daily button", () => {
     expect(mount(s).querySelector(".newtag"), "a new day said nothing").toBeTruthy();
   });
 
+  /**
+   * AND A RED `!` TAKES ITS PLACE ONCE SOMETHING ON THE LIST IS EARNED, asked for
+   * directly. The two badges say different things, so the one worth more wins: "there is
+   * a reward sitting here" beats "you have not looked yet", and both at once on a 48px
+   * button is a smudge rather than two messages.
+   */
+  it("turns into the claim mark once an objective is finished", () => {
+    vi.useFakeTimers();
+    const s = store();
+    finishAll(s);
+    const host = mount(s);
+    const tag = host.querySelector(".dailyfab .newtag");
+    expect(tag?.textContent, "a waiting reward does not raise the claim mark").toBe("!");
+    expect(tag?.classList.contains("dailyfab-bang")).toBe(true);
+    expect(host.querySelectorAll(".dailyfab .newtag").length, "both badges at once").toBe(1);
+
+    // ...and it outlasts the NEW sticker: seeing the list does not take the reward.
+    s.markDailySeen();
+    document.body.replaceChildren();
+    expect(mount(s).querySelector(".dailyfab .newtag")?.textContent,
+      "opening the list cleared a reward that is still sitting there").toBe("!");
+  });
+
+  /**
+   * THE SAME MARK ON THE COLONY BANNER, asked for directly: "we need same indicator with
+   * red circle for the colony road progress bar when there's an award that needs to be
+   * claimed." One `.newtag`, so a player who has learnt the red circle on one screen has
+   * learnt it on every screen.
+   */
+  it("rides the colony banner when the road owes something", () => {
+    vi.useFakeTimers();
+    const s = store();
+    expect(s.roadWaiting(), "a fresh colony already owes a reward").toBe(false);
+    expect(mount(s).querySelector(".colhero-bang"), "the banner flagged nothing owed")
+      .toBeNull();
+
+    document.body.replaceChildren();
+    // Far enough along the road that a checkpoint has been passed and never taken.
+    s.update((p) => { p.colony = 2000; });
+    expect(s.roadWaiting(), "walking the road owes nothing").toBe(true);
+    const tag = mount(s).querySelector(".colhero-bang");
+    expect(tag?.textContent, "the banner says nothing about an earned reward").toBe("!");
+    expect(tag?.classList.contains("newtag"), "the banner's mark is not the same object")
+      .toBe(true);
+    expect(tag?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   /*
    * AND IT JUGGLES EVERY FEW SECONDS. jsdom runs no animations, so what it does can only
    * be read out of the file — and the thing worth holding is the SHAPE: a long still

@@ -1153,6 +1153,23 @@ each day."
 - **THE CARD IS ITS OWN FILE** (`ui/questcard.ts`). It was a closure inside the Colony
   screen; two screens can show one now, and a reward gained two kinds in one go (§7).
 
+**THE RED `!` IS ONE OBJECT, AND IT IS EVERYWHERE SOMETHING IS OWED.** `.newtag` is the
+home button's "New" sticker, the daily tile's exclamation, the daily button's claim mark
+and the colony banner's — one face, one hairline, one 4s juggle. Asked for directly: "we
+need same indicator with red circle for the colony road progress bar when there's an
+award that needs to be claimed."
+- **`store.roadWaiting()`** walks the REACHED stops only and asks `canClaimRoad` for each,
+  which is the one place that knows about a full trait bag and an unbought pass. A badge
+  that counted those would point a player at a reward the road refuses to pay.
+- **ON THE DAILY BUTTON THE CLAIM MARK BEATS "NEW".** They say different things and the
+  better one wins: "there is a reward sitting here" is worth more than "you have not
+  looked yet", and two badges on one 48px button is a smudge rather than two messages.
+- **THE BANNER'S MARK SITS INSIDE ITS CORNER**, not overhanging it. The tiles overhang
+  because they sit in a scrolling grid with room around them; the banner is the full width
+  of the top bar, and an overhanging mark there measured in a browser as HALF a circle,
+  sheared off by an ancestor's clip. Where it lands is the prize mark at the end of the
+  bar — a notification dot on the reward itself.
+
 **AND THE TILES ARE THREE STATES, TWO IN A ROW** (`.dqc` in `skin.css`) — a deliberate
 deviation (§10), asked for directly: "challenges need to be 2 in a row. Each challenge
 block needs to be more square. Icon and title next to eachother, 0/5 dont need it's own
