@@ -1016,6 +1016,26 @@ export class App {
     };
     paint("anthill", this.profile.anthillUpgradable());
     paint("antarium", this.profile.antariumUpgradable());
+
+    /*
+     * ...AND THE SHOP SAYS "FREE" WHILE THE DAILY GIFT IS SITTING THERE, asked for
+     * directly: "I also need a green tag FREE that's for shop when they have those free
+     * resources to claim yet, nothing when they don't."
+     *
+     * A WORD rather than the arrow, because it is not an upgrade: the blue arrow means
+     * "you could buy this" and the one thing worth saying about the gift is that there
+     * is nothing to pay. Green for the same reason every go-ahead in this app is green,
+     * and it is the only badge in the bar that names what it is rather than flagging it.
+     */
+    const shop = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="shop"]');
+    if (shop) {
+      shop.querySelector(".freetag")?.remove();
+      if (this.profile.dailyGiftReady()) {
+        const tag = el("span", "newtag freetag", "FREE");
+        tag.setAttribute("aria-hidden", "true");   // the tab's own name already says it
+        shop.appendChild(tag);
+      }
+    }
   }
 
   /**

@@ -23,6 +23,19 @@ HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getC
 
 const css = (): string => readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
 
+/** WCAG contrast between two six-digit hex colours, computed rather than trusted. */
+const contrast = (a: string, b: string): number => {
+  const lum = (hex: string): number => {
+    const ch = [0, 2, 4].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+};
+
 beforeEach(() => { document.body.replaceChildren(); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -242,12 +255,15 @@ describe("the New sticker on the daily tab", () => {
     vi.useFakeTimers();
     const s = store();
     s.markDailySeen();
-    expect(mount(s).querySelector(".newtag"), "it came back the same day").toBeNull();
+    // SCOPED TO THE TAB. The bar carries four badges now — the shop's FREE, two upgrade
+    // arrows and this — and all four are `.newtag`, so a bare query here would be
+    // answered by whichever one happened to exist.
+    expect(mount(s).querySelector(TAB + " .newtag"), "it came back the same day").toBeNull();
 
     document.body.replaceChildren();
     // Tomorrow. The stamp is a local day index, the same reckoning the list rolls on.
     vi.setSystemTime(Date.now() + 36 * 3_600_000);
-    expect(mount(s).querySelector(".newtag"), "a new day said nothing").toBeTruthy();
+    expect(mount(s).querySelector(TAB + " .newtag"), "a new day said nothing").toBeTruthy();
   });
 
   /**
@@ -352,6 +368,45 @@ describe("the New sticker on the daily tab", () => {
     // ...and the two tabs that sell no levels stay clean however rich the player is.
     expect(arrow(host, "shop"), "the shop tab grew an upgrade arrow").toBeNull();
     expect(arrow(host, "home"), "the home tab grew an upgrade arrow").toBeNull();
+  });
+
+  /**
+   * THE SHOP SAYS "FREE" WHILE THE GIFT IS THERE, asked for directly: "I also need a
+   * green tag FREE that's for shop when they have those free resources to claim yet,
+   * nothing when they don't."
+   *
+   * A WORD rather than the arrow: the blue arrow means "you could buy this", and the one
+   * thing worth saying about the daily gift is that there is nothing to pay.
+   */
+  it("says FREE on the shop tab only while the gift is unclaimed", () => {
+    vi.useFakeTimers();
+    const s = store();
+    const free = (host: HTMLElement): Element | null =>
+      host.querySelector('.navitem[data-nav="shop"] .freetag');
+
+    expect(s.dailyGiftReady(), "a fresh profile owes no gift").toBe(true);
+    expect(free(mount(s))?.textContent, "an unclaimed gift says nothing").toBe("FREE");
+
+    document.body.replaceChildren();
+    expect(s.claimDailyGift(), "the gift could not be taken").toBe(true);
+    expect(free(mount(s)), "a gift already taken is still offered").toBeNull();
+
+    // ...and it comes back when the day does.
+    document.body.replaceChildren();
+    vi.setSystemTime(Date.now() + 25 * 3_600_000);
+    expect(free(mount(s)), "the next day's gift is never offered").toBeTruthy();
+
+    // GREEN, AND WHITE-INKED, asked for directly — and the ink is what sets the green:
+    // `--hud-go` measures 1.80 against white, this deeper one 5.39. jsdom paints
+    // nothing, so it is read out of the file, and the ratio is computed rather than
+    // asserted as a literal, so a later tweak to the green has to stay readable.
+    const rule = css().slice(css().indexOf("\n.freetag {"));
+    const body = rule.slice(0, rule.indexOf("}"));
+    expect(body, "the FREE tag is not white-inked").toMatch(/color:\s*#fff\b/);
+    const hex = /background:\s*#([0-9a-f]{6})/.exec(body)?.[1];
+    expect(hex, "the FREE tag has no colour of its own").toBeTruthy();
+    expect(contrast(hex!, "ffffff"), "white on the FREE tag's green is under AA")
+      .toBeGreaterThanOrEqual(4.5);
   });
 
   /*
