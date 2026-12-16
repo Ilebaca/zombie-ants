@@ -113,6 +113,16 @@ const PATHS: Record<string, string | string[]> = {
   back: "M14.6 3.6a1.4 1.4 0 0 1 0 2L8.2 12l6.4 6.4a1.4 1.4 0 0 1-2 2l-7.4-7.4a1.4 1.4 0 0 1 0-2l7.4-7.4a1.4 1.4 0 0 1 2 0",
   next: "M9.4 3.6a1.4 1.4 0 0 0 0 2l6.4 6.4-6.4 6.4a1.4 1.4 0 0 0 2 2l7.4-7.4a1.4 1.4 0 0 0 0-2L11.4 3.6a1.4 1.4 0 0 0-2 0",
   plus: "M12 3.6a1.4 1.4 0 0 1 1.4 1.4v5.6H19a1.4 1.4 0 0 1 0 2.8h-5.6V19a1.4 1.4 0 0 1-2.8 0v-5.6H5a1.4 1.4 0 0 1 0-2.8h5.6V5A1.4 1.4 0 0 1 12 3.6",
+  /*
+   * THE UPGRADE ARROW, and it is a SOLID one rather than a drawn line.
+   *
+   * The first pass was `next` rotated a quarter turn — a 1.4px stroke with a chevron
+   * head — and it read as a scrollbar control: "maybe more game styled arrow, not that
+   * basic one". This is the shape the genre uses: a broad triangular head over a short
+   * square stem, filled, with the weight in the head. At 13px inside a 22px circle the
+   * mass is what carries, not the outline.
+   */
+  "arrow-up": ["M12 3.2a1.5 1.5 0 0 1 1.1.5l8 8.3a1.1 1.1 0 0 1-.8 1.9h-3.9v5.5a1.5 1.5 0 0 1-1.5 1.5H9.1a1.5 1.5 0 0 1-1.5-1.5v-5.5H3.7a1.1 1.1 0 0 1-.8-1.9l8-8.3a1.5 1.5 0 0 1 1.1-.5"],
   check: "M20.3 5.7a1.4 1.4 0 0 1 0 2L10.2 17.8a1.4 1.4 0 0 1-2 0l-4.5-4.5a1.4 1.4 0 1 1 2-2l3.5 3.5 9.1-9.1a1.4 1.4 0 0 1 2 0",
   calendar: "M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1.4A2.6 2.6 0 0 1 22 6.6v12.8A2.6 2.6 0 0 1 19.4 22H4.6A2.6 2.6 0 0 1 2 19.4V6.6A2.6 2.6 0 0 1 4.6 4H6V3a1 1 0 0 1 1-1M4 10v9.4c0 .3.3.6.6.6h14.8c.3 0 .6-.3.6-.6V10zm3 2.6h2.4V15H7zm4.8 0h2.4V15h-2.4zm4.8 0H19V15h-2.4z",
   book: "M4 3.4A2.4 2.4 0 0 1 6.4 1h4.4a2.4 2.4 0 0 1 1.2.3A2.4 2.4 0 0 1 13.2 1h4.4A2.4 2.4 0 0 1 20 3.4V18a1 1 0 0 1-1 1h-5.5a1.5 1.5 0 0 0-1.5 1.5 1 1 0 0 1-2 0A1.5 1.5 0 0 0 8.5 19H3a1 1 0 0 1-1-1V3.4A2.4 2.4 0 0 1 4 3.4m7 2A1.4 1.4 0 0 0 9.6 4H6.4A.4.4 0 0 0 6 4.4V17h2.5c.9 0 1.8.3 2.5.8zm2 12.4c.7-.5 1.6-.8 2.5-.8H18V4.4a.4.4 0 0 0-.4-.4h-3.2A1.4 1.4 0 0 0 13 5.4z",

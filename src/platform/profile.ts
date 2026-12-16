@@ -1629,6 +1629,21 @@ export class ProfileStore {
     return true;
   }
 
+  /**
+   * CAN THIS COLONY BE LEVELLED RIGHT NOW? What the Antarium's blue arrow asks.
+   *
+   * The same three questions `buyResearch` asks before it spends — owned, under the cap,
+   * and the crystals are there — so a badge can never point at a tile the purchase would
+   * then refuse. Asking them in one place is the whole reason this is a method rather
+   * than three comparisons on the screen.
+   */
+  canUpgradeSpecies(species: SpeciesId): boolean {
+    if (!this.isUnlocked(species)) return false;
+    const level = speciesLevel(this.profile.research[species]?.level);
+    if (level >= SPECIES_LEVEL_MAX) return false;
+    return this.profile.pheromone >= researchCost(level);
+  }
+
   /** Buy one unified species level with crystals. Ownership, cap and balance are checked before spending. */
   buyResearch(species: SpeciesId): boolean {
     if (!this.isUnlocked(species)) return false;

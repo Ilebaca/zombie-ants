@@ -9833,3 +9833,28 @@ body,
    here. */
 .colhero { position: relative; }
 .colhero-bang { top: 4px; right: 6px; }
+
+/* THE ANTARIUM'S "THIS ONE CAN BE LEVELLED" BADGE.
+   Asked for directly: "I want arrow up tag for any owned species that player
+   has enough resources to upgrade. Should be blue tag. Same animation and
+   size." It is `.newtag` with a different fill, so the circle, the hairline
+   and the four-second juggle are the SAME object — the colour is the whole
+   difference, and it is the difference in meaning too: red is something to
+   take, blue is something to buy.
+   Measured: white on this blue is 4.97, where the red badge is 4.30. */
+.uptag {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: #1a6fd0;
+}
+/* OPTICALLY CENTRED, NOT GEOMETRICALLY. The arrow's mass is all in its head,
+   so a glyph centred on its bounding box sits low in the circle — asked for
+   directly: "move it few px up so it feels more like its in the middle". */
+.uptag > svg { transform: translateY(-1.5px); }
+/* The card clips nothing, but the tile inside it has its own rounded corners —
+   the badge rides the CARD's top-right so it clears the portrait's edge. */
+.ccard { position: relative; overflow: visible; }

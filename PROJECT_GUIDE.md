@@ -1153,6 +1153,23 @@ each day."
 - **THE CARD IS ITS OWN FILE** (`ui/questcard.ts`). It was a closure inside the Colony
   screen; two screens can show one now, and a reward gained two kinds in one go (§7).
 
+**AND THE ANTARIUM WEARS IT IN BLUE.** `.uptag` is the same `.newtag` circle, hairline
+and four-second juggle, filled `#1a6fd0`, on every owned colony the player can afford to
+level — asked for directly: "I want arrow up tag for any owned species that player has
+enough resources to upgrade. Should be blue tag. Same animation and size." The colour is
+the whole difference, and it is the difference in meaning too: RED is something to take,
+BLUE is something to buy.
+- **`store.canUpgradeSpecies(id)`** asks exactly what `buyResearch` asks before it spends
+  — owned, under the cap, crystals there — so the badge can never point at a tile the
+  purchase would then refuse.
+- **THE ARROW IS SOLID, not a stroked chevron.** The first pass was `next` rotated a
+  quarter turn and read as a scrollbar control ("maybe more game styled arrow, not that
+  basic one"); it is a broad triangular head over a short square stem, with the weight in
+  the head, nudged 1.5px up so it sits optically centred rather than geometrically.
+- **THE NAME STAYS LAST ON THE CARD.** `meta.test.ts` holds that so nothing creeps back
+  under it unseen, and the badge is positioned anyway — where it sits in the markup
+  changes nothing about where it lands.
+
 **THE RED `!` IS ONE OBJECT, AND IT IS EVERYWHERE SOMETHING IS OWED.** `.newtag` is the
 home button's "New" sticker, the daily tile's exclamation, the daily button's claim mark
 and the colony banner's — one face, one hairline, one 4s juggle. Asked for directly: "we

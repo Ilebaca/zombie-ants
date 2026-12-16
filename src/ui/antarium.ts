@@ -6,6 +6,7 @@ import {
 } from "../platform";
 import type { ProfileStore } from "../platform";
 import { cardArt } from "./cards";
+import { icon } from "./icons";
 import { researchPips } from "./research";
 import { powerTag } from "./power-tag";
 import { showRewardReveal } from "./reward-reveal";
@@ -168,6 +169,28 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
     // The PRICE went with the veil that used to carry it. A locked tile is grey and its
     // ownership is shown by its gray art; the price is a thing to act on, so
     // it belongs on the one control that can act on it.
+    /*
+     * THE BLUE ARROW — "I want arrow up tag for any owned species that player has enough
+     * resources to upgrade. Should be blue tag. Same animation and size."
+     *
+     * It is the `.newtag` object again: same 22px circle, same hairline, same four-second
+     * juggle, in blue instead of red. The colour is the whole difference in meaning —
+     * red is something waiting to be TAKEN, blue is something that can be BOUGHT — and
+     * keeping the shape means a player reads it as the same kind of nudge either way.
+     *
+     * `canUpgradeSpecies` is the one place that answers this, because it asks exactly
+     * what `buyResearch` asks before it spends. A badge computed from a looser test here
+     * would point at a tile the purchase then refuses.
+     */
+    if (store.canUpgradeSpecies(id)) {
+      const up = el("span", "newtag uptag");
+      up.appendChild(icon("arrow-up", 13));
+      up.setAttribute("aria-hidden", "true");   // the card's own name is what is announced
+      card.appendChild(up);
+    }
+    // THE NAME STAYS LAST ON THE CARD, which `meta.test.ts` holds so nothing can creep
+    // back under it unseen — the badge is positioned, so where it sits in the markup
+    // changes nothing about where it lands.
     card.appendChild(el("div", "cname", SPECIES[id].name));
 
     card.onclick = () => { selected = id; render(); };

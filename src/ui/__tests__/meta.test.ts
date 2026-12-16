@@ -271,6 +271,53 @@ describe("anthill screen", () => {
     expect(chip?.querySelector("svg, .hudmark"), "the mark went with the word").not.toBeNull();
   });
 
+  /**
+   * THE BLUE ARROW ON A COLONY THAT CAN BE LEVELLED, asked for directly: "I want arrow
+   * up tag for any owned species that player has enough resources to upgrade. Should be
+   * blue tag. Same animation and size."
+   *
+   * The thing worth holding is that it is the SAME OBJECT as the red ones — it carries
+   * `.newtag`, so the circle, the hairline and the four-second juggle come from one
+   * rule — and that it never appears on a tile the purchase would refuse.
+   */
+  it("flags a colony the player can afford to level, and only that one", () => {
+    const s = store(0, researchCost(0));
+    s.grantSpecies("ghost");
+    s.grantSpecies("pharaoh");
+    // Pharaoh is already at the cap, so there is nothing left to buy on it.
+    s.update((p) => { p.research = { pharaoh: { level: SPECIES_LEVEL_MAX } }; });
+    // ...and one colony was never bought at all, so it cannot be levelled.
+    const unowned = Object.keys(SPECIES).find((id) => !s.isUnlocked(id as SpeciesId))!;
+
+    const root = buildAntarium(s, { onOpenSpecies: () => {} });
+    const flagged = (id: string): Element | null =>
+      root.querySelector(`.ccard[data-ant="${id}"] .uptag`);
+    expect(flagged("ghost"), "an affordable level is not flagged").toBeTruthy();
+    expect(flagged("pharaoh"), "a maxed colony is flagged anyway").toBeNull();
+    expect(flagged(unowned), "an unowned colony is flagged anyway").toBeNull();
+
+    // ONE OBJECT WITH THE RED ONES: the shape and the juggle come from `.newtag`.
+    expect(flagged("ghost")?.classList.contains("newtag"),
+      "the arrow is not the same badge as the red ones").toBe(true);
+    expect(flagged("ghost")?.getAttribute("aria-hidden")).toBe("true");
+    expect(flagged("ghost")?.querySelector("svg"), "the arrow is not drawn").toBeTruthy();
+
+    // ...and one crystal short of the price says nothing.
+    const broke = store(0, researchCost(0) - 1);
+    broke.grantSpecies("ghost");
+    expect(buildAntarium(broke, { onOpenSpecies: () => {} })
+      .querySelector(`.ccard[data-ant="ghost"] .uptag`),
+    "a colony the player cannot afford to level is flagged").toBeNull();
+
+    // BLUE, AND A CIRCLE. jsdom paints nothing, so this is read out of the file.
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    const rule = sheet.slice(sheet.indexOf("\n.uptag {"));
+    const body = rule.slice(0, rule.indexOf("}"));
+    expect(body, "the arrow badge is not blue").toMatch(/background:\s*#1a6fd0/);
+    expect(body, "the arrow badge is not a circle").toMatch(/border-radius:\s*50%/);
+    expect(body, "the arrow badge is not the red badges' size").toMatch(/width:\s*22px/);
+  });
+
   /** Nav tabs carry no back arrow — the bottom nav is the way out (legacy behaviour). */
   it("carries no back button, being a bottom-nav tab", () => {
     expect(buildAnthill(store()).querySelector(".backbtn")).toBeNull();
