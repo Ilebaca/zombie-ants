@@ -62,10 +62,30 @@ class OptimiseImagesTest(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(original)
             report = optimise([root / "src"], root / "report.json")
-            self.assertEqual(report["images"], 6)
+            # DERIVED, not typed out: this was a hard 6 and broke the deploy the day two
+            # more resource paintings were supplied — a test about files surviving the
+            # build, failing because it had counted them by hand.
+            self.assertEqual(report["images"], len(RESOURCE_ORIGINALS))
             self.assertEqual(report["after"], report["before"])
             for name in RESOURCE_ORIGINALS:
                 self.assertEqual((root / name).read_bytes(), original)
+
+    def test_every_resource_png_in_the_repo_is_protected(self):
+        """A PNG under hud/ or shelf/ that nobody listed is one the build recompresses.
+
+        The count in the test above is derived from the set, so it can only say that the
+        walk found what the test itself wrote — it cannot notice a painting added to the
+        repo and left out of the set. This looks at the REPO: every resource PNG that
+        actually exists has to be named, which is the mistake worth catching, because its
+        symptom is a supplied original quietly losing its pixels in a deploy.
+        """
+        root = Path(__file__).resolve().parent.parent
+        found = sorted(
+            path.relative_to(root).as_posix()
+            for folder in ("src/ui/hud", "src/ui/shelf")
+            for path in (root / folder).glob("*.png"))
+        self.assertTrue(found, "no resource PNGs found to check")
+        self.assertEqual([f for f in found if f not in RESOURCE_ORIGINALS], [])
 
     def test_supplied_splash_survives_deployment_byte_for_byte(self):
         with tempfile.TemporaryDirectory() as directory:

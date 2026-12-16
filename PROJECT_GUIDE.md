@@ -6427,6 +6427,15 @@ list, because the hand-written one went stale the moment two more were painted â
 stale allowlist there fails a test about script injection, which is the last place to
 raise a false alarm.
 
+**TWO HAND-COUNTED NUMBERS BROKE ON THIS, and the second one is the lesson.**
+`test_optimize_images.py` asserted a hard `6` images and failed the DEPLOY, not the
+suite, because it only runs in CI. Deriving the count from `RESOURCE_ORIGINALS` fixes
+that and makes the assertion say almost nothing â€” the test writes one file per name and
+then counts them, so the two sides move together. What it cannot see is a painting added
+to the REPO and left out of the set, whose symptom is a supplied original quietly losing
+its pixels in a deploy. So there is a second test that looks at the repo instead: every
+PNG under `src/ui/hud` and `src/ui/shelf` has to be named in the set.
+
 
 ### Supplied splash scene (24 November 2026)
 
