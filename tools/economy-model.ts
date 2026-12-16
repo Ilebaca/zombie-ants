@@ -161,7 +161,10 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
       const candidates: { cost: number; buy: () => boolean }[] = [];
       for (const ch of CHAMBERS) {
         const level = store.get().hill[ch.id] ?? 0;
-        if (level < ch.max) candidates.push({
+        // THE LAYERS OPEN DOWNWARD, so a chamber the nest has not reached is not a
+        // candidate — `buyChamber` would refuse it and the loop would spin on a purchase
+        // that never lands (profile.ts, `chamberUnlocked`).
+        if (level < ch.max && store.chamberUnlocked(ch.id)) candidates.push({
           cost: chamberCost(level), buy: () => store.buyChamber(ch.id),
         });
       }

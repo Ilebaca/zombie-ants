@@ -13,7 +13,7 @@ import {
 } from "../engine";
 import { COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId } from "../engine";
-import { SPECIES_UNLOCK } from "./catalogue";
+import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
 import {
   QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
   questTroops, rollQuests, unclaimedLevels,
@@ -1617,6 +1617,30 @@ export class ProfileStore {
    */
 
   /**
+   * HAS THE LAYER ABOVE BEEN DUG FAR ENOUGH TO REACH THIS ONE?
+   *
+   * The nest is a column of soil horizons and they open downward, asked for directly:
+   * "first one is unlocked from the start, second only unlocks when you upgrade first one
+   * to level 3, third one unlock when you upgrade second to level 3, and so on."
+   *
+   * THE CHAIN IS THE FIVE CHAMBERS, not six. The granary is the layer above all of them
+   * and is always open, because its own levels are gated on CHAPTERS (level 3 wants
+   * chapter 12) — hanging the whole nest off it would shut every upgrade in the game
+   * behind a quarter of the road.
+   *
+   * ...AND A CHAMBER ALREADY DUG STAYS OPEN whatever is above it. Saves exist from before
+   * this rule, and a player who has levels in a room they can suddenly no longer reach
+   * has had something taken away rather than ordered.
+   */
+  chamberUnlocked(id: ChamberId): boolean {
+    if ((this.profile.hill[id] ?? 0) > 0) return true;
+    const at = CHAMBERS.findIndex((c) => c.id === id);
+    const above = at > 0 ? CHAMBERS[at - 1] : undefined;
+    if (!above) return true;
+    return (this.profile.hill[above.id] ?? 0) >= CHAMBER_UNLOCK_AT;
+  }
+
+  /**
    * CAN THIS CHAMBER BE DUG RIGHT NOW? The Anthill's half of the blue arrow.
    *
    * Same bargain as `canUpgradeSpecies`: it asks exactly what `buyChamber` asks before
@@ -1625,6 +1649,7 @@ export class ProfileStore {
   canUpgradeChamber(id: ChamberId): boolean {
     const level = this.profile.hill[id] ?? 0;
     if (level >= CHAMBER_MAX[id]) return false;
+    if (!this.chamberUnlocked(id)) return false;
     return this.profile.mycel >= chamberCost(level);
   }
 
@@ -1658,6 +1683,9 @@ export class ProfileStore {
   buyChamber(id: ChamberId): boolean {
     const level = this.profile.hill[id] ?? 0;
     if (level >= CHAMBER_MAX[id]) return false;
+    // THE GATE IS CHECKED HERE, not only on the screen. A rule a screen enforces is a
+    // rule that holds until something else calls this.
+    if (!this.chamberUnlocked(id)) return false;
     const cost = chamberCost(level);
     if (this.profile.mycel < cost) return false;
     this.update((p) => {

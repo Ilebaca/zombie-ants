@@ -717,7 +717,7 @@ export class App {
       deckStep("shop", ".shopwrap", "The Shop",
         "Mycelium and pheromone crystals in bulk, the Colony Pass, and the premium colony. "
         + "Nothing here is needed to win — it is a shortcut, not a wall."),
-      deckStep("anthill", ".hillwrap", "The Anthill",
+      deckStep("anthill", ".hzs", "The Anthill",
         "Chambers upgrade your whole colony: more income, tougher soldiers, a longer "
         + "reach. This is where mycelium goes first."),
       deckStep("antarium", ".antscroll", "The Antarium",

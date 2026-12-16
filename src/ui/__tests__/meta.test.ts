@@ -14,12 +14,12 @@ import {
 } from "../../engine";
 import type { SpeciesId } from "../../engine";
 import {
-  COLONY_START, GRANARY_LEVELS, GRANARY_MAX, MemoryStore, ProfileStore, REGIONS,
+  COLONY_START, GRANARY_LEVELS, MemoryStore, ProfileStore, REGIONS,
   QUESTS_PER_DAY, RESEARCH_TOTAL_MAX, ROAD_AVATARS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_STOPS, SPECIES_UNLOCK, TIERS,
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
-import { CHAMBERS } from "../../platform";
+import { CHAMBERS, CHAMBER_UNLOCK_AT } from "../../platform";
 import { buildProfile } from "../profile";
 import { clockOf, colonyBanner, granaryPill } from "../chrome";
 import { LEVEL_MAX, buildAntarium, levelOf } from "../antarium";
@@ -49,105 +49,90 @@ const click = (el: Element | null | undefined): void => {
   (el as HTMLElement).click();
 };
 
-/** The buy button on the card whose title matches. */
-const buyIn = (root: HTMLElement, selector: string, name: string): HTMLButtonElement | null => {
-  for (const cell of Array.from(root.querySelectorAll(selector))) {
-    if (cell.textContent?.includes(name)) {
-      if (root.id === "anthill") {
-        return root.querySelector<HTMLButtonElement>(`.hill-popup[data-chamber="${(cell as HTMLElement).dataset.chamber}"] .buybtn`);
-      }
-      return cell.querySelector<HTMLButtonElement>(".buybtn");
-    }
-  }
-  return null;
-};
-
 // jsdom has no 2D context and logs a "not implemented" error for every portrait. Returning
 // null is exactly what the screens must already handle, so make it explicit and quiet.
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
 beforeEach(() => { document.body.replaceChildren(); });
 
-/** Open the chamber whose room button names it, and hand back its level row. */
-const openRoom = (root: HTMLElement, name: string): HTMLElement | null => {
-  for (const lvl of Array.from(root.querySelectorAll<HTMLElement>(".nest-lvl"))) {
-    if (!lvl.querySelector(".room-nm")?.textContent?.includes(name)) continue;
-    click(lvl.querySelector<HTMLButtonElement>(".room"));
-    break;
-  }
-  return Array.from(root.querySelectorAll<HTMLElement>(".nest-lvl"))
-    .find((l) => l.querySelector(".room-nm")?.textContent?.includes(name)) ?? null;
-};
-
 /**
  * THE ANTHILL IS A PLACE, so the screen is a picture of one.
  *
  * It was five cards down a page — an honest table of upgrades with nothing whatever to do
- * with an ant colony. It is a cross-section now: a shaft from the surface with a chamber
- * hollowed out at each level, opening where it sits.
+ * with an ant colony. Then it was a cross-section: a shaft with chambers either side of
+ * it. It is a SOIL PROFILE now — one band of earth per upgrade, top to bottom, lighter to
+ * darker, with the whole of each upgrade on its own band.
  */
 describe("anthill screen", () => {
-  it("digs one level of the nest per chamber, in order", () => {
+  /**
+   * THE NEST IS A SOIL PROFILE NOW, and the band is where everything happens.
+   *
+   * It was a shaft with rooms either side of it, each a button onto a panel that held the
+   * description, the comparison, the squares and the price. The redesign puts all of that
+   * ON the layer — "block should also show immediately what the upgrade is and it should
+   * also have button for upgrade immediately there" — and leaves the description behind a
+   * `!`. These tests follow the thing, not the markup it used to wear.
+   */
+  it("lays the nest out as one layer per upgrade, top to bottom", () => {
     const root = buildAnthill(store());
-    const rooms = Array.from(root.querySelectorAll<HTMLElement>(".nest-lvl"));
-    // The granary is the first room down and is NOT a chamber: it changes the colony
+    const bands = Array.from(root.querySelectorAll<HTMLElement>(".hz:not(.hz-surface)"));
+    // The granary is the first layer down and is NOT a chamber: it changes the colony
     // between matches rather than changing a match (platform/granary.ts).
-    expect(rooms.length).toBe(Object.keys(CHAMBER_MAX).length + 1);
-    expect(rooms[0]?.dataset.chamber).toBe("granary");
-    expect(rooms[1]?.dataset.chamber).toBe("royal");
+    expect(bands.length).toBe(Object.keys(CHAMBER_MAX).length + 1);
+    expect(bands.map((b) => b.dataset.chamber))
+      .toEqual(["granary", ...CHAMBERS.map((c) => c.id)]);
     expect(root.textContent).toContain("Royal Chamber");
-    expect(root.textContent).toContain("LV 0/5");
-    // Alternating sides, so the shaft reads as a tunnel branching rather than a list.
-    expect(rooms.map((r) => (r.classList.contains("left") ? "L" : "R")).join(""))
-      .toBe("LRLRLR");
+    // ...and the title's own band is the first of them all, so the screen is ground from
+    // its first pixel rather than a page with ground under it.
+    expect(root.querySelector(".hzs")?.firstElementChild?.className)
+      .toContain("hz-surface");
+    expect(root.querySelector(".hz-surface .screenh")?.textContent).toBe("Anthill");
   });
 
-  /** Unbroken earth on one side, a hollowed-out room on the other. */
-  it("tells a dug chamber from ground nobody has touched", () => {
-    const s = store(100000);
+  /**
+   * EVERYTHING THE BAND OWES, on the band: what the upgrade is, how far it is dug, what
+   * it does, and the price. Nothing here is behind a tap.
+   */
+  it("states the upgrade, its squares, its effect and its price on the layer", () => {
+    const s = store(100_000);
     s.buyChamber("royal");
-    const root = buildAnthill(s);
-    const rooms = Array.from(root.querySelectorAll<HTMLElement>(".nest-lvl"));
-    expect(rooms[1]?.className, "a dug chamber still read as earth").toContain("dug");
-    expect(rooms[2]?.className, "untouched ground read as a room").toContain("fresh");
+    const band = buildAnthill(s).querySelector<HTMLElement>('[data-chamber="royal"]');
+    expect(band?.querySelector(".hz-nm")?.textContent).toBe("Royal Chamber");
+    expect(band?.querySelectorAll(".pip")).toHaveLength(CHAMBER_MAX.royal);
+    expect(band?.querySelectorAll(".pip.on")).toHaveLength(1);
+    expect(band?.querySelector(".hz-eff")?.textContent)
+      .toBe("+1 soldier in your base at match start");
+    expect(band?.querySelector(".buybtn"), "no price on the band").toBeTruthy();
+    // The description is NOT on it — that is what the `!` is for.
+    expect(band?.textContent, "the whole description came back to the band")
+      .not.toContain("A deeper chamber lets the queen");
+    expect(band?.querySelector(".hz-why"), "no way to read what it is").toBeTruthy();
   });
 
-  it("opens the chamber that is tapped, and only that one", () => {
-    const root = buildAnthill(store());
-    const gland = openRoom(root, "Metapleural Gland");
-    expect(gland?.className, "the tapped chamber did not open").toContain("open");
-    expect(root.querySelector(".hill-popup .room-open"), "nothing was in it").not.toBeNull();
-    expect(root.querySelectorAll(".nest-lvl.open").length, "two chambers stood open").toBe(1);
-    expect(gland?.querySelector(".room")?.getAttribute("aria-expanded")).toBe("true");
+  it("opens the description of the layer whose mark is tapped, and only that one", () => {
+    const root = buildAnthill(store(100_000));
+    document.body.replaceChildren(root);
+    click(root.querySelector<HTMLButtonElement>('[data-chamber="royal"] .hz-why'));
+    expect(root.querySelectorAll(".hz.open")).toHaveLength(1);
+    expect(document.querySelector(".hill-popup")?.textContent)
+      .toContain("A deeper chamber lets the queen");
   });
 
-  it("buys a level and re-renders with the new one", () => {
+  it("buys a level from the band and redraws it with the new one", () => {
     const s = store(chamberCost(0));
     const root = buildAnthill(s);
-    // Open the chamber to reach its floating price panel.
-    openRoom(root, "Royal Chamber");
-    click(buyIn(root, ".nest-lvl", "Royal Chamber"));
+    click(root.querySelector<HTMLButtonElement>('[data-chamber="royal"] .buybtn'));
     expect(s.get().hill.royal).toBe(1);
-    expect(root.textContent).toContain("LV 1/5");
+    expect(root.querySelectorAll('[data-chamber="royal"] .pip.on')).toHaveLength(1);
     // Spent down to nothing, so the button must now be dead rather than merely wrong.
-    expect(buyIn(root, ".nest-lvl", "Royal Chamber")?.disabled).toBe(true);
-  });
-
-  /** Digging must not close the chamber the player is standing in. */
-  it("leaves the chamber open after buying a level of it", () => {
-    const s = store(100000);
-    const root = buildAnthill(s);
-    openRoom(root, "Brood Nursery");
-    click(buyIn(root, ".nest-lvl", "Brood Nursery"));
-    const open = root.querySelector<HTMLElement>(".nest-lvl.open");
-    expect(open?.dataset.chamber, "the screen shut the room it just dug").toBe("brood");
+    expect(root.querySelector<HTMLButtonElement>('[data-chamber="royal"] .buybtn')?.disabled)
+      .toBe(true);
   });
 
   it("does not spend when the player cannot afford the level", () => {
     const s = store(chamberCost(0) - 1);
     const root = buildAnthill(s);
-    openRoom(root, "Royal Chamber");
-    const btn = buyIn(root, ".nest-lvl", "Royal Chamber");
+    const btn = root.querySelector<HTMLButtonElement>('[data-chamber="royal"] .buybtn');
     expect(btn?.disabled).toBe(true);
     click(btn);                                  // a disabled button still takes the tap
     expect(s.get().hill.royal ?? 0).toBe(0);
@@ -155,106 +140,158 @@ describe("anthill screen", () => {
   });
 
   it("shows MAX instead of a price once a chamber is capped", () => {
-    const s = store(100000);
+    const s = store(100_000);
     for (let i = 0; i < CHAMBER_MAX.royal; i++) s.buyChamber("royal");
     const root = buildAnthill(s);
-    openRoom(root, "Royal Chamber");
-    expect(buyIn(root, ".nest-lvl", "Royal Chamber")?.textContent).toBe("MAX");
+    expect(root.querySelector('[data-chamber="royal"] .buybtn')?.textContent).toBe("MAX");
     expect(root.querySelector('[data-chamber="royal"]')?.className).toContain("maxed");
   });
 
-  /** The whole nest's progress, which the list could never say. */
-  it("counts every level dug against every level there is", () => {
-    const s = store(100000);
-    s.buyChamber("royal");
-    s.buyChamber("gland");
-    // The granary counts too — it is a room in the same nest, and it starts on level one.
-    const total = Object.values(CHAMBER_MAX).reduce((a, b) => a + b, GRANARY_MAX);
-    expect(buildAnthill(s).querySelector(".nest-sum-v")?.textContent).toBe(`3 / ${total}`);
+  /**
+   * THE SOIL ITSELF: full bleed, wavy between layers, and lighter to darker with a drift
+   * into red — asked for directly, "background should be the layers, they should be full
+   * width, their borders should be wavy a bit" and "i would go from lighter to darker.
+   * make it earthy slowly going to slightly redish in it towards the end."
+   *
+   * jsdom paints nothing and measures nothing, so the layout is held by WHERE the column
+   * sits in the tree — a child of the screen rather than of a reading body is what makes
+   * it full width — and the colours are computed out of the stylesheet, so the rule is
+   * the direction rather than seven hex codes nobody can check by eye.
+   */
+  it("draws the layers full width, wavy, and lighter to darker into red", () => {
+    const root = buildAnthill(store());
+    const column = root.querySelector(".hzs");
+    expect(column?.parentElement, "the layers sit inside a reading column")
+      .toBe(root);
+    expect(root.querySelector(".screenbody"), "a body with gutters came back").toBeNull();
+
+    const sheet = readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8");
+    // The boundary is a MASK of this layer's soil rising into the one above it.
+    // BOTH spellings, or a mutation that drops the standard one and leaves the
+    // `-webkit-` prefix passes a test whose regex matched the end of the prefixed name.
+    expect(sheet, "the layers meet on a straight line")
+      .toMatch(/\n\s*mask:\s*var\(--hz-wave\)/);
+    expect(sheet, "older WebKit gets a straight line")
+      .toMatch(/\n\s*-webkit-mask:\s*var\(--hz-wave\)/);
+    expect(sheet, "no wave to mask with").toMatch(/--hz-wave:\s*url\("data:image\/svg/);
+
+    const soils = Array.from(sheet.matchAll(/--hz-soil:\s*#([0-9a-f]{6});/g))
+      .map((m) => m[1]!);
+    expect(soils.length, "the seven soils moved").toBe(7);
+    const part = (hex: string, at: number): number => parseInt(hex.slice(at, at + 2), 16);
+    const light = (hex: string): number =>
+      0.2126 * part(hex, 0) + 0.7152 * part(hex, 2) + 0.0722 * part(hex, 4);
+    // How much of the colour is red, which is what "earthy going redish" means: the
+    // absolute red can fall while the soil darkens and still be a redder soil.
+    const redness = (hex: string): number =>
+      part(hex, 0) / (part(hex, 0) + part(hex, 2) + part(hex, 4));
+    for (let i = 1; i < soils.length; i++) {
+      expect(light(soils[i]!), `layer ${i} is not darker than the one above it`)
+        .toBeLessThan(light(soils[i - 1]!));
+    }
+    expect(redness(soils[soils.length - 1]!), "the deep soil is no redder than the surface")
+      .toBeGreaterThan(redness(soils[0]!));
+    // ...and every one is dark enough to carry the cream ink the whole app is set in.
+    for (const soil of soils) expect(light(soil)).toBeLessThan(128);
+  });
+
+  /* ------------------------------------------------------- THE LAYERS OPEN DOWNWARD */
+
+  /**
+   * ASKED FOR DIRECTLY: "first one is unlocked from the start, second only unlocks when
+   * you upgrade first one to level 3, third one unlock when you upgrade second to level
+   * 3, and so on for the rest. Locked layers should be dimmed with lock icon in the
+   * middle."
+   *
+   * The gate is the STORE's, not the screen's: a rule a screen enforces holds only until
+   * something else calls the store.
+   */
+  it("opens each layer only once the one above it is dug three levels deep", () => {
+    const s = store(100_000);
+    const bandFor = (root: HTMLElement, id: string): HTMLElement | null =>
+      root.querySelector<HTMLElement>(`[data-chamber="${id}"]`);
+
+    let root = buildAnthill(s);
+    expect(bandFor(root, "royal")?.className, "the first chamber is not open from the start")
+      .not.toContain("locked");
+    expect(bandFor(root, "brood")?.className, "the second is open before the first is dug")
+      .toContain("locked");
+    // A LOCKED LAYER HOLDS THE LOCK AND NOTHING ELSE: no name, no squares, no effect,
+    // no picture and no price — "no content should be in that layer except the lock and
+    // note of what they need to do to unlock it".
+    const shut = bandFor(root, "brood");
+    expect(shut?.querySelector(".hz-lock svg"), "no lock on a locked layer").toBeTruthy();
+    expect(shut?.textContent).toBe(`Royal Chamber Lv ${CHAMBER_UNLOCK_AT}`);
+    for (const sel of [".hz-nm", ".pip", ".hz-eff", ".buybtn", ".hz-art", ".hz-why"]) {
+      expect(shut?.querySelector(sel), `a locked layer still carries ${sel}`).toBeNull();
+    }
+    // ...and the store refuses it, whatever the screen draws.
+    expect(s.buyChamber("brood"), "a locked chamber was sold").toBe(false);
+
+    for (let i = 0; i < CHAMBER_UNLOCK_AT; i++) s.buyChamber("royal");
+    root = buildAnthill(s);
+    expect(bandFor(root, "brood")?.className, "three levels did not open the next layer")
+      .not.toContain("locked");
+    expect(bandFor(root, "soldierCaste")?.className, "it opened the whole nest")
+      .toContain("locked");
+  });
+
+  /**
+   * ...AND A CHAMBER ALREADY DUG STAYS OPEN. Saves exist from before the chain, and a
+   * player who has levels in a room they can suddenly no longer reach has had something
+   * taken away rather than ordered.
+   */
+  it("leaves a chamber reachable when a save already has levels in it", () => {
+    const s = store(100_000);
+    s.update((p) => { p.hill = { ...p.hill, gland: 2 }; });
+    expect(s.chamberUnlocked("gland")).toBe(true);
+    expect(buildAnthill(s).querySelector('[data-chamber="gland"]')?.className)
+      .not.toContain("locked");
   });
 
   /* -------------------------------------------------------------- THE GRANARY */
 
   /**
-   * THE COLONY GROWS WHILE NOBODY IS PLAYING.
-   *
-   * The room is dug here; the store is emptied on the home screen. What the room has to
-   * get right is the gate — a level the road has not reached must say WHEN rather than
-   * offering a price it would refuse.
+   * THE COLONY GROWS WHILE NOBODY IS PLAYING, and the granary's layer is the one with a
+   * chapter on it as well as a price — a level the road has not reached must say WHEN
+   * rather than offering a price it would refuse.
    */
-  // The rate is derived from what a victory pays — that is how it stays honest at every
-  // colony size — but that is OUR reference. The player is told troops per hour and per
-  // day; pricing one thing in another is not an explanation.
-  it("states the granary rate in troops, never in wins, when opened", () => {
-    const s = store(0, 0, 10_000);
-    const root = buildAnthill(s);
-    openRoom(root, "Granary");
-    const open = root.querySelector<HTMLElement>(".hill-popup");
-    expect(open?.dataset.chamber).toBe("granary");
-    const now = open?.querySelector(".che-now .che-v")?.textContent ?? "";
-    const next = open?.querySelector(".che-next .che-v")?.textContent ?? "";
-    expect(now).toContain("troops/hour");
+  it("states the granary rate in troops, never in wins", () => {
+    const root = buildAnthill(store(0, 0, 10_000));
+    const line = root.querySelector('[data-chamber="granary"] .hz-eff')?.textContent ?? "";
+    expect(line).toMatch(/^\+[\d.,KMB]+\/h · /);
     // And what a VISIT actually carries in, which is most of what a level buys now: the
-    // rate ladder is squeezed by the clock, so the store is where the step is (granary.ts).
-    expect(now).toContain("a full store");
-    expect(root.textContent?.toLowerCase(), "the granary priced itself in wins").not.toContain("win");
-    // The next level really is faster AND holds more, or the comparison says nothing.
-    const rate = (txt: string): number => Number(/\+([\d.]+)/.exec(txt)?.[1] ?? 0);
-    const store_ = (txt: string): number => Number(/· ([\d.]+) a full store/.exec(txt)?.[1] ?? 0);
-    expect(rate(next)).toBeGreaterThan(rate(now));
-    expect(store_(next)).toBeGreaterThan(store_(now));
+    // rate ladder is squeezed by the clock, so the store is where the step is.
+    expect(line).toContain("a store");
+    expect(root.textContent?.toLowerCase(), "the granary priced itself in wins")
+      .not.toContain("win");
   });
 
   // A young colony forages a fraction of a troop an hour. Rounded to a whole number the
   // first level reads "+0/h", which looks broken rather than slow.
   it("writes a rate below one troop an hour as a fraction", () => {
-    const root = buildAnthill(store());
-    openRoom(root, "Granary");
-    expect(root.querySelector(".che-now .che-v")?.textContent).toMatch(/\+\d\.\d troops\/hour/);
+    expect(buildAnthill(store()).querySelector('[data-chamber="granary"] .hz-eff')?.textContent)
+      .toMatch(/^\+\d\.\d\/h/);
   });
 
   it("names the chapter that opens the next level instead of pricing it", () => {
-    const s = store(100000);
+    const s = store(100_000);
     expect(chapterOf(s.get().colony)).toBeLessThan(GRANARY_LEVELS[1]!.chapter);
-    const root = buildAnthill(s);
-    openRoom(root, "Granary");
-    const open = root.querySelector<HTMLElement>(".hill-popup");
-    expect(open?.querySelector(".glock")?.textContent)
+    const band = buildAnthill(s).querySelector('[data-chamber="granary"]');
+    expect(band?.querySelector(".glock")?.textContent)
       .toBe(`Chapter ${GRANARY_LEVELS[1]!.chapter}`);
-    expect(open?.querySelector(".buybtn"), "priced a level the road has not reached")
+    expect(band?.querySelector(".buybtn"), "priced a level the road has not reached")
       .toBeNull();
   });
 
   it("sells the next level once the chapter is open, and digs it", () => {
-    const s = store(100000);
+    const s = store(100_000);
     s.update((p) => { p.colony = stopColony((GRANARY_LEVELS[1]!.chapter - 1) * ROAD_CHAPTER_STOPS + 1); });
     const root = buildAnthill(s);
-    openRoom(root, "Granary");
     expect(root.querySelector(".glock"), "still gated with the chapter reached").toBeNull();
-    click(root.querySelector<HTMLButtonElement>(".hill-popup .buybtn"));
+    click(root.querySelector<HTMLButtonElement>('[data-chamber="granary"] .buybtn'));
     expect(s.get().granary).toBe(2);
-    expect(root.querySelector(".nest-lvl.open")?.textContent).toContain(`LV 2/${GRANARY_MAX}`);
-  });
-
-  /** "Now: X → Y" put the same sentence twice on one line. Two rows, one left edge. */
-  it("states the level you have and the one you would buy as two rows", () => {
-    const s = store(100000);
-    s.buyChamber("royal");
-    const root = buildAnthill(s);
-    openRoom(root, "Royal Chamber");
-    expect(root.querySelector(".che-now .che-v")?.textContent)
-      .toBe("+1 soldier in your base at match start");
-    expect(root.querySelector(".che-next .che-v")?.textContent)
-      .toBe("+2 soldiers in your base at match start");
-  });
-
-  it("offers nothing to buy on a chamber that is finished", () => {
-    const s = store(100000);
-    for (let i = 0; i < CHAMBER_MAX.royal; i++) s.buyChamber("royal");
-    const root = buildAnthill(s);
-    const room = openRoom(root, "Royal Chamber");
-    expect(root.querySelector(".hill-popup .che-next")).toBeNull();
-    expect(room?.className).toContain("maxed");
+    expect(root.querySelectorAll('[data-chamber="granary"] .pip.on')).toHaveLength(2);
   });
 
   /**
@@ -324,43 +361,41 @@ describe("anthill screen", () => {
    * as well." Both of the Anthill's purchases wear it — a chamber and the granary — and
    * the granary is the one with a SECOND gate on it, a chapter as well as a price.
    */
-  it("flags a room the player can afford to dig, and not one that is still shut", () => {
+  /**
+   * THE NEST'S "SOMETHING IS AFFORDABLE" LIVES ON THE TAB, NOT ON A BAND.
+   *
+   * A band carried the blue arrow for two builds — on its corner, then on the room's own
+   * picture — and lost it ("no need for upgrade tag on the icons"). It was redundant the
+   * moment the price moved onto the band: a green button with a figure on it already
+   * says the level can be bought. What the mark is actually FOR is a screen the player
+   * is not looking at, which is the bottom bar's job (`paintNavTags` in app.ts).
+   *
+   * So what the Anthill owes is the two predicates that bar reads, and that no band
+   * draws one of its own.
+   */
+  it("leaves the upgrade arrow to the tab, and answers it from the store", () => {
     const rich = store(100_000, 0, COLONY_START);
-    const hill = buildAnthill(rich);
-    const flagged = (id: string): Element | null =>
-      hill.querySelector(`.nest-lvl[data-chamber="${id}"] .uptag`);
-    const first = CHAMBERS[0]!.id;
-    expect(flagged(first), "an affordable chamber is not flagged").toBeTruthy();
+    expect(rich.canUpgradeChamber(CHAMBERS[0]!.id), "an affordable chamber says no")
+      .toBe(true);
+    expect(rich.anthillUpgradable(), "a full purse digs nothing").toBe(true);
+    expect(buildAnthill(rich).querySelector(".uptag"), "a band grew an arrow of its own")
+      .toBeNull();
 
-    // An empty purse flags nothing at all.
-    const broke = buildAnthill(store(0, 0, COLONY_START));
-    expect(broke.querySelector(".uptag"), "a penniless nest is flagged anyway").toBeNull();
+    // An empty purse can buy nothing, so the tab says nothing.
+    expect(store(0, 0, COLONY_START).anthillUpgradable()).toBe(false);
+
+    // A LOCKED LAYER IS NEVER AFFORDABLE, however full the purse: `canUpgradeChamber`
+    // asks the gate as well as the price, so the tab cannot point at a refusal.
+    expect(rich.canUpgradeChamber("brood"), "a layer the nest has not reached is sold")
+      .toBe(false);
 
     // THE GRANARY'S CHAPTER GATE. All the mycelium in the game does not open a level the
-    // colony has not grown into, so the badge follows `canUpgradeGranary`, never the
-    // purse alone — and both answers are exercised, because a badge that agreed with it
-    // only when it says yes is a badge nothing has checked.
-    const granary = (s: ProfileStore): boolean =>
-      buildAnthill(s).querySelector('.nest-lvl[data-chamber="granary"] .uptag') !== null;
-    const tiny = store(100_000, 0, 1);
-    expect(tiny.canUpgradeGranary(), "a one-ant colony can already buy a granary level")
-      .toBe(false);
-    expect(granary(tiny), "a granary level the colony is too small for is flagged")
-      .toBe(false);
-    const grown = store(100_000, 0, 500_000);
-    expect(grown.canUpgradeGranary(), "a grown colony still cannot buy one").toBe(true);
-    expect(granary(grown), "a granary level the player can afford says nothing").toBe(true);
-
-    // ONE OBJECT WITH THE ANTARIUM'S: the shape and the juggle come from `.newtag`.
-    expect(flagged(first)?.classList.contains("newtag"),
-      "the nest's arrow is not the same badge").toBe(true);
-
-    // AND IT RIDES THE OUTER CORNER, which is a different corner on each side: the shaft
-    // runs down the middle, so a badge always on the right sits ON it for every
-    // left-hand room (measured in a browser on the granary, the nursery and the gland).
-    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
-    expect(sheet, "the nest's left column flags over its own tunnel")
-      .toMatch(/\.nest-lvl\.left \.room \.uptag \{[^}]*left: -8px/);
+    // colony has not grown into — and both answers are exercised, because a predicate
+    // checked only where it says yes is a predicate nothing has checked.
+    expect(store(100_000, 0, 1).canUpgradeGranary(),
+      "a one-ant colony can already buy a granary level").toBe(false);
+    expect(store(100_000, 0, 500_000).canUpgradeGranary(),
+      "a grown colony still cannot buy one").toBe(true);
   });
 
   /** Nav tabs carry no back arrow — the bottom nav is the way out (legacy behaviour). */
@@ -1289,15 +1324,23 @@ describe("legacy markup parity", () => {
       .flatMap((e) => Array.from(e.classList));
 
   /**
-   * The Anthill is a DELIBERATE deviation (PROJECT_GUIDE.md §10): it is a cross-section of the
-   * nest rather than the legacy build's list, so its insides are ours and dressed by
-   * `skin.css`. `.hillwrap` stays, because that one IS the legacy scroller.
+   * THE ANTHILL KEEPS NOTHING OF THE LEGACY SHELL, and that is the point of this test.
+   *
+   * It was a DELIBERATE deviation already (PROJECT_GUIDE.md §10) — a cross-section of the
+   * nest rather than the legacy build's list — but it still sat inside `.hillwrap`, the
+   * legacy scroller, and a `.screenbody`. The soil redesign took both: the screen IS the
+   * column of layers, full bleed, and a body with gutters inside it would have been a
+   * page with ground drawn on it rather than ground.
+   *
+   * What it still owes is its id and its purse chip, which every tab owes.
    */
-  it("keeps the Anthill inside the legacy scroller and the page's column", () => {
+  it("is the column of layers itself, with no legacy scroller left in it", () => {
     const root = buildAnthill(store());
     expect(root.id).toBe("anthill");
-    expect(root.querySelector(".screenbody")?.className).toBe("screenbody sb-top");
-    expect(landmarks(root), "the legacy scroller went with the redesign").toContain("hillwrap");
+    expect(root.querySelector(".hzs"), "no column of layers").toBeTruthy();
+    for (const gone of ["hillwrap", "screenbody", "nest", "nest-lvl", "room"]) {
+      expect(landmarks(root), `${gone} survived the redesign`).not.toContain(gone);
+    }
     expect(root.querySelector(".mycelchip .mycelv")?.textContent).toBe("0");
   });
 

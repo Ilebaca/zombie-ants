@@ -92,17 +92,23 @@ describe("the screens that rebuild themselves", () => {
     return s;
   };
 
+  /**
+   * THE SCREEN ITSELF IS THE SCROLLER since the nest became a soil profile: the layers
+   * are full bleed, so there is no inner column to scroll and `#anthill` is what moves.
+   * Digging redraws the whole screen, and the player must not be sent back to the top of
+   * the ground to do it.
+   */
   it("keeps the anthill where it was when a chamber is dug", async () => {
     const s = store();
+    s.update((p) => { p.mycel = 100_000; });
     const root = buildAnthill(s);
     document.body.replaceChildren(root);
-    const wrap = (): HTMLElement | null => root.querySelector(".hillwrap");
-    wrap()!.scrollTop = 300;
+    root.scrollTop = 300;
 
-    // Open a chamber and buy a level — both redraw the whole screen.
-    root.querySelectorAll<HTMLButtonElement>(".hillcut, .chamber, button")[3]?.click();
+    root.querySelector<HTMLButtonElement>('[data-chamber="royal"] .buybtn')?.click();
     await settle();
-    expect(wrap()?.scrollTop, "digging sent the player back to the mound").toBe(300);
+    expect(s.get().hill.royal, "nothing was dug, so nothing was redrawn").toBe(1);
+    expect(root.scrollTop, "digging sent the player back to the surface").toBe(300);
   });
 
   it("keeps a colony's page where it was when research is bought", async () => {

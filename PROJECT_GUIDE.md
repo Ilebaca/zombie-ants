@@ -6407,6 +6407,56 @@ Other artwork keeps its existing optimization policy. The source files are the s
 ZIP originals, with no resize, recolouring, sharpening or upscaling.
 
 
+### The Anthill is a soil profile (16 December 2026)
+
+Rebuilt from the ground up, asked for directly: "it needs to be like we are looking at
+the layers of dirt ... they have a name for each layer of the dirt ... each layer is a
+different upgrade type we have."
+
+- **ONE BAND PER UPGRADE, TOP TO BOTTOM.** `HORIZONS` (platform/catalogue.ts) pairs the
+  six real soil horizons — O, A, E, B, C, R — with the six things the nest sells, and the
+  pairing is not arbitrary: the granary is the litter layer where food is stored, the
+  queen's chamber is the topsoil she lays in, the fungus is cut into bedrock. The LETTERS
+  are not drawn on the screen ("remove those indicators of what layer of soil is it") —
+  the table is what orders the column and names its colours.
+- **THE WHOLE UPGRADE IS ON THE BAND**: the room's picture, its name, its level squares,
+  what it does and the PRICE. "Block should also show immediately what the upgrade is and
+  it should also have button for upgrade immediately there." The popup keeps the
+  description alone, behind a `!` — the one thing read once and never again.
+- **THE SOIL IS THE BACKGROUND, FULL BLEED, WITH WAVY BOUNDARIES.** The column is appended
+  to the SCREEN, not to a reading body, so each band runs the width of the glass while its
+  content keeps the same column every other screen uses. The boundary is a crest of the
+  lower soil rising into the one above, drawn as a `mask` so one wave serves all seven and
+  a recolour needs nothing.
+- **SEVEN SOILS, LIGHT TO DARK, DRIFTING RED** — and the test computes that direction out
+  of the stylesheet rather than asserting seven hex codes nobody can check by eye: each
+  must be darker than the one above, the deepest redder than the surface, and all of them
+  dark enough to carry the cream ink.
+- **THE TITLE'S OWN BAND IS THE FIRST LAYER**, holding the header and the traits
+  (standalone: no heading, no attack/defence/CDR summary). The gap between them is
+  **33.9px at 390px, measured against the Shop**, which is the screen it was asked to
+  match. The 420px meadow painting is gone, and so is the excavation bar.
+- **THE LAYERS OPEN DOWNWARD** (`store.chamberUnlocked`): the first chamber is open from
+  the start and each one below waits for the one above to reach level 3. **The chain is
+  the five CHAMBERS, not six** — the granary's own levels are gated on chapters (level 3
+  wants chapter 12), so hanging the nest off it would shut every upgrade behind a quarter
+  of the road. A chamber a save already has levels in stays open whatever is above it.
+  The gate is enforced in `buyChamber`, not only on the screen.
+- **A LOCKED BAND HOLDS THE LOCK AND NOTHING ELSE** — no name, no squares, no effect, no
+  price and no picture. It was a veil over the full row, and the veil had to be nearly
+  opaque to stop the caption colliding with the name underneath, which took the soil's
+  colour with it and made three horizons one black block.
+- **NO UPGRADE ARROW ON A BAND.** It rode the corner, then the room's picture, and went
+  ("no need for upgrade tag on the icons"): a green button with a price on it already
+  says the level can be bought. The Anthill TAB still wears one, which is the job that
+  mark has — telling a player about a screen they are not looking at.
+- **THE ECONOMY WAS RE-MEASURED** under the chain, because it is a real balance change:
+  at three matches a day the model now reaches 2 chamber levels by day 7 (it was spread
+  across all five), maxes the chambers on day 137 and finishes the road on day 296 —
+  inside every bound the economy test already held. `tools/economy-model.ts` asks
+  `chamberUnlocked` before it buys, or it spins on a purchase the store refuses.
+
+
 ### Resource originals, second supply (16 December 2026)
 
 All six are repainted and there are now SIX, not four: `mycel-220` and `pher-130` had no

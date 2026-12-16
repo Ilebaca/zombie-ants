@@ -29,6 +29,44 @@ export interface ChamberDef {
  * Anthill chambers. Order, wording and effect phrasing are the legacy build's CHAMBERS
  * table verbatim — the player reads these strings, so they are part of the design.
  */
+/**
+ * THE NEST IS READ AS SOIL HORIZONS, and each upgrade is one of them.
+ *
+ * Asked for directly: "it needs to be like we are looking at the layers of dirt ... they
+ * have a name for each layer of the dirt. I want anthill to be represented in a similar
+ * way. Each layer is a different upgrade type we have."
+ *
+ * These are the real ones, in the order a soil scientist reads them top to bottom — O, A,
+ * E, B, C, R — and there are exactly six, which is exactly how many upgrades the nest
+ * has. The pairing is not arbitrary either: the granary is the litter layer where food is
+ * stored, the queen's chamber is the topsoil she lays in, and the fungus is cut into the
+ * bedrock at the bottom.
+ */
+export interface Horizon {
+  /** The horizon's letter, as soil science writes it. */
+  code: string;
+  /** What that layer is called. */
+  name: string;
+  /** The upgrade dug into it — a ChamberId, or "granary". */
+  upgrade: string;
+}
+
+export const HORIZONS: readonly Horizon[] = [
+  { code: "O", name: "Organic", upgrade: "granary" },
+  { code: "A", name: "Topsoil", upgrade: "royal" },
+  { code: "E", name: "Eluviated", upgrade: "brood" },
+  { code: "B", name: "Subsoil", upgrade: "soldierCaste" },
+  { code: "C", name: "Parent material", upgrade: "gland" },
+  { code: "R", name: "Bedrock", upgrade: "cultivate" },
+];
+
+/**
+ * HOW FAR THE ONE ABOVE HAS TO BE DUG before this one opens — asked for directly: "first
+ * one is unlocked from the start, second only unlocks when you upgrade first one to level
+ * 3, third one unlock when you upgrade second to level 3, and so on."
+ */
+export const CHAMBER_UNLOCK_AT = 3;
+
 export const CHAMBERS: readonly ChamberDef[] = [
   {
     id: "royal", icon: "crown", name: "Royal Chamber", max: CHAMBER_MAX.royal,

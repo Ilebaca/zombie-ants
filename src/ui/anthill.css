@@ -1,35 +1,16 @@
 /* The Anthill is one scrolling page. Its art is full bleed; controls share the
    same reading column and safe-area clearance as the other screens. */
 #app #anthill {
-  --hill-ground: #541729;
+  /* THE PAGE BEHIND THE GROUND is the app's own dark, not a colour of its own.
+     The maroon was the cover painting's soil carried past its bottom edge so
+     the two met without a seam; with the painting gone it was a red screen
+     with the title on it. */
+  --hill-ground: var(--hud-face, #1c1e25);
   background: var(--hill-ground);
   padding: 0 0 var(--nav-space);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
-#app #anthill .hill-cover {
-  position: relative;
-  isolation: isolate;
-  flex: none;
-  width: 100%;
-  height: calc(clamp(280px, 82vw, 420px) + var(--safe-top));
-  padding-top: var(--screen-top);
-  overflow: hidden;
-  background: var(--hill-ground);
-}
-#app #anthill .hill-cover-art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  object-position: center bottom;
-  pointer-events: none;
-}
-#app #anthill .hill-cover > .screentop,
-
 #app #anthill > .screenbody {
   width: min(calc(100% - var(--sp8)), var(--page));
   margin-inline: auto;
@@ -38,85 +19,216 @@
   position: relative;
   top: auto;
 }
-#app #anthill .nest-sum {
-  position: absolute;
-  inset-inline: 0;
-  bottom: var(--block);
-  width: min(calc(100% - var(--sp8)), var(--page));
-  margin: 0 auto;
-  padding: var(--block);
-  border: none;
-  border-radius: var(--action-radius);
-  outline: var(--action-stroke) solid var(--action-frame);
-  outline-offset: calc(-1 * var(--action-stroke));
-  background: var(--hud-card);
-  box-shadow: 0 var(--action-depth) 0 var(--action-frame) !important;
-}
-#app #anthill .nest-sum-k { color: var(--hud-dim); }
-#app #anthill .nest-sum-v { color: var(--hud-ink); }
-#app #anthill > .screenbody {
+/* ================================================================ THE SOIL
+   Six horizons, top to bottom, each one an upgrade cut into it. The column is
+   one continuous body of soil rather than six cards with gaps: a layer is the
+   thing ABOVE the next one, and air between them would say otherwise. */
+#app #anthill .hzs {
   flex: none;
-  height: auto;
-  max-height: none;
-  padding: 0 0 var(--block);
-  overflow: visible;
-}
-#app #anthill .hillwrap {
-  flex: none;
-  height: auto;
-  max-height: none;
-  padding: 0;
-  overflow: visible;
-}
-#app #anthill .nest {
-  position: relative;
-  margin: 0;
-  padding-bottom: var(--block);
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
-}
-#app #anthill .nest-lvl[data-chamber="granary"] .room { margin-top: 0; }
-#app #anthill .hill-tunnels {
-  position: absolute;
-  left: 0;
+  /* The soil starts at the top of the glass. A margin here left a strip of page
+     above the surface layer, which is the one thing a ground-up screen cannot
+     have — the safe-area clearance belongs INSIDE the first band. */
+  margin-top: 0;
+  /* FULL BLEED. It is appended to the screen, not the reading body, so it is
+     already the width of the glass; what it must not do is pick up the body's
+     own gutters or rounding. */
   width: 100%;
-  pointer-events: none;
-  fill: none;
-  stroke: #2c0c18;
-  --hill-tunnel-width: clamp(20px, 6vw, 26px);
-  stroke-width: var(--hill-tunnel-width);
-  overflow: hidden;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
-#app #anthill .hill-tunnel-branch { stroke-width: calc(var(--hill-tunnel-width) * .72); }
-#app #anthill .room { position: relative; z-index: 1; }
-#app #anthill .room-pocket {
-  background: transparent;
-  border-radius: 0;
+/* THE LAST LAYER RUNS TO THE BOTTOM OF THE GLASS. The tray's clearance is the
+   bedrock's own padding rather than the column's, so what shows under the last
+   band is more rock — a second colour there was a floor under the floor. */
+#app #anthill .hz:last-child {
+  padding-bottom: calc(var(--nav-space) + var(--block));
 }
-#app #anthill .room-pocket > :is(img, svg) {
+#app #anthill .hz {
+  position: relative;
   display: block;
-  max-width: 100%;
-  height: auto;
-}
-#app #anthill .room-art {
-  width: 100%;
-  object-fit: contain;
-}
-/* Painted art needs a little more room than the previous flat glyph. */
-#app #anthill .room:has(.room-art) {
-  grid-template-columns: clamp(32px, 10vw, 44px) minmax(0, 1fr);
-}
-#app #anthill .room-open {
-  position: relative;
-  z-index: 1;
-  margin-inline: 0;
+  padding: 14px 0 var(--block);
+  color: var(--hud-ink);
+  /*
+   * ONE BODY OF SOIL, NOT SIX CARDS. Each band is its own earth with a dark
+   * floor under it, and the whole column is wrapped in one rounded box — a
+   * layer is the thing ABOVE the next one, and air between them would say
+   * otherwise.
+   *
+   * The grain is two repeating gradients at a shallow angle, which is a lot
+   * closer to soil than a flat fill and costs nothing: no texture file to
+   * precache, and it scales to any band height.
+   */
+  background:
+    repeating-linear-gradient(101deg,
+      rgba(0, 0, 0, .07) 0 2px, rgba(255, 255, 255, .03) 2px 5px),
+    repeating-linear-gradient(-78deg,
+      rgba(0, 0, 0, .05) 0 3px, rgba(255, 255, 255, .02) 3px 9px),
+    linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(0, 0, 0, .18)),
+    var(--hz-soil);
+  box-shadow: none !important;
 }
 
-#app #anthill .nest-lvl.open > .room { outline-color: var(--hud-go) !important; }
+/* ---- THE WAVY BOUNDARY ----
+   Each layer wears a CREST of its own soil that rises into the one above it,
+   so the line between two soils is the shape of this one pushing up rather
+   than a rule drawn between them. It is a MASK, not a drawn shape: the wave
+   is colourless and the band's own `--hz-soil` shows through it, so one
+   definition serves all six and a recolour needs nothing here.
+
+   The top layer has none — above it is the page, not another soil. */
+#app #anthill .hz::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -11px;
+  height: 12px;
+  background: var(--hz-soil);
+  -webkit-mask: var(--hz-wave) repeat-x bottom / 164px 12px;
+  mask: var(--hz-wave) repeat-x bottom / 164px 12px;
+}
+#app #anthill .hz:first-child::before { content: none; }
+#app #anthill .hzs {
+  --hz-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 164 12' preserveAspectRatio='none'%3E%3Cpath d='M0 12h164V6c-13 6-27-6-41-2S96 12 82 9 55 1 41 4 13 10 0 5z' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+/* SEVEN SOILS, LIGHT TO DARK, DRIFTING RED — asked for directly: "i would go
+   from lighter to darker. make it earthy slowly going to slightly redish in it
+   towards the end."
+   It is also what a real profile does: humus and leached sand near the surface,
+   then the iron and clay that washed down out of them, which is exactly what
+   makes deep subsoil red. Every one is dark enough to carry the cream ink, so
+   nothing on the page has to flip colour on its way down. */
+#app #anthill .hz-surface { --hz-soil: #6b5a46; }
+#app #anthill .hz-o { --hz-soil: #5e4c3a; }
+#app #anthill .hz-a { --hz-soil: #54402d; }
+#app #anthill .hz-e { --hz-soil: #4b3526; }
+#app #anthill .hz-b { --hz-soil: #4a2d20; }
+#app #anthill .hz-c { --hz-soil: #48261d; }
+#app #anthill .hz-r { --hz-soil: #3f1d18; }
+
+/* ---- THE SURFACE, which is the title's own layer ----
+   It wears the same soil, grain and crest as the six below it, so the screen
+   is ground from its first pixel rather than a page with ground under it. The
+   title lands where every other screen's does and the traits fall the same
+   distance below it — measured against the Shop, which is the screen this was
+   asked to match. */
+#app #anthill .hz-surface {
+  padding-top: var(--screen-top);
+  padding-bottom: var(--block);
+}
+#app #anthill .hz-surface > .screentop {
+  position: relative;
+  top: auto;
+  width: min(calc(100% - var(--sp8)), var(--page));
+  margin-inline: auto;
+}
+#app #anthill .hz-surface .trait-slots {
+  width: min(calc(100% - var(--sp8)), var(--page));
+  margin-inline: auto;
+  /* MEASURED, not guessed: the Shop puts 33.9px between the title's bottom and
+     its first content at 390px, and the header's own trailing space here is
+     22 of them. `anthill.test.ts` holds the arithmetic; the browser holds the
+     result. */
+  margin-top: var(--hz-title-gap, 12px);
+}
+
+/* The room's picture. It carried the blue upgrade arrow for one build and lost
+   it ("no need for upgrade tag on the icons"): the band's own price button
+   already says the level can be bought, and a second mark beside it said the
+   same thing quieter. */
+#app #anthill .hz-pocket { display: block; }
+
+/* THE SOIL IS FULL BLEED AND ITS CONTENT IS NOT. Every band runs the width of
+   the glass; what sits in one keeps the same reading column as every other
+   screen, or the icons touch one edge and the prices the other. */
+#app #anthill :is(.hz-row, .hz-lock) {
+  width: min(calc(100% - var(--sp8)), var(--page));
+  margin-inline: auto;
+}
+#app #anthill .hz-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--inrow);
+}
+#app #anthill .hz-art {
+  display: block;
+  width: clamp(44px, 13vw, 58px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+#app #anthill .hz-art--drawn {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-btn);
+  background: rgba(0, 0, 0, .28);
+  color: var(--hud-ink);
+}
+#app #anthill .hz-text { min-width: 0; display: grid; gap: 6px; }
+#app #anthill .hz-top { display: flex; align-items: center; gap: 7px; }
+#app #anthill .hz-nm {
+  min-width: 0;
+  font-size: max(9px, calc((14px) * var(--ui-type-scale, .92)));
+  line-height: 1.15;
+}
+/* THE `!`, which is the only thing the description is behind now. It is the
+   `.newtag` circle's shape in the page's own quiet ink: a red one here would
+   mean "something is waiting for you", which this is not. */
+#app #anthill .hz-why {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .4);
+  color: rgba(252, 247, 230, .78);
+  font-family: var(--font-display);
+  font-size: max(8px, calc((12px) * var(--ui-type-scale, .92)));
+  line-height: 1;
+  cursor: pointer;
+}
+#app #anthill .hz.open .hz-why { background: var(--hud-go); color: #0d2103; }
+#app #anthill .hz-eff {
+  color: rgba(252, 247, 230, .72);
+  font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
+  line-height: 1.3;
+}
+#app #anthill .hz .pips { gap: 4px; }
+#app #anthill .hz .glock {
+  align-self: center;
+  color: var(--gold);
+  font-size: var(--fs-label);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* ---- A LAYER THAT HAS NOT BEEN REACHED ----
+   Dimmed with a lock over it, and nothing else: a band listing a price it
+   will not take is a control pretending to be one. The veil is a layer OVER
+   the band rather than an opacity on it, because a see-through row reads as
+   one that failed to paint. */
+/* DARKER, asked for directly — and it can be, because a locked layer now holds
+   the lock and nothing else: there is no art and no name underneath for the
+   dim to swallow, so it only has to say "not this one yet". The soil keeps
+   enough of its own colour to still be the layer it is. */
+#app #anthill .hz.locked {
+  /* Dark enough to read as "not this one yet" without taking the soil with it:
+     the layers below are already the darkest of the seven, and at .5 the three
+     locked ones were one black block. */
+  filter: saturate(.55) brightness(.62);
+}
+#app #anthill .hz-lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  color: rgba(252, 247, 230, .9);
+  font-size: var(--fs-label);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
 
 /* Portaled to #app so deck transforms and page scrolling cannot clip the popup. */
 #app .hill-popup {
