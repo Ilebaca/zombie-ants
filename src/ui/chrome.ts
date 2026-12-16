@@ -582,7 +582,11 @@ export const NAV_TABS: ReadonlyArray<readonly [NavId, string, string]> = [
   ["anthill", "anthill", "Anthill"],
   ["home", "home", "Home"],
   ["antarium", "antarium", "Antarium"],
-  ["challenges", "challenges", "Challenges"],
+  // THE FIFTH TAB IS THE DAILY LIST, and it now says so. It always opened the ten
+  // objectives, but it wore the old ladder's shield and the only thing on the glass
+  // CALLING itself daily challenges was a floating button on home — so the tab read as
+  // a different screen from the one it opens. The calendar is the mark that button had.
+  ["challenges", "calendar", "Daily challenges"],
 ];
 
 /**

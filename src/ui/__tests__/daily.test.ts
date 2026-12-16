@@ -204,7 +204,10 @@ describe("the day's list", () => {
  * the first time in that day yet", and then "it should be animated every few seconds,
  * some subtle clean and smooth juggle to draw a bit of attention".
  */
-describe("the New sticker on the daily button", () => {
+describe("the New sticker on the daily tab", () => {
+  /** The fifth tab, which IS the daily list — and wears the mark that says so. */
+  const TAB = '.navitem[data-nav="challenges"]';
+
   const mount = (s: ProfileStore): HTMLElement => {
     const host = document.createElement("div");
     host.id = "app";
@@ -213,17 +216,21 @@ describe("the New sticker on the daily button", () => {
     return host;
   };
 
-  it("rides the daily button until the list has been opened today", () => {
+  it("rides the daily tab until the list has been opened today", () => {
     vi.useFakeTimers();
     const s = store();
     const host = mount(s);
-    const tag = host.querySelector(".dailyfab .newtag");
+    const tag = host.querySelector(TAB + " .newtag");
     expect(tag, "a fresh day says nothing about its list").toBeTruthy();
     expect(tag?.textContent).toBe("NEW");
-    // It is the BUTTON's own name that is announced; the sticker is decoration over it.
+    // It is the TAB's own name that is announced; the sticker is decoration over it.
     expect(tag?.getAttribute("aria-hidden")).toBe("true");
+    // AND THE FLOATING BUTTON IS GONE FROM HOME. It was a second door to this very
+    // slide, so what it bought was a shortcut to a screen already one tap away.
+    expect(host.querySelector("#home .dailyfab:not(.hatchfab)"),
+      "the daily button came back to home").toBeNull();
 
-    host.querySelector<HTMLButtonElement>(".dailyfab")?.click();
+    host.querySelector<HTMLButtonElement>(TAB)?.click();
     // ONE list, not two: the button slides to the deck's fifth slide rather than opening
     // a second copy over it (measured in a browser as twenty cards on a ten-item list).
     expect(host.querySelectorAll("#dailyBody").length, "a second copy of the list opened").toBe(1);
@@ -254,15 +261,15 @@ describe("the New sticker on the daily button", () => {
     const s = store();
     finishAll(s);
     const host = mount(s);
-    const tag = host.querySelector(".dailyfab .newtag");
+    const tag = host.querySelector(TAB + " .newtag");
     expect(tag?.textContent, "a waiting reward does not raise the claim mark").toBe("!");
     expect(tag?.classList.contains("dailyfab-bang")).toBe(true);
-    expect(host.querySelectorAll(".dailyfab .newtag").length, "both badges at once").toBe(1);
+    expect(host.querySelectorAll(TAB + " .newtag").length, "both badges at once").toBe(1);
 
     // ...and it outlasts the NEW sticker: seeing the list does not take the reward.
     s.markDailySeen();
     document.body.replaceChildren();
-    expect(mount(s).querySelector(".dailyfab .newtag")?.textContent,
+    expect(mount(s).querySelector(TAB + " .newtag")?.textContent,
       "opening the list cleared a reward that is still sitting there").toBe("!");
   });
 

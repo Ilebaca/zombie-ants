@@ -992,6 +992,30 @@ export class App {
     for (const b of Array.from(this.nav.querySelectorAll<HTMLElement>(".navitem"))) {
       b.classList.toggle("active", b.dataset.nav === id);
     }
+    this.paintDailyTab();
+  }
+
+  /**
+   * THE DAILY TAB'S BADGE, which used to ride the floating button on home.
+   *
+   * Two marks, and the CLAIM one wins when both are true: "there is a reward sitting
+   * here" is worth more to a player than "you have not looked yet", and two badges on
+   * one tile is a smudge rather than two messages.
+   *
+   * It is repainted from `syncNav`, which runs on every screen change — so taking a
+   * reward on the list and sliding away clears the tab on the way out, and nothing has
+   * to remember to ask.
+   */
+  private paintDailyTab(): void {
+    const tab = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="challenges"]');
+    if (!tab) return;
+    tab.querySelector(".newtag")?.remove();
+    const claim = dailyWaiting(this.profile);
+    if (!claim && !this.profile.dailyUnseen()) return;
+    const tag = el("span", claim ? "newtag dailyfab-bang" : "newtag navtag-new",
+      claim ? "!" : "NEW");
+    tag.setAttribute("aria-hidden", "true");   // the tab's own name already says it
+    tab.appendChild(tag);
   }
 
   /**
@@ -1447,48 +1471,16 @@ export class App {
     settings.appendChild(hudMark("menu", 36, 26));
     settings.onclick = () => this.openMenu();
 
-    const daily = el("button", "dailyfab");
-    daily.title = "Daily challenges";
-    daily.setAttribute("aria-label", "Daily challenges");
-    daily.appendChild(hudMark("calendar", 36, 26));
     /*
-     * "NEW" UNTIL TODAY'S LIST HAS BEEN OPENED, asked for directly.
+     * THE DAILY BUTTON IS GONE FROM THIS COLUMN, asked for directly: "now on home screen
+     * we have daily challenges on the floating right side. I need it to be instead of
+     * challenges in the bottom main navigation."
      *
-     * It is about OPENING, not about anything being claimable: the question the sticker
-     * answers is "have you seen today's ten yet", and a badge that waited for something
-     * to be finishable would say nothing on the one morning it is most useful. The stamp
-     * is a local day index, the same reckoning the list itself rolls over on, so the two
-     * can never disagree about when "today" ended (platform/profile.ts).
-     *
-     * On the BUTTON rather than in the drawer: this is the only route to the list from
-     * home, and a badge nowhere a player looks is a badge nobody is told about.
+     * It was always a second door to the deck's fifth slide — it called `onNav` exactly
+     * as a tab press does — so what it bought was a shortcut to a screen already one tap
+     * away, and a floating control over the artwork for it. The badges went WITH it, to
+     * the tab (`syncNav`), which is where a player now looks for the list.
      */
-    /*
-     * ...AND A RED `!` ONCE SOMETHING ON THE LIST IS EARNED, asked for directly. The two
-     * say different things and the claim WINS when both are true: "there is a reward
-     * sitting here" is worth more to a player than "you have not looked yet", and two
-     * badges on one 48px button is a smudge.
-     */
-    if (dailyWaiting(this.profile)) {
-      daily.classList.add("hasnew");
-      const tag = el("span", "newtag dailyfab-bang", "!");
-      tag.setAttribute("aria-hidden", "true");   // the button's own name already says it
-      daily.appendChild(tag);
-    } else if (this.profile.dailyUnseen()) {
-      daily.classList.add("hasnew");
-      const tag = el("span", "newtag", "NEW");
-      tag.setAttribute("aria-hidden", "true");   // the button's own name already says it
-      daily.appendChild(tag);
-    }
-    /*
-     * IT SLIDES TO THE TAB rather than opening a second copy of the screen.
-     *
-     * The list is the deck's fifth slide, and the deck builds all of its slides — so
-     * `show("daily")` put a SECOND one on top of it: two `#dailyBody` elements, two sets
-     * of ten cards, and a claim on one leaving the other showing the old state. Measured
-     * in a browser as twenty cards on a ten-objective list.
-     */
-    daily.onclick = () => this.onNav("challenges");
 
     // THE HATCH IS SHOWN BEFORE CHAPTER 10 TOO, when the screen behind it is still shut.
     // That screen NAMES the chapter rather than drawing a padlock (§ the hatch), which is
@@ -1516,7 +1508,7 @@ export class App {
     }
     hatch.onclick = () => this.show("luckyhatch");
 
-    fabs.append(settings, daily, hatch);
+    fabs.append(settings, hatch);
     row.appendChild(fabs);
     bar.appendChild(row);
 

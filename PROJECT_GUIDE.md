@@ -1162,6 +1162,20 @@ at a chapter as well as a price, so all the mycelium in the game does not buy it
   that tunnel for every left-hand room — measured in a browser on the granary, the
   nursery and the gland. `.nest-lvl.left .room .uptag` mirrors it.
 
+**THE DAILY LIST IS THE FIFTH TAB AND NOTHING ELSE.** Asked for directly: "now on home
+screen we have daily challenges on the floating right side. I need it to be instead of
+challenges in the bottom main navigation."
+- **THE FLOATING BUTTON IS GONE.** It called `onNav("challenges")` — exactly what a tab
+  press does — so what it bought was a shortcut to a screen already one tap away, and a
+  floating control over the artwork to get it. Home keeps two: the drawer and the hatch.
+- **THE TAB WEARS THE CALENDAR NOW.** It always opened the ten objectives but wore the
+  old ladder's shield, so the only thing on the glass CALLING itself daily challenges was
+  the button that is now gone. The mark came off that button.
+- **AND THE BADGES CAME WITH IT** (`paintDailyTab`, repainted from `syncNav` on every
+  screen change, so taking a reward and sliding away clears the tab on the way out). Red
+  `!` when something is claimable, "NEW" until the list has been opened today, and the
+  CLAIM one wins when both are true — two badges on one tile is a smudge.
+
 **AND THE LUCKY HATCH WEARS A RED `!` WHILE A LARVA IS WAITING** — "any number of larva
 to hatch", so the test is `> 0` rather than a threshold: a larva is a roll, and one roll
 is the whole reason to open the screen. Red, not blue, because the larva is already in

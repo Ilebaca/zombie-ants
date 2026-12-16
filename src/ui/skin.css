@@ -9868,3 +9868,11 @@ body,
    gland. On the outer edge it is clear of the drawing on both sides, and the two
    columns mirror each other the way the rooms already do. */
 .nest-lvl.left .room .uptag { right: auto; left: -8px; }
+
+/* THE DAILY TAB'S BADGE. It moved here off the floating button on home, which
+   was a second door to this very slide — "I need it to be instead of
+   challenges in the bottom main navigation". `.navitem` is a flat tile with no
+   positioning context of its own, and the bar clips nothing, so the mark can
+   hang off its top-right the way it did off the button's. */
+.navitem { position: relative; overflow: visible; }
+.navitem .newtag { top: -2px; right: 2px; }
