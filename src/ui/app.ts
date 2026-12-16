@@ -28,7 +28,7 @@ import { buildAntarium } from "./antarium";
 import { buildSpeciesPage } from "./species";
 import { buildProfile } from "./profile";
 import { icon } from "./icons";
-import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, topBar } from "./chrome";
+import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, topBar, upTag } from "./chrome";
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
 import { buildDaily, dailyWaiting } from "./daily";
@@ -992,7 +992,30 @@ export class App {
     for (const b of Array.from(this.nav.querySelectorAll<HTMLElement>(".navitem"))) {
       b.classList.toggle("active", b.dataset.nav === id);
     }
+    this.paintNavTags();
+  }
+
+  /**
+   * THE BLUE ARROW ON A TAB WHOSE SCREEN HAS SOMETHING TO BUY, asked for directly:
+   * "icons in a bottom nav should have tags whenever they have upgrades available with
+   * sufficient resources."
+   *
+   * TWO TABS CARRY IT, because two screens sell upgrades: the Anthill's rooms and the
+   * Antarium's colonies. Each asks the same method its own screen's badges ask, so a tab
+   * can never point at a screen with nothing flagged on it — the bar and the screen
+   * cannot disagree. The Shop sells goods rather than levels and Home sells nothing, so
+   * neither is given a mark that would mean something different on each tile.
+   */
+  private paintNavTags(): void {
     this.paintDailyTab();
+    const paint = (tab: NavId, on: boolean): void => {
+      const tile = this.nav?.querySelector<HTMLElement>(`.navitem[data-nav="${tab}"]`);
+      if (!tile) return;
+      tile.querySelector(".uptag")?.remove();
+      if (on) tile.appendChild(upTag());
+    };
+    paint("anthill", this.profile.anthillUpgradable());
+    paint("antarium", this.profile.antariumUpgradable());
   }
 
   /**

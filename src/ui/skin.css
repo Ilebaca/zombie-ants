@@ -9876,3 +9876,11 @@ body,
    hang off its top-right the way it did off the button's. */
 .navitem { position: relative; overflow: visible; }
 .navitem .newtag { top: -2px; right: 2px; }
+/* THE ARROW IS 13px HERE TOO. `#mainNav .navitem svg` sizes EVERY svg in the bar to the
+   40-unit tab mark, badge included — measured in a browser as an arrow spilling out of
+   its own circle on both flagged tabs. The badge is not a tab mark, so it opts out. */
+/* BOTH FAMILIES, because the bar's own rule names both and `css-sanity.test.ts`
+   sweeps for a box that sizes one and not the other — a painted mark dropped in
+   here later would otherwise come back out at 40 units. */
+#mainNav .navitem .uptag > svg,
+#mainNav .navitem .uptag > .hudmark { width: 13px; height: 13px; }

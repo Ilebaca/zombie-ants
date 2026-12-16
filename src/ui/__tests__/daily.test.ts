@@ -317,6 +317,43 @@ describe("the New sticker on the daily tab", () => {
     expect(tag?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  /**
+   * THE BAR FLAGS A SCREEN WITH SOMETHING TO BUY, asked for directly: "icons in a bottom
+   * nav should have tags whenever they have upgrades available with sufficient
+   * resources."
+   *
+   * TWO TABS, because two screens sell upgrades. The Shop sells goods rather than levels
+   * and Home sells nothing, so neither carries a mark that would mean something
+   * different on each tile — and that is what the last two assertions hold.
+   */
+  it("flags the nav tabs whose screens have something affordable to buy", () => {
+    vi.useFakeTimers();
+    const s = store();
+    const arrow = (host: HTMLElement, tab: string): Element | null =>
+      host.querySelector(`.navitem[data-nav="${tab}"] .uptag`);
+
+    // An empty purse: nothing anywhere.
+    let host = mount(s);
+    for (const tab of ["shop", "anthill", "home", "antarium", "challenges"]) {
+      expect(arrow(host, tab), `${tab} flagged on an empty purse`).toBeNull();
+    }
+
+    document.body.replaceChildren();
+    s.update((p) => { p.mycel = 100_000; p.pheromone = 100_000; });
+    host = mount(s);
+    expect(s.anthillUpgradable(), "a full purse digs nothing").toBe(true);
+    expect(s.antariumUpgradable(), "a full purse levels nothing").toBe(true);
+    expect(arrow(host, "anthill"), "the nest tab says nothing about a room to dig")
+      .toBeTruthy();
+    expect(arrow(host, "antarium"), "the colony tab says nothing about a level to buy")
+      .toBeTruthy();
+    // The arrow is the SAME object as the one on the rooms and the cards.
+    expect(arrow(host, "anthill")?.classList.contains("newtag")).toBe(true);
+    // ...and the two tabs that sell no levels stay clean however rich the player is.
+    expect(arrow(host, "shop"), "the shop tab grew an upgrade arrow").toBeNull();
+    expect(arrow(host, "home"), "the home tab grew an upgrade arrow").toBeNull();
+  });
+
   /*
    * AND IT JUGGLES EVERY FEW SECONDS. jsdom runs no animations, so what it does can only
    * be read out of the file — and the thing worth holding is the SHAPE: a long still

@@ -1162,6 +1162,19 @@ at a chapter as well as a price, so all the mycelium in the game does not buy it
   that tunnel for every left-hand room — measured in a browser on the granary, the
   nursery and the gland. `.nest-lvl.left .room .uptag` mirrors it.
 
+**AND THE BAR ITSELF CARRIES THE ARROW** (`paintNavTags`), asked for directly: "icons in
+a bottom nav should have tags whenever they have upgrades available with sufficient
+resources."
+- **TWO TABS, because two screens sell upgrades**: `anthillUpgradable()` and
+  `antariumUpgradable()`, each built from the same `canUpgrade*` the screen's own badges
+  use — so the bar and the screen cannot disagree about what is affordable. The Shop
+  sells goods rather than levels and Home sells nothing; a mark on those would mean a
+  different thing on each tile.
+- **THE BADGE OPTS OUT OF THE BAR'S SVG SIZING.** `#mainNav .navitem svg` sizes every svg
+  in the bar to the 40-unit tab mark, badge included — measured in a browser as an arrow
+  spilling out of its own circle on both flagged tabs. It is pinned to 13px, naming the
+  painted family as well, which is what `css-sanity.test.ts` sweeps for.
+
 **THE DAILY LIST IS THE FIFTH TAB AND NOTHING ELSE.** Asked for directly: "now on home
 screen we have daily challenges on the floating right side. I need it to be instead of
 challenges in the bottom main navigation."

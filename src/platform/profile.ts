@@ -1640,6 +1640,20 @@ export class ProfileStore {
     return this.profile.mycel >= next.cost;
   }
 
+  /**
+   * IS THERE ANYTHING IN THE NEST THE PLAYER COULD DIG RIGHT NOW? What the bottom bar's
+   * Anthill tab asks. The granary counts: it is a room in that screen like any other.
+   */
+  anthillUpgradable(): boolean {
+    if (this.canUpgradeGranary()) return true;
+    return (Object.keys(CHAMBER_MAX) as ChamberId[]).some((id) => this.canUpgradeChamber(id));
+  }
+
+  /** ...and the Antarium tab's question: any owned colony that could be levelled. */
+  antariumUpgradable(): boolean {
+    return this.profile.unlocked.some((id) => this.canUpgradeSpecies(id));
+  }
+
   /** Buy the next level of a chamber. Returns false if capped or unaffordable. */
   buyChamber(id: ChamberId): boolean {
     const level = this.profile.hill[id] ?? 0;
