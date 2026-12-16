@@ -6,11 +6,10 @@ import {
 } from "../platform";
 import type { ProfileStore } from "../platform";
 import { cardArt } from "./cards";
-import { icon } from "./icons";
 import { researchPips } from "./research";
 import { powerTag } from "./power-tag";
 import { showRewardReveal } from "./reward-reveal";
-import { el, hudMark, redraw, resourcePrice, screenEl, screenHeader, toast } from "./chrome";
+import { el, hudMark, redraw, resourcePrice, screenEl, screenHeader, toast, upTag } from "./chrome";
 
 export interface AntariumOptions {
   /** Opens the per-species page. The app router owns which screen is showing. */
@@ -182,12 +181,7 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
      * what `buyResearch` asks before it spends. A badge computed from a looser test here
      * would point at a tile the purchase then refuses.
      */
-    if (store.canUpgradeSpecies(id)) {
-      const up = el("span", "newtag uptag");
-      up.appendChild(icon("arrow-up", 13));
-      up.setAttribute("aria-hidden", "true");   // the card's own name is what is announced
-      card.appendChild(up);
-    }
+    if (store.canUpgradeSpecies(id)) card.appendChild(upTag());
     // THE NAME STAYS LAST ON THE CARD, which `meta.test.ts` holds so nothing can creep
     // back under it unseen — the badge is positioned, so where it sits in the markup
     // changes nothing about where it lands.

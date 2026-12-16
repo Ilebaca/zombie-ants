@@ -1498,6 +1498,22 @@ export class App {
     hatch.title = "Lucky hatch";
     hatch.setAttribute("aria-label", "Lucky hatch");
     hatch.appendChild(hudMark("lucky-hatch", 36, 26));
+    /*
+     * A RED `!` WHILE THERE IS A LARVA TO SPEND, asked for directly: "lucky hutch should
+     * have a red tag with exclamation when a player has some any number of larva to
+     * hatch." ANY number, so the test is `> 0` rather than some threshold — a larva is a
+     * roll, and one roll is the whole reason to open the screen.
+     *
+     * Red because it is the "something is waiting for you" mark, the same object as the
+     * daily button's; the blue arrow next door means "you could buy this", which is not
+     * what a larva already in the purse is.
+     */
+    if (this.profile.get().larva > 0) {
+      hatch.classList.add("hasnew");
+      const tag = el("span", "newtag dailyfab-bang", "!");
+      tag.setAttribute("aria-hidden", "true");   // the button's own name already says it
+      hatch.appendChild(tag);
+    }
     hatch.onclick = () => this.show("luckyhatch");
 
     fabs.append(settings, daily, hatch);

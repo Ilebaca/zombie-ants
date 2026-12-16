@@ -19,6 +19,7 @@ import {
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
+import { CHAMBERS } from "../../platform";
 import { buildProfile } from "../profile";
 import { clockOf, colonyBanner, granaryPill } from "../chrome";
 import { LEVEL_MAX, buildAntarium, levelOf } from "../antarium";
@@ -316,6 +317,50 @@ describe("anthill screen", () => {
     expect(body, "the arrow badge is not blue").toMatch(/background:\s*#1a6fd0/);
     expect(body, "the arrow badge is not a circle").toMatch(/border-radius:\s*50%/);
     expect(body, "the arrow badge is not the red badges' size").toMatch(/width:\s*22px/);
+  });
+
+  /**
+   * THE SAME BLUE ARROW IN THE NEST, asked for directly: "we need to have that in anthill
+   * as well." Both of the Anthill's purchases wear it — a chamber and the granary — and
+   * the granary is the one with a SECOND gate on it, a chapter as well as a price.
+   */
+  it("flags a room the player can afford to dig, and not one that is still shut", () => {
+    const rich = store(100_000, 0, COLONY_START);
+    const hill = buildAnthill(rich);
+    const flagged = (id: string): Element | null =>
+      hill.querySelector(`.nest-lvl[data-chamber="${id}"] .uptag`);
+    const first = CHAMBERS[0]!.id;
+    expect(flagged(first), "an affordable chamber is not flagged").toBeTruthy();
+
+    // An empty purse flags nothing at all.
+    const broke = buildAnthill(store(0, 0, COLONY_START));
+    expect(broke.querySelector(".uptag"), "a penniless nest is flagged anyway").toBeNull();
+
+    // THE GRANARY'S CHAPTER GATE. All the mycelium in the game does not open a level the
+    // colony has not grown into, so the badge follows `canUpgradeGranary`, never the
+    // purse alone — and both answers are exercised, because a badge that agreed with it
+    // only when it says yes is a badge nothing has checked.
+    const granary = (s: ProfileStore): boolean =>
+      buildAnthill(s).querySelector('.nest-lvl[data-chamber="granary"] .uptag') !== null;
+    const tiny = store(100_000, 0, 1);
+    expect(tiny.canUpgradeGranary(), "a one-ant colony can already buy a granary level")
+      .toBe(false);
+    expect(granary(tiny), "a granary level the colony is too small for is flagged")
+      .toBe(false);
+    const grown = store(100_000, 0, 500_000);
+    expect(grown.canUpgradeGranary(), "a grown colony still cannot buy one").toBe(true);
+    expect(granary(grown), "a granary level the player can afford says nothing").toBe(true);
+
+    // ONE OBJECT WITH THE ANTARIUM'S: the shape and the juggle come from `.newtag`.
+    expect(flagged(first)?.classList.contains("newtag"),
+      "the nest's arrow is not the same badge").toBe(true);
+
+    // AND IT RIDES THE OUTER CORNER, which is a different corner on each side: the shaft
+    // runs down the middle, so a badge always on the right sits ON it for every
+    // left-hand room (measured in a browser on the granary, the nursery and the gland).
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    expect(sheet, "the nest's left column flags over its own tunnel")
+      .toMatch(/\.nest-lvl\.left \.room \.uptag \{[^}]*left: -8px/);
   });
 
   /** Nav tabs carry no back arrow — the bottom nav is the way out (legacy behaviour). */

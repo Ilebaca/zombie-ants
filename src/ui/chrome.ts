@@ -248,6 +248,24 @@ function purseChip(mark: string, value: number): HTMLElement {
   return chip;
 }
 
+/**
+ * THE BLUE "THIS CAN BE LEVELLED" BADGE, in one place because two screens wear it.
+ *
+ * It is `.newtag` — the same circle, hairline and four-second juggle as the red ones —
+ * filled blue, and the colour is the whole difference in meaning: RED is something to
+ * TAKE, BLUE is something to BUY. Asked for on the Antarium's colonies first and then
+ * on the Anthill's rooms, which is exactly why it is a function rather than two copies.
+ *
+ * ALWAYS `aria-hidden`. Whatever it rides already names itself, and the price is on the
+ * control that can act on it; a badge announced as well would be the same nudge twice.
+ */
+export function upTag(): HTMLElement {
+  const tag = el("span", "newtag uptag");
+  tag.appendChild(icon("arrow-up", 13));
+  tag.setAttribute("aria-hidden", "true");
+  return tag;
+}
+
 /* ------------------------------------------------------------------- TOP BAR */
 
 export interface TopBarOptions {

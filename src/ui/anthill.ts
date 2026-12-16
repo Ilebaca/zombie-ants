@@ -9,7 +9,7 @@ import {
   CHAMBERS, GRANARY_MAX, compact,
 } from "../platform";
 import type { ChamberDef, GranaryState, ProfileStore } from "../platform";
-import { buyButton, effectRow, el, pips, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { buyButton, effectRow, el, pips, redraw, screenEl, screenHeader, toast, upTag } from "./chrome";
 import { icon } from "./icons";
 import { buildTraitSlots } from "./traits";
 import { anthillCover, chamberArt } from "./anthill-art";
@@ -122,11 +122,11 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
     const nest = el("div", "nest");
     nest.appendChild(granaryRoom(store.granary(), {
       onOpen: () => toggle(GRANARY),
-    }));
+    }, store.canUpgradeGranary()));
     CHAMBERS.forEach((ch, i) => {
       nest.appendChild(level(ch, i + 1, levelOf(ch), {
         onOpen: () => toggle(ch.id),
-      }));
+      }, store.canUpgradeChamber(ch.id)));
     });
     wrap.append(nest, buildTraitSlots(store, { scope: "hill" }));
     body.appendChild(wrap);
@@ -171,7 +171,7 @@ interface RoomHandlers { onOpen: () => void }
  * of comparison text would be a paragraph in a gutter.
  */
 function level(
-  ch: ChamberDef, index: number, lv: number, on: RoomHandlers,
+  ch: ChamberDef, index: number, lv: number, on: RoomHandlers, upgradable: boolean,
 ): HTMLElement {
   const maxed = lv >= ch.max;
   const side = index % 2 === 0 ? "left" : "right";
@@ -206,6 +206,13 @@ function level(
     el("span", "room-lv", maxed ? "MAX" : `LV ${lv}/${ch.max}`),
   );
   room.append(pocket, label);
+  /*
+   * THE BLUE ARROW, the same object the Antarium's colonies wear. "We need to have that
+   * in anthill as well" — a room the player can afford to dig right now says so without
+   * being opened, which is the whole point: the price lives inside the detail panel, and
+   * a nest of ten closed rooms gave no reason to open any particular one.
+   */
+  if (upgradable) room.appendChild(upTag());
   room.onclick = on.onOpen;
 
   row.append(spine, room);
@@ -288,7 +295,7 @@ const rateLine = (rate: number, lid: number): string =>
  * is meant to be earning it.
  */
 function granaryRoom(
-  g: GranaryState, on: RoomHandlers,
+  g: GranaryState, on: RoomHandlers, upgradable: boolean,
 ): HTMLElement {
   const maxed = !g.next;
   const row = el("div", "nest-lvl left"
@@ -311,6 +318,9 @@ function granaryRoom(
     el("span", "room-lv", maxed ? "MAX" : `LV ${g.level}/${GRANARY_MAX}`),
   );
   room.append(pocket, label);
+  // The granary has a SECOND gate — a level opens at a chapter as well as a price — so
+  // `canUpgradeGranary` is what decides this, not the purse alone.
+  if (upgradable) room.appendChild(upTag());
   room.onclick = on.onOpen;
 
   row.append(spine, room);

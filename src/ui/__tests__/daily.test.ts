@@ -290,6 +290,26 @@ describe("the New sticker on the daily button", () => {
     expect(tag?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  /**
+   * THE LUCKY HATCH SAYS SO WHILE THERE IS A LARVA TO SPEND, asked for directly: "lucky
+   * hutch should have a red tag with exclamation when a player has some any number of
+   * larva to hatch." ANY number — a larva is a roll, and one roll is the whole reason to
+   * open the screen — so the test is `> 0` rather than a threshold.
+   */
+  it("flags the lucky hatch while a larva is waiting", () => {
+    vi.useFakeTimers();
+    const s = store();
+    expect(s.get().larva).toBe(0);
+    expect(mount(s).querySelector(".hatchfab .newtag"),
+      "an empty purse flagged the hatch anyway").toBeNull();
+
+    document.body.replaceChildren();
+    s.update((p) => { p.larva = 1; });
+    const tag = mount(s).querySelector(".hatchfab .newtag");
+    expect(tag?.textContent, "one larva says nothing about the hatch").toBe("!");
+    expect(tag?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   /*
    * AND IT JUGGLES EVERY FEW SECONDS. jsdom runs no animations, so what it does can only
    * be read out of the file — and the thing worth holding is the SHAPE: a long still

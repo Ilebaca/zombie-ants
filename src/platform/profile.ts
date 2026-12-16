@@ -1616,6 +1616,30 @@ export class ProfileStore {
    * free to call optimistically and re-render on the result — nothing can go half-spent.
    */
 
+  /**
+   * CAN THIS CHAMBER BE DUG RIGHT NOW? The Anthill's half of the blue arrow.
+   *
+   * Same bargain as `canUpgradeSpecies`: it asks exactly what `buyChamber` asks before
+   * it spends, so a badge can never sit on a room the purchase would then refuse.
+   */
+  canUpgradeChamber(id: ChamberId): boolean {
+    const level = this.profile.hill[id] ?? 0;
+    if (level >= CHAMBER_MAX[id]) return false;
+    return this.profile.mycel >= chamberCost(level);
+  }
+
+  /**
+   * ...AND THE GRANARY, which is the one room with a second gate on it: a level opens at
+   * a CHAPTER as well as a price, so a player with the mycelium can still be too early.
+   * `buyGranary` checks both, so this does too.
+   */
+  canUpgradeGranary(): boolean {
+    const next = granaryNext(this.profile.granary);
+    if (!next) return false;
+    if (chapterOf(this.profile.colony) < next.chapter) return false;
+    return this.profile.mycel >= next.cost;
+  }
+
   /** Buy the next level of a chamber. Returns false if capped or unaffordable. */
   buyChamber(id: ChamberId): boolean {
     const level = this.profile.hill[id] ?? 0;

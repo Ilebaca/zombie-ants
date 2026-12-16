@@ -1153,6 +1153,20 @@ each day."
 - **THE CARD IS ITS OWN FILE** (`ui/questcard.ts`). It was a closure inside the Colony
   screen; two screens can show one now, and a reward gained two kinds in one go (§7).
 
+**AND THE ANTHILL WEARS THE BLUE ONE TOO** ("we need to have that in anthill as well"),
+on every room the player can afford to dig: `canUpgradeChamber` for the nine chambers and
+`canUpgradeGranary` for the granary, which is the one with a SECOND gate — a level opens
+at a chapter as well as a price, so all the mycelium in the game does not buy it early.
+- **IT RIDES THE OUTER CORNER, a different corner on each side.** The nest alternates its
+  rooms around a shaft drawn down the middle, so a badge always on the right lands ON
+  that tunnel for every left-hand room — measured in a browser on the granary, the
+  nursery and the gland. `.nest-lvl.left .room .uptag` mirrors it.
+
+**AND THE LUCKY HATCH WEARS A RED `!` WHILE A LARVA IS WAITING** — "any number of larva
+to hatch", so the test is `> 0` rather than a threshold: a larva is a roll, and one roll
+is the whole reason to open the screen. Red, not blue, because the larva is already in
+the purse: this is something to SPEND, not something to buy.
+
 **AND THE ANTARIUM WEARS IT IN BLUE.** `.uptag` is the same `.newtag` circle, hairline
 and four-second juggle, filled `#1a6fd0`, on every owned colony the player can afford to
 level — asked for directly: "I want arrow up tag for any owned species that player has
@@ -1166,6 +1180,8 @@ BLUE is something to buy.
   quarter turn and read as a scrollbar control ("maybe more game styled arrow, not that
   basic one"); it is a broad triangular head over a short square stem, with the weight in
   the head, nudged 1.5px up so it sits optically centred rather than geometrically.
+- **`upTag()` LIVES IN `chrome.ts`**, because two screens wear it. It was written inline
+  on the Antarium's card and moved the moment the Anthill asked for the same mark.
 - **THE NAME STAYS LAST ON THE CARD.** `meta.test.ts` holds that so nothing creeps back
   under it unseen, and the badge is positioned anyway — where it sits in the markup
   changes nothing about where it lands.

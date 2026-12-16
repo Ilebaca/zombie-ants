@@ -9858,3 +9858,13 @@ body,
 /* The card clips nothing, but the tile inside it has its own rounded corners —
    the badge rides the CARD's top-right so it clears the portrait's edge. */
 .ccard { position: relative; overflow: visible; }
+/* THE ANTHILL'S ROOMS WEAR IT TOO. `.room` is a grid button with no positioning
+   context of its own, so it gets one here. */
+.room { position: relative; overflow: visible; }
+/* IT RIDES THE OUTER CORNER, which is a different corner on each side. The nest
+   alternates its rooms around a shaft drawn down the middle, so a badge always on
+   the right lands ON that tunnel for every left-hand room — measured in a browser
+   as the arrow sitting over the painted shaft on the granary, the nursery and the
+   gland. On the outer edge it is clear of the drawing on both sides, and the two
+   columns mirror each other the way the rooms already do. */
+.nest-lvl.left .room .uptag { right: auto; left: -8px; }
