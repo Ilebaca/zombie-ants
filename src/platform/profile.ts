@@ -1628,12 +1628,16 @@ export class ProfileStore {
    * chapter 12) — hanging the whole nest off it would shut every upgrade in the game
    * behind a quarter of the road.
    *
-   * ...AND A CHAMBER ALREADY DUG STAYS OPEN whatever is above it. Saves exist from before
-   * this rule, and a player who has levels in a room they can suddenly no longer reach
-   * has had something taken away rather than ordered.
+   * ...AND LEVELS ALREADY DUG DO NOT OPEN IT. There was a clause here that kept a chamber
+   * reachable once a save had any level in it, so nobody who had played before the rule
+   * would find a room they could no longer buy. It is gone, asked for directly: "you can
+   * see that I already have all upgrades somewhat done since i did it before the changes.
+   * That shouldn't matter, it should be locked anyway."
+   *
+   * The levels themselves are KEPT and keep working in a match — this gate is about what
+   * can be bought and what the screen offers, not about taking anything away.
    */
   chamberUnlocked(id: ChamberId): boolean {
-    if ((this.profile.hill[id] ?? 0) > 0) return true;
     const at = CHAMBERS.findIndex((c) => c.id === id);
     const above = at > 0 ? CHAMBERS[at - 1] : undefined;
     if (!above) return true;

@@ -6441,7 +6441,16 @@ different upgrade type we have."
   the five CHAMBERS, not six** — the granary's own levels are gated on chapters (level 3
   wants chapter 12), so hanging the nest off it would shut every upgrade behind a quarter
   of the road. A chamber a save already has levels in stays open whatever is above it.
-  The gate is enforced in `buyChamber`, not only on the screen.
+  The gate is enforced in `buyChamber`, not only on the screen. **Levels a save already
+  has do NOT open a layer** — there was a clause for that and it went: "I already have all
+  upgrades somewhat done since i did it before the changes. That shouldn't matter, it
+  should be locked anyway." The levels are KEPT and go on working in a match; the gate is
+  about what can be bought.
+- **THE LAST LAYER IS THE FLOOR, and it GROWS.** Below the deepest band the page showed
+  through as a grey strip. Painting the page the same hex would not do, because the band
+  is dimmed by a filter when it is locked and a page underneath would not dim with it —
+  "it has to be the same color as a last layer, including when it's dimmed". So `.hzs` is
+  a flex column at `min-height: 100%` and the last band takes `flex: 1`.
 - **A LOCKED BAND HOLDS THE LOCK AND NOTHING ELSE** — no name, no squares, no effect, no
   price and no picture. It was a veil over the full row, and the veil had to be nearly
   opaque to stop the caption colliding with the name underneath, which took the soil's

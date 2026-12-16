@@ -193,6 +193,18 @@ describe("anthill screen", () => {
       .toBeGreaterThan(redness(soils[0]!));
     // ...and every one is dark enough to carry the cream ink the whole app is set in.
     for (const soil of soils) expect(light(soil)).toBeLessThan(128);
+
+    /*
+     * AND THE LAST LAYER IS THE FLOOR. Below the deepest band the page used to show
+     * through as a grey strip. Painting the page the same hex would not do: the band is
+     * DIMMED by a filter when it is locked, and a page painted underneath would not dim
+     * with it — "it has to be the same color as a last layer, including when it's
+     * dimmed". The band has to GROW into the space, which is these two rules.
+     */
+    expect(sheet, "the column does not reach the bottom of the glass")
+      .toMatch(/\.hzs \{[^}]*min-height:\s*100%/);
+    expect(sheet, "the last layer does not fill what is left of it")
+      .toMatch(/\.hz:last-child \{[^}]*flex:\s*1/);
   });
 
   /* ------------------------------------------------------- THE LAYERS OPEN DOWNWARD */
@@ -237,16 +249,27 @@ describe("anthill screen", () => {
   });
 
   /**
-   * ...AND A CHAMBER ALREADY DUG STAYS OPEN. Saves exist from before the chain, and a
-   * player who has levels in a room they can suddenly no longer reach has had something
-   * taken away rather than ordered.
+   * ...AND LEVELS ALREADY DUG DO NOT OPEN IT.
+   *
+   * There was a clause keeping a chamber reachable once a save had any level in it, so
+   * nobody who played before the chain would meet a room they could no longer buy. It is
+   * gone, asked for directly: "you can see that I already have all upgrades somewhat done
+   * since i did it before the changes. That shouldn't matter, it should be locked anyway."
+   *
+   * The LEVELS are kept and go on working in a match — the gate is about what can be
+   * bought, not about taking anything away — and that is the half worth holding, because
+   * it is the half a careless fix would break.
    */
-  it("leaves a chamber reachable when a save already has levels in it", () => {
+  it("locks a chamber the nest has not reached, however many levels a save has in it", () => {
     const s = store(100_000);
     s.update((p) => { p.hill = { ...p.hill, gland: 2 }; });
-    expect(s.chamberUnlocked("gland")).toBe(true);
+    expect(s.chamberUnlocked("gland"), "old levels opened a layer the chain has not")
+      .toBe(false);
+    expect(s.buyChamber("gland"), "a locked chamber was sold to an old save").toBe(false);
     expect(buildAnthill(s).querySelector('[data-chamber="gland"]')?.className)
-      .not.toContain("locked");
+      .toContain("locked");
+    // Kept, not taken: the chamber still has its levels and still does its job.
+    expect(s.get().hill.gland).toBe(2);
   });
 
   /* -------------------------------------------------------------- THE GRANARY */

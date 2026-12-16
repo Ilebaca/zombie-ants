@@ -24,26 +24,40 @@
    one continuous body of soil rather than six cards with gaps: a layer is the
    thing ABOVE the next one, and air between them would say otherwise. */
 #app #anthill .hzs {
-  flex: none;
   /* The soil starts at the top of the glass. A margin here left a strip of page
      above the surface layer, which is the one thing a ground-up screen cannot
-     have — the safe-area clearance belongs INSIDE the first band. */
-  margin-top: 0;
-  /* FULL BLEED. It is appended to the screen, not the reading body, so it is
+     have — the safe-area clearance belongs INSIDE the first band.
+     FULL BLEED: it is appended to the screen, not the reading body, so it is
      already the width of the glass; what it must not do is pick up the body's
      own gutters or rounding. */
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
   width: 100%;
+  min-height: 100%;
 }
-/* THE LAST LAYER RUNS TO THE BOTTOM OF THE GLASS. The tray's clearance is the
-   bedrock's own padding rather than the column's, so what shows under the last
-   band is more rock — a second colour there was a floor under the floor. */
+/*
+ * THE LAST LAYER IS THE FLOOR, so it GROWS rather than being padded.
+ *
+ * It used to end where its content did and the page showed underneath — a grey
+ * strip below the bedrock. Padding the band only moves that line; what it has
+ * to do is fill what is left, so the colour under the last upgrade is the last
+ * upgrade's own, and stays its own when the band is DIMMED (the dim is a
+ * filter on the band, and a page painted the same hex underneath would not
+ * dim with it).
+ */
 #app #anthill .hz:last-child {
+  flex: 1;
   padding-bottom: calc(var(--nav-space) + var(--block));
 }
 #app #anthill .hz {
   position: relative;
   display: block;
-  padding: 14px 0 var(--block);
+  /* ROOMIER, asked for directly: "layers are too short, give them a bit more
+     hight and space." A band is a stratum of earth with a room cut into it,
+     and at 14px of air it was a table row with a soil colour. */
+  padding: 22px 0 24px;
   color: var(--hud-ink);
   /*
    * ONE BODY OF SOIL, NOT SIX CARDS. Each band is its own earth with a dark
@@ -146,7 +160,8 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--inrow);
+  gap: var(--block);
+  min-height: 72px;
 }
 #app #anthill .hz-art {
   display: block;
@@ -162,7 +177,7 @@
   background: rgba(0, 0, 0, .28);
   color: var(--hud-ink);
 }
-#app #anthill .hz-text { min-width: 0; display: grid; gap: 6px; }
+#app #anthill .hz-text { min-width: 0; display: grid; gap: 9px; }
 #app #anthill .hz-top { display: flex; align-items: center; gap: 7px; }
 #app #anthill .hz-nm {
   min-width: 0;
@@ -223,7 +238,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 56px;
+  min-height: 72px;
   color: rgba(252, 247, 230, .9);
   font-size: var(--fs-label);
   letter-spacing: .06em;
