@@ -9881,16 +9881,14 @@ body,
    its own circle on both flagged tabs. The badge is not a tab mark, so it opts out. */
 /* THE SHOP'S "FREE", which is a WORD rather than a flag: the one thing worth
    saying about the daily gift is that there is nothing to pay for it.
-   WHITE TEXT, asked for directly — which is what sets the green. `--hud-go`
-   measures 1.80 against white, so the badge takes a DEEPER green of its own at
-   5.39; the two red badges beside it are 4.30, so this is the readable one in
-   the bar either way. It is not `--hud-go` because the token is a go-ahead a
-   whole button wears, where this is 9px of type on a 40px tile. */
-.freetag {
-  background: #2d7a04;
-  color: #fff;
-  font-weight: 700;
-}
+   IT TAKES NO COLOUR OF ITS OWN — it is `.newtag`, red and white, like the
+   daily tab's. It was green for one build and came straight back ("let's do
+   red instead, that green looks bad"): a green badge is the only one in the
+   app that means "take this" without being red, and the green that white
+   reads on at all (5.39 against `--hud-go`'s 1.80) is a deep bottle green
+   that belongs to nothing else on the screen. Weight is the one difference:
+   FREE is a word to read, where NEW is a stamp. */
+.freetag { font-weight: 700; }
 /* BOTH FAMILIES, because the bar's own rule names both and `css-sanity.test.ts`
    sweeps for a box that sizes one and not the other — a painted mark dropped in
    here later would otherwise come back out at 40 units. */

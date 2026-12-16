@@ -396,17 +396,19 @@ describe("the New sticker on the daily tab", () => {
     vi.setSystemTime(Date.now() + 25 * 3_600_000);
     expect(free(mount(s)), "the next day's gift is never offered").toBeTruthy();
 
-    // GREEN, AND WHITE-INKED, asked for directly — and the ink is what sets the green:
-    // `--hud-go` measures 1.80 against white, this deeper one 5.39. jsdom paints
-    // nothing, so it is read out of the file, and the ratio is computed rather than
-    // asserted as a literal, so a later tweak to the green has to stay readable.
+    // IT TAKES NO COLOUR OF ITS OWN. It was green for one build and came straight back,
+    // so it is `.newtag` — red and white, like the daily tab's — with weight the only
+    // difference: FREE is a word to read, NEW is a stamp. jsdom paints nothing, so the
+    // fact that it adds no fill of its own is read out of the file.
     const rule = css().slice(css().indexOf("\n.freetag {"));
     const body = rule.slice(0, rule.indexOf("}"));
-    expect(body, "the FREE tag is not white-inked").toMatch(/color:\s*#fff\b/);
-    const hex = /background:\s*#([0-9a-f]{6})/.exec(body)?.[1];
-    expect(hex, "the FREE tag has no colour of its own").toBeTruthy();
-    expect(contrast(hex!, "ffffff"), "white on the FREE tag's green is under AA")
-      .toBeGreaterThanOrEqual(4.5);
+    expect(body, "the FREE tag paints a face of its own again")
+      .not.toMatch(/background|color:/);
+    // ...and the red it inherits still clears the white it is written in.
+    const red = css().slice(css().indexOf("\n.newtag {"));
+    const hex = /background:\s*#([0-9a-f]{6})/.exec(red.slice(0, red.indexOf("}")))?.[1];
+    expect(contrast(hex!, "ffffff"), "the badges' red lost its white")
+      .toBeGreaterThan(4);
   });
 
   /*

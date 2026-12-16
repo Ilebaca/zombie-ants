@@ -1165,11 +1165,12 @@ at a chapter as well as a price, so all the mycelium in the game does not buy it
 **AND THE SHOP SAYS "FREE" WHILE THE DAILY GIFT IS UNCLAIMED** — "a green tag FREE that's
 for shop when they have those free resources to claim yet, nothing when they don't". A
 WORD rather than a flag, because the blue arrow means "you could buy this" and the one
-thing worth saying about the gift is that there is nothing to pay. White text, asked for
-directly, and the TEXT IS WHAT SETS THE GREEN: `--hud-go` measures 1.80 against white, so
-the badge takes a deeper green of its own at 5.39 — the two red badges beside it are
-4.30. The test computes that ratio rather than asserting the hex, so a later tweak to the
-green has to stay readable.
+thing worth saying about the gift is that there is nothing to pay. It is RED, taking no
+colour of its own — plain `.newtag`, with weight the one difference: FREE is a word to
+read where NEW is a stamp. It was green for one build and came straight back ("let's do
+red instead, that green looks bad"), and the reasoning is worth keeping: white only reads
+on a green at all once the green is a deep bottle green (5.39, against `--hud-go`'s
+1.80), and that colour belongs to nothing else on the screen.
 
 **AND THE BAR ITSELF CARRIES THE ARROW** (`paintNavTags`), asked for directly: "icons in
 a bottom nav should have tags whenever they have upgrades available with sufficient
