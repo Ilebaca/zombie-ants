@@ -14,6 +14,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { resolve, join } from "node:path";
 import { SUPPORT_EMAIL, isInstalled } from "../../platform";
 
@@ -113,6 +114,48 @@ describe("the icons themselves", () => {
       // An icon that is mostly nothing is one that failed to draw.
       expect(buf.length, `${file} is suspiciously small`).toBeGreaterThan(1000);
     }
+  });
+
+  /**
+   * THE TOP-LEFT PIXEL, which is all it takes to see the inset.
+   *
+   * PNG filters every scanline against the row above and the pixel to the left, so
+   * decoding one in general means undoing all of them. The FIRST pixel of the FIRST row
+   * is the exception: there is nothing above it and nothing to its left, so every filter
+   * type leaves it as it is, and inflating the data is enough to read it.
+   */
+  const corner = (file: string): string => {
+    const buf = readFileSync(resolve(root, file));
+    const parts: Buffer[] = [];
+    for (let at = 8; at + 8 <= buf.length;) {
+      const len = buf.readUInt32BE(at);
+      const kind = buf.subarray(at + 4, at + 8).toString("latin1");
+      if (kind === "IDAT") parts.push(buf.subarray(at + 8, at + 8 + len));
+      at += len + 12;
+      if (kind === "IEND") break;
+    }
+    const raw = inflateSync(Buffer.concat(parts));
+    // [0] is the scanline's filter byte; the pixel follows it.
+    return [1, 2, 3].map((i) => raw[i]!.toString(16).padStart(2, "0")).join("");
+  };
+
+  /**
+   * THE MASKABLE ONE IS INSET ON ITS OWN FIELD COLOUR, and the others are not.
+   *
+   * Android shows only the middle two thirds of an adaptive icon's foreground and then
+   * masks a circle out of that, so a painting dropped in whole loses its edges on every
+   * device. This painting is a tight crop — the mandibles reach the bottom and the
+   * antennae run off the top — so `tools/icons.ts` draws it at 72% on the purple its own
+   * background already is. The corner is that purple; on the plain 512 it is the
+   * painting, which is a different colour entirely.
+   */
+  it("insets the maskable icon onto its backdrop and leaves the others whole", () => {
+    expect(corner("public/icon-maskable-512.png"), "the maskable icon is not inset")
+      .toBe("5512a8");
+    expect(corner("public/icon-512.png"), "the plain icon grew a backdrop")
+      .not.toBe("5512a8");
+    expect(corner("public/apple-touch-icon.png"), "the iOS icon grew a backdrop")
+      .not.toBe("5512a8");
   });
 
   it("are all present, and every one the manifest names exists", () => {

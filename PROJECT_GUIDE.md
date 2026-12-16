@@ -3285,6 +3285,24 @@ nagging the one player who had already done what it asked.**
   made cannot be derived from anything, so the source is kept and the tool only resizes.
   Still a TOOL, not a build step — an icon has to be stable, because people find an app by
   it — and still excluded from typecheck and lint because it imports Playwright (§11).
+- **AND THE PAINTING CHANGED AGAIN, so the margin rule flipped back.** The third icon is
+  a TIGHT CROP — an orange ant's face filling the frame, mandibles reaching the bottom
+  edge, antennae running off the top — where the one before it was composed with the head
+  well inside its own border. Android shows only the middle **two thirds** of an adaptive
+  icon's foreground (72dp of 108) and then masks a circle or a squircle out of what is
+  left, so dropped in whole this one loses its jaws and its antennae on every device.
+  `tools/icons.ts` therefore draws the maskable one at **72%** on `#5512a8`, a purple
+  sampled from the picture's own background so the corners read as the same surface
+  rather than a plate behind a sticker. The other four are still the whole painting:
+  iOS rounds the corners itself and crops nothing. Checked by rendering the real adaptive
+  result — middle 341px of the 512, then a circle inside that — and the face sits in it
+  whole with room to spare. `installable.test.ts` reads the TOP-LEFT PIXEL of each file
+  to hold this: PNG filters every scanline against the row above and the pixel to its
+  left, and the first pixel of the first row has neither, so inflating the data is enough
+  to read it without decoding the image.
+- **THE PARAGRAPH BELOW IS THE PREVIOUS PAINTING'S RULE**, kept because it is the argument
+  whoever paints the FOURTH one has to answer: a margin in the file beats a margin added
+  here, when the file can carry one.
 - **EVERY SIZE IS THE WHOLE PAINTING, THE MASKABLE ONE INCLUDED — the MARGIN IS PAINTED,
   not added here.** Android may crop a maskable icon to a circle inscribed in the middle
   80%, so the first version insetting the picture 8% on three sides and stretched its own

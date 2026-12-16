@@ -33,20 +33,29 @@ const OUT = resolve(HERE, "../public");
 const SOURCE = resolve(HERE, "../assets/icon.png");
 
 /**
- * Every size the manifest and the iOS meta tag ask for — all of them the WHOLE painting.
+ * Every size the manifest and the iOS meta tag ask for.
  *
- * The maskable one used to be inset on three sides, with the margin stretched out of the
- * picture's own edge, because Android may crop to a circle inscribed in the middle 80% and
- * the antennae reached within a few percent of the corners. The painting carries that
- * margin itself now, so insetting again would be padding a picture that is already padded
- * — asked for directly ("do not expand it yourself further").
+ * FOUR ARE THE WHOLE PAINTING AND THE MASKABLE ONE IS INSET, which is a reversal: the
+ * painting before this one carried its own margin, so insetting again would have padded
+ * a picture that was already padded. This one is a tight crop — the mandibles reach the
+ * bottom edge and the antennae run off the top — and Android's adaptive icon shows only
+ * the middle two thirds of the foreground layer, cropping the rest away on every device
+ * and then masking a circle or a squircle out of what is left. Dropped in whole, the
+ * face would lose its jaws and its antennae on the home screen.
+ *
+ * So the maskable one is the painting at 72% on the field colour sampled from its own
+ * background: the face sits inside the mask whatever shape the launcher cuts, and the
+ * purple that fills the corners is the purple the picture already has, so it reads as
+ * one surface rather than a sticker on a plate.
  */
+const BACKDROP = "#5512a8";
+
 const SIZES = [
   { file: "icon-192.png", size: 192 },
   { file: "icon-512.png", size: 512 },
   // iOS crops nothing and rounds the corners itself, so the picture reaches the edges.
   { file: "apple-touch-icon.png", size: 180 },
-  { file: "icon-maskable-512.png", size: 512 },
+  { file: "icon-maskable-512.png", size: 512, scale: 0.72, fill: BACKDROP },
   { file: "favicon-64.png", size: 64 },
 ];
 
@@ -59,19 +68,22 @@ async function main(): Promise<void> {
   await page.setContent("<canvas id=c></canvas>");
   await mkdir(OUT, { recursive: true });
 
-  for (const { file, size } of SIZES) {
+  for (const { file, size, scale = 1, fill } of SIZES) {
     const data = await page.evaluate(
-      async ({ src, size }) => {
+      async ({ src, size, scale, fill }) => {
         const img = new Image();
         img.src = src;
         await img.decode();
         const canvas = document.getElementById("c") as HTMLCanvasElement;
         canvas.width = size; canvas.height = size;
         const g = canvas.getContext("2d")!;
-        g.drawImage(img, 0, 0, size, size);
+        if (fill) { g.fillStyle = fill; g.fillRect(0, 0, size, size); }
+        const drawn = Math.round(size * scale);
+        const at = Math.round((size - drawn) / 2);
+        g.drawImage(img, at, at, drawn, drawn);
         return canvas.toDataURL("image/png");
       },
-      { src, size },
+      { src, size, scale, fill: fill ?? null },
     );
     await writeFile(resolve(OUT, file), Buffer.from(data.split(",")[1] ?? "", "base64"));
     console.log(`${file}  ${size}x${size}`);
