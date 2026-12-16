@@ -21,7 +21,7 @@
  *     crashes a screen. The clamps are the point, not the ceiling.
  */
 import { describe, expect, it, beforeEach } from "vitest";
-import { MemoryStore, ProfileStore, TOUR_VERSION, normalise, defaultProfile } from "../../platform";
+import { MemoryStore, ProfileStore, TOUR_VERSION, normalise, defaultProfile, SHOP_PRODUCTS } from "../../platform";
 import { App } from "../app";
 import { buildSettings } from "../settings";
 import { buildLeaderboard } from "../leaderboard";
@@ -42,10 +42,18 @@ const NASTY = `<img src=x onerror="boom()"><script>boom()</script>'"&`;
  * in for is the one asserted now: every image on screen is a BUNDLED ASSET the app built,
  * never a src or a handler that came out of a string somebody typed.
  */
-// Only the bundled replacement originals are allowed as PNGs.
+/*
+ * Only the bundled replacement originals are allowed as PNGs.
+ *
+ * DERIVED FROM THE CATALOGUE, not typed out: the shelf paintings are PNGs where every
+ * other picture in the app is a webp, and the list of which products have one changes
+ * whenever somebody drops a file in `src/ui/shelf/`. Written by hand it went stale the
+ * first time two more were painted, and a stale allowlist here fails a test about
+ * SCRIPT INJECTION, which is the last place to be sending a false alarm from.
+ */
 const RESOURCE_PNGS = new Set([
   hudIcon("mycel"), hudIcon("pheromone"),
-  ...["mycel.650", "mycel.1500", "pher.420", "pher.900"].map(shelfArt),
+  ...SHOP_PRODUCTS.filter((p) => p.kind === "currency").map((p) => shelfArt(p.id)),
 ].filter((url): url is string => !!url));
 
 const strays = (root: ParentNode): Element[] =>

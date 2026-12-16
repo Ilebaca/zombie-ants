@@ -14,8 +14,10 @@ from PIL import Image
 RESOURCE_ORIGINALS = {
     "src/ui/hud/mycel.png",
     "src/ui/hud/pheromone.png",
+    "src/ui/shelf/mycel-220.png",
     "src/ui/shelf/mycel-650.png",
     "src/ui/shelf/mycel-1500.png",
+    "src/ui/shelf/pher-130.png",
     "src/ui/shelf/pher-420.png",
     "src/ui/shelf/pher-900.png",
 }

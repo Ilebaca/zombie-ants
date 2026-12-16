@@ -6407,6 +6407,27 @@ Other artwork keeps its existing optimization policy. The source files are the s
 ZIP originals, with no resize, recolouring, sharpening or upscaling.
 
 
+### Resource originals, second supply (16 December 2026)
+
+All six are repainted and there are now SIX, not four: `mycel-220` and `pher-130` had no
+shelf painting at all and fell back to the chrome mark, so the shop showed four pictures
+and two coins. The supplied set covers every tier — a single coin, three, and a pile, in
+each currency — and the singles are also what `ui/hud/mycel.png` and `pheromone.png` now
+hold, so the mark every screen wears is the same drawing as the cheapest shelf. Vite
+deduplicates them into one emitted asset, which is correct: a single coin is a single
+coin.
+
+They are **400x400**, four times the 100x100 set they replace, and they stay that way —
+"reupload all resource images again and keep them high res like they are, dont compress
+them". `RESOURCE_ORIGINALS` in `tools/optimize_images.py` now names all six shelf files
+and both marks, so the build leaves every byte alone. `shelf.test.ts` reads each PNG's
+IHDR width and holds the 400, and holds that all six currency shelves are painted;
+`hostile.test.ts` derives its PNG allowlist from `SHOP_PRODUCTS` rather than a typed-out
+list, because the hand-written one went stale the moment two more were painted — and a
+stale allowlist there fails a test about script injection, which is the last place to
+raise a false alarm.
+
+
 ### Supplied splash scene (24 November 2026)
 
 public/splash.png is the original 841x1870 RGBA scene supplied in image 19.zip.
