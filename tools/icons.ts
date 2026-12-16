@@ -24,6 +24,7 @@
  * would have to run). Every browser drive in this repo works the same way.
  */
 import { chromium } from "playwright-core";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,10 +44,13 @@ const SOURCE = resolve(HERE, "../assets/icon.png");
  * and then masking a circle or a squircle out of what is left. Dropped in whole, the
  * face would lose its jaws and its antennae on the home screen.
  *
- * So the maskable one is the painting at 72% on the field colour sampled from its own
- * background: the face sits inside the mask whatever shape the launcher cuts, and the
- * purple that fills the corners is the purple the picture already has, so it reads as
- * one surface rather than a sticker on a plate.
+ * So the maskable one is the painting at 85% on the field colour sampled from its own
+ * background. 85 rather than 72: at 72 the painting only just filled the visible square,
+ * so the launcher's circle sat inside it with a ring of bare field showing and the ant
+ * looked SMALL in its own icon — reported exactly that way, "image in the icon doesn't
+ * fill the whole icon, it has to". At 85 the face reaches the circle on every side with
+ * the jaws and the antennae still in it; at 100 the crop takes the jaw tips. Rendered at
+ * all three and compared, which is the only way to choose between them.
  */
 const BACKDROP = "#5512a8";
 
@@ -55,12 +59,44 @@ const SIZES = [
   { file: "icon-512.png", size: 512 },
   // iOS crops nothing and rounds the corners itself, so the picture reaches the edges.
   { file: "apple-touch-icon.png", size: 180 },
-  { file: "icon-maskable-512.png", size: 512, scale: 0.72, fill: BACKDROP },
+  { file: "icon-maskable-512.png", size: 512, scale: 0.85, fill: BACKDROP },
   { file: "favicon-64.png", size: 64 },
 ];
 
+/**
+ * AN ICON THAT CAN BE REPLACED UNDER AN APP THAT IS ALREADY INSTALLED.
+ *
+ * A home-screen icon is captured when the app is installed, and the browser has no reason
+ * to go and look again while every URL in the manifest is the one it already fetched.
+ * Repainting `icon-512.png` in place therefore changes nothing on a phone that has the
+ * game: the bytes on the server are new and the picture on the home screen is the old
+ * one, for as long as the app stays installed.
+ *
+ * So the icons are STAMPED. Every reference to one — in the manifest and in the document
+ * — carries `?v=` and the first eight hex of the source painting's hash, which this tool
+ * rewrites whenever it runs. A new painting is a new URL, the manifest is a file the
+ * browser re-reads, and the icon it names is one it has never seen.
+ *
+ * The query is not part of the FILENAME, so the service worker's precache (which matches
+ * with `ignoreSearch`) still answers for it offline, and `configure_android.py` still
+ * finds the files by name. Nothing downstream has to know about the stamp.
+ */
+async function stamp(version: string): Promise<void> {
+  const edits: Array<[string, RegExp]> = [
+    [resolve(HERE, "../public/manifest.webmanifest"), /"(icon-[\w-]+\.png)(\?v=[0-9a-f]+)?"/g],
+    [resolve(HERE, "../index.html"), /"(\.\/(?:icon-[\w-]+|apple-touch-icon|favicon-64)\.png)(\?v=[0-9a-f]+)?"/g],
+  ];
+  for (const [file, pattern] of edits) {
+    const before = await readFile(file, "utf8");
+    const after = before.replace(pattern, (_m, path: string) => `"${path}?v=${version}"`);
+    if (after !== before) await writeFile(file, after);
+    console.log(`${file.split("/").pop()}  ?v=${version}`);
+  }
+}
+
 async function main(): Promise<void> {
-  const src = `data:image/png;base64,${(await readFile(SOURCE)).toString("base64")}`;
+  const painting = await readFile(SOURCE);
+  const src = `data:image/png;base64,${painting.toString("base64")}`;
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium",
   });
@@ -89,6 +125,7 @@ async function main(): Promise<void> {
     console.log(`${file}  ${size}x${size}`);
   }
   await browser.close();
+  await stamp(createHash("sha256").update(painting).digest("hex").slice(0, 8));
 }
 
 void main();

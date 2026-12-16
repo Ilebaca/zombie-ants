@@ -21,6 +21,9 @@ import { SUPPORT_EMAIL, isInstalled } from "../../platform";
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const root = resolve(__dirname, "../../..");
+
+/** An icon reference's file, without the `?v=` the painting's hash is stamped into. */
+const file = (ref: string): string => ref.replace("./", "").split("?")[0]!;
 const read = (file: string): string => readFileSync(resolve(root, file), "utf8");
 
 interface Manifest {
@@ -159,10 +162,37 @@ describe("the icons themselves", () => {
   });
 
   it("are all present, and every one the manifest names exists", () => {
-    for (const [file] of files) expect(existsSync(resolve(root, file)), file).toBe(true);
+    for (const [name] of files) expect(existsSync(resolve(root, name)), name).toBe(true);
     for (const icon of manifest().icons) {
-      expect(existsSync(resolve(root, "public", icon.src)), icon.src).toBe(true);
+      expect(existsSync(resolve(root, "public", file(icon.src))), icon.src).toBe(true);
     }
+  });
+
+  /**
+   * EVERY ICON URL IS STAMPED, and that is what lets the icon change under an installed
+   * app. A home-screen icon is captured at install and the browser has no reason to look
+   * again while the URLs are the ones it already fetched, so repainting the PNG in place
+   * leaves the old picture on the phone for as long as the game stays installed.
+   * `tools/icons.ts` writes the source painting's hash into every reference, so a new
+   * painting is a new URL in a file the browser re-reads.
+   *
+   * ONE stamp across all of them: two different values would mean the tool had been run
+   * over a half-changed tree, which is the state this is meant to make impossible.
+   */
+  it("stamps every icon reference with the painting's version", () => {
+    const refs = [
+      ...manifest().icons.map((i) => i.src),
+      ...Array.from(html().matchAll(/rel="(?:apple-touch-)?icon"[^>]*href="([^"]+)"/g))
+        .map((m) => m[1]!),
+    ];
+    expect(refs.length, "no icon references found to check").toBeGreaterThan(5);
+    const stamps = new Set<string>();
+    for (const ref of refs) {
+      const found = /\?v=([0-9a-f]{8})$/.exec(ref);
+      expect(found, `${ref} carries no version`).toBeTruthy();
+      stamps.add(found![1]!);
+    }
+    expect(stamps.size, "the icons carry different versions").toBe(1);
   });
 });
 
@@ -185,8 +215,8 @@ describe("the tags in index.html", () => {
   it("gives iOS a PNG touch icon", () => {
     const tag = /rel="apple-touch-icon"[^>]*href="([^"]+)"/.exec(html());
     expect(tag, "no apple-touch-icon").toBeTruthy();
-    expect(tag?.[1]).toMatch(/\.png$/);
-    expect(existsSync(resolve(root, "public", tag![1]!.replace("./", "")))).toBe(true);
+    expect(tag?.[1]).toMatch(/\.png(\?v=[0-9a-f]+)?$/);
+    expect(existsSync(resolve(root, "public", file(tag![1]!)))).toBe(true);
   });
 
   it("has a favicon, so a browser tab is not blank", () => {

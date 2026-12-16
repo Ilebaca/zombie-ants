@@ -3291,15 +3291,35 @@ nagging the one player who had already done what it asked.**
   well inside its own border. Android shows only the middle **two thirds** of an adaptive
   icon's foreground (72dp of 108) and then masks a circle or a squircle out of what is
   left, so dropped in whole this one loses its jaws and its antennae on every device.
-  `tools/icons.ts` therefore draws the maskable one at **72%** on `#5512a8`, a purple
+  `tools/icons.ts` therefore draws the maskable one at **85%** on `#5512a8`, a purple
   sampled from the picture's own background so the corners read as the same surface
-  rather than a plate behind a sticker. The other four are still the whole painting:
+  rather than a plate behind a sticker. **85, not 72**: at 72 the painting only just
+  filled the visible square, so the launcher's circle sat inside it with a ring of bare
+  field showing and the ant looked SMALL in its own icon — reported exactly that way,
+  "image in the icon doesn't fill the whole icon, it has to". At 85 the face reaches the
+  circle on every side with the jaws and the antennae still in it; at 100 the crop takes
+  the jaw tips. Rendered at all three and compared, which is the only way to choose. The other four are still the whole painting:
   iOS rounds the corners itself and crops nothing. Checked by rendering the real adaptive
   result — middle 341px of the 512, then a circle inside that — and the face sits in it
   whole with room to spare. `installable.test.ts` reads the TOP-LEFT PIXEL of each file
   to hold this: PNG filters every scanline against the row above and the pixel to its
   left, and the first pixel of the first row has neither, so inflating the data is enough
   to read it without decoding the image.
+- **AND EVERY ICON URL IS STAMPED, so the icon can change under an installed app.** A
+  home-screen icon is captured when the app is installed, and the browser has no reason to
+  look again while every URL in the manifest is one it already fetched — so repainting
+  `icon-512.png` in place leaves the OLD picture on the phone for as long as the game
+  stays installed. `tools/icons.ts` writes `?v=` and the first eight hex of the source
+  painting's hash into every reference, in the manifest and in the document, each time it
+  runs: a new painting is a new URL in a file the browser re-reads. The query is not part
+  of the FILENAME, so the worker's precache still answers for it offline (it matches with
+  `ignoreSearch`) and `configure_android.py` still finds the files by name — nothing
+  downstream knows about the stamp. `installable.test.ts` holds that every reference
+  carries one and that they all carry the SAME one, since two values would mean the tool
+  had been run over a half-changed tree.
+  - **THE APK IS NOT COVERED BY THIS, and cannot be.** An Android launcher icon is
+    compiled into the package, so the only thing that replaces it is installing a new
+    APK. CI builds one on every deploy; the stamp is for the browser and the PWA.
 - **THE PARAGRAPH BELOW IS THE PREVIOUS PAINTING'S RULE**, kept because it is the argument
   whoever paints the FOURTH one has to answer: a margin in the file beats a margin added
   here, when the file can carry one.
