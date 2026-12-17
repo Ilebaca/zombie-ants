@@ -26,8 +26,19 @@ export interface ChamberDef {
 }
 
 /**
- * Anthill chambers. Order, wording and effect phrasing are the legacy build's CHAMBERS
- * table verbatim — the player reads these strings, so they are part of the design.
+ * Anthill chambers. The order and the names are the legacy build's CHAMBERS table
+ * verbatim; THE EFFECT LINES ARE NOT, any more.
+ *
+ * They were sentences — "Base hatches +1 soldier per turn" — written for a panel that
+ * opened on its own and had a column to itself. They sit on a soil band now, beside a
+ * name, a row of level squares and a price, and a sentence there is the longest thing on
+ * a line that is mostly numbers. Asked for directly: "remove soldier from sentances.
+ * Make it shorter showing how much. For example 1/turn -> 2/turn."
+ *
+ * So each one is the FIGURE and what it is a figure of, and nothing else. The word that
+ * went first is "soldier", because every number in this game is soldiers — the colony is
+ * counted in them and the board is played in them — so naming them says nothing a player
+ * did not already know.
  */
 /**
  * THE NEST IS READ AS SOIL HORIZONS, and each upgrade is one of them.
@@ -71,27 +82,27 @@ export const CHAMBERS: readonly ChamberDef[] = [
   {
     id: "royal", icon: "crown", name: "Royal Chamber", max: CHAMBER_MAX.royal,
     desc: "A deeper chamber lets the queen lay a slightly larger brood before the war begins.",
-    effect: (l) => `+${l} soldier${l === 1 ? "" : "s"} in your base at match start`,
+    effect: (l) => `+${l} at match start`,
   },
   {
     id: "brood", icon: "brood", name: "Brood Nursery", max: CHAMBER_MAX.brood,
     desc: "Nurse workers tend eggs around the clock, hatching replacements.",
-    effect: (l) => `Base hatches +${l} soldier${l === 1 ? "" : "s"} per turn`,
+    effect: (l) => `+${l}/turn from your base`,
   },
   {
     id: "soldierCaste", icon: "attack", name: "Soldier Caste", max: CHAMBER_MAX.soldierCaste,
     desc: "Major workers with oversized heads plug the nest entrance.",
-    effect: (l) => `+${l * 5}% defense on your base tile`,
+    effect: (l) => `+${l * 5}% base defence`,
   },
   {
     id: "gland", icon: "flask", name: "Metapleural Gland", max: CHAMBER_MAX.gland,
     desc: "Secretes antibiotics that suppress fungal and chemical attack.",
-    effect: (l) => `−${l * 5}% damage from venom, fire & the Hive`,
+    effect: (l) => `−${l * 5}% venom, fire & Hive damage`,
   },
   {
     id: "cultivate", icon: "leaf", name: "Fungal Cultivation", max: CHAMBER_MAX.cultivate,
     desc: "Research lets the colony cultivate captured resource tiles — each upgrade makes every resource yield more.",
-    effect: (l) => `+${l} production on each resource tile`,
+    effect: (l) => `+${l} per resource tile`,
   },
 ];
 

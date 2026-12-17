@@ -100,14 +100,17 @@ describe("anthill screen", () => {
     expect(band?.querySelector(".hz-nm")?.textContent).toBe("Royal Chamber");
     expect(band?.querySelectorAll(".pip")).toHaveLength(CHAMBER_MAX.royal);
     expect(band?.querySelectorAll(".pip.on")).toHaveLength(1);
-    expect(band?.querySelector(".hz-eff")?.textContent)
-      .toBe("+1 soldier in your base at match start");
+    // THE FIGURE AND WHAT IT IS A FIGURE OF, and nothing else: "remove soldier from
+    // sentances. Make it shorter showing how much." These lines sit on a band beside a
+    // name, five squares and a price, and a sentence there is the longest thing on a
+    // row that is otherwise numbers.
+    expect(band?.querySelector(".hz-eff")?.textContent).toBe("+1 at match start");
     expect(band?.querySelector(".buybtn"), "no price on the band").toBeTruthy();
-    // AND HOW FAR ALONG IN WORDS, above the squares — the species page's caption, asked
-    // for directly. The squares say it at a glance and this says it exactly.
-    expect(band?.querySelector(".hz-lv-k")?.textContent).toBe("Level");
-    expect(band?.querySelector(".hz-lv-v")?.textContent).toBe(`1 / ${CHAMBER_MAX.royal}`);
-    // ...and the description is nowhere: the `!` and the panel it opened are gone, so
+    // ...and NOTHING ELSE. The "Level n / max" caption lasted one build: the squares
+    // already say how far along a room is, and a line of words saying it again was the
+    // second thing on a band whose whole point is that nothing on it is spare.
+    expect(band?.querySelector(".hz-lv"), "the level caption came back").toBeNull();
+    // The description is nowhere: the `!` and the panel it opened are gone, so
     // every upgrade states itself on its own layer and nothing is behind a tap.
     expect(band?.textContent, "the whole description came back to the band")
       .not.toContain("A deeper chamber lets the queen");

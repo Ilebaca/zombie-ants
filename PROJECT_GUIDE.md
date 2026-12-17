@@ -6419,10 +6419,20 @@ different upgrade type we have."
   queen's chamber is the topsoil she lays in, the fungus is cut into bedrock. The LETTERS
   are not drawn on the screen ("remove those indicators of what layer of soil is it") —
   the table is what orders the column and names its colours.
-- **THE WHOLE UPGRADE IS ON THE BAND**: the room's picture, its name, a **Level n / max**
-  caption, its level squares, what it does and the PRICE. "Block should also show
-  immediately what the upgrade is and it should also have button for upgrade immediately
-  there", and "also with level notes above indicator".
+- **THE WHOLE UPGRADE IS ON THE BAND**: the room's picture, its name, its level squares,
+  what it does and the PRICE. "Block should also show immediately what the upgrade is and
+  it should also have button for upgrade immediately there."
+  - **A "Level n / max" CAPTION LASTED ONE BUILD** ("remove level note"). The squares
+    already say how far along a room is, and a line of words saying it again was the
+    second thing on a band whose whole point is that nothing on it is spare.
+  - **AND THE EFFECT LINES ARE FIGURES, not sentences.** They were the legacy table's
+    wording, written for a panel with a column to itself — "Base hatches +1 soldier per
+    turn". On a band beside a name, five squares and a price, a sentence is the longest
+    thing on a row that is otherwise numbers. "Remove soldier from sentances. Make it
+    shorter showing how much." They read `+3 at match start`, `+1/turn from your base`,
+    `+5% base defence`, `−5% venom, fire & Hive damage`, `+1 per resource tile`. The word
+    that went first is **soldier**: every number in this game is soldiers, so naming them
+    said nothing a player did not already know.
   - **AND THERE IS NO POPUP AT ALL.** The description went behind a `!` for a build and
     then went entirely ("remove exclamation mark thing with popup"). `anthill-popover.ts`
     is deleted with it, and `popup-scroll.ts` now has one caller, the trait picker.

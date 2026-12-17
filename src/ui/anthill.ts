@@ -97,17 +97,11 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
 
 /* ------------------------------------------------------------------- A BAND */
 
-/**
- * HOW FAR ALONG, IN WORDS, ABOVE THE SQUARES — the species page's caption, asked for
- * directly ("also with level notes above indicator"). The squares say the same thing in
- * a glance and this says it exactly; on the species page the two sit together for the
- * same reason, and a player reading one screen has already read the other.
+/*
+ * THE "LEVEL n / max" CAPTION LIVED HERE and lasted one build ("remove level note"). The
+ * squares already say how far along a room is, and a line of words saying it again was
+ * the second thing on a band whose whole point is that nothing on it is spare.
  */
-function levelLine(level: number, max: number): HTMLElement {
-  const line = el("div", "hz-lv");
-  line.append(el("span", "hz-lv-k", "Level"), el("span", "hz-lv-v", `${level} / ${max}`));
-  return line;
-}
 
 /** What a layer shows instead of an upgrade: the lock, and what opens it. */
 function lockOver(need: ChamberDef): HTMLElement {
@@ -178,7 +172,6 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
 
   const text = el("div", "hz-text");
   text.appendChild(el("b", "hz-nm", ch.name));
-  text.appendChild(levelLine(lv, ch.max));
   text.appendChild(pips(lv, ch.max));
   // WHAT IT DOES NOW, or what the first level would buy. A layer nobody has dug has
   // nothing to report, so it reports what digging it is for instead.
@@ -219,7 +212,6 @@ function granaryBand(
 
   const text = el("div", "hz-text");
   text.appendChild(el("b", "hz-nm", "Granary"));
-  text.appendChild(levelLine(g.level, GRANARY_MAX));
   text.appendChild(pips(g.level, GRANARY_MAX));
   text.appendChild(el("div", "hz-eff", rateLine(g.rate, g.def.lid)));
   row.appendChild(text);
