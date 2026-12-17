@@ -1,6 +1,5 @@
 import { afterEach, expect, it } from "vitest";
 import { mountTraitPicker } from "../trait-popovers";
-import { mountAnthillPopup } from "../anthill-popover";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -36,20 +35,12 @@ it("opens a trait picker below its slot without changing the page scroll positio
   close();
 });
 
-it("opens anthill details without scrolling and keeps them open when the anchor scrolls offscreen", async () => {
-  const {page,anchor,panel} = fixture();
-  let dismissed = false;
-  const close = mountAnthillPopup(page,anchor,panel,() => { dismissed = true; });
-  await Promise.resolve();
-  expect(page.scrollTop).toBe(200);
-  expect(panel.style.maxHeight).toBe("none");
-  page.scrollTop = 900;
-  page.dispatchEvent(new Event("scroll"));
-  expect(dismissed).toBe(false);
-  expect(parseFloat(panel.style.top)).toBe(anchor.getBoundingClientRect().bottom + 12);
-  close();
-});
-
+/*
+ * The Anthill had the other mount on this machinery — a panel anchored under a room
+ * button — and it is gone with the redesign: every upgrade is stated on its own soil
+ * layer, so there is nothing left to open. The trait picker is the only popover in the
+ * app now, and what the scroller owes is held by the cases around this.
+ */
 it("does not reposition the page when resizing an anchored skins picker", () => {
   const {page,row,anchor,panel} = fixture();
   const close = mountTraitPicker(page,row,0,panel,() => {},anchor);

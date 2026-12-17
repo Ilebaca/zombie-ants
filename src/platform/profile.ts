@@ -346,7 +346,7 @@ export function defaultProfile(): Profile {
     roadClaimed: [],
     pass: false,
     freeAt: 0,
-    granary: 1,
+    granary: 0,
     granaryAt: 0,
     playerId: "",
     friends: [],
@@ -506,7 +506,10 @@ export function normalise(raw: unknown): Profile {
     freeAt: int(p.freeAt, 0, 1e15, 0),
     // There is no level zero: every colony forages. A save with nothing here is a save
     // from before the granary, and it starts on the first level like everyone else.
-    granary: int(p.granary, 1, GRANARY_MAX, 1),
+    // FROM ZERO. A save from before the five-level granary can carry a 6 or a 7, and
+    // `int` clamps it down to the new top rather than letting a level that no longer
+    // exists index past the end of the table.
+    granary: int(p.granary, 0, GRANARY_MAX, 0),
     granaryAt: int(p.granaryAt, 0, 1e15, 0),
     playerId: typeof p.playerId === "string" && ID_SHAPE.test(p.playerId) ? p.playerId : "",
     // Every list is rebuilt entry by entry rather than trusted: these are the only arrays

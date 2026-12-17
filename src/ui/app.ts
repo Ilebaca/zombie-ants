@@ -19,7 +19,6 @@ import type {
 } from "../platform";
 import { setFactionColor } from "../render";
 import { buildAnthill } from "./anthill";
-import { dismissAnthillPopup } from "./anthill-popover";
 import { buildAvatarPicker } from "./avatarpicker";
 import { buildInventory } from "./traits";
 import { dismissTraitPopups } from "./trait-popovers";
@@ -470,7 +469,6 @@ export class App {
     this.destroyed = true;
     this.dropCrystalSound();
     dismissTraitPopups(this.host, true);
-    dismissAnthillPopup(this.host);
     dismissRewardReveal(this.host);
     this.homeGain.cancel();
     this.dropLive();
@@ -551,7 +549,6 @@ export class App {
   /** Discard every view reference when the account's DOM is replaced. */
   private clearAccountView(): void {
     dismissTraitPopups(this.host, true);
-    dismissAnthillPopup(this.host);
     dismissRewardReveal(this.host);
     this.homeGain.cancel();
     this.tour.stop();
@@ -816,7 +813,6 @@ export class App {
    */
   goBack(): boolean {
     if (dismissTraitPopups(this.host)) return true;
-    if (dismissAnthillPopup(this.host)) return true;
     if (dismissRewardReveal(this.host)) return true;
     // The tour holds the interface until it gets the tap it asked for. Swallowed rather
     // than obeyed: closing the app is not the answer to a step somebody is reading.
@@ -884,7 +880,6 @@ export class App {
   private show(id: ScreenId): void {
     this.seeDaily(id);
     dismissTraitPopups(this.host, true);
-    dismissAnthillPopup(this.host);
     dismissRewardReveal(this.host);
     if (id !== "home") this.homeGain.cancel();
     this.activeScreen = id;
@@ -1493,11 +1488,19 @@ export class App {
     });
 
     const row = el("div", "homerow");
-    row.appendChild(granaryPill(this.profile, () => {
-      this.rebuildHomeBar();
-      this.presentHomeGain();
-      this.feedback.play("claim");
-    }, () => this.homeGain.cancel()));
+    /*
+     * NO PILL UNTIL THERE IS A GRANARY. It starts undug now (five levels from zero, like
+     * every other room in the nest), and a store that reads "+0.0/h · foraging" over an
+     * empty hole is the screen describing something that does not exist. The Anthill is
+     * where it gets dug, and its tab wears the blue arrow once the price is affordable.
+     */
+    if (this.profile.granary().level > 0) {
+      row.appendChild(granaryPill(this.profile, () => {
+        this.rebuildHomeBar();
+        this.presentHomeGain();
+        this.feedback.play("claim");
+      }, () => this.homeGain.cancel()));
+    }
 
     // A column of three marks down the right edge: the drawer, the daily, the hatch.
     // Each is NAMED and none is labelled on the glass — the same rule the tab bar below

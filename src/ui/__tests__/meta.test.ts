@@ -103,19 +103,22 @@ describe("anthill screen", () => {
     expect(band?.querySelector(".hz-eff")?.textContent)
       .toBe("+1 soldier in your base at match start");
     expect(band?.querySelector(".buybtn"), "no price on the band").toBeTruthy();
-    // The description is NOT on it — that is what the `!` is for.
+    // AND HOW FAR ALONG IN WORDS, above the squares — the species page's caption, asked
+    // for directly. The squares say it at a glance and this says it exactly.
+    expect(band?.querySelector(".hz-lv-k")?.textContent).toBe("Level");
+    expect(band?.querySelector(".hz-lv-v")?.textContent).toBe(`1 / ${CHAMBER_MAX.royal}`);
+    // ...and the description is nowhere: the `!` and the panel it opened are gone, so
+    // every upgrade states itself on its own layer and nothing is behind a tap.
     expect(band?.textContent, "the whole description came back to the band")
       .not.toContain("A deeper chamber lets the queen");
-    expect(band?.querySelector(".hz-why"), "no way to read what it is").toBeTruthy();
+    expect(band?.querySelector(".hz-why"), "the ! came back").toBeNull();
   });
 
-  it("opens the description of the layer whose mark is tapped, and only that one", () => {
+  it("has nothing left to open on a layer", () => {
     const root = buildAnthill(store(100_000));
     document.body.replaceChildren(root);
-    click(root.querySelector<HTMLButtonElement>('[data-chamber="royal"] .hz-why'));
-    expect(root.querySelectorAll(".hz.open")).toHaveLength(1);
-    expect(document.querySelector(".hill-popup")?.textContent)
-      .toContain("A deeper chamber lets the queen");
+    expect(root.querySelector(".hz-why"), "a control to open something came back").toBeNull();
+    expect(document.querySelector(".hill-popup"), "a panel came back").toBeNull();
   });
 
   it("buys a level from the band and redraws it with the new one", () => {
@@ -331,6 +334,7 @@ describe("anthill screen", () => {
 
   it("names the chapter that opens the next level instead of pricing it", () => {
     const s = store(100_000);
+    s.update((p) => { p.granary = 1; });      // dug once; the gate is on the second
     expect(chapterOf(s.get().colony)).toBeLessThan(GRANARY_LEVELS[1]!.chapter);
     const band = buildAnthill(s).querySelector('[data-chamber="granary"]');
     expect(band?.querySelector(".glock")?.textContent)
@@ -341,7 +345,10 @@ describe("anthill screen", () => {
 
   it("sells the next level once the chapter is open, and digs it", () => {
     const s = store(100_000);
-    s.update((p) => { p.colony = stopColony((GRANARY_LEVELS[1]!.chapter - 1) * ROAD_CHAPTER_STOPS + 1); });
+    s.update((p) => {
+      p.granary = 1;
+      p.colony = stopColony((GRANARY_LEVELS[1]!.chapter - 1) * ROAD_CHAPTER_STOPS + 1);
+    });
     const root = buildAnthill(s);
     expect(root.querySelector(".glock"), "still gated with the chapter reached").toBeNull();
     click(root.querySelector<HTMLButtonElement>('[data-chamber="granary"] .buybtn'));
@@ -447,8 +454,12 @@ describe("anthill screen", () => {
     // THE GRANARY'S CHAPTER GATE. All the mycelium in the game does not open a level the
     // colony has not grown into — and both answers are exercised, because a predicate
     // checked only where it says yes is a predicate nothing has checked.
-    expect(store(100_000, 0, 1).canUpgradeGranary(),
-      "a one-ant colony can already buy a granary level").toBe(false);
+    // THE FIRST LEVEL IS CHAPTER 1, so a one-ant colony can buy it — the price is all
+    // that stands in the way. The gate bites on the second, which wants chapter 8.
+    const dug = store(100_000, 0, 1);
+    dug.update((p) => { p.granary = 1; });
+    expect(dug.canUpgradeGranary(),
+      "a one-ant colony can already buy a SECOND granary level").toBe(false);
     expect(store(100_000, 0, 500_000).canUpgradeGranary(),
       "a grown colony still cannot buy one").toBe(true);
   });
@@ -1666,8 +1677,20 @@ describe("the manual", () => {
 describe("the granary pill", () => {
   const HOUR = 3_600_000;
 
+  /*
+   * DUG TO LEVEL ONE for all of these. The granary starts at zero now and home does not
+   * draw the pill at all until there is a room to draw it for — a store reading
+   * "+0.0/h · foraging" over an empty hole is the screen describing something that does
+   * not exist. That it is HIDDEN is held in `routes.test.ts`, with the rest of home.
+   */
+  const dug = (colony: number): ProfileStore => {
+    const s = store(0, 0, colony);
+    s.update((p) => { p.granary = 1; });
+    return s;
+  };
+
   it("offers the store when there is something in it", () => {
-    const s = store(0, 0, 10_000);
+    const s = dug(10_000);
     s.update((p) => { p.granaryAt = Date.now() - 6 * HOUR; });
     const pill = granaryPill(s, () => {});
     expect(pill.className).toContain("ready");
@@ -1677,7 +1700,7 @@ describe("the granary pill", () => {
 
   // Empty, it says what it is DOING. A blank control reads as a broken one.
   it("states the rate while the store is still filling", () => {
-    const s = store(0, 0, 10_000);
+    const s = dug(10_000);
     s.update((p) => { p.granaryAt = Date.now(); });
     const pill = granaryPill(s, () => {});
     expect(pill.className).not.toContain("ready");
@@ -1687,7 +1710,7 @@ describe("the granary pill", () => {
   });
 
   it("pays the store into the colony and tells the screen what came in", () => {
-    const s = store(0, 0, 10_000);
+    const s = dug(10_000);
     s.update((p) => { p.granaryAt = Date.now() - 40 * HOUR; });
     const before = s.get().colony;
     let paid = 0;
@@ -1701,7 +1724,7 @@ describe("the granary pill", () => {
 
   // Collecting nothing must not report a payout, and must not restart the clock.
   it("does nothing at all when the store is empty", () => {
-    const s = store(0, 0, 10_000);
+    const s = dug(10_000);
     const stamp = Date.now();
     s.update((p) => { p.granaryAt = stamp; });
     let calls = 0;

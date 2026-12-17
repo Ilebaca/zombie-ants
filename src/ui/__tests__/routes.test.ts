@@ -70,6 +70,20 @@ describe("how to play", () => {
 });
 
 describe("the lucky hatch", () => {
+  /**
+   * NO GRANARY PILL UNTIL THERE IS A GRANARY.
+   *
+   * It starts undug now — five levels from zero, like every other room in the nest — and
+   * a store reading "+0.0/h · foraging" over an empty hole is the screen describing
+   * something that does not exist. The Anthill is where it gets dug.
+   */
+  it("keeps the granary pill off home until the room is dug", () => {
+    const { host, app } = open();
+    expect(host.querySelector("#home .granpill"), "a store with no room to fill it")
+      .toBeNull();
+    app.destroy();
+  });
+
   it("is the bottom button of two on home", () => {
     const { host, app } = open();
     const fabs = Array.from(host.querySelectorAll<HTMLElement>(".settingsfab, .dailyfab"));

@@ -34,7 +34,7 @@
 import { winnings } from "./colony";
 
 export interface GranaryLevel {
-  /** 1-based. Level 1 is dug from the start; there is no level 0. */
+  /** 1-based. LEVEL 0 is the undug granary, and it is not in the table below. */
   level: number;
   /** Hours of foraging worth one win at the same colony size. Lower is faster. */
   hours: number;
@@ -47,39 +47,55 @@ export interface GranaryLevel {
 }
 
 /**
- * Seven levels, and every one of them is a TOP-UP rather than a rival to playing.
+ * FIVE LEVELS, AND THE GRANARY STARTS UNDUG — asked for directly: "granary should also
+ * have 5 levels, starting from 0. Adjust levels."
+ *
+ * It had seven and the first was free, so a new colony was already foraging. The Anthill
+ * is a column of upgrades that all start at nothing now, and the granary was the one room
+ * in it that began half-built: five squares, none filled, is what the rest of the nest
+ * says and what this says now. Level 0 forages nothing at all — there is no room yet —
+ * and `granaryPill` is not drawn on home until there is.
  *
  * TWO NUMBERS PER LEVEL, because one of them cannot carry the ladder on its own. The rate
  * is priced in hours-per-win, and what bounds it is not the tuning but the CLOCK: nobody
  * can forage more than twenty-four hours in a day, so a level worth one win per 24h is
  * already level with playing and there is nowhere above it to go. That leaves the whole
  * rate ladder squeezed into a span of about two, which after rounding is what a player
- * actually reported — level one reading "0.6 an hour" and the level bought two chapters
+ * actually reported — one level reading "0.6 an hour" and the level bought two chapters
  * later reading "0.6" as well.
  *
  * The LID has all the room the rate does not. A player who opens the app once a day
  * collects whatever the store held, so a store that grows from six hours to a full day is
- * a sevenfold improvement in what they actually carry in, and it cannot pay anybody more
- * than the clock allows however diligent they are. So the rate comes down 56 → 32 hours
- * per win (about 0.9 to 1.5 troops an hour at chapter 10) and the store goes 6h → 24h,
- * which at the same chapter is 5 troops a visit at the bottom and 37 at the top.
+ * a fourfold improvement in what they actually carry in, and it cannot pay anybody more
+ * than the clock allows however diligent they are. Over five levels the rate comes down
+ * 56 → 31 hours per win and the store goes 6h → 24h, which is the same span the seven
+ * covered — the steps are simply bigger, and each one still clears the thresholds
+ * `economy.test.ts` holds: a quarter more in the store and three percent more rate, or a
+ * level is not worth the chapter it waits for.
+ *
+ * LEVELS ARE UNLOCKED BY THE ROAD, not just bought. Chapter is the game's own measure of
+ * how far a player has come, so gating on it means the passive rate can never run ahead
+ * of the colony that is meant to be earning it — mycelium alone could be saved up on day
+ * one. The FIRST level is chapter 1, so the only thing between a new player and a granary
+ * is its price.
  *
  * WAITING STILL NEVER BEATS PLAYING. At the extreme — collecting every single time the
- * store fills, which is four visits a day at level one — the granary pays 30/hours of a
- * day's play for somebody with an even record at two and a half matches a day: 54% at
- * level one and 97% at level seven. Under playing at every level, and it is the top level
- * on the last chapter of the road that comes closest, which is the right end for it to be
- * close at. `economy.test.ts` holds that.
+ * store fills — the top level pays 0.77 of a win a day against the 1.4 an even record at
+ * two and a half matches a day pays. Under playing at every level, and it is the top
+ * level — which sits on the road's LAST chapter — that comes closest, which is the right
+ * end for it to be close at.
  */
 export const GRANARY_LEVELS: readonly GranaryLevel[] = [
-  { level: 1, hours: 56, lid: 6,  chapter: 1,  cost: 0 },
-  { level: 2, hours: 48, lid: 8,  chapter: 6,  cost: 400 },
-  { level: 3, hours: 44, lid: 10, chapter: 12, cost: 800 },
-  { level: 4, hours: 40, lid: 13, chapter: 20, cost: 1500 },
-  { level: 5, hours: 36, lid: 16, chapter: 30, cost: 2600 },
-  { level: 6, hours: 33, lid: 20, chapter: 40, cost: 4200 },
-  { level: 7, hours: 31, lid: 24, chapter: 50, cost: 6500 },
+  { level: 1, hours: 56, lid: 6,  chapter: 1,  cost: 300 },
+  { level: 2, hours: 48, lid: 8,  chapter: 8,  cost: 900 },
+  { level: 3, hours: 41, lid: 12, chapter: 18, cost: 1800 },
+  { level: 4, hours: 36, lid: 17, chapter: 32, cost: 3200 },
+  { level: 5, hours: 31, lid: 24, chapter: 50, cost: 5500 },
 ];
+
+/** The undug granary. Not in the table: nothing can be bought AT it, only out of it. */
+const GRANARY_ZERO: GranaryLevel =
+  { level: 0, hours: Number.POSITIVE_INFINITY, lid: 0, chapter: 0, cost: 0 };
 
 export const GRANARY_MAX = GRANARY_LEVELS.length;
 
@@ -88,10 +104,10 @@ export const GRANARY_MAX_LID = 24;
 
 const HOUR_MS = 3_600_000;
 
-/** The definition of a level, clamped — a save can carry anything. */
+/** The definition of a level, clamped — a save can carry anything, including a 7. */
 export function granaryLevel(level: number): GranaryLevel {
-  const i = Math.min(GRANARY_MAX, Math.max(1, Math.round(level))) - 1;
-  return GRANARY_LEVELS[i] as GranaryLevel;
+  const at = Math.min(GRANARY_MAX, Math.max(0, Math.round(level)));
+  return at === 0 ? GRANARY_ZERO : (GRANARY_LEVELS[at - 1] as GranaryLevel);
 }
 
 /** The level after this one, or null at the top. */
@@ -100,7 +116,11 @@ export function granaryNext(level: number): GranaryLevel | null {
   return i >= GRANARY_MAX ? null : (GRANARY_LEVELS[i] as GranaryLevel);
 }
 
-/** Troops an hour at this size and level. A fraction, early on. */
+/**
+ * Troops an hour at this size and level. A fraction, early on, and ZERO at level 0:
+ * `GRANARY_ZERO.hours` is infinite, so the undug granary forages nothing without a
+ * branch here that every caller would have to remember.
+ */
 export function granaryRate(colony: number, level: number): number {
   return winnings(colony) / granaryLevel(level).hours;
 }

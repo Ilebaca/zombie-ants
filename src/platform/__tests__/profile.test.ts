@@ -378,7 +378,7 @@ describe("pending Home winnings", () => {
 describe("collected troop presentation", () => {
   it("persists a count receipt atomically with the collected troops and preserves its source", () => {
     const s = store();
-    s.update((p) => { p.colony = 1000; p.granaryAt = 1; });
+    s.update((p) => { p.colony = 1000; p.granaryAt = 1; p.granary = 1; });
     const before = s.get().colony;
     const got = s.collectGranary(8 * 3_600_000);
     expect(got).toBeGreaterThan(0);
@@ -395,7 +395,7 @@ describe("collected troop presentation", () => {
 
   it("keeps unshown match winnings when collection adds more troops", () => {
     const s = store();
-    s.update((p) => { p.colony = 1000; p.granaryAt = 1; });
+    s.update((p) => { p.colony = 1000; p.granaryAt = 1; p.granary = 1; });
     s.recordResult(true, "fire");
     const before = s.get().pendingHomeGain!.from;
     s.collectGranary(8 * 3_600_000);
@@ -404,7 +404,7 @@ describe("collected troop presentation", () => {
 
   it("uses match flight mode if a win follows an unshown collection", () => {
     const s = store();
-    s.update((p) => { p.colony = 1000; p.granaryAt = 1; });
+    s.update((p) => { p.colony = 1000; p.granaryAt = 1; p.granary = 1; });
     s.collectGranary(8 * 3_600_000);
     const before = s.get().pendingHomeGain!.from;
     s.recordResult(true, "fire");

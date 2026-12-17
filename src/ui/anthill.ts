@@ -25,93 +25,18 @@
 import { groupSections } from "./groups";
 import { chamberCost } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
-import type { ChamberDef, ChamberId, GranaryState, Horizon, ProfileStore } from "../platform";
+import type { ChamberDef, GranaryState, Horizon, ProfileStore } from "../platform";
 import { buyButton, el, pips, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
 import { buildTraitSlots } from "./traits";
 import { chamberArt } from "./anthill-art";
-import { mountAnthillPopup } from "./anthill-popover";
-
 /** The open-state key for the granary. It has no ChamberId — it is not a chamber. */
 const GRANARY = "granary";
 
-const GRANARY_DESC =
-  "Harvester workers carry seed back around the clock and store it underground. "
-  + "The brood eats whether or not the colony is at war, so the colony grows between matches.";
-
 export function buildAnthill(store: ProfileStore): HTMLElement {
   const root = screenEl("anthill");
-  let selected: string | null = null;
-  let unmountPopup = (): void => {};
-
-  const markSelection = (): void => {
-    for (const band of Array.from(root.querySelectorAll<HTMLElement>(".hz"))) {
-      const active = band.dataset.chamber === selected;
-      band.classList.toggle("open", active);
-      const button = band.querySelector<HTMLButtonElement>(".hz-why");
-      button?.setAttribute("aria-expanded", String(active));
-      if (active) button?.setAttribute("aria-controls", "hillChamberPopup");
-      else button?.removeAttribute("aria-controls");
-    }
-  };
-
-  const close = (): void => {
-    const target = selected;
-    selected = null;
-    unmountPopup();
-    unmountPopup = () => {};
-    markSelection();
-    root.querySelector<HTMLButtonElement>(`[data-chamber="${target}"] .hz-why`)
-      ?.focus({ preventScroll: true });
-  };
-
-  /**
-   * WHAT THE POPUP IS NOW: the description, and nothing else.
-   *
-   * Asked for directly — "pop up should be just description what is opened by clicking on
-   * a classical exclamation mark icon that we need to add". Everything that used to live
-   * in here is on the band, where it can be read and acted on without opening anything.
-   */
-  const openDetails = (id: string, focusClose = true): void => {
-    unmountPopup();
-    selected = id;
-    markSelection();
-    const anchor = root.querySelector<HTMLButtonElement>(`[data-chamber="${id}"] .hz-why`);
-    if (!anchor) { close(); return; }
-    const chamber = CHAMBERS.find((ch) => ch.id === id);
-    const name = id === GRANARY ? "Granary" : chamber?.name;
-    if (!name) { close(); return; }
-
-    const panel = el("section", "hill-popup");
-    panel.id = "hillChamberPopup";
-    panel.dataset.chamber = id;
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-labelledby", "hillPopupName");
-    const header = el("div", "hill-popup-head");
-    const title = el("h2", "hill-popup-name", name);
-    title.id = "hillPopupName";
-    const dismiss = el("button", "action-button secondary hill-popup-close");
-    dismiss.type = "button";
-    dismiss.setAttribute("aria-label", "Close chamber details");
-    dismiss.appendChild(icon("cross", 16));
-    dismiss.onclick = close;
-    header.append(title, dismiss);
-    const content = el("div", "hill-popup-content");
-    content.appendChild(el("p", "chdesc",
-      id === GRANARY || !chamber ? GRANARY_DESC : chamber.desc));
-    panel.append(header, content);
-    panel.addEventListener("dismiss-anthill-popup", close);
-    unmountPopup = mountAnthillPopup(root, anchor, panel, close);
-    if (focusClose) dismiss.focus({ preventScroll: true });
-  };
-
-  const toggle = (id: string): void => {
-    if (selected === id) close();
-    else openDetails(id);
-  };
 
   const render = (): void => {
-    unmountPopup();
     const profile = store.get();
     redraw(root);
 
@@ -146,7 +71,6 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
     for (const horizon of HORIZONS) {
       const band = horizon.upgrade === GRANARY
         ? granaryBand(horizon, store.granary(), profile.mycel, {
-          onWhy: () => toggle(GRANARY),
           onBuy: () => {
             if (!store.buyGranary()) return;
             render();
@@ -154,7 +78,6 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
           },
         })
         : chamberBand(horizon, store, {
-          onWhy: (id) => toggle(id),
           onBuy: (ch) => {
             if (!store.buyChamber(ch.id)) return;
             render();
@@ -166,8 +89,6 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
 
     root.appendChild(column);
     groupSections(root);
-    markSelection();
-    if (selected) openDetails(selected, false);
   };
 
   render();
@@ -176,16 +97,16 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
 
 /* ------------------------------------------------------------------- A BAND */
 
-/** The `!` that opens the description, and nothing else. */
-function whyButton(label: string, onClick: () => void): HTMLButtonElement {
-  const why = el("button", "hz-why", "!") as HTMLButtonElement;
-  why.type = "button";
-  why.title = `About the ${label}`;
-  why.setAttribute("aria-label", `About the ${label}`);
-  why.setAttribute("aria-haspopup", "dialog");
-  why.setAttribute("aria-expanded", "false");
-  why.onclick = onClick;
-  return why;
+/**
+ * HOW FAR ALONG, IN WORDS, ABOVE THE SQUARES — the species page's caption, asked for
+ * directly ("also with level notes above indicator"). The squares say the same thing in
+ * a glance and this says it exactly; on the species page the two sit together for the
+ * same reason, and a player reading one screen has already read the other.
+ */
+function levelLine(level: number, max: number): HTMLElement {
+  const line = el("div", "hz-lv");
+  line.append(el("span", "hz-lv-k", "Level"), el("span", "hz-lv-v", `${level} / ${max}`));
+  return line;
 }
 
 /** What a layer shows instead of an upgrade: the lock, and what opens it. */
@@ -196,10 +117,7 @@ function lockOver(need: ChamberDef): HTMLElement {
   return box;
 }
 
-interface BandHandlers {
-  onWhy: (id: ChamberId) => void;
-  onBuy: (ch: ChamberDef) => void;
-}
+interface BandHandlers { onBuy: (ch: ChamberDef) => void }
 
 /**
  * ONE CHAMBER, WHOLE, ON ITS OWN LAYER.
@@ -259,9 +177,8 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
   row.appendChild(pocket);
 
   const text = el("div", "hz-text");
-  const top = el("div", "hz-top");
-  top.append(el("b", "hz-nm", ch.name), whyButton(ch.name, () => on.onWhy(ch.id)));
-  text.appendChild(top);
+  text.appendChild(el("b", "hz-nm", ch.name));
+  text.appendChild(levelLine(lv, ch.max));
   text.appendChild(pips(lv, ch.max));
   // WHAT IT DOES NOW, or what the first level would buy. A layer nobody has dug has
   // nothing to report, so it reports what digging it is for instead.
@@ -277,7 +194,7 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
   return band;
 }
 
-interface GranaryHandlers { onWhy: () => void; onBuy: () => void }
+interface GranaryHandlers { onBuy: () => void }
 
 /**
  * THE GRANARY'S LAYER, which is the one with a chapter on it as well as a price.
@@ -301,9 +218,8 @@ function granaryBand(
   row.appendChild(pocket);
 
   const text = el("div", "hz-text");
-  const top = el("div", "hz-top");
-  top.append(el("b", "hz-nm", "Granary"), whyButton("Granary", on.onWhy));
-  text.appendChild(top);
+  text.appendChild(el("b", "hz-nm", "Granary"));
+  text.appendChild(levelLine(g.level, GRANARY_MAX));
   text.appendChild(pips(g.level, GRANARY_MAX));
   text.appendChild(el("div", "hz-eff", rateLine(g.rate, g.def.lid)));
   row.appendChild(text);

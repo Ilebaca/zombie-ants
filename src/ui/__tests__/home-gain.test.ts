@@ -97,6 +97,8 @@ describe("Home match reward presentation", () => {
     store.update((p) => {
       p.colony = edge - 1;
       p.tourSeen = TOUR_VERSION;
+      // DUG, because the granary starts at zero now and a hole forages nothing.
+      p.granary = 1;
       p.granaryAt = Date.now() - 7 * 3_600_000;
     });
     expect(store.granary().stored).toBeGreaterThan(0);

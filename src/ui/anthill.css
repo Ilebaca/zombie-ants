@@ -186,32 +186,21 @@
   color: var(--hud-ink);
 }
 #app #anthill .hz-text { min-width: 0; display: grid; gap: 9px; }
-#app #anthill .hz-top { display: flex; align-items: center; gap: 7px; }
-#app #anthill .hz-nm {
-  min-width: 0;
-  font-size: max(9px, calc((14px) * var(--ui-type-scale, .92)));
-  line-height: 1.15;
+/* HOW FAR ALONG, IN WORDS, ABOVE THE SQUARES — the species page's caption.
+   The `!` that used to sit beside the name is gone with the panel it opened:
+   every upgrade states itself on its own layer now, so there was nothing left
+   behind it worth a control. */
+#app #anthill .hz-lv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--inrow);
+  font-size: var(--fs-label);
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
-/* THE `!`, which is the only thing the description is behind now. It is the
-   `.newtag` circle's shape in the page's own quiet ink: a red one here would
-   mean "something is waiting for you", which this is not. */
-#app #anthill .hz-why {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, .4);
-  color: rgba(252, 247, 230, .78);
-  font-family: var(--font-display);
-  font-size: max(8px, calc((12px) * var(--ui-type-scale, .92)));
-  line-height: 1;
-  cursor: pointer;
-}
-#app #anthill .hz.open .hz-why { background: var(--hud-go); color: #0d2103; }
+#app #anthill .hz-lv-k { color: rgba(252, 247, 230, .6); }
+#app #anthill .hz-lv-v { color: var(--hud-ink); }
 #app #anthill .hz-eff {
   color: rgba(252, 247, 230, .72);
   font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
@@ -292,78 +281,6 @@
   text-transform: uppercase;
 }
 
-/* Portaled to #app so deck transforms and page scrolling cannot clip the popup. */
-#app .hill-popup {
-  --ink: var(--hud-ink);
-  --ink-soft: var(--hud-dim);
-  --muted: var(--hud-mute);
-  --grass: var(--hud-go);
-  position: absolute;
-  z-index: 130;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  margin: 0;
-  border: none;
-  border-radius: var(--action-radius);
-  outline: var(--action-stroke) solid var(--action-frame);
-  outline-offset: calc(-1 * var(--action-stroke));
-  background: var(--hud-card);
-  color: var(--hud-ink);
-  box-shadow: 0 var(--action-depth) 0 var(--action-frame) !important;
-}
-#app .hill-popup-pointer {
-  position: absolute;
-  left: calc(var(--hill-arrow) - 12px);
-  top: -14px;
-  width: 24px;
-  height: 16px;
-  pointer-events: none;
-  overflow: visible;
-}
-#app .hill-popup-pointer path {
-  fill: var(--hud-card);
-  stroke: var(--action-frame);
-  stroke-width: var(--action-stroke);
-  stroke-linejoin: round;
-}
-#app .hill-popup-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--block);
-  flex: none;
-  padding: 10px var(--block);
-  border-bottom: var(--action-stroke) solid var(--action-frame);
-}
-#app .hill-popup-name {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: max(8px, calc((16px) * var(--ui-type-scale, .92)));
-}
-#app .hill-popup-close {
-  flex: none;
-  width: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  height: 28px;
-  padding: 0;
-}
-#app .hill-popup-content {
-  min-height: 0;
-  padding: var(--block);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-#app .hill-popup .room-open {
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  background: transparent;
-}
-#app .hill-popup.fresh .che-now .che-v { color: var(--muted); }
-#app .hill-popup.maxed .pip.on { background: var(--gold); }
+/* The floating chamber panel's dressing lived here. It went with the panel:
+   the soil redesign states every upgrade on its own layer, so there is nothing
+   left to open and nothing left to dress. */

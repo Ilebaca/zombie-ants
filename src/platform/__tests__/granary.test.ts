@@ -41,7 +41,15 @@ describe("the granary rate", () => {
   });
 
   it("clamps a level a save should not be carrying", () => {
-    expect(granaryLevel(0)).toBe(GRANARY_LEVELS[0]);
+    // LEVEL 0 IS THE UNDUG GRANARY now, not a save with a bad number in it: the room
+    // starts at nothing like every other one in the nest. It forages nothing and holds
+    // nothing, which is what the rest of the model reads off it.
+    expect(granaryLevel(0).level).toBe(0);
+    expect(granaryLevel(0).lid).toBe(0);
+    expect(granaryRate(10_000, 0)).toBe(0);
+    expect(granaryFull(10_000, 0)).toBe(0);
+    expect(granaryLevel(-3)).toBe(granaryLevel(0));
+    expect(granaryLevel(1)).toBe(GRANARY_LEVELS[0]);
     expect(granaryLevel(99)).toBe(GRANARY_LEVELS[GRANARY_MAX - 1]);
     expect(granaryNext(GRANARY_MAX)).toBeNull();
     expect(granaryNext(1)).toBe(GRANARY_LEVELS[1]);
@@ -80,7 +88,16 @@ describe("the store", () => {
 });
 
 describe("collecting", () => {
-  const fresh = (): ProfileStore => new ProfileStore(new MemoryStore());
+  /*
+   * DUG TO LEVEL ONE. The granary starts at zero now — five levels from nothing, like
+   * every other room in the nest — so a store that forages at all is one somebody has
+   * paid for. The undug case is its own test at the foot of this file.
+   */
+  const fresh = (): ProfileStore => {
+    const store = new ProfileStore(new MemoryStore());
+    store.update((p) => { p.granary = 1; });
+    return store;
+  };
 
   it("pays the store into the colony and restarts the clock", () => {
     const store = fresh();
@@ -122,7 +139,11 @@ describe("collecting", () => {
 describe("digging it deeper", () => {
   const rich = (colony: number): ProfileStore => {
     const store = new ProfileStore(new MemoryStore());
-    store.update((p) => { p.colony = colony; p.mycel = 99_999; p.granaryAt = T0; });
+    store.update((p) => {
+      p.colony = colony; p.mycel = 99_999; p.granaryAt = T0;
+      // Already dug once, so these are about the SECOND level and its chapter gate.
+      p.granary = 1;
+    });
     return store;
   };
 
@@ -146,6 +167,29 @@ describe("digging it deeper", () => {
     store.update((p) => { p.mycel = GRANARY_LEVELS[1]!.cost - 1; });
     expect(store.buyGranary(T0)).toBe(false);
     expect(store.get().granary).toBe(1);
+  });
+
+  /**
+   * AND THE FIRST LEVEL IS A PURCHASE LIKE ANY OTHER.
+   *
+   * It used to be free and dug from the start, so a new colony was already foraging.
+   * "Granary should also have 5 levels, starting from 0" — level 0 is a hole, it stores
+   * nothing however long the app is shut, and chapter 1 is the only gate on the first
+   * level so the price is all that stands between a new player and a granary.
+   */
+  it("forages nothing until it is dug, and sells the first level at chapter one", () => {
+    const store = new ProfileStore(new MemoryStore());
+    store.update((p) => { p.colony = 10_000; p.mycel = 99_999; p.granaryAt = 0; });
+    expect(store.get().granary, "a new colony starts with a granary").toBe(0);
+    expect(store.granary(T0).stored, "an undug granary foraged anyway").toBe(0);
+    expect(store.granary(T0).full).toBe(0);
+    expect(store.collectGranary(T0), "an undug granary paid out").toBe(0);
+
+    expect(GRANARY_LEVELS[0]!.chapter, "the first level waits for the road").toBe(1);
+    expect(store.buyGranary(T0)).toBe(true);
+    expect(store.get().granary).toBe(1);
+    expect(store.get().mycel).toBe(99_999 - GRANARY_LEVELS[0]!.cost);
+    expect(store.granary(T0).full, "a dug granary still holds nothing").toBeGreaterThan(0);
   });
 
   // Hours foraged at the old rate belong to the old rate. Levelling up on a full store

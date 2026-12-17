@@ -6419,10 +6419,22 @@ different upgrade type we have."
   queen's chamber is the topsoil she lays in, the fungus is cut into bedrock. The LETTERS
   are not drawn on the screen ("remove those indicators of what layer of soil is it") —
   the table is what orders the column and names its colours.
-- **THE WHOLE UPGRADE IS ON THE BAND**: the room's picture, its name, its level squares,
-  what it does and the PRICE. "Block should also show immediately what the upgrade is and
-  it should also have button for upgrade immediately there." The popup keeps the
-  description alone, behind a `!` — the one thing read once and never again.
+- **THE WHOLE UPGRADE IS ON THE BAND**: the room's picture, its name, a **Level n / max**
+  caption, its level squares, what it does and the PRICE. "Block should also show
+  immediately what the upgrade is and it should also have button for upgrade immediately
+  there", and "also with level notes above indicator".
+  - **AND THERE IS NO POPUP AT ALL.** The description went behind a `!` for a build and
+    then went entirely ("remove exclamation mark thing with popup"). `anthill-popover.ts`
+    is deleted with it, and `popup-scroll.ts` now has one caller, the trait picker.
+- **THE GRANARY HAS FIVE LEVELS AND STARTS UNDUG** — "granary should also have 5 levels,
+  starting from 0. Adjust levels." It had seven and the first was free, so a new colony
+  was already foraging while every other room in the nest started at nothing. The ladder
+  is re-spread over five: rate 56 → 31 hours per win, store 6h → 24h, chapters 1/8/18/32/
+  **50** (the road's last), costs 300 → 5,500. Level 0 is `GRANARY_ZERO` — infinite hours
+  and a zero lid, so it forages nothing without a branch every caller would have to
+  remember — and **home does not draw the granary pill until the room exists**, because a
+  store reading "+0.0/h · foraging" over an empty hole describes something that is not
+  there. `normalise` clamps a level 6 or 7 from an older save down to the new top.
 - **THE SOIL IS THE BACKGROUND, FULL BLEED, WITH WAVY BOUNDARIES.** The column is appended
   to the SCREEN, not to a reading body, so each band runs the width of the glass while its
   content keeps the same column every other screen uses. The boundary is a crest of the
@@ -6474,9 +6486,9 @@ different upgrade type we have."
   says the level can be bought. The Anthill TAB still wears one, which is the job that
   mark has — telling a player about a screen they are not looking at.
 - **THE ECONOMY WAS RE-MEASURED** under the chain, because it is a real balance change:
-  at three matches a day the model now reaches 2 chamber levels by day 7 (it was spread
-  across all five), maxes the chambers on day 137 and finishes the road on day 296 —
-  inside every bound the economy test already held. `tools/economy-model.ts` asks
+  at three matches a day the model reaches 2 chamber levels by day 7 (it was spread across
+  all five), maxes the chambers on day 128 and finishes the road on day 314 — inside every
+  bound the economy test already held, with the five-level granary costed in. `tools/economy-model.ts` asks
   `chamberUnlocked` before it buys, or it spins on a purchase the store refuses.
 
 
