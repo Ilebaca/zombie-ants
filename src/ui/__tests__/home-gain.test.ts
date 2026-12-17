@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryStore, ProfileStore, ROAD_CHAPTER_STOPS, TOUR_VERSION, chapterOf, roadKey, stopColony } from "../../platform";
+import { GRANARY_MAX, MemoryStore, ProfileStore, ROAD_CHAPTER_STOPS, TOUR_VERSION, chapterOf, roadKey, stopColony } from "../../platform";
 import { backdropFor } from "../backdrops";
 import { HomeGainAnimation } from "../home-gain";
 import { topBar, updateColonyBanner } from "../chrome";
@@ -97,9 +97,11 @@ describe("Home match reward presentation", () => {
     store.update((p) => {
       p.colony = edge - 1;
       p.tourSeen = TOUR_VERSION;
-      // DUG, because the granary starts at zero now and a hole forages nothing.
-      p.granary = 1;
-      p.granaryAt = Date.now() - 7 * 3_600_000;
+      // DUG, AND DUG DEEP: the granary starts at zero now and a hole forages nothing,
+      // and a level-one store left for seven hours carries a single troop — too small
+      // for the count-up below to show a partial frame apart from where it started.
+      p.granary = GRANARY_MAX;
+      p.granaryAt = Date.now() - 24 * 3_600_000;
     });
     expect(store.granary().stored).toBeGreaterThan(0);
     const host = document.createElement("div");

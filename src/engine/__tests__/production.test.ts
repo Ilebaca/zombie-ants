@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { incomeOf, recomputeConnectivity, runProduction, tile, NEUTRAL_MODS } from "../index";
+import { incomeOf, recomputeConnectivity, runProduction, tile, NEUTRAL_MODS, CHAMBER_MAX } from "../index";
 import { blankGame, put } from "./helpers";
 
 const mods = { ...NEUTRAL_MODS };
@@ -30,13 +30,15 @@ describe("production", () => {
     expect(incomeOf(s, "you", mods)).toBe(2);
   });
 
-  it("scales resources with Fungal Cultivation, up to double", () => {
+  it("scales resources with Fungal Cultivation, more than double", () => {
     const s = blankGame("small", { you: "ghost", ai: "fire" });
     put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
     put(s, 2, 1, { owner: "you", struct: "stable", soldiers: 3, terrain: "resource" });
     recomputeConnectivity(s);
     expect(incomeOf(s, "you", { ...mods, cultivate: 0 })).toBe(5);
-    expect(incomeOf(s, "you", { ...mods, cultivate: 3 })).toBe(8);   // resource 3 -> 6
+    // TEN LEVELS, A TILE EVERY THIRD ONE (config.chamberGain): the FULL room is worth
+    // +4 now where three levels were worth +3, so a resource tile goes 3 -> 7.
+    expect(incomeOf(s, "you", { ...mods, cultivate: CHAMBER_MAX.cultivate })).toBe(9);
   });
 
   it("adds exactly one troop to an ordinary tile each turn", () => {
@@ -53,7 +55,8 @@ describe("production", () => {
     const s = blankGame("small", { you: "ghost", ai: "fire" });
     put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
     recomputeConnectivity(s);
-    runProduction(s, "you", { ...mods, brood: 3 });
+    // Level 5 of ten hatches three, which is what level 3 of five used to hatch.
+    runProduction(s, "you", { ...mods, brood: 5 });
     expect(tile(s, 1, 1).soldiers).toBe(10 + 2 + 3);   // base output + brood
   });
 });
@@ -62,10 +65,11 @@ it("includes Brood Nursery in displayed income and actual output", () => {
   const state = blankGame("small", { you: "ghost", ai: "fire" });
   put(state, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
   recomputeConnectivity(state);
-  expect(incomeOf(state, "you", { ...mods, brood: 5 })).toBe(7);
-  const events = runProduction(state, "you", { ...mods, brood: 5 });
+  // A full nursery is ten levels and hatches six — a soldier every other level.
+  expect(incomeOf(state, "you", { ...mods, brood: CHAMBER_MAX.brood })).toBe(8);
+  const events = runProduction(state, "you", { ...mods, brood: CHAMBER_MAX.brood });
   const gained = events.find((event) => event.type === "production");
-  expect(gained?.type === "production" ? gained.gained : 0).toBe(7);
+  expect(gained?.type === "production" ? gained.gained : 0).toBe(8);
 });
 
 it("uses identical regular and special tile output for all eight species", () => {
@@ -82,6 +86,6 @@ it("uses identical regular and special tile output for all eight species", () =>
       expect(tile(s,2,1).soldiers).toBe(3+turn);
       expect(tile(s,3,1).soldiers).toBe(3+3*turn);
     }
-    expect(incomeOf(s,"you",{...mods,brood:2,cultivate:3})).toBe(11);
+    expect(incomeOf(s,"you",{...mods,brood:4,cultivate:4})).toBe(11);
   }
 });

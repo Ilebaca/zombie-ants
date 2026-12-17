@@ -1,5 +1,5 @@
 /** Versioned loadout estimate. It measures equipment, not player skill or win chance. */
-import { CHAMBER_MAX, DEF, PROD, START_SOLDIERS, TRAIT_PCT_CAP } from "./config";
+import { CHAMBER_MAX, DEF, PROD, START_SOLDIERS, TRAIT_PCT_CAP, chamberGain } from "./config";
 import { combatResearch, cooldownChance, speciesLevel } from "./research";
 import { SPECIES } from "./species";
 import type { AbilityKind, PlayerMods, SpeciesId } from "./types";
@@ -35,19 +35,19 @@ export function combatPower(species: SpeciesId, input: PlayerMods): PowerRating 
   const s = SPECIES[species];
   const attack = 300 * s.atk * combatResearch(mods, "mandible")
     * (1 + finite(mods.atkPct, TRAIT_PCT_CAP) / 100);
-  const nestDefence = Math.round(DEF.nest * (1 + mods.soldierCaste * .05)) - DEF.nest;
+  const nestDefence = Math.round(DEF.nest * (1 + mods.soldierCaste * .025)) - DEF.nest;
   const defence = 250 * (s.def * combatResearch(mods, "cuticle")
-    * (1 + finite(mods.defPct, TRAIT_PCT_CAP) / 100) + nestDefence / 30 + mods.gland * .01);
+    * (1 + finite(mods.defPct, TRAIT_PCT_CAP) / 100) + nestDefence / 30 + mods.gland * .005);
   // A common reference position: one nest, four ordinary producers, two resources.
   const baseIncome = PROD.nest + 4 * PROD.stable + 2 * PROD.resourceStable;
-  const economy = 300 * ((baseIncome + 2 * mods.cultivate + mods.brood) / baseIncome);
+  const economy = 300 * ((baseIncome + 2 * chamberGain.cultivate(mods.cultivate) + chamberGain.brood(mods.brood)) / baseIncome);
   const recovery = mods.researchLevel === undefined ? 0 : cooldownChance(mods.researchLevel);
   // CDR is an explicit utility contribution, not a fractional turn subtracted from
   // the native cooldown. Research and trait chances retain their separate combat rules.
   const cdrUtility = CDR_POWER_PER_PERCENT * (recovery + finite(mods.boonPct, 50));
   const ability = 100 * ABILITY_VALUE[s.ability.kind] * 6 / Math.max(1, s.ability.cooldown) + cdrUtility;
   const starting = START_SOLDIERS.nest + 4 * START_SOLDIERS.stable;
-  const opening = 50 * (starting + mods.royal) / starting;
+  const opening = 50 * (starting + chamberGain.royal(mods.royal)) / starting;
   return { version: POWER_VERSION, total: Math.round(attack + defence + economy + ability + opening),
     attack, defence, economy, ability, opening };
 }

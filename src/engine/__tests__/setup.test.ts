@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   createGame, ownedCount, nestTile, START_SHAPES, allTiles, NEUTRAL_MODS, endByObjective,
+  CHAMBER_MAX,
 } from "../index";
 
 describe("starting position", () => {
@@ -23,10 +24,12 @@ describe("starting position", () => {
   it("adds Royal Chamber soldiers to the nest but NOT extra tiles", () => {
     // Regression: a removed 'Tunnel Network' upgrade kept pre-digging bonus tiles from
     // stale save data, so starts were ~10 tiles instead of 5. (PROJECT_GUIDE.md §5)
-    const mods = { you: { ...NEUTRAL_MODS, royal: 5 }, ai: { ...NEUTRAL_MODS } };
+    // A FULL royal chamber is ten levels and six soldiers — it pays every other level
+    // (config.chamberGain), so the ladder doubled in length and the start barely moved.
+    const mods = { you: { ...NEUTRAL_MODS, royal: CHAMBER_MAX.royal }, ai: { ...NEUTRAL_MODS } };
     const s = createGame({ map: "small", species: { you: "fire", ai: "fire" }, mods });
     expect(ownedCount(s, "you")).toBe(5);
-    expect(nestTile(s, "you")!.soldiers).toBe(15);   // 10 base + 5
+    expect(nestTile(s, "you")!.soldiers).toBe(16);   // 10 base + 6
   });
 
   it("starts Ghost Ant's tunnelling on cooldown", () => {

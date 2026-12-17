@@ -11,7 +11,7 @@
  * The effect strings must stay in step with the engine — each one names the file that
  * implements it, so a balance change has a paper trail back to the text the player sees.
  */
-import { CHAMBER_MAX, SPECIES_LEVEL_MAX, SPECIES, TIERS as TIER_DEFS } from "../engine";
+import { CHAMBER_MAX, SPECIES_LEVEL_MAX, SPECIES, TIERS as TIER_DEFS, chamberGain } from "../engine";
 import type { SpeciesId, TierId } from "../engine";
 import type { ChamberId } from "./profile";
 
@@ -113,13 +113,28 @@ export const HORIZONS: readonly Horizon[] = [
  */
 export const CHAMBER_UNLOCK_AT = 3;
 
+/**
+ * The green figure for a room that counts whole soldiers: what the NEXT level adds, or
+ * nothing at all when it adds nothing. At the cap there is no next level; between two
+ * levels that share a figure there is no gain to promise.
+ */
+const stepOf = (gain: (level: number) => number, level: number, max: number): string | null => {
+  if (level >= max) return null;
+  const by = gain(level + 1) - gain(level);
+  return by > 0 ? `+${by}` : null;
+};
+
 export const CHAMBERS: readonly ChamberDef[] = [
   {
     id: "royal", icon: "crown", name: "Royal Chamber", max: CHAMBER_MAX.royal,
     desc: "A deeper chamber lets the queen lay a slightly larger brood before the war begins.",
     gain: {
+      // TEN LEVELS PAYING WHAT FIVE DID: a soldier every OTHER level (chamberGain), so
+      // the room ends up near where it ended before. "It's ok that some level give 0 so
+      // we keep the balance" — and a level that adds nothing shows no green figure,
+      // because a green "+0" is worse than silence.
       icon: "swords", label: "At match start",
-      at: (l) => `${l}`, step: (l, max) => (l >= max ? null : "+1"),
+      at: (l) => `${chamberGain.royal(l)}`, step: (l, max) => stepOf(chamberGain.royal, l, max),
     },
   },
   {
@@ -127,15 +142,17 @@ export const CHAMBERS: readonly ChamberDef[] = [
     desc: "Nurse workers tend eggs around the clock, hatching replacements.",
     gain: {
       icon: "swords", label: "Hatched per turn",
-      at: (l) => `${l}`, step: (l, max) => (l >= max ? null : "+1"),
+      at: (l) => `${chamberGain.brood(l)}`, step: (l, max) => stepOf(chamberGain.brood, l, max),
     },
   },
   {
     id: "soldierCaste", icon: "attack", name: "Soldier Caste", max: CHAMBER_MAX.soldierCaste,
     desc: "Major workers with oversized heads plug the nest entrance.",
     gain: {
+      // TEN LEVELS AT HALF A STEP each, so the room ends exactly where five whole ones
+      // ended: 2.5% a level to the same 25%. The ladder got longer, not stronger.
       icon: "defence", label: "Base defence",
-      at: (l) => `${l * 5}%`, step: (l, max) => (l >= max ? null : "+5%"),
+      at: (l) => `${l * 2.5}%`, step: (l, max) => (l >= max ? null : "+2.5%"),
     },
   },
   {
@@ -145,7 +162,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
       // It counts DOWNWARD and the step is still a gain: less damage taken is the thing
       // bought, so the green figure reads "−5%" and means "better by five".
       icon: "flask", label: "Damage taken",
-      at: (l) => `−${l * 5}%`, step: (l, max) => (l >= max ? null : "−5%"),
+      at: (l) => `−${l * 2.5}%`, step: (l, max) => (l >= max ? null : "−2.5%"),
     },
   },
   {
@@ -153,7 +170,8 @@ export const CHAMBERS: readonly ChamberDef[] = [
     desc: "Research lets the colony cultivate captured resource tiles — each upgrade makes every resource yield more.",
     gain: {
       icon: "leaf", label: "Per resource tile",
-      at: (l) => `${l}`, step: (l, max) => (l >= max ? null : "+1"),
+      at: (l) => `${chamberGain.cultivate(l)}`,
+      step: (l, max) => stepOf(chamberGain.cultivate, l, max),
     },
   },
 ];

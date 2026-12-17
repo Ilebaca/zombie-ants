@@ -24,7 +24,7 @@
  */
 import { groupSections } from "./groups";
 import { chamberCost } from "../engine";
-import { granarySharePct } from "../platform";
+import { granaryHourPct } from "../platform";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
 import type { ChamberDef, GranaryState, Horizon, ProfileStore } from "../platform";
 import { buyButton, el, pips, redraw, screenEl, screenHeader, toast } from "./chrome";
@@ -145,50 +145,60 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
     return band;
   }
 
-  const row = el("div", "hz-row");
   /*
-   * NO UPGRADE BADGE ON A BAND — "no need for upgrade tag on the icons". It was on the
-   * band's corner, then on the room's own picture, and it was redundant in both places
-   * the moment the price moved onto the band: a green button with a figure on it already
-   * says "you can buy this", and a blue arrow beside it says the same thing quieter. The
-   * Anthill TAB still wears one, which is the job that mark has — telling a player about
-   * a screen they are not looking at.
+   * THE PICTURE AND THE NAME ABOVE, THE CARD BELOW — the layout was handed over as a
+   * drawing and this is it. The card is the app's standard block: the squares run its
+   * full width and under them a dark strip holds the stat with the price beside it.
+   *
+   * What that buys is that everything a player compares between rooms — how far along,
+   * what it does, what the next step costs — is inside one rectangle, in the same place
+   * on every layer.
+   *
+   * NO UPGRADE BADGE ON A BAND ("no need for upgrade tag on the icons"): a green button
+   * with a figure on it already says the level can be bought. The Anthill TAB still
+   * wears one, which is the job that mark has — telling a player about a screen they are
+   * not looking at.
    */
-  const pocket = el("span", "hz-pocket");
-  const art = chamberArt[ch.id];
+  band.appendChild(bandHead(chamberArt[ch.id], ch.icon, ch.name));
+  const card = el("div", "hz-block");
+  card.appendChild(pips(lv, ch.max));
+  card.appendChild(bandFoot(
+    gainStrip(ch.gain.icon, ch.gain.label, ch.gain.at(lv), ch.gain.step(lv, ch.max)),
+    buyButton({
+      icon: "mycel", cost, maxed,
+      affordable: profile.mycel >= cost,
+      onBuy: () => on.onBuy(ch),
+    }),
+  ));
+  band.appendChild(card);
+  return band;
+}
+
+/** The room's picture and its name, on one line above the card. */
+function bandHead(art: string | undefined, mark: string, name: string): HTMLElement {
+  const head = el("div", "hz-head");
   if (art) {
     const img = el("img", "hz-art");
     img.src = art;
     img.alt = "";
     img.decoding = "async";
-    img.width = 64;
-    img.height = 64;
-    pocket.appendChild(img);
+    img.width = 48;
+    img.height = 48;
+    head.appendChild(img);
   } else {
-    const mark = el("span", "hz-art hz-art--drawn");
-    mark.appendChild(icon(ch.icon, 30));
-    pocket.appendChild(mark);
+    const drawn = el("span", "hz-art hz-art--drawn");
+    drawn.appendChild(icon(mark, 26));
+    head.appendChild(drawn);
   }
-  row.appendChild(pocket);
+  head.appendChild(el("b", "hz-nm", name));
+  return head;
+}
 
-  const text = el("div", "hz-text");
-  text.appendChild(el("b", "hz-nm", ch.name));
-  // THE SQUARES AND WHAT THEY BUY ARE ONE BLOCK, asked for directly: "that part needs to
-  // be same width as the levels indicator. That one and level should be wrapped in our
-  // standard block template." They are one fact — how far along this room is and what
-  // the next step of it is worth — so they share a card rather than sitting on the soil
-  // at two different widths.
-  text.appendChild(block(pips(lv, ch.max),
-    gainStrip(ch.gain.icon, ch.gain.label, ch.gain.at(lv), ch.gain.step(lv, ch.max))));
-  row.appendChild(text);
-
-  row.appendChild(buyButton({
-    icon: "mycel", cost, maxed,
-    affordable: profile.mycel >= cost,
-    onBuy: () => on.onBuy(ch),
-  }));
-  band.appendChild(row);
-  return band;
+/** The stat strip and the price, side by side under the squares. */
+function bandFoot(gain: HTMLElement, buy: HTMLElement): HTMLElement {
+  const foot = el("div", "hz-foot");
+  foot.append(gain, buy);
+  return foot;
 }
 
 interface GranaryHandlers { onBuy: () => void }
@@ -207,50 +217,42 @@ function granaryBand(
   const band = el("section", "hz hz-" + h.code.toLowerCase() + (maxed ? " maxed" : ""));
   band.dataset.chamber = GRANARY;
 
-  const row = el("div", "hz-row");
-  const pocket = el("span", "hz-pocket");
-  const mark = el("span", "hz-art hz-art--drawn");
-  mark.appendChild(icon("granary", 30));
-  pocket.appendChild(mark);
-  row.appendChild(pocket);
-
-  const text = el("div", "hz-text");
   /*
-   * THE GRANARY'S FIGURE IS A PERCENTAGE — "granary should be percentage based.
-   * Therefore it meaningfully impacts at every stage of the game."
+   * THE GRANARY'S FIGURE IS A PERCENTAGE, AND IT IS PER HOUR — "granary is not of a win
+   * per store. Should be small flat percentage of what it generates per hour."
    *
-   * It is what a FULL STORE is worth as a share of one win, which is the number the
-   * model has always run on: the rate is `winnings(colony) / hours`, so a store has
-   * always been the same fraction of a victory whatever the colony. What a player read
-   * was "+15/h", and a flat figure that quietly re-scales is a flat figure as far as
-   * anybody looking at it is concerned.
+   * A store is a thing that happens to a player who stays away; the RATE is the thing
+   * the upgrade buys. So the strip reads the share of one win this room forages every
+   * hour — a hundredth at level one, a twenty-fifth at level ten — and the lid stays
+   * underneath, deciding how much is still waiting when they come back.
+   *
+   * A percentage rather than a troop count because the rate is scaled by the colony
+   * (granary.ts): "+15/h" was a flat figure that quietly re-scaled, which is a flat
+   * figure as far as anybody reading it is concerned.
    */
-  const now = granarySharePct(g.level);
-  text.appendChild(el("b", "hz-nm", "Granary"));
-  text.appendChild(block(pips(g.level, GRANARY_MAX),
-    gainStrip("swords", "Of a win, per store", `${now}%`,
-      g.next ? `+${granarySharePct(g.next.level) - now}%` : null)));
-  row.appendChild(text);
-
+  const now = granaryHourPct(g.level);
   const waiting = !!g.next && g.chapter < g.next.chapter;
-  row.appendChild(waiting && g.next
-    ? el("span", "glock", `Chapter ${g.next.chapter}`)
-    : buyButton({
-      icon: "mycel",
-      cost: g.next?.cost ?? 0,
-      maxed,
-      affordable: !!g.next && purse >= g.next.cost,
-      onBuy: on.onBuy,
-    }));
-  band.appendChild(row);
-  return band;
-}
+  band.appendChild(bandHead(undefined, "granary", "Granary"));
 
-/** The app's standard card, holding the squares and what the next one of them buys. */
-function block(...kids: HTMLElement[]): HTMLElement {
-  const box = el("div", "hz-block");
-  box.append(...kids);
-  return box;
+  const card = el("div", "hz-block");
+  card.appendChild(pips(g.level, GRANARY_MAX));
+  card.appendChild(bandFoot(
+    gainStrip("swords", "Of a win/h", `${now.toFixed(1)}%`,
+      g.next ? `+${(granaryHourPct(g.next.level) - now).toFixed(1)}%` : null),
+    // A level the road has not reached says WHEN, not "you cannot afford it": the price
+    // is not standing in the way, and showing it as unaffordable would be a lie.
+    waiting && g.next
+      ? el("span", "glock", `Chapter ${g.next.chapter}`)
+      : buyButton({
+        icon: "mycel",
+        cost: g.next?.cost ?? 0,
+        maxed,
+        affordable: !!g.next && purse >= g.next.cost,
+        onBuy: on.onBuy,
+      }),
+  ));
+  band.appendChild(card);
+  return band;
 }
 
 /**
@@ -271,16 +273,15 @@ function gainStrip(
   const strip = el("div", "hz-gain");
   const tile = el("span", "hz-gain-ic");
   tile.appendChild(icon(mark, 24));
-  const text = el("div", "hz-gain-text");
-  text.appendChild(el("span", "hz-gain-k", label));
-  const line = el("div", "hz-gain-line");
-  line.appendChild(el("b", "hz-gain-v", value));
+  strip.append(tile, el("b", "hz-gain-v", value));
   // THE GREEN FIGURE IS THE INCREASE, never the total: it is the only number on the
   // screen that answers "what does this button actually buy me". A capped room has no
   // next level, so there is nothing green to say.
-  if (step) line.appendChild(el("b", "hz-gain-up", step));
-  text.appendChild(line);
-  strip.append(tile, text);
+  if (step) strip.appendChild(el("b", "hz-gain-up", step));
+  // ...and the name of the stat comes LAST, after the figures it belongs to, which is
+  // how the drawing has it: the number is what a player is reading for and the words
+  // are what tell them which number it is.
+  strip.appendChild(el("span", "hz-gain-k", label));
   return strip;
 }
 

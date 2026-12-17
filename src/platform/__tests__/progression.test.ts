@@ -53,25 +53,36 @@ describe("catalogue", () => {
    * EVERY LEVEL IS WORTH A FIGURE, and every figure MOVES. A chamber whose gain reads the
    * same at level 2 as at level 1 is a level the player paid for and cannot see.
    */
-  it("gives every level of every chamber a gain, and a different one each time", () => {
+  it("gives every chamber a ladder that pays on its first level and on its last", () => {
+    /*
+     * TEN LEVELS, AND SOME OF THEM ARE FREE RIDES — "it's ok that some level give 0 so we
+     * keep the balance". The rooms that count whole soldiers cannot halve a soldier, so
+     * they pay every other level and the nest ends up near where five levels left it.
+     *
+     * What CANNOT happen is a room that opens on a purchase worth nothing, or one whose
+     * last square — the dearest thing in the anthill — buys nothing either. So the ends
+     * are held, the figures never go backwards, and wherever a level does pay there is a
+     * green figure saying so.
+     */
     for (const ch of CHAMBERS) {
       expect(ch.gain.icon.length, `${ch.id} has no mark`).toBeGreaterThan(0);
       expect(ch.gain.label.length, `${ch.id} does not say what it moves`).toBeGreaterThan(0);
-      const seen = new Set<string>();
+      const read = (l: number): string => ch.gain.at(l);
+      expect(read(1), `${ch.id} opens on a level worth nothing`).not.toBe(read(0));
+      expect(read(ch.max), `${ch.id} ends on a level worth nothing`).not.toBe(read(ch.max - 1));
       for (let l = 0; l <= ch.max; l++) {
-        const at = ch.gain.at(l);
-        expect(at.length, `${ch.id} level ${l} says nothing`).toBeGreaterThan(0);
-        expect(seen.has(at), `${ch.id} level ${l} reads the same as a level below it`)
-          .toBe(false);
-        seen.add(at);
-        // The green figure is what the NEXT level adds, so it is there at every level
-        // but the cap — and at the cap there is nothing left to buy.
+        expect(read(l).length, `${ch.id} level ${l} says nothing`).toBeGreaterThan(0);
         const step = ch.gain.step(l, ch.max);
         if (l >= ch.max) {
           expect(step, `${ch.id} at its cap still offers an increase`).toBeNull();
-        } else {
-          expect(step?.length, `${ch.id} level ${l} offers nothing to buy`)
+        } else if (read(l + 1) !== read(l)) {
+          // A level that moves the figure has to SAY what it moves it by.
+          expect(step?.length, `${ch.id} level ${l} pays but promises nothing`)
             .toBeGreaterThan(0);
+        } else {
+          // ...and one that does not must promise nothing: a green "+0" is worse than
+          // silence, and a green "+1" that does not arrive is a lie.
+          expect(step, `${ch.id} level ${l} promises a gain it does not pay`).toBeNull();
         }
       }
     }
@@ -99,7 +110,10 @@ describe("buying chambers and research", () => {
   });
 
   it("stops at the cap instead of charging for a level that does nothing", () => {
-    const s = rich();
+    // Deep enough pockets to max EVERY room: ten levels a room at the stretched prices
+    // is 34,290 of mycelium each, so the old 100,000 ran out three rooms in and the
+    // cap this holds was never reached.
+    const s = rich(400_000);
     for (const ch of CHAMBERS) {
       for (let l = 0; l < ch.max; l++) expect(s.buyChamber(ch.id)).toBe(true);
       const banked = s.get().mycel;

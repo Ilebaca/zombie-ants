@@ -1,4 +1,4 @@
-import { PROD } from "./config";
+import { PROD, chamberGain } from "./config";
 import { allTiles, nestTile } from "./board";
 import { isConnected } from "./connectivity";
 import { hiveBuffMultiplier } from "./hive";
@@ -13,7 +13,7 @@ function producers(state: GameState, p: Player): Tile[] {
 /** Base output of a single tile, before the shared Hive multiplier. */
 function tileOutput(t: Tile, mods: PlayerMods): number {
   if (t.struct === "nest") return PROD.nest;
-  if (t.terrain === "resource") return PROD.resourceStable + mods.cultivate;  // Fungal Cultivation
+  if (t.terrain === "resource") return PROD.resourceStable + chamberGain.cultivate(mods.cultivate);  // Fungal Cultivation
   return PROD.stable;
 }
 
@@ -29,7 +29,7 @@ export function incomeOf(state: GameState, p: Player, mods: PlayerMods): number 
   }
   if (state.hive.phase === "buff" && state.hive.owner === p) income *= hiveBuffMultiplier(state);
   income *= recordedGrowthFactor(state, p);
-  return Math.round(income) + (nestTile(state, p) ? mods.brood : 0);
+  return Math.round(income) + (nestTile(state, p) ? chamberGain.brood(mods.brood) : 0);
 }
 
 /**
@@ -51,9 +51,10 @@ export function runProduction(
   }
 
   // Brood Nursery hatches replacements straight into the queen's chamber.
-  if (mods.brood > 0) {
+  const hatched = chamberGain.brood(mods.brood);
+  if (hatched > 0) {
     const nest = nestTile(state, p);
-    if (nest) { nest.soldiers += mods.brood; gained += mods.brood; }
+    if (nest) { nest.soldiers += hatched; gained += hatched; }
   }
 
   if (gained > 0) events.push({ type: "production", owner: p, gained });

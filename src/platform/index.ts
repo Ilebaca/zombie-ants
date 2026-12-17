@@ -60,7 +60,7 @@ export {
 export type { Matchmaker, Opponent } from "./matchmaking";
 export {
   GRANARY_LEVELS, GRANARY_MAX, GRANARY_MAX_LID, granaryFillsIn, granaryFull, granaryLevel,
-  granaryNext, granaryRate, granaryShare, granarySharePct, granaryStored,
+  granaryNext, granaryRate, granaryShare, granaryHourPct, granaryStored,
 } from "./granary";
 export type { GranaryLevel } from "./granary";
 export { SilentFeedback, WebFeedback, makeFeedback } from "./feedback";

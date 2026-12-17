@@ -9,7 +9,7 @@ import type { EngineEvent, GameState, Player, PlayerMods, Tile, TileEffect } fro
 export { VENOM_BITE, FIRE_BITE } from "./config";
 
 /** Metapleural Gland softens fire, venom and hive damage by 5% per level. */
-export const glandCut = (mods: PlayerMods): number => Math.max(0.25, 1 - mods.gland * 0.05);
+export const glandCut = (mods: PlayerMods): number => Math.max(0.25, 1 - mods.gland * 0.025);
 
 /**
  * A VEIN TAKES NO ARMOUR (PROJECT_GUIDE.md §4.4, §4.6).

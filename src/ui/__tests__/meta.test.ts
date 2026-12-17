@@ -9,7 +9,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  CHAMBER_MAX, DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, MAPS, PROD, SPECIES_LEVEL_MAX,
+  chamberGain, CHAMBER_MAX, DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, MAPS, PROD, SPECIES_LEVEL_MAX,
   SPECIES, TIERS as RARITY, TRAVEL_RANGE, chamberCost, researchCost,
 } from "../../engine";
 import type { SpeciesId } from "../../engine";
@@ -220,8 +220,10 @@ describe("anthill screen", () => {
     // offer, and a figure there would be the screen selling what it has run out of.
     expect(root.querySelector('[data-chamber="royal"] .hz-gain-up'),
       "a capped room still offers an increase").toBeNull();
+    // The figure is what the room is WORTH, not how many squares are lit: ten levels pay
+    // six soldiers (engine/config.ts chamberGain), and the squares already say "ten".
     expect(root.querySelector('[data-chamber="royal"] .hz-gain-v')?.textContent)
-      .toBe(String(CHAMBER_MAX.royal));
+      .toBe(String(chamberGain.royal(CHAMBER_MAX.royal)));
   });
 
   /**
@@ -399,29 +401,32 @@ describe("anthill screen", () => {
    * tiny colony and a huge one is the assertion worth having, because it is the whole
    * claim.
    */
-  it("states the granary as a share of a win, the same at any colony size", () => {
+  it("states the granary as a share of a win an hour, the same at any colony size", () => {
     const figure = (colony: number): string | undefined => {
       const s = store(0, 0, colony);
       s.update((p) => { p.granary = 2; });
       return buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain-v')
         ?.textContent ?? undefined;
     };
-    expect(figure(400)).toMatch(/^\d+%$/);
+    expect(figure(400)).toMatch(/^\d+\.\d%$/);
     expect(figure(400), "the share moved with the colony").toBe(figure(5_000_000));
 
     const s = store(0, 0, 10_000);
     s.update((p) => { p.granary = 2; });
     const gain = buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain');
-    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Of a win, per store");
+    // PER HOUR, NOT PER STORE — "granary is not of a win per store. Should be small flat
+    // percentage of what it generates per hour." The lid is still there underneath; it is
+    // simply not the thing the upgrade button is selling.
+    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Of a win/h");
     // AND WHAT THE NEXT LEVEL ADDS, in the same units.
-    expect(gain?.querySelector(".hz-gain-up")?.textContent).toMatch(/^\+\d+%$/);
+    expect(gain?.querySelector(".hz-gain-up")?.textContent).toMatch(/^\+\d+\.\d%$/);
   });
 
   // An undug granary is a hole: it stores nothing, so it is worth none of a win.
   it("reads zero on a granary nobody has dug", () => {
     const root = buildAnthill(store(0, 0, 10_000));
     expect(root.querySelector('[data-chamber="granary"] .hz-gain-v')?.textContent)
-      .toBe("0%");
+      .toBe("0.0%");
   });
 
   it("names the chapter that opens the next level instead of pricing it", () => {

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { CHAMBER_MAX, SPECIES_LEVEL_MAX, chamberCost, researchCost } from "../../engine";
 import { losses, winnings } from "../colony";
-import { GRANARY_LEVELS, granaryFull, granaryRate } from "../granary";
+import { GRANARY_LEVELS, granaryFull, granaryRate, granaryHourPct, granaryShare } from "../granary";
 import { ROAD_CHAPTER_STOPS, chapterOf, stopColony } from "../road";
 import { DAILY_GIFT, MATCH_MYCEL, ProfileStore } from "../profile";
 import { levelProgress } from "../quests";
@@ -215,25 +215,48 @@ describe("the granary is a top-up, not a rival", () => {
    * traits and the lucky hatch at, a granary the player can actually hold — level two, on
    * chapter 6 — carries a troop an hour or better.
    */
-  it("never prints the same rate for two levels running", () => {
-    // One decimal place is what the anthill writes (ui/anthill.ts), and two levels reading
-    // "0.6 an hour" for 800 mycelium between them is the fault this was reported as.
-    const shown = (colony: number, level: number): string => granaryRate(colony, level).toFixed(1);
-    for (const colony of [640, 990, 5700, 4e6]) {
-      for (let i = 1; i < GRANARY_LEVELS.length; i++) {
-        expect(shown(colony, GRANARY_LEVELS[i]!.level),
-          `levels ${i} and ${i + 1} print the same rate at colony ${colony}`)
-          .not.toBe(shown(colony, GRANARY_LEVELS[i - 1]!.level));
-      }
+  it("never prints the same figure for two levels running", () => {
+    // THE FIGURE A PLAYER READS IS THE SHARE OF A WIN A FULL STORE IS WORTH, not troops
+    // an hour — "granary should be percentage based" — so that is what is held here, in
+    // whole percent, which is all the precision the anthill prints (ui/anthill.ts). Two
+    // levels reading the same for thousands of mycelium between them is the fault this
+    // was reported as, and it does not matter which number they both read.
+    //
+    // It needs no colony: both halves of the share are the level's own numbers, so one
+    // pass over the ladder covers every colony size there will ever be.
+    for (let i = 1; i < GRANARY_LEVELS.length; i++) {
+      expect(granaryHourPct(GRANARY_LEVELS[i]!.level),
+        `levels ${i} and ${i + 1} print the same share`)
+        .toBeGreaterThan(granaryHourPct(GRANARY_LEVELS[i - 1]!.level));
     }
   });
 
-  it("pays a whole troop an hour by the chapter it is judged on", () => {
-    // The colony is DERIVED from the chapter, not typed in: it was 640, which was chapter
-    // 10 while a chapter was two rungs wide and is chapter 9 now that it is five.
+  it("never prints a figure that is a rounding of nothing", () => {
+    /*
+     * WHAT THE SCREEN SHOWS IS A PERCENTAGE PER HOUR now — "should be small flat
+     * percentage of what it generates per hour" — so the old guard, that the troops-an-
+     * hour figure reached a whole one by the chapter the road opens traits at, is
+     * guarding a number nothing prints any more. "0.6 troops an hour" cannot be read on
+     * any screen in the app.
+     *
+     * What replaces it is the same worry about the same strip: the figure must never
+     * round down to nothing, and the store behind it must carry real troops at the
+     * chapter a player first owns one.
+     */
+    for (const level of GRANARY_LEVELS) {
+      expect(granaryHourPct(level.level), `granary level ${level.level} prints as nothing`)
+        .toBeGreaterThanOrEqual(1);
+    }
+    // The colony is DERIVED from the chapter, not typed in: chapter 10 is where the road
+    // opens traits and the lucky hatch, and level two is the granary a player can hold
+    // by then.
     const colony = stopColony((10 - 1) * ROAD_CHAPTER_STOPS + 1);
     expect(chapterOf(colony)).toBe(10);
-    expect(granaryRate(colony, 2)).toBeGreaterThanOrEqual(1);
+    // Held as the SHARE, not the floored troop count: at chapter 10 a win is 53 troops,
+    // so a store worth a twentieth of one is two troops and a floor divides what is
+    // being measured by how small the colony happens to be that week.
+    expect(granaryFull(colony, 2), "a full store at chapter 10 carries nothing").toBeGreaterThan(0);
+    expect(granaryShare(2), "a full store is barely worth collecting").toBeGreaterThan(0.04);
   });
 });
 

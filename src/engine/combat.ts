@@ -48,7 +48,7 @@ export function flatDefence(state: GameState, t: Tile, mods: PlayerMods): number
   else if (t.struct === "stable") base = t.terrain === "resource" ? DEF.resourceOwned : DEF.stable;
 
   let mult = 1;
-  if (t.struct === "nest") mult *= 1 + mods.soldierCaste * 0.05;      // Soldier Caste
+  if (t.struct === "nest") mult *= 1 + mods.soldierCaste * 0.025;      // Soldier Caste
   if (t.owner && state.shield[t.owner] > 0) mult *= FORTIFY_DEF;      // Carpenter Fortify
   if (hasArmour(state, t)) mult *= ARMOUR_DEF;                        // withered leaf wall
   return Math.round(base * mult);

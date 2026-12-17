@@ -93,12 +93,50 @@ export const RESEARCH_MAX = 5;
 export const TRAIT_PCT_CAP = 40;
 
 /** Anthill caps. Fungal Cultivation is deliberately shorter than the rest. */
-export const CHAMBER_MAX = { royal: 5, brood: 5, soldierCaste: 5, gland: 5, cultivate: 3 } as const;
+export const CHAMBER_MAX =
+  { royal: 10, brood: 10, soldierCaste: 10, gland: 10, cultivate: 10 } as const;
 
-/** Next chamber level: an affordable start followed by progressively longer goals. */
-const CHAMBER_PRICES = [100, 240, 500, 950, 1600] as const;
+/**
+ * WHAT A CHAMBER LEVEL IS ACTUALLY WORTH, now that there are ten of them.
+ *
+ * The rooms went from five levels to ten — "make em all have 10 levels and adjust the
+ * ratio" — and the ratio is the whole of it: a nest with every room full has to come out
+ * roughly where it came out before, or ten levels is not a longer ladder but a taller
+ * game. The two percentage rooms simply halve their step (2.5% a level to the same 25%,
+ * in catalogue.ts). The three that count WHOLE SOLDIERS cannot halve anything, so they
+ * pay every other level instead: "it's ok that some level give 0 so we keep the balance."
+ *
+ * TWO RULES SHAPE THE LADDERS. The FIRST level pays, because a purchase that changes no
+ * number looks broken, and the LAST level pays, because the level that fills the row of
+ * squares is the one a player has saved longest for and it cannot be the one that buys
+ * nothing. Between them the free levels fall as evenly as ten rungs allow.
+ *
+ * The caps drift up a little as the price of that — royal and brood +6 where they were
+ * +5, cultivate +4 where it was +3 — which is a fifth more at the very top of a room
+ * that now takes twice as many purchases to fill.
+ */
+export const chamberGain = {
+  // 1 2 2 3 3 4 4 5 5 6 — a soldier at every other level, starting and ending on one.
+  // An UNDUG room is nothing: the `+ 1` would otherwise pay a chamber nobody has bought.
+  royal: (level: number): number => (level > 0 ? Math.ceil((level + 1) / 2) : 0),
+  brood: (level: number): number => (level > 0 ? Math.ceil((level + 1) / 2) : 0),
+  // 1 1 1 2 2 2 3 3 3 4 — a tile is worth more than a soldier, so it comes less often.
+  cultivate: (level: number): number => Math.floor((Math.max(0, level) + 2) / 3),
+} as const;
+
+/**
+ * Next chamber level: an affordable start followed by progressively longer goals.
+ *
+ * TEN RUNGS, AND THE CLIMB IS THE SAME HEIGHT. Five levels cost 3,390 to max a room; ten
+ * cost 4,000, so the room is barely dearer than it was — it just takes ten decisions to
+ * get there instead of five, which is the point of "make em all have 10 levels". Priced
+ * any steeper and the model stopped maxing the nest inside the horizon at all
+ * (economy.test.ts holds the day every room is full between 70 and 210).
+ */
+const CHAMBER_PRICES =
+  [60, 100, 160, 230, 310, 400, 500, 620, 740, 880] as const;
 export const chamberCost = (level: number): number =>
-  CHAMBER_PRICES[Math.max(0, Math.min(CHAMBER_PRICES.length - 1, Math.floor(level)))] ?? 1600;
+  CHAMBER_PRICES[Math.max(0, Math.min(CHAMBER_PRICES.length - 1, Math.floor(level)))] ?? 880;
 
 /** Ten unified upgrades total 6,140 crystals; the capped combat benefits are unchanged. */
 const RESEARCH_PRICES = [90, 140, 210, 300, 420, 570, 750, 960, 1200, 1500] as const;

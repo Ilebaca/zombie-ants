@@ -1,4 +1,4 @@
-import { MAPS, START_SOLDIERS } from "./config";
+import { MAPS, START_SOLDIERS, chamberGain } from "./config";
 import { CURRENT_RULES_VERSION } from "./record-rules";
 import type { MapId } from "./config";
 import {
@@ -240,7 +240,7 @@ function placeStart(
     t.guard = 0;
     if (i === 0) {
       t.struct = "nest";
-      t.soldiers = START_SOLDIERS.nest + mods.royal;   // Royal Chamber: +1 per level
+      t.soldiers = START_SOLDIERS.nest + chamberGain.royal(mods.royal);  // Royal Chamber
     } else {
       t.struct = "stable";
       t.soldiers = START_SOLDIERS.stable;

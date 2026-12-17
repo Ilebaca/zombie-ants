@@ -38,7 +38,7 @@ it("gives every species identical production power for the same shared upgrades"
   const base=Object.keys(SPECIES).map(id=>combatPower(id as SpeciesId,NEUTRAL_MODS).economy);
   expect(new Set(base)).toEqual(new Set([300]));
   for(const id of Object.keys(SPECIES) as SpeciesId[])
-    expect(combatPower(id,{...NEUTRAL_MODS,brood:2,cultivate:1}).economy).toBe(400);
+    expect(combatPower(id,{...NEUTRAL_MODS,brood:3,cultivate:2}).economy).toBe(400);
 });
 
 it("values ten percent CDR at twenty utility points for every species", () => {
