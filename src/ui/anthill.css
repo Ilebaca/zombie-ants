@@ -125,7 +125,11 @@
    asked to match. */
 #app #anthill .hz-surface {
   padding-top: var(--screen-top);
-  padding-bottom: var(--block);
+  /* MORE AIR UNDER THE TRAITS than under an upgrade's row, asked for directly.
+     The crest of the layer below rises 11px into this one, so a band's nominal
+     floor is not the floor a player sees — the slots need the difference back
+     or they sit on the wave. */
+  padding-bottom: calc(var(--block) + 18px);
 }
 #app #anthill .hz-surface > .screentop {
   position: relative;
