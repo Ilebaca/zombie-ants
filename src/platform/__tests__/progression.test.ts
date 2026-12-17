@@ -49,9 +49,31 @@ describe("catalogue", () => {
     expect(RESEARCH_TOTAL_MAX).toBe(SPECIES_LEVEL_MAX);
   });
 
-  it("describes every level of every chamber without gaps", () => {
+  /**
+   * EVERY LEVEL IS WORTH A FIGURE, and every figure MOVES. A chamber whose gain reads the
+   * same at level 2 as at level 1 is a level the player paid for and cannot see.
+   */
+  it("gives every level of every chamber a gain, and a different one each time", () => {
     for (const ch of CHAMBERS) {
-      for (let l = 1; l <= ch.max; l++) expect(ch.effect(l).length).toBeGreaterThan(0);
+      expect(ch.gain.icon.length, `${ch.id} has no mark`).toBeGreaterThan(0);
+      expect(ch.gain.label.length, `${ch.id} does not say what it moves`).toBeGreaterThan(0);
+      const seen = new Set<string>();
+      for (let l = 0; l <= ch.max; l++) {
+        const at = ch.gain.at(l);
+        expect(at.length, `${ch.id} level ${l} says nothing`).toBeGreaterThan(0);
+        expect(seen.has(at), `${ch.id} level ${l} reads the same as a level below it`)
+          .toBe(false);
+        seen.add(at);
+        // The green figure is what the NEXT level adds, so it is there at every level
+        // but the cap — and at the cap there is nothing left to buy.
+        const step = ch.gain.step(l, ch.max);
+        if (l >= ch.max) {
+          expect(step, `${ch.id} at its cap still offers an increase`).toBeNull();
+        } else {
+          expect(step?.length, `${ch.id} level ${l} offers nothing to buy`)
+            .toBeGreaterThan(0);
+        }
+      }
     }
   });
 });

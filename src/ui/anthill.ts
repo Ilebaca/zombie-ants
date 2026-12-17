@@ -24,6 +24,7 @@
  */
 import { groupSections } from "./groups";
 import { chamberCost } from "../engine";
+import { granaryRate } from "../platform";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
 import type { ChamberDef, GranaryState, Horizon, ProfileStore } from "../platform";
 import { buyButton, el, pips, redraw, screenEl, screenHeader, toast } from "./chrome";
@@ -70,7 +71,7 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
 
     for (const horizon of HORIZONS) {
       const band = horizon.upgrade === GRANARY
-        ? granaryBand(horizon, store.granary(), profile.mycel, {
+        ? granaryBand(horizon, store.granary(), profile.mycel, profile.colony, {
           onBuy: () => {
             if (!store.buyGranary()) return;
             render();
@@ -173,9 +174,6 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
   const text = el("div", "hz-text");
   text.appendChild(el("b", "hz-nm", ch.name));
   text.appendChild(pips(lv, ch.max));
-  // WHAT IT DOES NOW, or what the first level would buy. A layer nobody has dug has
-  // nothing to report, so it reports what digging it is for instead.
-  text.appendChild(el("div", "hz-eff", lv ? ch.effect(lv) : ch.effect(1)));
   row.appendChild(text);
 
   row.appendChild(buyButton({
@@ -184,6 +182,10 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
     onBuy: () => on.onBuy(ch),
   }));
   band.appendChild(row);
+  // WHAT IT DOES NOW, or what the first level would buy. A layer nobody has dug has
+  // nothing to report, so it reports what digging it is for instead.
+  band.appendChild(gainStrip(ch.gain.icon, ch.gain.label,
+    ch.gain.at(lv), ch.gain.step(lv, ch.max)));
   return band;
 }
 
@@ -197,7 +199,7 @@ interface GranaryHandlers { onBuy: () => void }
  * WHEN rather than offering a price it will not take.
  */
 function granaryBand(
-  h: Horizon, g: GranaryState, purse: number, on: GranaryHandlers,
+  h: Horizon, g: GranaryState, purse: number, colony: number, on: GranaryHandlers,
 ): HTMLElement {
   const maxed = !g.next;
   const band = el("section", "hz hz-" + h.code.toLowerCase() + (maxed ? " maxed" : ""));
@@ -213,7 +215,6 @@ function granaryBand(
   const text = el("div", "hz-text");
   text.appendChild(el("b", "hz-nm", "Granary"));
   text.appendChild(pips(g.level, GRANARY_MAX));
-  text.appendChild(el("div", "hz-eff", rateLine(g.rate, g.def.lid)));
   row.appendChild(text);
 
   const waiting = !!g.next && g.chapter < g.next.chapter;
@@ -227,7 +228,52 @@ function granaryBand(
       onBuy: on.onBuy,
     }));
   band.appendChild(row);
+  // The granary's own figure is a RATE, and a rate needs its own unit — but it is the
+  // same strip and the same mark as the rooms that pay in soldiers, because that is
+  // what comes out of it.
+  /*
+   * THE GRANARY'S FIGURE IS A RATE, so its step is the rate the next level would run at
+   * minus this one's — the same question every other band answers, asked of a number
+   * that is derived rather than tabled. At the cap there is no next level and no step.
+   */
+  const faster = g.next
+    ? granaryRate(colony, g.next.level) - g.rate
+    : 0;
+  band.appendChild(gainStrip("swords", "Foraged per hour",
+    perHour(g.rate), g.next ? `+${perHour(faster)}` : null));
   return band;
+}
+
+/**
+ * WHAT A LEVEL IS ACTUALLY WORTH, on a full-width strip of its own.
+ *
+ * Asked for directly: "under it should be dedicated full width area for what is actually
+ * increased. We need a bold simple icon on the left and nmbered value next to it. In the
+ * value it should show +1 for example, in our main font in green, showing how much is
+ * the increase."
+ *
+ * It was a grey sentence inside the row, beside a name and a price, and it read as the
+ * small print. A band of its own with one mark and one green figure on it is the only
+ * thing on the layer a player has to compare between rooms, so it is the only thing on
+ * the layer with a line to itself.
+ */
+function gainStrip(
+  mark: string, label: string, value: string, step: string | null,
+): HTMLElement {
+  const strip = el("div", "hz-gain");
+  const tile = el("span", "hz-gain-ic");
+  tile.appendChild(icon(mark, 24));
+  const text = el("div", "hz-gain-text");
+  text.appendChild(el("span", "hz-gain-k", label));
+  const line = el("div", "hz-gain-line");
+  line.appendChild(el("b", "hz-gain-v", value));
+  // THE GREEN FIGURE IS THE INCREASE, never the total: it is the only number on the
+  // screen that answers "what does this button actually buy me". A capped room has no
+  // next level, so there is nothing green to say.
+  if (step) line.appendChild(el("b", "hz-gain-up", step));
+  text.appendChild(line);
+  strip.append(tile, text);
+  return strip;
 }
 
 /**
@@ -240,13 +286,3 @@ function granaryBand(
 export const perHour = (rate: number): string =>
   rate >= 10 ? compact(Math.round(rate)) : rate.toFixed(1);
 
-/**
- * What a level is worth, in the two numbers it actually moves.
- *
- * It used to read "+0.5 troops/hour · 12 a day", and the day figure was the rate times
- * twenty-four — which is only true for somebody who empties the store every time it
- * fills. What a player really carries in is one FULL STORE, so that is the second number,
- * with the hours it takes to fill beside it.
- */
-const rateLine = (rate: number, lid: number): string =>
-  `+${perHour(rate)}/h · ${compact(Math.floor(rate * lid))} a store (${lid}h)`;

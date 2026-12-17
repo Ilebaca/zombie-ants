@@ -35,7 +35,7 @@ export {
   CHAMBERS, CHAMBER_UNLOCK_AT, DEFAULT_SPECIES, HORIZONS, RESEARCH_TOTAL_MAX,
   SPECIES_NOTES, SPECIES_ORDER, SPECIES_UNLOCK, TIERS, tierOf,
 } from "./catalogue";
-export type { ChamberDef, Horizon, Tier } from "./catalogue";
+export type { ChamberDef, GainDef, Horizon, Tier } from "./catalogue";
 export {
   REGIONS, REGION_CHAPTERS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH,
   ROAD_LAST, ROAD_STOPS, chapterAt, chapterOf, freeReward, isChapterEnd, isPassKey, passReward,

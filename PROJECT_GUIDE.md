@@ -6425,14 +6425,26 @@ different upgrade type we have."
   - **A "Level n / max" CAPTION LASTED ONE BUILD** ("remove level note"). The squares
     already say how far along a room is, and a line of words saying it again was the
     second thing on a band whose whole point is that nothing on it is spare.
-  - **AND THE EFFECT LINES ARE FIGURES, not sentences.** They were the legacy table's
-    wording, written for a panel with a column to itself — "Base hatches +1 soldier per
-    turn". On a band beside a name, five squares and a price, a sentence is the longest
-    thing on a row that is otherwise numbers. "Remove soldier from sentances. Make it
-    shorter showing how much." They read `+3 at match start`, `+1/turn from your base`,
-    `+5% base defence`, `−5% venom, fire & Hive damage`, `+1 per resource tile`. The word
-    that went first is **soldier**: every number in this game is soldiers, so naming them
-    said nothing a player did not already know.
+  - **AND WHAT IT DOES IS A STAT ROW UNDER THE BLOCK** (`GainDef` in catalogue.ts, the
+    `.hz-gain` strip). It was the legacy table's sentence — "Base hatches +1 soldier per
+    turn" — written for a panel with a column to itself, and on a band beside a name,
+    five squares and a price it read as the small print. "Remove soldier from sentances.
+    Make it shorter showing how much", then "under it should be dedicated full width area
+    for what is actually increased. We need a bold simple icon on the left and nmbered
+    value next to it", then a reference picture of Brawl Stars' stat rows.
+    - It is a MARK in a tile, the stat's NAME over the figure the player has, and beside
+      it in green what ONE MORE LEVEL ADDS. The green figure is the increase, never the
+      total: it is the only number on the screen that answers "what does this button
+      actually buy me", and a capped room shows nothing green because there is nothing
+      left to sell.
+    - `at` and `step` are written per chamber rather than derived from one number,
+      because the units are not the same shape: a count, a count per turn, two
+      percentages, and one of those counts DOWNWARD (less damage taken is the thing
+      bought, so its green figure reads "−5%" and means better by five).
+    - The granary's is derived rather than tabled — its step is the next level's rate
+      minus this one's — which is the same question asked of a number that has no table.
+    - The word that went first is **soldier**: every number in this game is soldiers, so
+      naming them said nothing a player did not already know.
   - **AND THERE IS NO POPUP AT ALL.** The description went behind a `!` for a build and
     then went entirely ("remove exclamation mark thing with popup"). `anthill-popover.ts`
     is deleted with it, and `popup-scroll.ts` now has one caller, the trait picker.

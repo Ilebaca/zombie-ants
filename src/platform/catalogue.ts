@@ -21,8 +21,28 @@ export interface ChamberDef {
   name: string;
   desc: string;
   max: number;
-  /** What level `l` does, phrased for the player. */
-  effect: (level: number) => string;
+  /** What the chamber moves, and by how much — see `GainDef`. */
+  gain: GainDef;
+}
+
+/**
+ * WHAT A LEVEL IS WORTH: the stat, what it reads NOW, and what the next one adds.
+ *
+ * Three parts, because the band shows three things on one strip — a mark, the figure a
+ * player has, and in green the figure they would gain. `at` and `step` are written out
+ * per chamber rather than derived from a single number, because the units are not the
+ * same shape: one is a count, one is a count per turn, two are percentages and one of
+ * those counts DOWNWARD.
+ */
+export interface GainDef {
+  /** The mark for the thing this moves. A name in src/ui/icons.ts. */
+  icon: string;
+  /** What the figure is OF, in two or three words. */
+  label: string;
+  /** What the stat reads at this level, written for the player. */
+  at: (level: number) => string;
+  /** What the NEXT level would add, or null at the cap. */
+  step: (level: number, max: number) => string | null;
 }
 
 /**
@@ -39,6 +59,21 @@ export interface ChamberDef {
  * went first is "soldier", because every number in this game is soldiers — the colony is
  * counted in them and the board is played in them — so naming them says nothing a player
  * did not already know.
+ *
+ * ...AND THEN THE WORDS WENT TOO. "Under it should be dedicated full width area for what
+ * is actually increased. We need a bold simple icon on the left and nmbered value next to
+ * it", and then a reference picture: a stat ROW — a bold mark in a coloured tile, the
+ * stat's name over the figure the player has, and the figure the next level adds beside
+ * it in green.
+ *
+ * So each chamber carries a `GainDef` instead of a sentence: the mark, the name, what it
+ * reads now, and what one more level is worth. The green figure is the INCREASE, never
+ * the total — it is the only number on the screen that answers "what does this button
+ * actually buy me".
+ *
+ * TWO CHAMBERS SHARE THE SWORDS, and that is right: both of them add soldiers. What tells
+ * them apart is the NAME over the figure — one pays once at the start, the other every
+ * turn.
  */
 /**
  * THE NEST IS READ AS SOIL HORIZONS, and each upgrade is one of them.
@@ -82,27 +117,44 @@ export const CHAMBERS: readonly ChamberDef[] = [
   {
     id: "royal", icon: "crown", name: "Royal Chamber", max: CHAMBER_MAX.royal,
     desc: "A deeper chamber lets the queen lay a slightly larger brood before the war begins.",
-    effect: (l) => `+${l} at match start`,
+    gain: {
+      icon: "swords", label: "At match start",
+      at: (l) => `${l}`, step: (l, max) => (l >= max ? null : "+1"),
+    },
   },
   {
     id: "brood", icon: "brood", name: "Brood Nursery", max: CHAMBER_MAX.brood,
     desc: "Nurse workers tend eggs around the clock, hatching replacements.",
-    effect: (l) => `+${l}/turn from your base`,
+    gain: {
+      icon: "swords", label: "Hatched per turn",
+      at: (l) => `${l}`, step: (l, max) => (l >= max ? null : "+1"),
+    },
   },
   {
     id: "soldierCaste", icon: "attack", name: "Soldier Caste", max: CHAMBER_MAX.soldierCaste,
     desc: "Major workers with oversized heads plug the nest entrance.",
-    effect: (l) => `+${l * 5}% base defence`,
+    gain: {
+      icon: "defence", label: "Base defence",
+      at: (l) => `${l * 5}%`, step: (l, max) => (l >= max ? null : "+5%"),
+    },
   },
   {
     id: "gland", icon: "flask", name: "Metapleural Gland", max: CHAMBER_MAX.gland,
     desc: "Secretes antibiotics that suppress fungal and chemical attack.",
-    effect: (l) => `−${l * 5}% venom, fire & Hive damage`,
+    gain: {
+      // It counts DOWNWARD and the step is still a gain: less damage taken is the thing
+      // bought, so the green figure reads "−5%" and means "better by five".
+      icon: "flask", label: "Damage taken",
+      at: (l) => `−${l * 5}%`, step: (l, max) => (l >= max ? null : "−5%"),
+    },
   },
   {
     id: "cultivate", icon: "leaf", name: "Fungal Cultivation", max: CHAMBER_MAX.cultivate,
     desc: "Research lets the colony cultivate captured resource tiles — each upgrade makes every resource yield more.",
-    effect: (l) => `+${l} per resource tile`,
+    gain: {
+      icon: "leaf", label: "Per resource tile",
+      at: (l) => `${l}`, step: (l, max) => (l >= max ? null : "+1"),
+    },
   },
 ];
 

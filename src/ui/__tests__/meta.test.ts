@@ -100,11 +100,25 @@ describe("anthill screen", () => {
     expect(band?.querySelector(".hz-nm")?.textContent).toBe("Royal Chamber");
     expect(band?.querySelectorAll(".pip")).toHaveLength(CHAMBER_MAX.royal);
     expect(band?.querySelectorAll(".pip.on")).toHaveLength(1);
-    // THE FIGURE AND WHAT IT IS A FIGURE OF, and nothing else: "remove soldier from
-    // sentances. Make it shorter showing how much." These lines sit on a band beside a
-    // name, five squares and a price, and a sentence there is the longest thing on a
-    // row that is otherwise numbers.
-    expect(band?.querySelector(".hz-eff")?.textContent).toBe("+1 at match start");
+    /*
+     * AND A STAT ROW OF ITS OWN UNDER THE BLOCK — a mark, what the stat reads NOW, and in
+     * green what one more level would add. "Under it should be dedicated full width area
+     * for what is actually increased. We need a bold simple icon on the left and nmbered
+     * value next to it."
+     *
+     * The green figure is the INCREASE, never the total: it is the only number on the
+     * screen that answers "what does this button actually buy me". It used to be a grey
+     * sentence inside the row — "Base hatches +1 soldier per turn" — which read as the
+     * small print beside a name and a price.
+     */
+    const gain = band?.querySelector(".hz-gain");
+    expect(gain?.querySelector("svg"), "no mark on the stat row").toBeTruthy();
+    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("At match start");
+    expect(gain?.querySelector(".hz-gain-v")?.textContent, "the figure is not what it reads now")
+      .toBe("1");
+    expect(gain?.querySelector(".hz-gain-up")?.textContent, "the green figure is not the increase")
+      .toBe("+1");
+    expect(band?.querySelector(".hz-eff"), "the sentence came back").toBeNull();
     expect(band?.querySelector(".buybtn"), "no price on the band").toBeTruthy();
     // ...and NOTHING ELSE. The "Level n / max" caption lasted one build: the squares
     // already say how far along a room is, and a line of words saying it again was the
@@ -151,6 +165,12 @@ describe("anthill screen", () => {
     const root = buildAnthill(s);
     expect(root.querySelector('[data-chamber="royal"] .buybtn')?.textContent).toBe("MAX");
     expect(root.querySelector('[data-chamber="royal"]')?.className).toContain("maxed");
+    // ...and nothing green either: there is no next level, so there is no increase to
+    // offer, and a figure there would be the screen selling what it has run out of.
+    expect(root.querySelector('[data-chamber="royal"] .hz-gain-up'),
+      "a capped room still offers an increase").toBeNull();
+    expect(root.querySelector('[data-chamber="royal"] .hz-gain-v')?.textContent)
+      .toBe(String(CHAMBER_MAX.royal));
   });
 
   /**
@@ -318,12 +338,15 @@ describe("anthill screen", () => {
    * rather than offering a price it would refuse.
    */
   it("states the granary rate in troops, never in wins", () => {
-    const root = buildAnthill(store(0, 0, 10_000));
-    const line = root.querySelector('[data-chamber="granary"] .hz-eff')?.textContent ?? "";
-    expect(line).toMatch(/^\+[\d.,KMB]+\/h · /);
-    // And what a VISIT actually carries in, which is most of what a level buys now: the
-    // rate ladder is squeezed by the clock, so the store is where the step is.
-    expect(line).toContain("a store");
+    const s = store(0, 0, 10_000);
+    s.update((p) => { p.granary = 1; });
+    const root = buildAnthill(s);
+    const gain = root.querySelector('[data-chamber="granary"] .hz-gain');
+    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Foraged per hour");
+    expect(gain?.querySelector(".hz-gain-v")?.textContent).toMatch(/^[\d.,KMB]+$/);
+    // AND WHAT THE NEXT LEVEL ADDS, which for a rate is a rate: the same question every
+    // other band answers, asked of a number that is derived rather than tabled.
+    expect(gain?.querySelector(".hz-gain-up")?.textContent).toMatch(/^\+[\d.,KMB]+$/);
     expect(root.textContent?.toLowerCase(), "the granary priced itself in wins")
       .not.toContain("win");
   });
@@ -331,8 +354,10 @@ describe("anthill screen", () => {
   // A young colony forages a fraction of a troop an hour. Rounded to a whole number the
   // first level reads "+0/h", which looks broken rather than slow.
   it("writes a rate below one troop an hour as a fraction", () => {
-    expect(buildAnthill(store()).querySelector('[data-chamber="granary"] .hz-eff')?.textContent)
-      .toMatch(/^\+\d\.\d\/h/);
+    const s = store();
+    s.update((p) => { p.granary = 1; });
+    expect(buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain-v')?.textContent)
+      .toMatch(/^\d\.\d$/);
   });
 
   it("names the chapter that opens the next level instead of pricing it", () => {

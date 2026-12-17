@@ -160,7 +160,7 @@
 /* THE SOIL IS FULL BLEED AND ITS CONTENT IS NOT. Every band runs the width of
    the glass; what sits in one keeps the same reading column as every other
    screen, or the icons touch one edge and the prices the other. */
-#app #anthill :is(.hz-row, .hz-lock) {
+#app #anthill :is(.hz-row, .hz-lock, .hz-gain) {
   width: min(calc(100% - var(--sp8)), var(--page));
   margin-inline: auto;
 }
@@ -186,11 +186,6 @@
   color: var(--hud-ink);
 }
 #app #anthill .hz-text { min-width: 0; display: grid; gap: 9px; }
-#app #anthill .hz-eff {
-  color: rgba(252, 247, 230, .72);
-  font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
-  line-height: 1.3;
-}
 /* ---- THE LEVEL SQUARES ----
    The species page's row, asked for directly: "level indicator needs to be the
    same as in the species. Maybe just that yellow instead of green. But should
@@ -199,13 +194,7 @@
    That row is `flex: 1 1 0` squares at a 2px gap, filling the width of what
    holds them — not a line of small ones at a fixed size, which is what the
    first pass drew. The one difference is the fill: gold, which is the colour
-   `.pip.on` already is everywhere else in the app.
-
-   THE HEIGHT IS DECLARED, not left to `aspect-ratio`: `game.css` is verbatim
-   and gives every `.pip` in the app `height: 5px`, and a declared height beats
-   a ratio however specific the ratio's selector is. Measured as five dashes
-   where five squares were meant. `aspect-ratio` is kept beside it so the
-   square survives a width this row has not been measured at. */
+   `.pip.on` already is everywhere else in the app. */
 #app #anthill .hz .pips {
   display: flex;
   gap: 2px;
@@ -223,7 +212,7 @@
   /* `height: auto` is what lets the ratio decide: `game.css` is verbatim and
      gives every `.pip` in the app `height: 5px`, and a declared height beats a
      ratio however specific the ratio's selector is. Measured as dashes where
-     squares were meant, twice — once at 5px and once at a fixed 30. */
+     squares were meant, three times now. */
   height: auto;
   aspect-ratio: 1;
   border: none;
@@ -231,6 +220,59 @@
   background: rgba(0, 0, 0, .34);
 }
 #app #anthill .hz .pip.on { background: var(--gold); }
+
+/* ---- WHAT THE LEVEL IS ACTUALLY WORTH ----
+   A stat ROW of its own under the block: a bold mark in a tile on the left,
+   the stat's name over the figure the player has, and what the next level
+   adds beside it in green. It was a grey sentence inside the row, between a
+   name and a price, and it read as the small print — which is the wrong
+   weight for the only thing on a layer worth comparing between rooms. */
+#app #anthill .hz-gain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-card);
+  /* A well cut into the soil rather than a card laid on it: the band is earth,
+     and a panel floating on it would be the one thing here that is not. */
+  background: rgba(0, 0, 0, .3);
+}
+#app #anthill .hz-gain-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-btn);
+  background: rgba(252, 247, 230, .1);
+  color: var(--hud-ink);
+}
+#app #anthill .hz-gain-text { min-width: 0; display: grid; gap: 1px; }
+#app #anthill .hz-gain-k {
+  color: rgba(252, 247, 230, .62);
+  font-size: var(--fs-label);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+#app #anthill .hz-gain-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+#app #anthill .hz-gain-v {
+  font-family: var(--font-display);
+  font-size: max(11px, calc((19px) * var(--ui-type-scale, .92)));
+  line-height: 1.05;
+  color: var(--hud-ink);
+}
+/* THE INCREASE, and the only green figure on the layer. */
+#app #anthill .hz-gain-up {
+  font-family: var(--font-display);
+  font-size: max(10px, calc((17px) * var(--ui-type-scale, .92)));
+  line-height: 1.05;
+  color: var(--hud-go);
+}
 #app #anthill .hz .glock {
   align-self: center;
   color: var(--gold);
