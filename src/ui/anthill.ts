@@ -226,6 +226,11 @@ function granaryBand(
    * hour — a hundredth at level one, a twenty-fifth at level ten — and the lid stays
    * underneath, deciding how much is still waiting when they come back.
    *
+   * And it is named for WHERE IT LANDS, not for what it is a fraction of: "granary is
+   * not of a win, it's just per hour, it's collected here where it says foraging." The
+   * home screen's pill reads "+0.3/h FORAGING", so this strip says Foraging too — one
+   * word carried between two screens beats a sentence explaining a ratio.
+   *
    * A percentage rather than a troop count because the rate is scaled by the colony
    * (granary.ts): "+15/h" was a flat figure that quietly re-scaled, which is a flat
    * figure as far as anybody reading it is concerned.
@@ -237,7 +242,7 @@ function granaryBand(
   const card = el("div", "hz-block");
   card.appendChild(pips(g.level, GRANARY_MAX));
   card.appendChild(bandFoot(
-    gainStrip("swords", "Of a win/h", `${now.toFixed(1)}%`,
+    gainStrip("swords", "Foraging/h", `${now.toFixed(1)}%`,
       g.next ? `+${(granaryHourPct(g.next.level) - now).toFixed(1)}%` : null),
     // A level the road has not reached says WHEN, not "you cannot afford it": the price
     // is not standing in the way, and showing it as unaffordable would be a lie.

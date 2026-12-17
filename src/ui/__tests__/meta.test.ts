@@ -417,7 +417,11 @@ describe("anthill screen", () => {
     // PER HOUR, NOT PER STORE — "granary is not of a win per store. Should be small flat
     // percentage of what it generates per hour." The lid is still there underneath; it is
     // simply not the thing the upgrade button is selling.
-    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Of a win/h");
+    //
+    // ...AND NAMED FOR WHERE IT LANDS: "it's just per hour, it's collected here where it
+    // says foraging". The home pill reads "+0.3/h FORAGING", so the word is the same on
+    // both screens and neither of them explains a ratio.
+    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Foraging/h");
     // AND WHAT THE NEXT LEVEL ADDS, in the same units.
     expect(gain?.querySelector(".hz-gain-up")?.textContent).toMatch(/^\+\d+\.\d%$/);
   });
