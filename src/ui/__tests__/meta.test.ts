@@ -218,24 +218,23 @@ describe("anthill screen", () => {
       .toMatch(/\.hz:last-child \{[^}]*flex:\s*1/);
 
     /*
-     * AND THE LEVEL SQUARES ARE SQUARE — "level indicator needs to be the same as in the
-     * species. Maybe just that yellow instead of green. But should be clear squares."
+     * AND THE LEVEL SQUARES ARE THE SPECIES PAGE'S — "level indicator needs to be the
+     * same as in the species. Maybe just that yellow instead of green. But should be
+     * clear squares." That row is `flex: 1 1 0` squares filling what holds them, not a
+     * line of small ones at a fixed size.
      *
-     * The HEIGHT has to be declared, not implied by `aspect-ratio`: the legacy
-     * stylesheet is verbatim and gives every `.pip` in the app `height: 5px`, and a
-     * declared height beats a ratio however specific the ratio's selector is. Measured
-     * as five dashes where five squares were meant, which is why both sides are read
-     * here and compared rather than either being matched on its own.
+     * `height: auto` is the part worth holding. The legacy stylesheet is verbatim and
+     * gives every `.pip` in the app `height: 5px`; a declared height beats `aspect-ratio`
+     * however specific the ratio's selector is, so without it the row draws DASHES. It
+     * was measured that way twice — once at the legacy 5px and once at a fixed 30.
      */
-    // Comments stripped first: the note inside this very rule quotes the legacy
-    // `height: 5px` it exists to beat, and a naive read found that instead.
     const pip = (/#app #anthill \.hz \.pip \{([^}]*)\}/.exec(sheet)?.[1] ?? "")
       .replace(/\/\*[\s\S]*?\*\//g, "");
-    const side = (axis: string): string =>
-      new RegExp(`\\b${axis}:\\s*([\\w.]+)`).exec(pip)?.[1] ?? "";
-    expect(side("width"), "the level squares have no width").toBeTruthy();
-    expect(side("height"), "the level squares are dashes, not squares")
-      .toBe(side("width"));
+    expect(pip, "the squares do not stretch the way the species page's do")
+      .toMatch(/flex:\s*1 1 0/);
+    expect(pip, "the squares are not square").toMatch(/aspect-ratio:\s*1/);
+    expect(pip, "the legacy 5px height still wins and the row draws dashes")
+      .toMatch(/[^-]height:\s*auto/);
     expect(sheet, "the filled squares are not the app's gold")
       .toMatch(/#app #anthill \.hz \.pip\.on \{ background: var\(--gold\); \}/);
   });

@@ -6430,11 +6430,16 @@ different upgrade type we have."
   a recolour needs nothing.
 - **THE LEVEL SQUARES ARE THE SPECIES PAGE'S, IN GOLD.** "Level indicator needs to be the
   same as in the species. Maybe just that yellow instead of green. But should be clear
-  squares." `.pip` is a 5px PILL everywhere else; here it is a 20px square in `--gold`.
-  The HEIGHT is declared rather than implied by `aspect-ratio`, because `game.css` is
-  verbatim and gives every `.pip` in the app `height: 5px` — a declared height beats a
-  ratio however specific the ratio's selector is, and the first pass drew five dashes
-  where five squares were meant.
+  squares." `.pip` is a 5px PILL everywhere else; here it is that page's row — `flex: 1 1
+  0` squares at a 2px gap — filled `--gold`. **Capped at 30px**, which is the one
+  departure: the species page always has ten and fills its card, landing near 30; a
+  chamber has five and the granary seven, so an uncapped stretch would draw two sizes of
+  square on one screen, the smaller row's the bigger.
+  - **`height: auto` IS THE WHOLE TRICK.** `game.css` is verbatim and gives every `.pip`
+    in the app `height: 5px`; a declared height beats `aspect-ratio` however specific the
+    ratio's selector is, so without it the row draws DASHES. Measured that way twice —
+    once at the legacy 5px, once at a fixed 30 — which is why the test holds `height:
+    auto` by name rather than any particular size.
 - **SEVEN SOILS, LIGHT TO DARK, DRIFTING RED** — and the test computes that direction out
   of the stylesheet rather than asserting seven hex codes nobody can check by eye: each
   must be darker than the one above, the deepest redder than the surface, and all of them

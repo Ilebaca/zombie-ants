@@ -218,32 +218,42 @@
   line-height: 1.3;
 }
 /* ---- THE LEVEL SQUARES ----
-   The species page's, asked for directly: "level indicator needs to be the
+   The species page's row, asked for directly: "level indicator needs to be the
    same as in the species. Maybe just that yellow instead of green. But should
    be clear squares."
 
-   `.pip` is a PILL everywhere else in the app — a dash of gold on a dark
-   track — and the species page draws `.rb-pip` as a square instead. This is
-   that square, in the gold the rest of the app's pips already use, at a fixed
-   size rather than the species page's `flex: 1`: a chamber has five of them
-   and the granary seven, and stretched to fill one column both would be
-   different sizes on the same screen. */
+   That row is `flex: 1 1 0` squares at a 2px gap, filling the width of what
+   holds them — not a line of small ones at a fixed size, which is what the
+   first pass drew. The one difference is the fill: gold, which is the colour
+   `.pip.on` already is everywhere else in the app.
+
+   THE HEIGHT IS DECLARED, not left to `aspect-ratio`: `game.css` is verbatim
+   and gives every `.pip` in the app `height: 5px`, and a declared height beats
+   a ratio however specific the ratio's selector is. Measured as five dashes
+   where five squares were meant. `aspect-ratio` is kept beside it so the
+   square survives a width this row has not been measured at. */
 #app #anthill .hz .pips {
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  width: 100%;
 }
 #app #anthill .hz .pip {
-  /* HEIGHT EXPLICITLY, not `aspect-ratio`. The legacy stylesheet — which is
-     verbatim and cannot be touched — gives every `.pip` in the app
-     `height: 5px`, and a declared height beats a ratio however specific the
-     ratio's selector is. Measured as five dashes where five squares were
-     meant. */
-  flex: none;
-  width: 20px;
-  height: 20px;
-  max-width: none;
+  flex: 1 1 0;
+  min-width: 0;
+  /* CAPPED, which is the one departure from the species page's row. That one
+     always has ten and fills the card, landing near 30px; here a chamber has
+     five and the granary seven, so an uncapped stretch would draw two sizes of
+     square on one screen, the smaller row's the bigger. The cap is the size
+     the species page arrives at, so both match it and each other. */
+  max-width: 30px;
+  /* `height: auto` is what lets the ratio decide: `game.css` is verbatim and
+     gives every `.pip` in the app `height: 5px`, and a declared height beats a
+     ratio however specific the ratio's selector is. Measured as dashes where
+     squares were meant, twice — once at 5px and once at a fixed 30. */
+  height: auto;
+  aspect-ratio: 1;
   border: none;
-  border-radius: 3px;
+  border-radius: 2px;
   background: rgba(0, 0, 0, .34);
 }
 #app #anthill .hz .pip.on { background: var(--gold); }
