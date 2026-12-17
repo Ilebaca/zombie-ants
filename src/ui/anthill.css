@@ -109,13 +109,17 @@
    then the iron and clay that washed down out of them, which is exactly what
    makes deep subsoil red. Every one is dark enough to carry the cream ink, so
    nothing on the page has to flip colour on its way down. */
-#app #anthill .hz-surface { --hz-soil: #6b5a46; }
-#app #anthill .hz-o { --hz-soil: #5e4c3a; }
-#app #anthill .hz-a { --hz-soil: #54402d; }
-#app #anthill .hz-e { --hz-soil: #4b3526; }
-#app #anthill .hz-b { --hz-soil: #4a2d20; }
-#app #anthill .hz-c { --hz-soil: #48261d; }
-#app #anthill .hz-r { --hz-soil: #3f1d18; }
+/* IN THE ORDER THEY ARE STACKED, which is not alphabetical: O, A, E, B, C, R.
+   They were written out of order once and the test passed anyway, because it
+   read the file top to bottom — so it now reads them by CLASS, in horizon
+   order, and the two cannot drift apart again. */
+#app #anthill .hz-surface { --hz-soil: #7d6440; }
+#app #anthill .hz-o { --hz-soil: #6e5330; }
+#app #anthill .hz-a { --hz-soil: #644322; }
+#app #anthill .hz-e { --hz-soil: #5c3620; }
+#app #anthill .hz-b { --hz-soil: #5a2d1c; }
+#app #anthill .hz-c { --hz-soil: #55221a; }
+#app #anthill .hz-r { --hz-soil: #491612; }
 
 /* ---- THE SURFACE, which is the title's own layer ----
    It wears the same soil, grain and crest as the six below it, so the screen
@@ -213,7 +217,36 @@
   font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
   line-height: 1.3;
 }
-#app #anthill .hz .pips { gap: 4px; }
+/* ---- THE LEVEL SQUARES ----
+   The species page's, asked for directly: "level indicator needs to be the
+   same as in the species. Maybe just that yellow instead of green. But should
+   be clear squares."
+
+   `.pip` is a PILL everywhere else in the app — a dash of gold on a dark
+   track — and the species page draws `.rb-pip` as a square instead. This is
+   that square, in the gold the rest of the app's pips already use, at a fixed
+   size rather than the species page's `flex: 1`: a chamber has five of them
+   and the granary seven, and stretched to fill one column both would be
+   different sizes on the same screen. */
+#app #anthill .hz .pips {
+  display: flex;
+  gap: 6px;
+}
+#app #anthill .hz .pip {
+  /* HEIGHT EXPLICITLY, not `aspect-ratio`. The legacy stylesheet — which is
+     verbatim and cannot be touched — gives every `.pip` in the app
+     `height: 5px`, and a declared height beats a ratio however specific the
+     ratio's selector is. Measured as five dashes where five squares were
+     meant. */
+  flex: none;
+  width: 20px;
+  height: 20px;
+  max-width: none;
+  border: none;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, .34);
+}
+#app #anthill .hz .pip.on { background: var(--gold); }
 #app #anthill .hz .glock {
   align-self: center;
   color: var(--gold);
@@ -232,10 +265,10 @@
    dim to swallow, so it only has to say "not this one yet". The soil keeps
    enough of its own colour to still be the layer it is. */
 #app #anthill .hz.locked {
-  /* Dark enough to read as "not this one yet" without taking the soil with it:
-     the layers below are already the darkest of the seven, and at .5 the three
-     locked ones were one black block. */
-  filter: saturate(.55) brightness(.62);
+  /* Darker again, asked for twice. It can go this far now the soils are vivid:
+     half of a saturated red earth is still a red earth, where half of a muddy
+     one was a black block. */
+  filter: saturate(.6) brightness(.44);
 }
 #app #anthill .hz-lock {
   display: flex;

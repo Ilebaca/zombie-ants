@@ -19,7 +19,7 @@ import {
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
-import { CHAMBERS, CHAMBER_UNLOCK_AT } from "../../platform";
+import { CHAMBERS, CHAMBER_UNLOCK_AT, HORIZONS } from "../../platform";
 import { buildProfile } from "../profile";
 import { clockOf, colonyBanner, granaryPill } from "../chrome";
 import { LEVEL_MAX, buildAntarium, levelOf } from "../antarium";
@@ -175,8 +175,19 @@ describe("anthill screen", () => {
       .toMatch(/\n\s*-webkit-mask:\s*var\(--hz-wave\)/);
     expect(sheet, "no wave to mask with").toMatch(/--hz-wave:\s*url\("data:image\/svg/);
 
-    const soils = Array.from(sheet.matchAll(/--hz-soil:\s*#([0-9a-f]{6});/g))
-      .map((m) => m[1]!);
+    /*
+     * READ BY CLASS, IN STACKING ORDER — not in the order they happen to be written.
+     * The declarations were once out of order (B above E) and a file-order read passed
+     * while the screen's gradient stepped back up in the middle, which is the exact
+     * mistake this is for.
+     */
+    const soilFor = (cls: string): string => {
+      const found = new RegExp(`\\.${cls} \\{ --hz-soil: #([0-9a-f]{6}); \\}`).exec(sheet);
+      expect(found, `${cls} has no soil`).toBeTruthy();
+      return found![1]!;
+    };
+    const soils = ["hz-surface", ...HORIZONS.map((h) => `hz-${h.code.toLowerCase()}`)]
+      .map(soilFor);
     expect(soils.length, "the seven soils moved").toBe(7);
     const part = (hex: string, at: number): number => parseInt(hex.slice(at, at + 2), 16);
     const light = (hex: string): number =>
@@ -205,6 +216,28 @@ describe("anthill screen", () => {
       .toMatch(/\.hzs \{[^}]*min-height:\s*100%/);
     expect(sheet, "the last layer does not fill what is left of it")
       .toMatch(/\.hz:last-child \{[^}]*flex:\s*1/);
+
+    /*
+     * AND THE LEVEL SQUARES ARE SQUARE — "level indicator needs to be the same as in the
+     * species. Maybe just that yellow instead of green. But should be clear squares."
+     *
+     * The HEIGHT has to be declared, not implied by `aspect-ratio`: the legacy
+     * stylesheet is verbatim and gives every `.pip` in the app `height: 5px`, and a
+     * declared height beats a ratio however specific the ratio's selector is. Measured
+     * as five dashes where five squares were meant, which is why both sides are read
+     * here and compared rather than either being matched on its own.
+     */
+    // Comments stripped first: the note inside this very rule quotes the legacy
+    // `height: 5px` it exists to beat, and a naive read found that instead.
+    const pip = (/#app #anthill \.hz \.pip \{([^}]*)\}/.exec(sheet)?.[1] ?? "")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    const side = (axis: string): string =>
+      new RegExp(`\\b${axis}:\\s*([\\w.]+)`).exec(pip)?.[1] ?? "";
+    expect(side("width"), "the level squares have no width").toBeTruthy();
+    expect(side("height"), "the level squares are dashes, not squares")
+      .toBe(side("width"));
+    expect(sheet, "the filled squares are not the app's gold")
+      .toMatch(/#app #anthill \.hz \.pip\.on \{ background: var\(--gold\); \}/);
   });
 
   /* ------------------------------------------------------- THE LAYERS OPEN DOWNWARD */

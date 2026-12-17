@@ -6428,10 +6428,19 @@ different upgrade type we have."
   content keeps the same column every other screen uses. The boundary is a crest of the
   lower soil rising into the one above, drawn as a `mask` so one wave serves all seven and
   a recolour needs nothing.
+- **THE LEVEL SQUARES ARE THE SPECIES PAGE'S, IN GOLD.** "Level indicator needs to be the
+  same as in the species. Maybe just that yellow instead of green. But should be clear
+  squares." `.pip` is a 5px PILL everywhere else; here it is a 20px square in `--gold`.
+  The HEIGHT is declared rather than implied by `aspect-ratio`, because `game.css` is
+  verbatim and gives every `.pip` in the app `height: 5px` — a declared height beats a
+  ratio however specific the ratio's selector is, and the first pass drew five dashes
+  where five squares were meant.
 - **SEVEN SOILS, LIGHT TO DARK, DRIFTING RED** — and the test computes that direction out
   of the stylesheet rather than asserting seven hex codes nobody can check by eye: each
   must be darker than the one above, the deepest redder than the surface, and all of them
-  dark enough to carry the cream ink.
+  dark enough to carry the cream ink. **Read by CLASS, in stacking order** — they were
+  written out of order once (B above E) and a file-order read passed while the screen's
+  gradient stepped back up in the middle.
 - **THE TITLE'S OWN BAND IS THE FIRST LAYER**, holding the header and the traits
   (standalone: no heading, no attack/defence/CDR summary). The gap between them is
   **33.9px at 390px, measured against the Shop**, which is the screen it was asked to
