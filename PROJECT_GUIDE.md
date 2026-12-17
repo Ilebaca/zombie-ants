@@ -6441,8 +6441,31 @@ different upgrade type we have."
       because the units are not the same shape: a count, a count per turn, two
       percentages, and one of those counts DOWNWARD (less damage taken is the thing
       bought, so its green figure reads "−5%" and means better by five).
-    - The granary's is derived rather than tabled — its step is the next level's rate
-      minus this one's — which is the same question asked of a number that has no table.
+    - **THE GRANARY'S IS A PERCENTAGE**: what a FULL STORE is worth as a share of one
+      win. "Granary should be percentage based. Therefore it meaningfully impacts at
+      every stage of the game." The rate has always been `winnings(colony) / hours`, so
+      a store has always been the same fraction of a victory whatever the colony — it
+      just did not SAY so while it read "+15/h", and a flat figure that quietly re-scales
+      is a flat figure as far as anybody looking at it is concerned. `granaryShare` needs
+      no colony at all: 0 → 11% → 17% → 29% → 47% → 77%, the same on the first chapter
+      and the fiftieth, which is the whole claim and what the test asserts.
+    - **THE SQUARES AND THE STRIP SHARE ONE CARD**, the app's standard block, at the same
+      width — "that one and level should be wrapped in our standard block template", then
+      "value box is lenger then levels for some reason, should be the same width". The
+      30px cap on a square existed because the granary had seven levels and a chamber
+      five; the granary has five now, so the cap is gone and the row fills the card.
+      Measured at 390: 191.5 against 191.5.
+    - **THE GREEN FIGURE IS THE SAME SIZE AS THE WHITE ONE AND PULSES** — 2.6s, opacity
+      1 → .5, off under `prefers-reduced-motion`. "Should be same font size and should
+      slightly and slowly pulse in opacity change indicating that it's only after you
+      upgrade." They are two halves of one reading, and set smaller the second half read
+      as a footnote on the first; the pulse is the only thing on the strip that says one
+      of them has not happened yet.
+    - **THE STAT'S NAME IS IN THE DISPLAY FACE**, on the box's top edge, not the app's
+      small-caps label treatment — "that small explanation text can be on the edge of the
+      box in the main font same as the reference has it". Small-caps is right for a
+      column heading and wrong here: this is the first half of a sentence whose second
+      half is a big number in the same face.
     - The word that went first is **soldier**: every number in this game is soldiers, so
       naming them said nothing a player did not already know.
   - **AND THERE IS NO POPUP AT ALL.** The description went behind a `!` for a build and

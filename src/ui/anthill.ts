@@ -24,7 +24,7 @@
  */
 import { groupSections } from "./groups";
 import { chamberCost } from "../engine";
-import { granaryRate } from "../platform";
+import { granarySharePct } from "../platform";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
 import type { ChamberDef, GranaryState, Horizon, ProfileStore } from "../platform";
 import { buyButton, el, pips, redraw, screenEl, screenHeader, toast } from "./chrome";
@@ -173,7 +173,13 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
 
   const text = el("div", "hz-text");
   text.appendChild(el("b", "hz-nm", ch.name));
-  text.appendChild(pips(lv, ch.max));
+  // THE SQUARES AND WHAT THEY BUY ARE ONE BLOCK, asked for directly: "that part needs to
+  // be same width as the levels indicator. That one and level should be wrapped in our
+  // standard block template." They are one fact — how far along this room is and what
+  // the next step of it is worth — so they share a card rather than sitting on the soil
+  // at two different widths.
+  text.appendChild(block(pips(lv, ch.max),
+    gainStrip(ch.gain.icon, ch.gain.label, ch.gain.at(lv), ch.gain.step(lv, ch.max))));
   row.appendChild(text);
 
   row.appendChild(buyButton({
@@ -182,10 +188,6 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
     onBuy: () => on.onBuy(ch),
   }));
   band.appendChild(row);
-  // WHAT IT DOES NOW, or what the first level would buy. A layer nobody has dug has
-  // nothing to report, so it reports what digging it is for instead.
-  band.appendChild(gainStrip(ch.gain.icon, ch.gain.label,
-    ch.gain.at(lv), ch.gain.step(lv, ch.max)));
   return band;
 }
 
@@ -213,8 +215,21 @@ function granaryBand(
   row.appendChild(pocket);
 
   const text = el("div", "hz-text");
+  /*
+   * THE GRANARY'S FIGURE IS A PERCENTAGE — "granary should be percentage based.
+   * Therefore it meaningfully impacts at every stage of the game."
+   *
+   * It is what a FULL STORE is worth as a share of one win, which is the number the
+   * model has always run on: the rate is `winnings(colony) / hours`, so a store has
+   * always been the same fraction of a victory whatever the colony. What a player read
+   * was "+15/h", and a flat figure that quietly re-scales is a flat figure as far as
+   * anybody looking at it is concerned.
+   */
+  const now = granarySharePct(g.level);
   text.appendChild(el("b", "hz-nm", "Granary"));
-  text.appendChild(pips(g.level, GRANARY_MAX));
+  text.appendChild(block(pips(g.level, GRANARY_MAX),
+    gainStrip("swords", "Of a win, per store", `${now}%`,
+      g.next ? `+${granarySharePct(g.next.level) - now}%` : null)));
   row.appendChild(text);
 
   const waiting = !!g.next && g.chapter < g.next.chapter;
@@ -228,24 +243,18 @@ function granaryBand(
       onBuy: on.onBuy,
     }));
   band.appendChild(row);
-  // The granary's own figure is a RATE, and a rate needs its own unit — but it is the
-  // same strip and the same mark as the rooms that pay in soldiers, because that is
-  // what comes out of it.
-  /*
-   * THE GRANARY'S FIGURE IS A RATE, so its step is the rate the next level would run at
-   * minus this one's — the same question every other band answers, asked of a number
-   * that is derived rather than tabled. At the cap there is no next level and no step.
-   */
-  const faster = g.next
-    ? granaryRate(colony, g.next.level) - g.rate
-    : 0;
-  band.appendChild(gainStrip("swords", "Foraged per hour",
-    perHour(g.rate), g.next ? `+${perHour(faster)}` : null));
   return band;
 }
 
+/** The app's standard card, holding the squares and what the next one of them buys. */
+function block(...kids: HTMLElement[]): HTMLElement {
+  const box = el("div", "hz-block");
+  box.append(...kids);
+  return box;
+}
+
 /**
- * WHAT A LEVEL IS ACTUALLY WORTH, on a full-width strip of its own.
+ * WHAT A LEVEL IS ACTUALLY WORTH, on a strip inside that card.
  *
  * Asked for directly: "under it should be dedicated full width area for what is actually
  * increased. We need a bold simple icon on the left and nmbered value next to it. In the
@@ -253,9 +262,8 @@ function granaryBand(
  * the increase."
  *
  * It was a grey sentence inside the row, beside a name and a price, and it read as the
- * small print. A band of its own with one mark and one green figure on it is the only
- * thing on the layer a player has to compare between rooms, so it is the only thing on
- * the layer with a line to itself.
+ * small print. A line of its own, under the squares and the same width as them, is what
+ * a player actually compares between rooms.
  */
 function gainStrip(
   mark: string, label: string, value: string, step: string | null,

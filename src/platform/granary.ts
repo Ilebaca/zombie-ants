@@ -125,6 +125,28 @@ export function granaryRate(colony: number, level: number): number {
   return winnings(colony) / granaryLevel(level).hours;
 }
 
+/**
+ * A FULL STORE, AS A SHARE OF ONE WIN — and this is the figure the Anthill shows.
+ *
+ * Asked for directly: "granary should be percentage based. Therefore it meaningfully
+ * impacts at every stage of the game." The rate was always scaled by `winnings()`, so it
+ * already kept pace with the colony — but what a player READ was "+15/h", and a flat
+ * figure that quietly re-scales is a flat figure as far as anyone looking at it is
+ * concerned. A percentage says the thing the model has always done.
+ *
+ * It needs no colony at all: both halves of it are the level's own numbers, so the
+ * answer is the same on the first chapter and the fiftieth. That is the whole claim —
+ * a store worth a tenth of a win is worth a tenth of a win for ever.
+ */
+export const granaryShare = (level: number): number => {
+  const def = granaryLevel(level);
+  return def.lid > 0 ? def.lid / def.hours : 0;
+};
+
+/** That share written for the player: a whole percent, which is all the precision it has. */
+export const granarySharePct = (level: number): number =>
+  Math.round(granaryShare(level) * 100);
+
 /** Troops the store holds when it is full. */
 export const granaryFull = (colony: number, level: number): number =>
   Math.floor(granaryRate(colony, level) * granaryLevel(level).lid);

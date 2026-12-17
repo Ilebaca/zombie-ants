@@ -111,6 +111,29 @@ describe("anthill screen", () => {
      * sentence inside the row — "Base hatches +1 soldier per turn" — which read as the
      * small print beside a name and a price.
      */
+    /*
+     * ...AND THE SQUARES AND THE STRIP SHARE ONE CARD, the app's standard block: "that
+     * part needs to be same width as the levels indicator. That one and level should be
+     * wrapped in our standard block template." They are one fact — how far along this
+     * room is and what the next step of it is worth — so they cannot be two widths.
+     */
+    const card = band?.querySelector(".hz-block");
+    expect(card?.querySelector(".pips"), "the squares left the block").toBeTruthy();
+    expect(card?.querySelector(".hz-gain"), "the stat row left the block").toBeTruthy();
+    /*
+     * ...AT THE SAME WIDTH — "value box is lenger then levels for some reason, should be
+     * the same width". jsdom measures nothing, so what is held is the MECHANISM: the
+     * squares stretch uncapped inside the block, which is the only way a row of five and
+     * the strip under it come out the same. The cap existed because the granary had
+     * seven levels and a chamber five; the granary has five now, so it is gone. Measured
+     * in a browser at 390: 191.5 against 191.5.
+     */
+    const sheetWidth = readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8");
+    const pipRule = /#app #anthill \.hz \.pip \{([^}]*)\}/.exec(sheetWidth)?.[1] ?? "";
+    expect(pipRule.replace(/\/\*[\s\S]*?\*\//g, ""),
+      "the squares are capped and no longer fill the block")
+      .toMatch(/max-width:\s*none/);
+
     const gain = band?.querySelector(".hz-gain");
     expect(gain?.querySelector("svg"), "no mark on the stat row").toBeTruthy();
     expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("At match start");
@@ -119,6 +142,34 @@ describe("anthill screen", () => {
     expect(gain?.querySelector(".hz-gain-up")?.textContent, "the green figure is not the increase")
       .toBe("+1");
     expect(band?.querySelector(".hz-eff"), "the sentence came back").toBeNull();
+
+    /*
+     * THE GREEN FIGURE IS THE SAME SIZE AS THE WHITE ONE, and it PULSES: "that indicator
+     * for how much they get on the next level should be same font size and should
+     * slightly and slowly pulse in opacity change indicating that it's only after you
+     * upgrade." They are two halves of one reading — what you have and what you would
+     * have — and set smaller the second half read as a footnote on the first. The pulse
+     * is the only thing on the strip that says one of them has not happened yet.
+     *
+     * jsdom runs no animations and computes no cascade, so this is read out of the file:
+     * both figures take their size from the same expression, and the green one carries a
+     * slow opacity keyframe that a reduced-motion reader does not get.
+     */
+    const sheet = readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8");
+    const sizeOf = (cls: string): string | undefined =>
+      new RegExp(`\\.${cls} \\{[^}]*font-size:\\s*([^;]+);`).exec(sheet)?.[1];
+    expect(sizeOf("hz-gain-v"), "the figure has no size").toBeTruthy();
+    expect(sizeOf("hz-gain-up"), "the two figures are set at different sizes")
+      .toBe(sizeOf("hz-gain-v"));
+    const pulse = /\.hz-gain-up \{[^}]*animation:\s*([\w-]+)\s+([\d.]+)s/.exec(sheet);
+    expect(pulse, "the increase does not pulse").toBeTruthy();
+    expect(Number(pulse![2]), "the pulse is not slow").toBeGreaterThanOrEqual(2);
+    const frames = sheet.slice(sheet.indexOf(`@keyframes ${pulse![1]!}`));
+    expect(frames.slice(0, 120), "the pulse is not an opacity change")
+      .toMatch(/opacity:\s*\.?\d/);
+    const quiet = sheet.indexOf("prefers-reduced-motion");
+    expect(sheet.slice(quiet, quiet + 200), "the pulse ignores reduced motion")
+      .toMatch(/\.hz-gain-up \{ animation: none/);
     expect(band?.querySelector(".buybtn"), "no price on the band").toBeTruthy();
     // ...and NOTHING ELSE. The "Level n / max" caption lasted one build: the squares
     // already say how far along a room is, and a line of words saying it again was the
@@ -337,27 +388,40 @@ describe("anthill screen", () => {
    * chapter on it as well as a price — a level the road has not reached must say WHEN
    * rather than offering a price it would refuse.
    */
-  it("states the granary rate in troops, never in wins", () => {
+  /**
+   * THE GRANARY IS A PERCENTAGE — "granary should be percentage based. Therefore it
+   * meaningfully impacts at every stage of the game."
+   *
+   * What it shows is a FULL STORE as a share of one win, and the point of the figure is
+   * that it does not move with the colony: the rate has always been `winnings(colony) /
+   * hours`, so a store has always been the same fraction of a victory whatever the
+   * colony — it just did not SAY so while it read "+15/h". That it reads the same on a
+   * tiny colony and a huge one is the assertion worth having, because it is the whole
+   * claim.
+   */
+  it("states the granary as a share of a win, the same at any colony size", () => {
+    const figure = (colony: number): string | undefined => {
+      const s = store(0, 0, colony);
+      s.update((p) => { p.granary = 2; });
+      return buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain-v')
+        ?.textContent ?? undefined;
+    };
+    expect(figure(400)).toMatch(/^\d+%$/);
+    expect(figure(400), "the share moved with the colony").toBe(figure(5_000_000));
+
     const s = store(0, 0, 10_000);
-    s.update((p) => { p.granary = 1; });
-    const root = buildAnthill(s);
-    const gain = root.querySelector('[data-chamber="granary"] .hz-gain');
-    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Foraged per hour");
-    expect(gain?.querySelector(".hz-gain-v")?.textContent).toMatch(/^[\d.,KMB]+$/);
-    // AND WHAT THE NEXT LEVEL ADDS, which for a rate is a rate: the same question every
-    // other band answers, asked of a number that is derived rather than tabled.
-    expect(gain?.querySelector(".hz-gain-up")?.textContent).toMatch(/^\+[\d.,KMB]+$/);
-    expect(root.textContent?.toLowerCase(), "the granary priced itself in wins")
-      .not.toContain("win");
+    s.update((p) => { p.granary = 2; });
+    const gain = buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain');
+    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("Of a win, per store");
+    // AND WHAT THE NEXT LEVEL ADDS, in the same units.
+    expect(gain?.querySelector(".hz-gain-up")?.textContent).toMatch(/^\+\d+%$/);
   });
 
-  // A young colony forages a fraction of a troop an hour. Rounded to a whole number the
-  // first level reads "+0/h", which looks broken rather than slow.
-  it("writes a rate below one troop an hour as a fraction", () => {
-    const s = store();
-    s.update((p) => { p.granary = 1; });
-    expect(buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain-v')?.textContent)
-      .toMatch(/^\d\.\d$/);
+  // An undug granary is a hole: it stores nothing, so it is worth none of a win.
+  it("reads zero on a granary nobody has dug", () => {
+    const root = buildAnthill(store(0, 0, 10_000));
+    expect(root.querySelector('[data-chamber="granary"] .hz-gain-v')?.textContent)
+      .toBe("0%");
   });
 
   it("names the chapter that opens the next level instead of pricing it", () => {

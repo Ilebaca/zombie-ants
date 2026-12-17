@@ -160,7 +160,7 @@
 /* THE SOIL IS FULL BLEED AND ITS CONTENT IS NOT. Every band runs the width of
    the glass; what sits in one keeps the same reading column as every other
    screen, or the icons touch one edge and the prices the other. */
-#app #anthill :is(.hz-row, .hz-lock, .hz-gain) {
+#app #anthill :is(.hz-row, .hz-lock) {
   width: min(calc(100% - var(--sp8)), var(--page));
   margin-inline: auto;
 }
@@ -203,12 +203,14 @@
 #app #anthill .hz .pip {
   flex: 1 1 0;
   min-width: 0;
-  /* CAPPED, which is the one departure from the species page's row. That one
-     always has ten and fills the card, landing near 30px; here a chamber has
-     five and the granary seven, so an uncapped stretch would draw two sizes of
-     square on one screen, the smaller row's the bigger. The cap is the size
-     the species page arrives at, so both match it and each other. */
-  max-width: 30px;
+  /* UNCAPPED, so the row of squares is exactly as wide as the strip under it —
+     "value box is lenger then levels for some reason, should be the same
+     width". It was capped at 30px because the granary had SEVEN levels and a
+     chamber five, and an uncapped stretch drew two sizes of square on one
+     screen; the granary has five now, so the reason is gone and the cap with
+     it. The Fungal Cultivation's three are the one row still wider per square,
+     which is honest: it has three steps, not five. */
+  max-width: none;
   /* `height: auto` is what lets the ratio decide: `game.css` is verbatim and
      gives every `.pip` in the app `height: 5px`, and a declared height beats a
      ratio however specific the ratio's selector is. Measured as dashes where
@@ -221,6 +223,21 @@
 }
 #app #anthill .hz .pip.on { background: var(--gold); }
 
+/* ---- THE SQUARES AND WHAT THEY BUY, IN ONE CARD ----
+   Asked for directly: "that part needs to be same width as the levels
+   indicator. That one and level should be wrapped in our standard block
+   template." They are one fact — how far along this room is, and what the next
+   step of it is worth — so they share the app's card rather than sitting on
+   the soil at two different widths. */
+#app #anthill .hz-block {
+  display: grid;
+  gap: 9px;
+  padding: 10px;
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  box-shadow: var(--hud-ledge) !important;
+}
+
 /* ---- WHAT THE LEVEL IS ACTUALLY WORTH ----
    A stat ROW of its own under the block: a bold mark in a tile on the left,
    the stat's name over the figure the player has, and what the next level
@@ -230,30 +247,44 @@
 #app #anthill .hz-gain {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 8px 10px;
-  border-radius: var(--r-card);
-  /* A well cut into the soil rather than a card laid on it: the band is earth,
-     and a panel floating on it would be the one thing here that is not. */
-  background: rgba(0, 0, 0, .3);
+  gap: 9px;
+  padding: 7px 8px;
+  border-radius: var(--r-btn);
+  /* A well inside the card, not a second card: the block around it is already
+     the raised thing, and two ledges on one object is a box in a box. */
+  background: var(--hud-well, rgba(0, 0, 0, .3));
 }
 #app #anthill .hz-gain-ic {
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--r-btn);
   background: rgba(252, 247, 230, .1);
   color: var(--hud-ink);
 }
-#app #anthill .hz-gain-text { min-width: 0; display: grid; gap: 1px; }
+/* Flush with the top of the box: the label is the box's own edge, and the
+   figure hangs under it. */
+#app #anthill .hz-gain { align-items: stretch; }
+#app #anthill .hz-gain-text {
+  min-width: 0;
+  display: grid;
+  align-content: space-between;
+  gap: 2px;
+}
+/* THE NAME OF THE STAT, in the app's own display face and on the top edge of
+   the box — "that small explanation text can be on the edge of the box in the
+   main font same as the reference has it". It was the small-caps caption
+   treatment the rest of the app uses for labels, which is right for a column
+   heading and wrong here: this is the first half of a sentence whose second
+   half is a big number in the same face, and in two faces it read as a label
+   ABOUT the figure rather than part of it. */
 #app #anthill .hz-gain-k {
-  color: rgba(252, 247, 230, .62);
-  font-size: var(--fs-label);
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  color: rgba(252, 247, 230, .72);
+  font-family: var(--font-display);
+  font-size: max(8px, calc((11.5px) * var(--ui-type-scale, .92)));
+  line-height: 1.1;
 }
 #app #anthill .hz-gain-line {
   display: flex;
@@ -266,12 +297,31 @@
   line-height: 1.05;
   color: var(--hud-ink);
 }
-/* THE INCREASE, and the only green figure on the layer. */
+/* ---- THE INCREASE, and the only green figure on the layer ----
+   SAME SIZE AS THE FIGURE IT SITS BESIDE, asked for directly: it is the other
+   half of one reading, and set smaller it looked like a footnote on the
+   number rather than the number's future.
+
+   AND IT PULSES, slowly, between most of its opacity and all of it — "should
+   slightly and slowly pulse in opacity change indicating that it's only after
+   you upgrade". That is the whole job of the movement: the white figure is
+   what a player HAS and the green one is what they would have, and nothing
+   else on the strip separates the two. Opacity only, so it costs a composite
+   and never a reflow beside text that must stay still. */
 #app #anthill .hz-gain-up {
   font-family: var(--font-display);
-  font-size: max(10px, calc((17px) * var(--ui-type-scale, .92)));
+  font-size: max(11px, calc((19px) * var(--ui-type-scale, .92)));
   line-height: 1.05;
   color: var(--hud-go);
+  animation: hz-gain-pulse 2.6s ease-in-out infinite;
+}
+@keyframes hz-gain-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .5; }
+}
+/* A player who has asked for less movement gets the figure, not the pulse. */
+@media (prefers-reduced-motion: reduce) {
+  #app #anthill .hz-gain-up { animation: none; }
 }
 #app #anthill .hz .glock {
   align-self: center;
