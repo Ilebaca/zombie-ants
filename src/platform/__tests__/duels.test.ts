@@ -7,11 +7,17 @@
  * the screen the player left.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { DUELS_MAX, LocalDuels, inviteFrom, seedInvites } from "../duels";
+import { DUELS_MAX, LocalDuels, inviteFrom } from "../duels";
 import { MemoryStore } from "../storage";
 import { ProfileStore } from "../profile";
 
 const store = (): ProfileStore => new ProfileStore(new MemoryStore());
+/* A store somebody has really challenged: the inbox starts empty now (duels.ts). */
+const challenged = (s: ProfileStore, at = 1000): string => {
+  const invite = inviteFrom("Pincer80", 900, "small", at);
+  s.addDuel(invite);
+  return invite.id;
+};
 
 describe("asking a friend for a match", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -88,10 +94,22 @@ describe("asking a friend for a match", () => {
 });
 
 describe("invitations on the profile", () => {
-  /** A new colony arrives to one, or the receiving half of the feature is unreachable. */
-  it("gives a new colony something to accept", () => {
-    expect(store().duels.length).toBe(1);
-    expect(seedInvites(1000)[0]?.at).toBe(1000);
+  /*
+   * A NEW COLONY ARRIVES TO NOTHING. It used to be minted with one invitation from the
+   * generated directory so that Accept had something to act on — "that dummy request
+   * should not exist. I dont have friends and there is no real players, mechanic should
+   * be there but should be only for real requests."
+   *
+   * So the inbox starts empty and the receiving half is exercised the way a server will
+   * use it: something arrives, and then it can be answered.
+   */
+  it("arrives empty, and takes an invitation that really comes in", () => {
+    const s = store();
+    expect(s.duels.length, "an invitation nobody sent").toBe(0);
+    const invite = inviteFrom("Pincer80", 900, "small", 1000);
+    expect(s.addDuel(invite)).toBe(true);
+    expect(s.duels.map((d) => d.id)).toEqual([invite.id]);
+    expect(s.addDuel(invite), "the same invitation arrived twice").toBe(false);
   });
 
   /**
@@ -100,7 +118,7 @@ describe("invitations on the profile", () => {
    */
   it("can only be answered once", () => {
     const s = store();
-    const id = s.duels[0]?.id ?? "";
+    const id = challenged(s);
     expect(s.answerDuel(id)).not.toBeNull();
     expect(s.answerDuel(id), "the same invitation was accepted twice").toBeNull();
     expect(s.duels.length).toBe(0);
@@ -109,7 +127,7 @@ describe("invitations on the profile", () => {
   it("survives a reload", () => {
     const kv = new MemoryStore();
     const first = new ProfileStore(kv);
-    const id = first.duels[0]?.id ?? "";
+    const id = challenged(first);
     expect(new ProfileStore(kv).duels[0]?.id, "the inbox was forgotten").toBe(id);
     first.answerDuel(id);
     expect(new ProfileStore(kv).duels.length, "an answered invitation came back").toBe(0);

@@ -29,7 +29,7 @@
  */
 import type { MapId } from "../engine";
 import type { Friend, Person } from "./friends";
-import { directory, personId } from "./friends";
+import { personId } from "./friends";
 
 /**
  * An invitation, from their side to yours.
@@ -147,20 +147,17 @@ export class LocalDuels implements DuelService {
   }
 }
 
-/**
- * The invitations a new colony arrives to.
+/*
+ * NOTHING ARRIVES ON ITS OWN. A new colony used to be minted with one invitation from the
+ * generated directory, so that Accept had something to act on before there was a server
+ * to deliver anything.
  *
- * The same rule the friend requests follow: nothing can ever arrive on its own without a
- * server, and an Accept button nobody can reach is a screen nobody can tell is finished.
- * One, not three — an inbox that starts full reads as a backlog rather than an invitation.
+ * "That dummy request should not exist. I dont have friends and there is no real players,
+ * mechanic should be there but should be only for real requests." The machinery below —
+ * `addDuel`, `answerDuel`, the badge, the accept bar — is all still here and all still
+ * works; it simply waits for something real now. `inviteFrom` is how a caller (a server,
+ * or a test) makes one.
  */
-export function seedInvites(now: number): DuelInvite[] {
-  const people = directory();
-  const from = people[7] ?? people[0];
-  if (!from) return [];
-  return [{ id: inviteId(from.id, now), from, map: "small", at: now }];
-}
-
 /** Stable id for an invitation: who it is from, and when. */
 export const inviteId = (fromId: string, at: number): string => `d:${fromId}:${at}`;
 

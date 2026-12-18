@@ -34,7 +34,7 @@ import {
 } from "./granary";
 import type { GranaryLevel } from "./granary";
 import { FRIEND_MAX } from "./friends";
-import { DUELS_MAX, seedInvites } from "./duels";
+import { DUELS_MAX } from "./duels";
 import { HISTORY_MAX, addToHistory } from "./history";
 import type { MatchLog } from "./history";
 import {
@@ -910,16 +910,12 @@ export class ProfileStore {
     // Minted here rather than in `defaultProfile`, which is a constant, or in `normalise`,
     // which has to stay a pure function of its input. Exactly once per save.
     if (!this.profile.playerId) {
-      // A NEW COLONY ARRIVES TO ONE CHALLENGE, minted in the same breath as the player
-      // code and for the same reason: it needs the clock, and neither `defaultProfile`
-      // (a constant) nor `normalise` (a pure function of its input) may read one. Once
-      // per save, so accepting it does not summon another.
-      //
-      // It is here at all because nothing can turn up on its own without a server, and an
-      // Accept button nobody can reach is a feature nobody can tell is finished.
+      // NO CHALLENGE IS WAITING. A new colony used to be minted with one from the
+      // generated directory so that Accept had something to act on; an invitation from
+      // somebody who does not exist is the app reporting something that never happened
+      // (duels.ts). The receiving half is still here — it waits for a real sender.
       this.update((p) => {
         p.playerId = mintPlayerId();
-        p.duelsIn = seedInvites(Date.now());
         // A BRAND-NEW COLONY HAS MISSED NOTHING. Without this stamp `newsSeen` is 0, so
         // the whole back catalogue reads as unseen and a player's first launch would open
         // on a card telling them what changed in a game they have never played. Here for

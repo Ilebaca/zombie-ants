@@ -190,6 +190,46 @@ describe("the setup screen", () => {
     expect(root.querySelector(".pickface"), "the head is still beside the name").toBeNull();
   });
 
+  /*
+   * THE RAIL ANSWERS A DRAG, not only the two arrows. "Same way i can choose the specie
+   * with the arrow i should also be able to slide them left and right if i slide directly
+   * on the image."
+   *
+   * A row the player can SEE moving sideways is a promise, and one that only answers two
+   * small buttons is the screen asking to be swiped and then refusing. It steps through
+   * the same clamping the arrows do, so the ends still stop.
+   */
+  it("steps the colony when the picture itself is dragged", () => {
+    const store = new ProfileStore(new MemoryStore());
+    const owned = SPECIES_ORDER.filter((id) => store.isUnlocked(id));
+    const { root, choices } = build(store);
+    press(root, "setupGo");
+    const reel = root.querySelector("#setupReel") as HTMLElement;
+    const drag = (dx: number, dy = 0): void => {
+      reel.dispatchEvent(new MouseEvent("pointerdown", { clientX: 200, clientY: 300, bubbles: true }));
+      reel.dispatchEvent(new MouseEvent("pointerup",
+        { clientX: 200 + dx, clientY: 300 + dy, bubbles: true }));
+    };
+
+    // The screen opens on whichever colony the profile is fielding, not on the first.
+    const start = owned.indexOf(choices.species);
+    expect(start, "the opening colony is not one it can step to").toBeGreaterThanOrEqual(0);
+    drag(-120);
+    expect(choices.species, "dragging left did not step forward").toBe(owned[start + 1]);
+    drag(120);
+    expect(choices.species, "dragging right did not step back").toBe(owned[start]);
+
+    // A TAP IS NOT A SWIPE, and neither is a mostly-vertical flick.
+    drag(-8);
+    expect(choices.species, "a tap stepped the picker").toBe(owned[start]);
+    drag(-120, -400);
+    expect(choices.species, "a scroll stepped the picker").toBe(owned[start]);
+
+    // ...AND THE ENDS STOP, the same way the arrows do.
+    for (let i = 0; i <= owned.length; i++) drag(120);
+    expect(choices.species, "the drag ran off the front of the list").toBe(owned[0]);
+  });
+
   /** One pane per colony the player may field, in the order the arrows walk them. */
   it("carries every colony it can step to on the rail", () => {
     const store = new ProfileStore(new MemoryStore());

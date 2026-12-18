@@ -231,6 +231,40 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   prev.onclick = () => cycle(-1);
   next.onclick = () => cycle(1);
 
+  /*
+   * ...AND THE PICTURE IS A CONTROL TOO. "Same way i can choose the specie with the arrow
+   * i should also be able to slide them left and right if i slide directly on the image."
+   *
+   * The colonies are already drawn as a RAIL that slides one pane per press, so a drag
+   * across it is the gesture the picture is making a promise about — a row you can see
+   * moving sideways that only answers two small buttons is the screen asking to be swiped
+   * and then refusing.
+   *
+   * ONE STEP PER SWIPE, through the same `cycle` as the arrows: same clamping at both
+   * ends, same render, nothing to keep in step. A flick that is mostly vertical is left
+   * alone — the page under it scrolls — and `touchmove` is cancelled once a drag is
+   * running, which is the only thing that stops Chromium taking a horizontal gesture for
+   * its own back-navigation.
+   */
+  let from: { x: number; y: number } | null = null;
+  reel.addEventListener("pointerdown", (e: PointerEvent) => {
+    from = { x: e.clientX, y: e.clientY };
+  });
+  reel.addEventListener("touchmove", (e: TouchEvent) => {
+    if (from) e.preventDefault();
+  }, { passive: false });
+  reel.addEventListener("pointercancel", () => { from = null; });
+  reel.addEventListener("pointerup", (e: PointerEvent) => {
+    const start = from;
+    from = null;
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    // A TAP IS NOT A SWIPE, and neither is a scroll: it has to travel, and it has to
+    // travel sideways more than it travels down.
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) <= Math.abs(dy)) return;
+    cycle(dx < 0 ? 1 : -1);
+  });
+
   const back = (): void => { step = "shape"; render(); };
   go.onclick = () => {
     if (step === "shape") {
@@ -333,6 +367,9 @@ function coverPane(id: SpeciesId, look: Look): HTMLElement {
 }
 
 /** One of the two stepper buttons. A mark and a name, never a glyph (§10). */
+/** How far a drag across the colony has to travel before it counts as a step. */
+const SWIPE_MIN = 40;
+
 function arrow(mark: string, label: string): HTMLButtonElement {
   const b = el("button", "pickarrow");
   b.appendChild(icon(mark, 20));

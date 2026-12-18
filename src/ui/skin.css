@@ -3120,6 +3120,9 @@ button:not(.playbtn):active,
 .coverslide {
   /* Each sliding image spans the viewport, with no inset mask or reading-width cap. */
   width: 100%;
+  /* The rail answers a sideways drag (ui/setup.ts), so the browser may keep the
+     vertical half of the gesture and nothing else. */
+  touch-action: pan-y;
   max-height: 100%;
   aspect-ratio: 1567 / 900;
   overflow: hidden;

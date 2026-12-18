@@ -91,7 +91,10 @@ describe("the way to a challenge", () => {
    */
   it("counts the invitations waiting, on the way to the list", () => {
     const store = ready();
-    expect(store.duels.length, "a new colony has nothing to accept").toBeGreaterThan(0);
+    // A new colony's inbox is EMPTY now (platform/duels.ts) — nothing turns up without a
+    // sender — so the badge is tested against an invitation that really came in.
+    store.addDuel(inviteFrom("Pincer80", 900, "small", 1000));
+    expect(store.duels.length).toBe(1);
     const host = mount(store);
     press(host, ".settingsfab");
     expect(visible(host, '.menuitem[data-go="friends"] .menudot')?.textContent)
