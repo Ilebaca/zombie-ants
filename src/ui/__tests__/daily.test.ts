@@ -398,6 +398,16 @@ describe("the New sticker on the daily tab", () => {
     expect(bang(host), "the nest tab says nothing about the trait in the bag").toBeTruthy();
     expect(bang(host)?.textContent).toBe("!");
     expect(bang(host)?.classList.contains("newtag")).toBe(true);
+    /*
+     * ...IN THE UPGRADE BLUE — "let's actually have it same blue as the one in the
+     * upgrade". Equipping something already owned is the same KIND of thing the arrow
+     * means: a step forward that is there for the taking. Red belongs to a reward going
+     * uncollected, which this is not. jsdom computes no cascade, so the colour is read
+     * out of the stylesheet by name.
+     */
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    expect(sheet, "the nest's trait mark is not the upgrade blue")
+      .toMatch(/\.navitem \.navtag-bang \{[^}]*background:\s*var\(--upmark\)/);
 
     // THE RED ONE WINS over the blue arrow: one badge per tab, one meaning.
     document.body.replaceChildren();
@@ -490,14 +500,23 @@ describe("the New sticker on the daily tab", () => {
  * the screen's own buttons draw on; the shop is the one screen that sells against both.
  */
 describe("the shop's purse", () => {
-  it("shows mycelium and pheromone in the header", async () => {
+  /*
+   * THE SHOP CARRIES NO PURSE — "remove resources from shop that are in the top right
+   * corner."
+   *
+   * It carried both for a while, on the rule that a header shows the purse the screen's
+   * own buttons draw on. The shop does not draw on it: every price on this screen is
+   * money, and the counts it was showing were the ones a purchase ADDS. A chip of the
+   * thing being sold, beside the thing selling it, reads as a price.
+   */
+  it("carries no currency chips in the header", async () => {
     const { buildShop } = await import("../shop");
     const { DemoGateway } = await import("../../platform");
     const s = store();
     s.update((p) => { p.mycel = 123; p.pheromone = 456; });
     const head = buildShop(s, new DemoGateway()).querySelector(".screentop")!;
-    const chips = Array.from(head.querySelectorAll<HTMLElement>(".mycelchip"));
-    expect(chips.map((c) => c.dataset.purse)).toEqual(["mycel", "pheromone"]);
-    expect(chips.map((c) => c.querySelector(".mycelv")?.textContent)).toEqual(["123", "456"]);
+    expect(head.querySelectorAll(".mycelchip"), "the purse came back to the shop header")
+      .toHaveLength(0);
+    expect(head.textContent).toContain("Shop");
   });
 });

@@ -72,17 +72,16 @@ export function buildShop(
     redraw(root);
     // Title only: no subtitle and no arrow (see the note at the head of this file).
     /*
-     * BOTH CURRENCIES, asked for directly: "store should have both resources displayed.
-     * Should look like other screens have it, like antarium, at that top part."
+     * NO PURSE IN THE HEADER — "remove resources from shop that are in the top right
+     * corner."
      *
-     * The rule a header follows is that it shows the purse the SCREEN'S OWN buttons draw
-     * on — which is why the Antarium shows mycelium and a colony's page shows pheromone.
-     * The shop is the one screen that sells against both, so it is the one screen that
-     * owes both: a player deciding whether to buy pheromone should not have to leave to
-     * find out how much they have.
+     * It carried both for a while, on the rule that a header shows the purse the SCREEN'S
+     * buttons draw on. The shop does not draw on it: every price on it is money, not
+     * mycelium or crystals, and the only counts that moved were the ones a purchase is
+     * about to ADD. A chip of the thing being sold, beside the thing selling it, reads as
+     * a price.
      */
-    const purse = store.get();
-    screenHeader(root, { title: "Shop", mycel: purse.mycel, pheromone: purse.pheromone });
+    screenHeader(root, { title: "Shop" });
 
     const body = el("div", "screenbody shopbody");
     body.id = "shopBody";

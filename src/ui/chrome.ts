@@ -482,6 +482,17 @@ export function granaryPill(
     pill.append(ready
       ? el("span", "gp-go", "Collect")
       : el("span", "gp-k", undug ? "resting" : "foraging"));
+    /*
+     * ...AND THE BLUE ARROW WHEN THE ROOM COULD BE DUG DEEPER — "add upgrade tag to
+     * foraging on the home screen, as well as when it's resting if a player can upgrade
+     * it."
+     *
+     * The same arrow the Anthill's own bands and the bottom bar wear, asking the same
+     * question (`canUpgradeGranary`): the road has reached the level and the mycelium is
+     * in hand. It rides the RESTING pill too, which is the one place it matters most —
+     * an undug granary that could be dug is a room a player does not know they have.
+     */
+    if (store.canUpgradeGranary()) pill.appendChild(upTag());
   };
 
   pill.onclick = (): void => {

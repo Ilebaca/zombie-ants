@@ -514,7 +514,14 @@ describe("anthill screen", () => {
     const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
     const rule = sheet.slice(sheet.indexOf("\n.uptag {"));
     const body = rule.slice(0, rule.indexOf("}"));
-    expect(body, "the arrow badge is not blue").toMatch(/background:\s*#1a6fd0/);
+    /*
+     * ONE TOKEN FOR THE UPGRADE BLUE. The trait slot's "ADD" and the nest tab's trait
+     * mark take the same colour — "let's actually have it same blue as the one in the
+     * upgrade" — so the colour is named once and the badge reads it; a literal spelled
+     * out twice is two places for it to drift.
+     */
+    expect(body, "the arrow badge is not the upgrade blue").toMatch(/background:\s*var\(--upmark\)/);
+    expect(sheet, "the upgrade blue is not defined").toMatch(/--upmark:\s*#[0-9a-f]{6}/);
     expect(body, "the arrow badge is not a circle").toMatch(/border-radius:\s*50%/);
     expect(body, "the arrow badge is not the red badges' size").toMatch(/width:\s*22px/);
   });
@@ -1839,6 +1846,40 @@ describe("the granary pill", () => {
     const rule = /\.granpill\.undug \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
     expect(rule, "an undug pill looks exactly like a working one").toMatch(/grayscale/);
     expect(rule, "the pill is see-through rather than grey").not.toMatch(/opacity/);
+  });
+
+  /*
+   * THE BLUE ARROW RIDES THE PILL WHEN THE ROOM COULD BE DUG DEEPER — "add upgrade tag
+   * to foraging on the home screen, as well as when it's resting if a player can upgrade
+   * it."
+   *
+   * The same arrow and the same question as the Anthill's bands and the bottom bar
+   * (`canUpgradeGranary`), so the three can never disagree. It matters most on a RESTING
+   * pill: an undug granary a player can afford is a room they do not know they have.
+   */
+  it("wears the upgrade arrow while the granary can be dug, resting or foraging", () => {
+    const s = store(0, 0, 10_000);
+    expect(granaryPill(s, () => {}).querySelector(".uptag"),
+      "an arrow on a granary nobody can afford").toBeNull();
+
+    // RESTING, and affordable: the one that matters most.
+    s.update((p) => { p.mycel = 1_000_000; });
+    expect(s.granary().level, "the fixture already dug one").toBe(0);
+    expect(granaryPill(s, () => {}).querySelector(".uptag"),
+      "an undug granary the player could dig says nothing").toBeTruthy();
+
+    // ...and FORAGING, with the next level in reach.
+    s.update((p) => { p.granary = 1; p.granaryAt = Date.now(); });
+    const pill = granaryPill(s, () => {});
+    expect(pill.textContent).toContain("foraging");
+    expect(s.canUpgradeGranary(), "the next level is out of reach in this fixture").toBe(true);
+    expect(pill.querySelector(".uptag"), "a granary that could be dug deeper says nothing")
+      .toBeTruthy();
+
+    // Out of mycelium, and the arrow goes.
+    s.update((p) => { p.mycel = 0; });
+    expect(granaryPill(s, () => {}).querySelector(".uptag"),
+      "the arrow stayed with an empty purse").toBeNull();
   });
 
   // Empty, it says what it is DOING. A blank control reads as a broken one.
