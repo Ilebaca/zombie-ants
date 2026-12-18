@@ -3164,15 +3164,62 @@ button:not(.playbtn):active,
    yet. The price on top keeps its colour, because that is the way out of the grey. */
 .coverpane.locked .coverimg,
 .coverpane.locked .coverhead { filter: grayscale(1) contrast(.95) brightness(.85); }
-/* ON the picture, low and centred: it belongs to the ant above it, not to the row of
-   controls under the rail, and it must not sit where the name is about to be read. */
-.coverbuy {
-  position: absolute;
-  left: 50%;
-  bottom: 6%;
-  transform: translateX(-50%);
-  z-index: 2;
+/* THE PRICE IS NOT ON THE PICTURE. It was, for one build; it is on the button under
+   the rail now — "play should just turn into buying button. Same size and everything
+   just with price" — so there is one control in one place and nothing on the screen
+   moves as the rail steps between a colony that plays and one that is for sale. */
+.cta.buycta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
+
+/* ASKING BEFORE IT SPENDS. The button sits exactly where PLAY was a moment ago, so a
+   tap carried over from starting a match must not buy a colony on its way past. */
+.buyask {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 12, 10, .72);
+}
+.buyask-card {
+  width: min(360px, 100%);
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: var(--r-card, 7px);
+  background: var(--hud-card, #282930);
+  box-shadow: var(--hud-ledge, 3px 4px 0 #000) !important;
+  text-align: center;
+}
+.buyask-h {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(13px, calc((20px) * var(--ui-type-scale, .92)));
+  color: var(--hud-ink, #fcf7e6);
+}
+.buyask-p {
+  margin: 0;
+  font-size: max(10px, calc((13px) * var(--ui-type-scale, .92)));
+  color: var(--ink-soft);
+}
+.buyask-price {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--r-btn, 5px);
+  background: var(--hud-well, rgba(0, 0, 0, .3));
+  font-family: var(--font-display);
+  font-size: max(12px, calc((18px) * var(--ui-type-scale, .92)));
+}
+.buyask-row { display: flex; gap: 10px; }
+.buyask-row > * { flex: 1; }
 .coverhead { width: 160px; height: 160px; opacity: .85; }
 
 .setupfoot {

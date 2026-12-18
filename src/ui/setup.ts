@@ -28,7 +28,8 @@ import type { ProfileStore } from "../platform";
 import { groundFor } from "./regions";
 import { antHead, drawSnapshot, groundReady, lookCol, setFactionColor } from "../render";
 import { cutCoverFor } from "./covers";
-import { buyButton, el, screenEl, screenHeader, setupSteps } from "./chrome";
+import { el, hudMark, resourcePrice, screenEl, screenHeader, setupSteps } from "./chrome";
+import { showRewardReveal } from "./reward-reveal";
 import { icon } from "./icons";
 import { powerTag, updatePowerTag } from "./power-tag";
 
@@ -126,25 +127,13 @@ export function buildSetup(o: SetupOptions): HTMLElement {
    * leaves a dead price on a colony the player can now afford.
    */
   let railState = "";
-  const fillRail = (): void => {
-    rail.replaceChildren(...all.map((id) => coverPane(id, o.profile.lookFor(id), {
-      locked: !owns(id),
-      // PREMIUM COLONIES ARE NOT SOLD FOR MYCELIUM, here or anywhere (profile.canUnlock),
-      // so they carry no price — only the black and white picture and a dead PLAY.
-      cost: o.profile.canUnlock(id) ? SPECIES_UNLOCK[id] : null,
-      affordable: o.profile.get().mycel >= SPECIES_UNLOCK[id],
-      onBuy: () => {
-        if (!o.profile.unlockSpecies(id)) return;
-        o.choices.species = id;
-        render();
-      },
-    })));
-  };
   const syncRail = (): void => {
-    const sig = `${all.filter(owns).join(",")}|${o.profile.get().mycel}`;
+    const sig = all.filter(owns).join(",");
     if (sig === railState) return;
     railState = sig;
-    fillRail();
+    rail.replaceChildren(...all.map(
+      (id) => coverPane(id, o.profile.lookFor(id), !owns(id)),
+    ));
   };
   syncRail();
   reel.appendChild(rail);
@@ -225,11 +214,42 @@ export function buildSetup(o: SetupOptions): HTMLElement {
     label.appendChild(el("span", "picktext", step === "shape"
       ? shapeName(o.choices.shape)
       : SPECIES[o.choices.species].name));
-    go.textContent = step === "shape" ? "Next" : "Play";
-    // A COLONY THEY DO NOT OWN CANNOT BE FIELDED, and the button says so rather than
-    // answering the press with a toast: "button play on them should be gray and not
-    // clickable until you choose the specie you own."
-    go.disabled = step === "species" && !owns(o.choices.species);
+    /*
+     * THE BUTTON IS WHATEVER THE COLONY UNDER IT NEEDS — "play should just turn into
+     * buying button. Same size and everything just with price."
+     *
+     * One control in one place, so nothing on the screen moves as the rail steps from a
+     * colony that can be played to one that has to be bought: PLAY on a colony they own,
+     * the PRICE on one they do not, and a dead button on the one colony mycelium cannot
+     * buy at all (profile.canUnlock — premium is a shop purchase).
+     */
+    go.replaceChildren();
+    go.classList.remove("off", "buycta");
+    const id = o.choices.species;
+    if (step === "shape") {
+      go.textContent = "Next";
+      go.disabled = false;
+      go.removeAttribute("aria-label");
+    } else if (owns(id)) {
+      go.textContent = "Play";
+      go.disabled = false;
+      go.removeAttribute("aria-label");
+    } else if (o.profile.canUnlock(id)) {
+      const cost = SPECIES_UNLOCK[id];
+      const affordable = o.profile.get().mycel >= cost;
+      go.classList.add("buycta");
+      if (!affordable) go.classList.add("off");
+      const amount = resourcePrice(cost, !affordable);
+      amount.classList.add("ant-price");
+      go.append(hudMark("mycel", 22), amount);
+      go.disabled = !affordable;
+      go.setAttribute("aria-label", `Unlock ${SPECIES[id].name} for ${cost} mycelium`);
+    } else {
+      // No price, because no price would buy it here.
+      go.textContent = "In the shop";
+      go.disabled = true;
+      go.removeAttribute("aria-label");
+    }
     // A DEAD ARROW HAS TO LOOK DEAD. Clamping without this is a control that answers a
     // press by doing nothing, which is the one thing this app keeps being bitten by —
     // from the outside it is indistinguishable from a button that has stopped working.
@@ -309,6 +329,47 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   });
 
   const back = (): void => { step = "shape"; render(); };
+
+  /*
+   * MONEY IS NEVER SPENT ON ONE TAP. "Also confirmation pop up."
+   *
+   * The button under a locked colony is in exactly the place PLAY was a moment ago, so
+   * the tap that used to start a match would otherwise spend a colony's worth of
+   * mycelium on the way past. The sheet names what is being bought and what it costs,
+   * and the way out of it is the bigger of the two answers to find.
+   */
+  const askToBuy = (id: SpeciesId): void => {
+    const cost = SPECIES_UNLOCK[id];
+    const wrap = el("div", "buyask");
+    const card = el("div", "buyask-card");
+    card.append(
+      el("h2", "buyask-h", `Unlock ${SPECIES[id].name}?`),
+      el("p", "buyask-p", "It joins your collection for good — field it in any match."),
+    );
+    const price = el("div", "buyask-price");
+    price.append(hudMark("mycel", 24), resourcePrice(cost));
+    card.appendChild(price);
+    const row = el("div", "buyask-row");
+    const no = el("button", "btn buyask-no", "Cancel");
+    const yes = el("button", "cta buyask-yes", "Unlock");
+    row.append(no, yes);
+    card.appendChild(row);
+    wrap.appendChild(card);
+    const close = (): void => { wrap.remove(); go.focus({ preventScroll: true }); };
+    // A TAP ON THE DARK IS A NO, like every other sheet in the app — and a tap inside the
+    // card is not, or the thing being read would dismiss itself.
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    no.onclick = close;
+    yes.onclick = () => {
+      close();
+      if (!o.profile.unlockSpecies(id)) return;
+      render();
+      showRewardReveal(root, [{ kind: "species", species: id }]);
+    };
+    root.appendChild(wrap);
+    queueMicrotask(() => { if (yes.isConnected) yes.focus({ preventScroll: true }); });
+  };
+
   go.onclick = () => {
     if (step === "shape") {
       step = "species";
@@ -316,6 +377,8 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       o.onStep?.("shape");
       return;
     }
+    // The same button, and what it does is whatever it currently SAYS.
+    if (!owns(o.choices.species)) { askToBuy(o.choices.species); return; }
     o.onStep?.("species");
     o.onBegin();
   };
@@ -380,20 +443,14 @@ function drawBoard(
  * before the art did. A pane that simply vanished would leave a hole in the rail and put
  * every colony after it one place out, which is the one thing a slider must not do.
  */
-interface PaneLock {
-  locked: boolean;
-  /** Mycelium price, or null for a colony no amount of mycelium can buy. */
-  cost: number | null;
-  affordable: boolean;
-  onBuy: () => void;
-}
-
-function coverPane(id: SpeciesId, look: Look, lock: PaneLock): HTMLElement {
+function coverPane(id: SpeciesId, look: Look, locked: boolean): HTMLElement {
   const pane = el("div", "coverpane");
   pane.dataset.species = id;
   // BLACK AND WHITE, not faded: a greyed picture is a colony that exists and is not
-  // yours, where a see-through one is a colony that is half there.
-  pane.classList.toggle("locked", lock.locked);
+  // yours, where a see-through one is a colony that is half there. The PRICE is not on
+  // the picture — it is on the button underneath, which is the one the thumb is already
+  // resting on.
+  pane.classList.toggle("locked", locked);
   // THE CUT-OUT, not the painting: the pane supplies its own ground, so an ant with
   // its own lit brown rectangle baked in would be a photograph inside the frame
   // (ui/covers.ts). The species page's hero takes the other one.
@@ -417,19 +474,6 @@ function coverPane(id: SpeciesId, look: Look, lock: PaneLock): HTMLElement {
     const ctx = mark.getContext("2d");
     if (ctx) antHead(ctx, 160, 160, 145, lookCol(id, look), look);
     pane.appendChild(mark);
-  }
-  /*
-   * THE PRICE SITS ON THE PICTURE — "maybe place purchase button on top of the bnw image
-   * so they can buy directly if they have funds." The Antarium is still where a colony is
-   * read about; this is the one tap that gets it while it is in front of them.
-   */
-  if (lock.locked && lock.cost !== null) {
-    const buy = buyButton({
-      icon: "mycel", cost: lock.cost, maxed: false,
-      affordable: lock.affordable, onBuy: lock.onBuy,
-    });
-    buy.classList.add("coverbuy");
-    pane.appendChild(buy);
   }
   return pane;
 }

@@ -254,17 +254,11 @@ describe("the setup screen", () => {
       const locked = pane.classList.contains("locked");
       expect(locked, `${id} is drawn as the wrong half of the collection`)
         .toBe(!store.isUnlocked(id));
-      const buy = pane.querySelector<HTMLButtonElement>(".buybtn.coverbuy");
-      if (!locked) {
-        expect(buy, `${id} is owned and still carries a price`).toBeNull();
-      } else if (store.canUnlock(id)) {
-        expect(buy, `${id} cannot be bought where it is shown`).toBeTruthy();
-        expect(buy?.textContent).toContain(String(SPECIES_UNLOCK[id]));
-      } else {
-        // A premium colony is not sold for mycelium anywhere (platform/profile.ts), so
-        // putting a mycelium price on it would be an offer the app cannot honour.
-        expect(buy, `${id} is for sale at a price that does not buy it`).toBeNull();
-      }
+      // NOTHING IS PRINTED ON THE PICTURE. The price was there for one build; it is on
+      // the button under the rail now — "play should just turn into buying button" — so
+      // there is one control in one place and nothing moves as the rail steps.
+      expect(pane.querySelector("button"), `${id} carries a control on its picture`)
+        .toBeNull();
     }
 
     // BLACK AND WHITE, not faded: a see-through ant reads as a picture that failed.
@@ -274,33 +268,56 @@ describe("the setup screen", () => {
     expect(rule, "the locked colony is see-through rather than grey").not.toMatch(/opacity/);
   });
 
-  it("refuses to play a colony it does not own, and plays it once bought", () => {
+  /*
+   * THE PLAY BUTTON IS THE BUY BUTTON — "play should just turn into buying button. Same
+   * size and everything just with price, also confirmation pop up."
+   *
+   * One control in one place: PLAY on a colony they own, the price on one they do not,
+   * dead on the one colony mycelium cannot buy at all. And it ASKS before it spends,
+   * because the tap that starts a match lands on exactly the same spot.
+   */
+  it("turns Play into the price, and asks before it spends", () => {
     const store = new ProfileStore(new MemoryStore());
     const locked = SPECIES_ORDER.find((id) => store.canUnlock(id)) as SpeciesId;
+    const cost = SPECIES_UNLOCK[locked];
     const { root, choices } = build(store);
     const go = root.querySelector<HTMLButtonElement>("#setupGo")!;
     press(root, "setupGo");                                   // formation step -> colony
+    expect(go.textContent).toBe("Play");
     expect(go.disabled, "an owned colony cannot be played").toBe(false);
 
     while (choices.species !== locked) press(root, "pickNext");
-    expect(go.disabled, "a colony nobody owns could be played").toBe(true);
+    expect(go.textContent, "the price is not on the button").toContain(String(cost));
+    expect(go.className, "a price nobody can pay still looks payable").toContain("off");
+    expect(go.disabled, "a colony was bought without the mycelium for it").toBe(true);
 
-    // ...and with the price in hand, the pane's own button buys it: the picture takes
-    // its colour back, the price goes, and PLAY comes alive without leaving the screen.
-    store.update((p) => { p.mycel = SPECIES_UNLOCK[locked]; });
-    press(root, "pickNext");                                  // any render refreshes it
+    // WITH THE PRICE IN HAND the button comes alive — and still only ASKS.
+    store.update((p) => { p.mycel = cost; });
+    press(root, "pickNext");
     press(root, "pickPrev");
-    const pane = (): HTMLElement =>
-      root.querySelector<HTMLElement>(`.coverpane[data-species="${locked}"]`)!;
-    const buy = pane().querySelector<HTMLButtonElement>(".coverbuy")!;
-    expect(buy.disabled, "the price was in hand and the button was dead").toBe(false);
-    buy.click();
+    expect(go.disabled, "the price was in hand and the button was dead").toBe(false);
+    go.click();
+    expect(store.isUnlocked(locked), "one tap spent the mycelium").toBe(false);
+    const ask = root.querySelector<HTMLElement>(".buyask")!;
+    expect(ask, "nothing asked before spending").toBeTruthy();
+    expect(ask.textContent).toContain(SPECIES[locked].name);
+    expect(ask.textContent).toContain(String(cost));
+
+    // No is a no, and it leaves the screen exactly as it was.
+    ask.querySelector<HTMLButtonElement>(".buyask-no")!.click();
+    expect(root.querySelector(".buyask"), "the sheet stayed up").toBeNull();
+    expect(store.isUnlocked(locked), "cancelling bought it anyway").toBe(false);
+    expect(store.get().mycel).toBe(cost);
+
+    // ...and yes buys it: the picture takes its colour back and PLAY comes alive.
+    go.click();
+    root.querySelector<HTMLButtonElement>(".buyask-yes")!.click();
     expect(store.isUnlocked(locked), "the colony was not bought").toBe(true);
     expect(store.get().mycel, "the purchase was free").toBe(0);
-    expect(pane().classList.contains("locked"), "the bought colony is still grey")
-      .toBe(false);
-    expect(pane().querySelector(".coverbuy"), "a colony already bought still has a price")
-      .toBeNull();
+    expect(root.querySelector(".buyask"), "the sheet stayed up after buying").toBeNull();
+    expect(root.querySelector<HTMLElement>(`.coverpane[data-species="${locked}"]`)!
+      .classList.contains("locked"), "the bought colony is still grey").toBe(false);
+    expect(go.textContent, "the button is still selling what was bought").toBe("Play");
     expect(go.disabled, "a colony that was just bought still cannot be played").toBe(false);
     expect(choices.species).toBe(locked);
   });
