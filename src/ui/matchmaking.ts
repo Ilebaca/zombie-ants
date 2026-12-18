@@ -54,11 +54,12 @@ const SPLIT_MS = 520;
 /**
  * How long the strip takes to travel its own length, in milliseconds per card.
  *
- * Slow enough to read as a list being looked THROUGH rather than shuffled. The reel used
- * to swap one card every 90ms and jitter it up and down, which is two hard motions a
- * second and reads as aggression; this is one continuous drift.
+ * Slow enough to read as a list being looked THROUGH rather than shuffled, and no
+ * slower — "goo a bit faster". The reel used to swap one card every 90ms and jitter it
+ * up and down, which is two hard motions a second and reads as aggression; this is one
+ * continuous drift, now a third quicker than the one that was reported as sluggish.
  */
-const REEL_MS_PER_CARD = 780;
+const REEL_MS_PER_CARD = 520;
 
 export class MatchmakingScreen {
   private root: HTMLElement;

@@ -961,8 +961,20 @@ export class ProfileStore {
     return this.profile;
   }
 
+  /**
+   * Start the colony again from nothing — the Settings row that asks twice.
+   *
+   * THE WALKTHROUGH IS NOT PART OF THE COLONY. Everything a player has earned goes, and
+   * `tourSeen` stays: "when I reset the colony it should not give me an option for the
+   * tutorial, only when I just create an account." Being shown around the screens is
+   * something that happened to the PERSON, not to the troops, and a player who wipes
+   * their colony to start over has not forgotten where the Anthill is. Settings still
+   * has a row that replays it on purpose.
+   */
   reset(): Readonly<Profile> {
+    const seen = this.profile.tourSeen;
     this.profile = defaultProfile();
+    this.profile.tourSeen = seen;
     writeJson(this.store, this.key, this.profile);
     return this.profile;
   }

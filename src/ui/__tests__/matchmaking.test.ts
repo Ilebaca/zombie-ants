@@ -6,6 +6,8 @@
  * and stops dead on them, that the halves part and the match starts UNDER them, and that
  * leaving abandons the search instead of starting a match behind the next screen.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { MatchmakingScreen } from "../matchmaking";
 import { DEFAULT_AVATAR, botsForChapter } from "../../platform";
@@ -102,6 +104,32 @@ describe("searching for an opponent", () => {
 
     // It takes its pace from how many there are, so a longer roster is not faster.
     expect((strip as HTMLElement).style.animationDuration).toMatch(/^\d+ms$/);
+    screen.destroy();
+  });
+
+  /*
+   * EVERYTHING ON A PASSING CARD IS OUT OF FOCUS — "player info is blured but specie
+   * sharp, it should all be blured" — and the strip moves at a pace that reads as a
+   * search rather than a queue: "goo a bit faster".
+   *
+   * jsdom computes no cascade and runs no animation, so the blur is read out of the
+   * stylesheet by NAME and the pace off the duration the screen actually set.
+   */
+  it("blurs the whole passing card, and reels at a brisk pace", () => {
+    vi.useFakeTimers();
+    const { host, screen } = open();
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    const rule = /#app \.mmk-reel \.mmk-card \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(rule, "the passing cards are not blurred as one thing").toMatch(/blur\(/);
+    // ...and nothing INSIDE the card carries its own blur, which is what left the ant
+    // sharp behind an out-of-focus nameplate.
+    expect(sheet, "a part of the card is blurred on its own")
+      .not.toMatch(/#app \.mmk-reel \.mmk-(profile|body) \{[^}]*blur\(/);
+
+    const strip = host.querySelector<HTMLElement>(".mmk-strip")!;
+    const perCard = parseInt(strip.style.animationDuration, 10) / ROSTER.length;
+    expect(perCard, "the reel crawls").toBeLessThanOrEqual(600);
+    expect(perCard, "the reel is a shuffle rather than a list").toBeGreaterThan(200);
     screen.destroy();
   });
 

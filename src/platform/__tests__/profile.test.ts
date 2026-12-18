@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHAMBER_MAX, SPECIES_LEVEL_MAX, chamberCost } from "../../engine";
 import { MemoryStore } from "../storage";
-import { ProfileStore, defaultProfile, modsFrom, normalise } from "../profile";
+import { ProfileStore, TOUR_VERSION, defaultProfile, modsFrom, normalise } from "../profile";
 import { ROAD_CHAPTER_STOPS, ROAD_STOPS, stopColony } from "../road";
 import { COLONY_START, grownColony, losses, winnings } from "../colony";
 
@@ -356,6 +356,25 @@ describe("pending Home winnings", () => {
     expect(s.get().pendingHomeGain).toEqual({ from: paid - 2, amount: 2 });
     s.reset();
     expect(s.get().pendingHomeGain).toBeNull();
+  });
+
+  /*
+   * A RESET IS A NEW COLONY, NOT A NEW PLAYER — "when i reset the colony it should not
+   * give me an option for the tutorial, only when i just create an account." Being walked
+   * around the screens happened to the person, and somebody wiping their colony to start
+   * over has not forgotten where the Anthill is. Settings replays it on purpose.
+   */
+  it("keeps the walkthrough settled through a reset", () => {
+    const s = store();
+    s.update((p) => { p.tourSeen = TOUR_VERSION; p.mycel = 5000; p.colony = 90_000; });
+    s.reset();
+    expect(s.get().tourSeen, "a reset colony is offered the tutorial again")
+      .toBe(TOUR_VERSION);
+    expect(s.get().mycel, "the reset kept the purse").toBe(0);
+    expect(s.get().colony, "the reset kept the colony").toBe(COLONY_START);
+    // ...and a brand-new account has not seen it.
+    expect(new ProfileStore(new MemoryStore()).get().tourSeen)
+      .toBeLessThan(TOUR_VERSION);
   });
 
   it("accepts older saves and discards malformed presentation data", () => {

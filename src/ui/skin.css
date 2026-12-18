@@ -3015,8 +3015,12 @@ button:not(.playbtn):active,
   grid-auto-rows: var(--mmk-row-height);
   animation: mmk-reel linear infinite;
 }
-#app .mmk-reel .mmk-profile { filter: blur(2px); opacity: .7; }
-#app .mmk-reel .mmk-body { opacity: .65; }
+/* THE WHOLE CARD GOES SOFT, picture included — "player info is blured but specie
+   sharp, it should all be blured". Blurring only the name and the face left a crisp
+   ant drifting past behind an out-of-focus nameplate, which reads as two layers at
+   two distances rather than as one list going by too fast to read. One filter on the
+   card, so everything on it is at the same focus. */
+#app .mmk-reel .mmk-card { filter: blur(2.5px); opacity: .72; }
 #app .mmk-reel .mmk-colony { color: var(--hud-mute) !important; }
 @keyframes mmk-reel {
   from { transform: translateY(0); }
@@ -3053,7 +3057,7 @@ button:not(.playbtn):active,
 }
 @media (prefers-reduced-motion: reduce) {
   #app .mmk-strip { animation: none; }
-  #app .mmk-reel .mmk-profile { filter: none; }
+  #app .mmk-reel .mmk-card { filter: none; }
   #app .mmk-half { transition-duration: 1ms; }
 }
 
