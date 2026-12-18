@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 import {
   FAQ, FRIEND_MAX, LocalFriendService, LocalSupportGateway, MemoryStore, NEWS, ProfileStore,
   SUPPORT_EMAIL, agoOf, directory, mailLink, majorSince, newsFeed, newsLatestAt, personId,
-  seedRequests,
   unreadNews,
 } from "../index";
 import type { Person } from "../index";
@@ -19,6 +18,16 @@ import { SPECIES } from "../../engine";
 const DAY = 86_400_000;
 const store = (): ProfileStore => new ProfileStore(new MemoryStore());
 const somebody = (n = 0): Person => directory()[n] as Person;
+/*
+ * A STORE SOMEBODY HAS WRITTEN TO. A new colony arrives to nothing now — the two seeded
+ * requests were the app reporting people who do not exist (friends.ts) — so a test that
+ * needs a waiting request puts one there itself, which is also what the server will do.
+ */
+const asked = (...who: number[]): ProfileStore => {
+  const s = store();
+  s.update((d) => { d.friendsIn = who.map(somebody); });
+  return s;
+};
 
 /* --------------------------------------------------------------------------- NEWS */
 
@@ -181,9 +190,16 @@ describe("the directory", () => {
 });
 
 describe("requests", () => {
-  it("arrives with two, so accept and decline are reachable", () => {
-    expect(seedRequests().length).toBe(2);
-    expect(store().get().friendsIn.length).toBe(2);
+  /*
+   * NOTHING IS WAITING ON A NEW COLONY. It used to arrive to two requests seeded from the
+   * generated directory, so that accept and decline had something to act on before there
+   * was a server to deliver anything — and the menu wore a badge counting them.
+   *
+   * "There's a fake friend request, we dont need that, nothing should be fake." A count of
+   * people who do not exist is the app reporting something that never happened.
+   */
+  it("arrives with nothing waiting, because nobody has written", () => {
+    expect(store().get().friendsIn).toEqual([]);
   });
 
   it("sends, and reports where a person stands", () => {
@@ -211,16 +227,16 @@ describe("requests", () => {
 
   // Two people tapping Add on each other should end up friends, not with a request each.
   it("accepts instead of sending back when they already asked you", () => {
-    const s = store();
-    const asked = s.get().friendsIn[0] as Person;
-    expect(s.sendFriendRequest(asked)).toBe(true);
-    expect(s.friendship(asked.id)).toBe("friend");
-    expect(s.get().friendsIn.some((f) => f.id === asked.id)).toBe(false);
-    expect(s.get().friendsOut.some((f) => f.id === asked.id)).toBe(false);
+    const s = asked(17);
+    const them = s.get().friendsIn[0] as Person;
+    expect(s.sendFriendRequest(them)).toBe(true);
+    expect(s.friendship(them.id)).toBe("friend");
+    expect(s.get().friendsIn.some((f) => f.id === them.id)).toBe(false);
+    expect(s.get().friendsOut.some((f) => f.id === them.id)).toBe(false);
   });
 
   it("accepts one and declines the other, and neither comes back", () => {
-    const s = store();
+    const s = asked(17, 54);
     const [a, b] = s.get().friendsIn as [Person, Person];
     expect(s.acceptFriend(a.id, 1000)).toBe(true);
     expect(s.declineFriend(b.id)).toBe(true);
@@ -242,7 +258,7 @@ describe("requests", () => {
   });
 
   it("removes a friend, and only one that is there", () => {
-    const s = store();
+    const s = asked(17);
     const p = s.get().friendsIn[0] as Person;
     s.acceptFriend(p.id);
     expect(s.removeFriend(p.id)).toBe(true);

@@ -139,6 +139,17 @@ describe("the news screen", () => {
 /* ------------------------------------------------------------------------ FRIENDS */
 
 describe("the friends screen", () => {
+  /*
+   * A STORE SOMEBODY HAS WRITTEN TO. A new colony arrives to nothing now — the two seeded
+   * requests were the app reporting people who do not exist (platform/friends.ts) — so a
+   * test about the Requests tab puts the request there itself.
+   */
+  const asked = (...who: number[]): ProfileStore => {
+    const s = store();
+    s.update((p) => { p.friendsIn = who.map((n) => directory()[n] as Person); });
+    return s;
+  };
+
   const build = (s = store()): { root: HTMLElement; store: ProfileStore } => {
     const root = buildFriends(s, new LocalFriendService(), () => {});
     document.body.replaceChildren(root);
@@ -153,13 +164,13 @@ describe("the friends screen", () => {
 
   // A request waiting is the reason to open this screen at all.
   it("counts waiting requests on the tab", () => {
-    const { root, store: s } = build();
+    const { root, store: s } = build(asked(17, 54));
     expect(root.querySelector(".frtab[data-tab='requests'] .frbadge")?.textContent)
       .toBe(String(s.get().friendsIn.length));
   });
 
   it("accepts a request and moves the person onto the list", () => {
-    const { root, store: s } = build();
+    const { root, store: s } = build(asked(17));
     const person = s.get().friendsIn[0] as Person;
     tab(root, "requests");
     click(root.querySelector(`.frrow[data-person="${person.id}"] .frbtn`));
@@ -169,7 +180,7 @@ describe("the friends screen", () => {
   });
 
   it("declines a request and it does not come back", () => {
-    const { root, store: s } = build();
+    const { root, store: s } = build(asked(17));
     const person = s.get().friendsIn[0] as Person;
     tab(root, "requests");
     click(root.querySelector(`.frrow[data-person="${person.id}"] .frghost`));
@@ -217,7 +228,7 @@ describe("the friends screen", () => {
    * which the old "tap the same button twice" version had no way to do.
    */
   it("asks before removing a friend, and takes no for an answer", () => {
-    const s = store();
+    const s = asked(17);
     const person = s.get().friendsIn[0] as Person;
     s.acceptFriend(person.id);
     const { root } = build(s);
@@ -238,7 +249,7 @@ describe("the friends screen", () => {
 
   /** The other half of the row: the crossed swords are what start a challenge. */
   it("offers a challenge on every friend", () => {
-    const s = store();
+    const s = asked(17);
     const person = s.get().friendsIn[0] as Person;
     s.acceptFriend(person.id);
     let challenged = "";

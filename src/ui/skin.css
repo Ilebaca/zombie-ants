@@ -3248,6 +3248,10 @@ button:not(.playbtn):active,
   color: var(--ink-soft);
   cursor: pointer;
 }
+/* UNDUG: on the screen, holding its row, and plainly not working yet. Dimmed
+   rather than hidden, because a row that comes and goes moves everything under
+   it, and a player cannot learn about a room they have never seen. */
+.granpill.undug { opacity: .55; }
 /* Waiting to be collected, it is a control. Filling, it is a readout — same
    object either way, so nothing moves when it crosses over. */
 .granpill.ready {

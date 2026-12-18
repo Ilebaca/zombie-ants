@@ -97,15 +97,13 @@ export class LocalFriendService implements FriendService {
   }
 }
 
-/**
- * The two requests a new colony arrives to.
+/*
+ * NOBODY IS WAITING, BECAUSE NOBODY IS THERE. A new colony used to arrive to two friend
+ * requests seeded from the generated directory, so the accept and decline buttons had
+ * something to act on before there was a server to deliver anything.
  *
- * There is no server, so nothing can ever arrive on its own — and a screen whose accept
- * and decline buttons no player will ever see is a screen nobody can tell is finished.
- * These are seeded from the directory and are the same two for everyone, which is the same
- * honest fiction the ladder's rivals and the matchmaker's bots are.
+ * "There's a fake friend request, we dont need that, nothing should be fake." A badge on
+ * the menu counting a person who does not exist is the app telling the player something
+ * happened when nothing did, and that is a worse fault than a screen whose buttons are
+ * only reachable once the service behind it is real.
  */
-export function seedRequests(): Person[] {
-  const all = directory();
-  return [all[17], all[54]].filter((p): p is Person => !!p);
-}

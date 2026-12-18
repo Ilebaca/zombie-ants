@@ -431,6 +431,7 @@ export function updateColonyBanner(
  */
 export function granaryPill(
   store: ProfileStore, onCollected: (got: number) => void, onCollecting?: () => void,
+  onUndug?: () => void,
 ): HTMLElement {
   const pill = el("button", "granpill");
   pill.id = "granaryPill";
@@ -438,7 +439,20 @@ export function granaryPill(
   const draw = (): void => {
     const g = store.granary();
     pill.replaceChildren();
-    const ready = g.stored >= 1;
+    /*
+     * AN UNDUG GRANARY STILL HAS A PILL — "I know it's not unlocked but we need to still
+     * have it for the ui, just to show it as locked or unavailable or resting or just
+     * being 0."
+     *
+     * It was drawn only once the room existed, so resetting a colony took a whole row off
+     * the home screen and everything under it jumped up. A player who has never dug one
+     * cannot learn it is there by its absence either. So it is always on the screen,
+     * dimmed and reading +0.0/h · resting, and tapping it goes to the room that digs it
+     * rather than paying out nothing.
+     */
+    const undug = g.level <= 0;
+    const ready = !undug && g.stored >= 1;
+    pill.classList.toggle("undug", undug);
     pill.classList.toggle("ready", ready);
     // A MARK AND A FIGURE, then one word. It wears the colony's own mark rather than the
     // granary's, because what it pays out is TROOPS — the same thing the banner above it
@@ -457,10 +471,12 @@ export function granaryPill(
     // readout, and offering Collect over an empty store is the screen lying.
     pill.append(ready
       ? el("span", "gp-go", "Collect")
-      : el("span", "gp-k", "foraging"));
+      : el("span", "gp-k", undug ? "resting" : "foraging"));
   };
 
   pill.onclick = (): void => {
+    // Nothing to collect from a hole: the tap goes where the hole gets dug.
+    if (store.granary().level <= 0) { onUndug?.(); return; }
     if (store.granary().stored >= 1) onCollecting?.();
     const got = store.collectGranary();
     draw();

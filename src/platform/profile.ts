@@ -33,7 +33,7 @@ import {
   granaryStored,
 } from "./granary";
 import type { GranaryLevel } from "./granary";
-import { FRIEND_MAX, seedRequests } from "./friends";
+import { FRIEND_MAX } from "./friends";
 import { DUELS_MAX, seedInvites } from "./duels";
 import { HISTORY_MAX, addToHistory } from "./history";
 import type { MatchLog } from "./history";
@@ -350,9 +350,10 @@ export function defaultProfile(): Profile {
     granaryAt: 0,
     playerId: "",
     friends: [],
-    // A new colony arrives to two requests. Nothing can ever arrive on its own without a
-    // server, and accept/decline nobody can reach is a screen nobody can tell is finished.
-    friendsIn: seedRequests(),
+    // NOBODY IS WAITING. A new colony used to arrive to two seeded requests so that
+    // accept and decline had something to act on; a badge counting a person who does not
+    // exist is the app reporting something that never happened (friends.ts).
+    friendsIn: [],
     // Empty here, and seeded by the store's constructor instead: an invitation carries the
     // time it arrived, and this function is a CONSTANT — it may not read a clock.
     duelsIn: [],

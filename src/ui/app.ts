@@ -1489,18 +1489,19 @@ export class App {
 
     const row = el("div", "homerow");
     /*
-     * NO PILL UNTIL THERE IS A GRANARY. It starts undug now (five levels from zero, like
-     * every other room in the nest), and a store that reads "+0.0/h · foraging" over an
-     * empty hole is the screen describing something that does not exist. The Anthill is
-     * where it gets dug, and its tab wears the blue arrow once the price is affordable.
+     * THE PILL IS ALWAYS ON THE ROW, dug or not — "I know it's not unlocked but we need
+     * to still have it for the ui, just to show it as locked or unavailable or resting
+     * or just being 0."
+     *
+     * It used to appear only once the room existed, so a reset colony lost a whole row
+     * and everything under it moved. Undug it reads +0.0/h · resting and goes to the
+     * Anthill, which is where the room is dug.
      */
-    if (this.profile.granary().level > 0) {
-      row.appendChild(granaryPill(this.profile, () => {
-        this.rebuildHomeBar();
-        this.presentHomeGain();
-        this.feedback.play("claim");
-      }, () => this.homeGain.cancel()));
-    }
+    row.appendChild(granaryPill(this.profile, () => {
+      this.rebuildHomeBar();
+      this.presentHomeGain();
+      this.feedback.play("claim");
+    }, () => this.homeGain.cancel(), () => this.show("anthill")));
 
     // A column of three marks down the right edge: the drawer, the daily, the hatch.
     // Each is NAMED and none is labelled on the glass — the same rule the tab bar below

@@ -77,10 +77,22 @@ describe("the lucky hatch", () => {
    * a store reading "+0.0/h · foraging" over an empty hole is the screen describing
    * something that does not exist. The Anthill is where it gets dug.
    */
-  it("keeps the granary pill off home until the room is dug", () => {
+  /*
+   * THE PILL HOLDS ITS ROW BEFORE THE ROOM EXISTS — "I know it's not unlocked but we need
+   * to still have it for the ui, just to show it as locked or unavailable or resting or
+   * just being 0." It used to be drawn only once the granary was dug, so a reset colony
+   * lost a whole row off home and everything under it moved up.
+   */
+  it("keeps the granary pill on home before the room is dug, resting", () => {
     const { host, app } = open();
-    expect(host.querySelector("#home .granpill"), "a store with no room to fill it")
-      .toBeNull();
+    const pill = host.querySelector<HTMLElement>("#home .granpill");
+    expect(pill, "the row went missing on a colony with no granary").toBeTruthy();
+    expect(pill?.className).toContain("undug");
+    expect(pill?.textContent).toContain("resting");
+    // ...and it leads to the room that digs it rather than paying out nothing.
+    pill?.click();
+    expect(host.querySelector<HTMLElement>(".navitem.active")?.dataset.nav,
+      "the tap did not lead to the room that digs it").toBe("anthill");
     app.destroy();
   });
 

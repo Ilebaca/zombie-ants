@@ -1799,6 +1799,34 @@ describe("the granary pill", () => {
     expect(pill.querySelector(".gp-n")?.textContent).toBe(`+${compact(s.granary().stored)}`);
   });
 
+  /*
+   * A HOLE IS STILL A ROW. "I know it's not unlocked but we need to still have it for the
+   * ui, just to show it as locked or unavailable or resting or just being 0."
+   *
+   * The pill was drawn only once the room was dug, so a reset colony lost it and the
+   * whole home screen shifted up. Undug it is dimmed, reads nothing an hour, says it is
+   * RESTING rather than foraging, offers no Collect over an empty hole, and sends the tap
+   * to the room that digs it instead of paying out zero.
+   */
+  it("holds its place on the row before the granary is dug", () => {
+    const s = store(0, 0, 10_000);
+    expect(s.granary().level, "the fixture already has a granary").toBe(0);
+    let sent = 0, collected = 0;
+    const pill = granaryPill(s, () => { collected += 1; }, undefined, () => { sent += 1; });
+    expect(pill.className).toContain("undug");
+    expect(pill.className).not.toContain("ready");
+    expect(pill.querySelector(".gp-n")?.textContent).toBe("+0.0/h");
+    expect(pill.querySelector(".gp-k")?.textContent).toBe("resting");
+    expect(pill.querySelector(".gp-go"), "offered to collect from a hole").toBeNull();
+    pill.click();
+    expect(sent, "the tap went nowhere").toBe(1);
+    expect(collected, "an undug granary paid out").toBe(0);
+    // ...and dimmed, which is the only part of "locked" that is not in the words.
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    expect(/\.granpill\.undug \{[^}]*opacity:\s*\.?\d/.test(sheet),
+      "an undug pill looks exactly like a working one").toBe(true);
+  });
+
   // Empty, it says what it is DOING. A blank control reads as a broken one.
   it("states the rate while the store is still filling", () => {
     const s = dug(10_000);

@@ -22,7 +22,7 @@ export {
 } from "./news";
 export type { NewsArt, NewsPost, NewsTag } from "./news";
 export {
-  FRIEND_MAX, FRIEND_RESULTS, LocalFriendService, directory, personId, seedRequests,
+  FRIEND_MAX, FRIEND_RESULTS, LocalFriendService, directory, personId,
 } from "./friends";
 export type { Friend, FriendService, Person } from "./friends";
 export { DUELS_MAX, DUEL_WAIT_MS, LocalDuels, inviteFrom, inviteId, seedInvites } from "./duels";
