@@ -5177,7 +5177,11 @@ button:not(.playbtn):active,
 @keyframes trtile-call {
   0%, 100% { filter: none; transform: scale(1); }
   50% {
-    filter: brightness(1.45) drop-shadow(0 0 8px var(--upmark));
+    /* WHITE, not blue — "glow should be white not blue, tag is blue." The blue is the
+       tag's job: it names the thing. A glow in the same colour made the socket look
+       like a second badge; a white one just says LOOK HERE and leaves the colour to
+       mean what it means. */
+    filter: brightness(1.45) drop-shadow(0 0 8px var(--hud-ink));
     transform: scale(1.08);
   }
 }
