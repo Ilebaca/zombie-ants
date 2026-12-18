@@ -4,9 +4,10 @@ import type { SpeciesId } from "../../engine";
 import { MemoryStore } from "../storage";
 import { BAG_MAX, ProfileStore, normalise } from "../profile";
 import { traitDef } from "../traits";
+import { COLONY_START } from "../colony";
 import { CHAMBERS, RESEARCH_TOTAL_MAX, SPECIES_ORDER, SPECIES_UNLOCK, TIERS, tierOf } from "../catalogue";
 import {
-  ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_LAST, ROAD_STOPS, freeReward, isChapterEnd, passReward,
+  ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH, ROAD_LAST, ROAD_STOPS, freeReward, isChapterEnd, passReward,
   rewardFor, roadColony, roadKey, roadStops, rungOfChapter, stopColony, stopReached,
 } from "../road";
 import type { RoadReward } from "../road";
@@ -208,7 +209,25 @@ describe("colony road layout", () => {
   it("runs from the first rung to the last, every one bigger than the last", () => {
     const stops = roadStops();
     expect(stops.length).toBe(ROAD_STOPS);
-    expect(stops[0]?.colony).toBe(ROAD_FIRST);
+    /*
+     * THE FIRST RUNG IS ONE ORDINARY STEP ABOVE A NEW COLONY — "then next reward should
+     * be as close to a starting unit count as the one reward it to another. Same ratio."
+     * It used to be typed in at a hundred while a colony started at forty, so the first
+     * step of the road was two and a half times a step and every one after it was 4%.
+     */
+    expect(stops[0]?.colony).toBe(Math.round(ROAD_FIRST));
+    // Within a percent of the ladder's own ratio, not to the digit: every rung is
+    // rounded to three significant figures for the player to read.
+    const step = (a: number, b: number): number => b / a;
+    expect(step(COLONY_START, stops[0]!.colony),
+      "the first reward is not one step from the starting colony")
+      .toBeCloseTo(ROAD_GROWTH, 1);
+    expect(step(stops[0]!.colony, stops[1]!.colony), "the rungs are not evenly spaced")
+      .toBeCloseTo(ROAD_GROWTH, 1);
+    // ...AND THE STEP IS A REAL ONE: "should be a bigger gap between rewards, at least a
+    // double". It was 4.4% a rung at five checkpoints a chapter; two checkpoints is 11%.
+    expect(ROAD_GROWTH - 1, "the rungs are back to a few troops apart")
+      .toBeGreaterThan(2 * 0.044);
     // Rounded to three significant figures, so the last rung lands near rather than on.
     expect(stops[stops.length - 1]?.colony).toBeCloseTo(ROAD_LAST, -4);
     stops.forEach((stop, i) => {
@@ -234,21 +253,35 @@ describe("colony road layout", () => {
     expect(stopReached(1e15), "a colony past the end is not on the last rung").toBe(ROAD_STOPS);
   });
 
-  it("mixes both resources in every chapter on each track, with one type per card", () => {
+  /*
+   * A CHAPTER IS A PICTURE AND THEN A PURSE, on both tracks. With five checkpoints a
+   * chapter there was room to mix the two currencies inside one chapter; with two there
+   * is one currency card, and the MIX is across chapters — mycelium on the odd ones,
+   * pheromone on the even ones (`freePurse`/`passPurse`), which the swap then shuffles
+   * between neighbours so the two tracks never show the same thing side by side.
+   */
+  it("pays one picture and one purse a chapter, and both currencies along the road", () => {
     const stops = roadStops();
-    for (let chapter = 1; chapter <= ROAD_CHAPTERS; chapter++) {
-      const rows = stops.filter((stop) => stop.chapter === chapter);
-      for (const track of ["free", "pass"] as const) {
-        const kinds = new Set<string>();
+    for (const track of ["free", "pass"] as const) {
+      const kinds = new Set<string>();
+      for (let chapter = 1; chapter <= ROAD_CHAPTERS; chapter++) {
+        const rows = stops.filter((stop) => stop.chapter === chapter);
+        expect(rows).toHaveLength(ROAD_CHAPTER_STOPS);
+        let purses = 0;
         for (const stop of rows) {
           const reward = stop[track];
-          expect(reward).toBeTruthy();
+          expect(reward, `${track} pays nothing in chapter ${chapter}`).toBeTruthy();
           const fields = Object.keys(reward!).filter((key) => reward![key as keyof RoadReward]);
+          // ONE THING PER CARD, always: a card that pays two things reads as neither.
           expect(fields).toHaveLength(1);
-          if (reward?.mycel || reward?.pheromone) kinds.add(fields[0] as string);
+          if (reward?.mycel || reward?.pheromone) {
+            purses += 1;
+            kinds.add(fields[0] as string);
+          }
         }
-        expect([...kinds].sort()).toEqual(["mycel", "pheromone"]);
+        expect(purses, `chapter ${chapter} of the ${track} track is all currency`).toBe(1);
       }
+      expect([...kinds].sort()).toEqual(["mycel", "pheromone"]);
     }
   });
 
@@ -295,13 +328,14 @@ describe("colony road layout", () => {
     for (let index = 1; index <= ROAD_STOPS; index++) {
       const chapter = Math.ceil(index / ROAD_CHAPTER_STOPS);
       const rung = rungOfChapter(index);
-      if (rung === 3) continue; // Avatars retain their chapter and ids.
+      // The opener pays the chapter's picture — an avatar or a trait — and keeps its own
+      // id; the closer pays the chapter's WHOLE purse, since it is the only currency
+      // checkpoint left (road.ts).
+      if (rung === 1) continue;
       for (const track of ["free", "pass"] as const) {
-        const amount = chapter % 2 === 0
+        const paid = chapter % 2 === 0
           ? (track === "free" ? 40 : 56)
           : (track === "free" ? 100 + chapter * 5 : 310);
-        const small = Math.round(amount / 8);
-        const paid = rung === 5 ? amount - small * 3 : small;
         const original = chapter % 2 === 0 ? { pheromone: paid } : { mycel: paid };
         expect(rewardFor(`${track === "free" ? "f" : "p"}${index}`)).toEqual(original);
       }
@@ -346,7 +380,7 @@ describe("colony road layout", () => {
   it("advances guaranteed trait rarities in ten-chapter stages", () => {
     const tiers = ["common", "uncommon", "rare", "exceptional", "mythic"];
     for (let chapter = 1; chapter <= ROAD_CHAPTERS; chapter++) {
-      const index = (chapter - 1) * ROAD_CHAPTER_STOPS + 3;
+      const index = (chapter - 1) * ROAD_CHAPTER_STOPS + 1;
       const expected = tiers[Math.floor((chapter - 1) / 10)];
       expect(passReward(index)?.trait).toBe(expected);
       expect(rewardFor(roadKey("pass", index))?.trait).toBe(expected);
@@ -375,11 +409,17 @@ describe("claiming colony road rewards", () => {
       p.colony = ROAD_LAST;
       p.pass = true;
       p.roadClaimed = ["f2", "p1"];
-      p.mycel = 13 + 39;
+      p.mycel = 52;
     });
     const reloaded = new ProfileStore(kv);
-    expect(roadKey("free", 7)).toBe("f2");
-    expect(roadKey("pass", 6)).toBe("p1");
+    // The two ids moved to the neighbouring chapter's checkpoint — which one is the
+    // swap's business (road.ts), not this test's; what is held is that the CLAIM followed
+    // them and neither pays twice.
+    const movedFree = roadStops().map((s2) => roadKey("free", s2.index)).indexOf("f2") + 1;
+    const movedPass = roadStops().map((s2) => roadKey("pass", s2.index)).indexOf("p1") + 1;
+    expect(movedFree, "the free reward is not on the road at all").toBeGreaterThan(0);
+    expect(movedPass, "the pass reward is not on the road at all").toBeGreaterThan(0);
+    expect(movedFree, "the free reward never moved").not.toBe(2);
     expect(reloaded.claimRoad("f2")).toBe(false);
     expect(reloaded.claimRoad("p1")).toBe(false);
     expect(reloaded.get().mycel).toBe(52);
@@ -421,7 +461,7 @@ describe("claiming colony road rewards", () => {
   it("randomizes the trait without rerolling the promised rarity", () => {
     for (const [chapter, tier] of [[1, "common"], [11, "uncommon"], [21, "rare"],
       [31, "exceptional"], [41, "mythic"]] as const) {
-      const index = (chapter - 1) * ROAD_CHAPTER_STOPS + 3;
+      const index = (chapter - 1) * ROAD_CHAPTER_STOPS + 1;
       const found: string[] = [];
       for (const roll of [0, .999]) {
         const kv = new MemoryStore();

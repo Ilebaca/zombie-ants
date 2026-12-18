@@ -21,8 +21,16 @@
  * Pure arithmetic — no storage, no DOM. `ProfileStore` is the only thing that writes it.
  */
 
-/** A colony that has never won anything. Small, and never smaller than this. */
-export const COLONY_START = 40;
+/**
+ * A colony that has never won anything. Small, and never smaller than this.
+ *
+ * ONE HUNDRED — "every colony should start with 100 units." It was forty, which read as a
+ * scrap rather than a colony, and it put the road's first checkpoint two and a half times
+ * the starting size away while every later checkpoint was a few percent from the one
+ * below it. The road is anchored to THIS number now (road.ts), so the first reward sits
+ * one ordinary step above a new colony and every step after it is the same ratio.
+ */
+export const COLONY_START = 100;
 
 /** The share of itself a colony THIS SIZE gains on a win. The share falls from here. */
 export const COLONY_WIN = 0.14;
@@ -43,13 +51,13 @@ export const COLONY_WIN = 0.14;
  */
 export const COLONY_TAPER = 0.78;
 
-/**
- * ...but a win always grows it by at least this many troops.
- *
- * Fourteen percent of forty is five and a half, and a first win that moves the number by
- * five reads as nothing happening.
+/*
+ * THERE IS NO FLOOR UNDER A WIN ANY MORE, and there is nothing for one to do. It existed
+ * because fourteen percent of a colony of FORTY is five and a half, and a first win that
+ * moved the number by five read as nothing happening. A colony starts at a hundred now,
+ * so the smallest win in the game pays fourteen — the floor could never be reached, and a
+ * guard that cannot fire is a rule nobody can test.
  */
-export const COLONY_FLOOR = 8;
 
 /**
  * A loss costs this much of what a win at the same size PAYS — not a share of the colony.
@@ -65,7 +73,7 @@ export const COLONY_LOSS_SHARE = 0.36;
 export function winnings(colony: number): number {
   const from = Math.max(COLONY_START, Math.round(colony));
   const paid = COLONY_WIN * COLONY_START * (from / COLONY_START) ** COLONY_TAPER;
-  return Math.max(COLONY_FLOOR, Math.round(paid));
+  return Math.round(paid);
 }
 
 /** What a defeat costs a colony this size. */

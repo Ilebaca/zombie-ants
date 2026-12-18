@@ -3,7 +3,7 @@ import { CHAMBER_MAX, SPECIES_LEVEL_MAX, chamberCost } from "../../engine";
 import { MemoryStore } from "../storage";
 import { ProfileStore, defaultProfile, modsFrom, normalise } from "../profile";
 import { ROAD_CHAPTER_STOPS, ROAD_STOPS, stopColony } from "../road";
-import { COLONY_FLOOR, COLONY_START, grownColony, losses, winnings } from "../colony";
+import { COLONY_START, grownColony, losses, winnings } from "../colony";
 
 const store = (): ProfileStore => new ProfileStore(new MemoryStore());
 
@@ -78,8 +78,9 @@ describe("progression", () => {
     expect(s.get().colony).toBe(COLONY_START);
 
     s.recordResult(true, "fire");
-    // The floor carries the opening matches: 14% of the starting size is under it.
-    expect(s.get().colony).toBe(COLONY_START + COLONY_FLOOR);
+    // A colony starts at a hundred, so the first win pays the ordinary share of it —
+    // fourteen troops — and the old floor under young colonies is gone (colony.ts).
+    expect(s.get().colony).toBe(COLONY_START + winnings(COLONY_START));
     expect(s.get().stats.wins).toBe(1);
 
     for (let i = 0; i < 20; i++) s.recordResult(false, "fire");
@@ -87,12 +88,13 @@ describe("progression", () => {
     expect(s.get().stats.games).toBe(21);
   });
 
-  /** Past the floor a match moves the colony by what colony.ts prices it at. */
-  it("pays a share of the colony once it is past the floor", () => {
+  /** A match moves the colony by exactly what colony.ts prices it at, at any size. */
+  it("pays a share of the colony, large or small", () => {
     const big = 100_000;
     expect(grownColony(big, true)).toBe(big + winnings(big));
     expect(grownColony(big, false)).toBe(big - losses(big));
-    expect(winnings(big)).toBeGreaterThan(COLONY_FLOOR);
+    expect(winnings(COLONY_START), "the smallest win in the game pays nothing")
+      .toBeGreaterThan(0);
   });
 
   /**
@@ -358,12 +360,15 @@ describe("pending Home winnings", () => {
 
   it("accepts older saves and discards malformed presentation data", () => {
     expect(normalise({ colony: 100 }).pendingHomeGain).toBeNull();
-    for (const pendingHomeGain of [42, {}, { from: 40, amount: -1 },
-      { from: NaN, amount: 2 }, { from: 40, amount: Infinity }]) {
+    // `from` below the starting colony is a save from a build whose colonies started
+    // smaller, and there is no such colony to count up from now (colony.ts).
+    for (const pendingHomeGain of [42, {}, { from: COLONY_START, amount: -1 },
+      { from: NaN, amount: 2 }, { from: COLONY_START, amount: Infinity },
+      { from: COLONY_START - 1, amount: 5 }]) {
       expect(normalise({ pendingHomeGain }).pendingHomeGain).toBeNull();
     }
-    expect(normalise({ pendingHomeGain: { from: 60.8, amount: 5.9 } }).pendingHomeGain)
-      .toEqual({ from: 60, amount: 5 });
+    expect(normalise({ pendingHomeGain: { from: 160.8, amount: 5.9 } }).pendingHomeGain)
+      .toEqual({ from: 160, amount: 5 });
   });
 
   it("never queues phantom winnings at the stored colony cap", () => {

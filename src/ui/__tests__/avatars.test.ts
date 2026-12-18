@@ -337,8 +337,10 @@ describe("the road pays one a chapter", () => {
   it("hands the face over when the checkpoint is claimed", () => {
     const s = store();
     s.update((p) => { p.colony = 2_000_000; });
-    const key = `f${ROAD_CHAPTER_STOPS * 0 + 3}`;
-    expect(freeReward(3)?.avatar).toBe(ROAD_AVATARS[0]);
+    // A chapter OPENS on its avatar now (platform/road.ts), so chapter one's face is the
+    // road's first checkpoint rather than its third.
+    const key = `f${ROAD_CHAPTER_STOPS * 0 + 1}`;
+    expect(freeReward(1)?.avatar).toBe(ROAD_AVATARS[0]);
     expect(s.hasAvatar(ROAD_AVATARS[0] as string)).toBe(false);
     expect(s.claimRoad(key)).toBe(true);
     expect(s.hasAvatar(ROAD_AVATARS[0] as string), "the claim paid no face").toBe(true);
@@ -348,8 +350,8 @@ describe("the road pays one a chapter", () => {
   it("does not claim the key without paying the face", () => {
     const s = store();
     s.update((p) => { p.colony = 2_000_000; });
-    s.claimRoad("f3");
-    expect(s.get().roadClaimed).toContain("f3");
+    s.claimRoad("f1");
+    expect(s.get().roadClaimed).toContain("f1");
     expect(s.avatars).toContain(ROAD_AVATARS[0]);
   });
 });

@@ -46,8 +46,8 @@ function step(now: number): void {
 function fixture() {
   const store = new ProfileStore(new MemoryStore());
   store.update((p) => {
-    p.colony = 60;
-    p.pendingHomeGain = { from: 52, amount: 8 };
+    p.colony = 136;
+    p.pendingHomeGain = { from: 128, amount: 8 };
     p.tourSeen = TOUR_VERSION;
   });
   const animation = new HomeGainAnimation();
@@ -67,26 +67,26 @@ function fixture() {
 describe("Home match reward presentation", () => {
   it("counts collected units with a quick hop on each number change and a synchronized fill", () => {
     const { store, animation, root, number } = fixture();
-    store.update((p) => { p.pendingHomeGain = { from: 52, amount: 8, source: "granary" }; });
+    store.update((p) => { p.pendingHomeGain = { from: 128, amount: 8, source: "granary" }; });
     animation.start(root, store, () => true);
     step(0);
-    expect(number()).toBe(52);
+    expect(number()).toBe(128);
     step(80);
-    expect(number()).toBe(53);
+    expect(number()).toBe(129);
     step(96);
     expect(root.querySelector<HTMLElement>(".col-n")!.style.transform).toContain("translateY(-");
     step(145);
     expect(root.querySelector<HTMLElement>(".col-n")!.style.transform).toBe("");
     step(160);
-    expect(number()).toBe(54);
+    expect(number()).toBe(130);
     step(176);
     expect(root.querySelector<HTMLElement>(".col-n")!.style.transform).toContain("translateY(-");
     step(600);
-    expect(number()).toBe(60);
-    expect(root.querySelector<HTMLElement>("#colonyHero")!.dataset.progressColony).toBe("60");
+    expect(number()).toBe(136);
+    expect(root.querySelector<HTMLElement>("#colonyHero")!.dataset.progressColony).toBe("136");
     expect(root.querySelector(".home-gain")).toBeNull();
     step(700);
-    expect(store.get().colony).toBe(60);
+    expect(store.get().colony).toBe(136);
     expect(store.get().pendingHomeGain).toBeNull();
     expect(root.querySelector<HTMLElement>(".col-n")!.style.transform).toBe("");
   });
@@ -133,16 +133,16 @@ describe("Home match reward presentation", () => {
 
   it("keeps an interrupted collection in count mode across a reload", () => {
     const { store, animation, root, number } = fixture();
-    store.update((p) => { p.pendingHomeGain = { from: 52, amount: 8, source: "granary" }; });
+    store.update((p) => { p.pendingHomeGain = { from: 128, amount: 8, source: "granary" }; });
     animation.start(root, store, () => true);
     step(0); step(160);
     const partial = number();
     animation.cancel();
     const restored = new ProfileStore(store.slot.store, store.slot.key);
-    expect(restored.get().pendingHomeGain).toEqual({ from: partial, amount: 60 - partial, source: "granary" });
+    expect(restored.get().pendingHomeGain).toEqual({ from: partial, amount: 136 - partial, source: "granary" });
     animation.start(root, restored, () => true);
     step(800); step(2800);
-    expect(number()).toBe(60);
+    expect(number()).toBe(136);
     expect(root.querySelector(".home-gain")).toBeNull();
     expect(restored.get().pendingHomeGain).toBeNull();
   });
@@ -175,10 +175,10 @@ describe("Home match reward presentation", () => {
     // Already filling while the first icons are in the air, with nothing yet counted.
     const early = fill();
     expect(early, "the bar waits for the first icon to land").toBeGreaterThan(initial);
-    expect(number()).toBe(52);
+    expect(number()).toBe(128);
     step(600);
     expect(fill()).toBeGreaterThan(early);
-    expect(number()).toBe(52);
+    expect(number()).toBe(128);
     // Through the deliveries the bar never overshoots and never goes backwards.
     let previous = fill();
     for (let now = 620; now <= 1600; now += 10) {
@@ -186,7 +186,7 @@ describe("Home match reward presentation", () => {
       expect(fill(), "the fill went backwards").toBeGreaterThanOrEqual(previous);
       expect(fill(), "the fill overshot the real total").toBeLessThanOrEqual(final);
       previous = fill();
-      if (number() >= 60) break;
+      if (number() >= 136) break;
       // AND IT MUST NOT ARRIVE EARLY. The bar leads the counter through the middle,
       // which is the point of it having a clock of its own — but a bar sitting full
       // while the figure is still climbing reads as the count being stuck. Both end on
@@ -194,11 +194,11 @@ describe("Home match reward presentation", () => {
       // measures and the one thing that keeps them together.
       expect(fill(), "the bar finished before the count did").toBeLessThan(final);
     }
-    expect(number(), "the count never finished").toBe(60);
+    expect(number(), "the count never finished").toBe(136);
     expect(fill(), "the bar did not land with the count").toBe(final);
     step(2200);
     expect(store.get().pendingHomeGain).toBeNull();
-    expect(store.get().colony).toBe(60);
+    expect(store.get().colony).toBe(136);
   });
 
   /*
@@ -214,8 +214,8 @@ describe("Home match reward presentation", () => {
     for (const amount of [4, 8, 30]) {
       const store = new ProfileStore(new MemoryStore());
       store.update((p) => {
-        p.colony = 52 + amount;
-        p.pendingHomeGain = { from: 52, amount };
+        p.colony = 128 + amount;
+        p.pendingHomeGain = { from: 128, amount };
         p.tourSeen = TOUR_VERSION;
       });
       const animation = new HomeGainAnimation();
@@ -250,17 +250,17 @@ describe("Home match reward presentation", () => {
     const { store, animation, root, number } = fixture();
     const before = structuredClone(store.get());
     animation.start(root, store, () => true);
-    expect(number()).toBe(52);
+    expect(number()).toBe(128);
     step(0); step(200);
     expect(root.querySelectorAll(".home-gain-unit").length).toBeGreaterThan(1);
     expect(root.querySelectorAll(".home-gain-unit .hudmark").length).toBeGreaterThan(1);
     step(900);
-    expect(number()).toBe(52);
+    expect(number()).toBe(128);
     step(1030);
-    expect(number()).toBeGreaterThan(52);
-    expect(number()).toBeLessThan(60);
+    expect(number()).toBeGreaterThan(128);
+    expect(number()).toBeLessThan(136);
     step(2200);
-    expect(number()).toBe(60);
+    expect(number()).toBe(136);
     expect(root.querySelector(".home-gain")).toBeNull();
     expect(store.get()).toEqual({ ...before, pendingHomeGain: null });
     animation.start(root, store, () => true);
@@ -274,17 +274,17 @@ describe("Home match reward presentation", () => {
     animation.start(root, store, () => visible);
     step(0); step(200); step(1100);
     const partial = number();
-    expect(partial).toBeGreaterThan(52);
-    expect(partial).toBeLessThan(60);
+    expect(partial).toBeGreaterThan(128);
+    expect(partial).toBeLessThan(136);
     visible = false;
     step(1120);
     expect(root.querySelector(".home-gain")).toBeNull();
     const reloaded = new ProfileStore(store.slot.store, store.slot.key);
-    expect(reloaded.get().pendingHomeGain?.amount).toBe(60 - partial);
+    expect(reloaded.get().pendingHomeGain?.amount).toBe(136 - partial);
     expect(animation.displayedColony(reloaded)).toBe(partial);
     animation.start(root, reloaded, () => true);
     step(1200); step(1400); step(3500);
-    expect(number()).toBe(60);
+    expect(number()).toBe(136);
     expect(reloaded.get().pendingHomeGain).toBeNull();
   });
 
@@ -297,7 +297,7 @@ describe("Home match reward presentation", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     animation.start(root, store, () => true);
     step(300); step(500);
-    expect(number()).toBe(60);
+    expect(number()).toBe(136);
     expect(root.querySelector(".home-gain")).toBeNull();
     expect(store.get().pendingHomeGain).toBeNull();
   });
@@ -309,24 +309,24 @@ describe("Home match reward presentation", () => {
     document.body.appendChild(splash);
     animation.start(root, store, () => true);
     step(0); step(3000);
-    expect(number()).toBe(52);
+    expect(number()).toBe(128);
     expect(root.querySelector(".home-gain")).toBeNull();
     expect(store.get().pendingHomeGain?.amount).toBe(8);
     splash.remove();
     step(3100); step(3300); step(5500);
-    expect(number()).toBe(60);
+    expect(number()).toBe(136);
     expect(store.get().pendingHomeGain).toBeNull();
   });
 
   it("bounds particle work for a large reward and includes other credited earnings", () => {
     const { store, animation, root, number } = fixture();
-    store.update((p) => { p.colony = 1_000_000; p.pendingHomeGain = { from: 40, amount: 999_960 }; });
+    store.update((p) => { p.colony = 1_000_000; p.pendingHomeGain = { from: 100, amount: 999_900 }; });
     animation.start(root, store, () => true);
     step(0); step(200);
     expect(root.querySelectorAll(".home-gain-unit").length).toBeLessThanOrEqual(12);
     store.update((p) => { p.colony += 10; });
     step(210);
-    expect(number()).toBe(50);
+    expect(number()).toBe(110);
     step(3000);
     expect(number()).toBe(1_000_010);
     expect(store.get().colony).toBe(1_000_010);
@@ -361,7 +361,7 @@ describe("Home match reward presentation", () => {
     step(300); step(500);
     expect(host.querySelectorAll(".home-gain-unit").length).toBeGreaterThan(1);
     step(2600);
-    expect(host.querySelector("#colonyHero")?.getAttribute("data-colony")).toBe("60");
+    expect(host.querySelector("#colonyHero")?.getAttribute("data-colony")).toBe("136");
     expect(store.get().pendingHomeGain).toBeNull();
   });
 });
@@ -369,13 +369,17 @@ describe("Home match reward presentation", () => {
 it("crosses checkpoint boundaries on the count-up clock while retaining paid reward states", () => {
   const { store, animation, root } = fixture();
   const first = roadKey("free", 1), second = roadKey("free", 2);
+  // A count that walks over the first two checkpoints and ends inside the third's
+  // segment. The rungs are a ratio apart (platform/road.ts), so they are read from the
+  // road rather than typed in — a retune of the ladder moves them, not this test.
+  const from = stopColony(1) - 3, to = stopColony(2) + 4;
   store.update((p) => {
-    p.colony = 106;
-    p.pendingHomeGain = { from: 99, amount: 7 };
+    p.colony = to;
+    p.pendingHomeGain = { from, amount: to - from };
     p.roadClaimed = [first, second];
   });
   const banner = root.querySelector<HTMLElement>("#colonyHero")!;
-  updateColonyBanner(banner, 99, 99, store.get().roadClaimed);
+  updateColonyBanner(banner, from, from, store.get().roadClaimed);
   animation.start(root, store, () => true);
   let sawSecond = false, sawThird = false;
   for (let now = 0; now <= 2200; now += 10) {
@@ -393,7 +397,9 @@ it("crosses checkpoint boundaries on the count-up clock while retaining paid rew
   }
   expect(sawSecond).toBe(true);
   expect(sawThird).toBe(true);
-  expect(parseFloat(banner.querySelector<HTMLElement>(".tr-fill")!.style.width)).toBe(40);
+  const across = (to - stopColony(2)) / (stopColony(3) - stopColony(2)) * 100;
+  expect(parseFloat(banner.querySelector<HTMLElement>(".tr-fill")!.style.width))
+    .toBeCloseTo(across, 1);
   expect(store.get().roadClaimed).toEqual([first, second]);
   expect(store.get().pendingHomeGain).toBeNull();
 });

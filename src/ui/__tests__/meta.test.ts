@@ -1106,12 +1106,19 @@ describe("the colony banner", () => {
   it("fills the whole bar toward each individual checkpoint", () => {
     const pct = (colony: number): number =>
       parseFloat((banner(colony).querySelector(".tr-fill") as HTMLElement).style.width);
-    expect(pct(80)).toBe(80);
-    expect(pct(100)).toBe(0);
-    expect(pct(102)).toBe(50);
-    expect(pct(104)).toBe(0);
-    expect(pct(106.5)).toBe(50);
-    for (const index of [2, 5, 6, 49, 249]) {
+    /*
+     * READ OFF THE ROAD, not typed in. The rungs are a fixed RATIO apart and anchored at
+     * the starting colony (platform/road.ts), so a retune of the ladder moves every one
+     * of these numbers; what is held is the SHAPE — empty on a checkpoint, half way at
+     * the midpoint of a segment, and the bar measured against the one segment it is in
+     * rather than against the whole road.
+     */
+    expect(pct(COLONY_START), "a new colony is already part way up the first segment")
+      .toBe(0);
+    expect(pct(stopColony(1))).toBe(0);
+    expect(pct((COLONY_START + stopColony(1)) / 2)).toBeCloseTo(50, 3);
+    expect(pct(stopColony(2))).toBe(0);
+    for (const index of [2, 5, 6, 49, 99]) {
       const from = stopColony(index - 1);
       const to = stopColony(index);
       expect(pct((from + to) / 2)).toBeCloseTo(50, 3);
@@ -1245,15 +1252,19 @@ describe("colony road screen", () => {
   });
 
   it("reveals the actual premium trait that was saved", () => {
-    const s = atRung(3);
+    // The premium TRAIT sits on the checkpoint that opens a chapter (platform/road.ts),
+    // and its saved id is whatever the display swap maps that checkpoint to.
+    const stop = 3;
+    const s = atRung(stop);
     s.grantPass();
     const root = buildColonyRoad(s, () => {}, () => {});
-    click(root.querySelector('.rd-prize.pass[data-stop="3"]'));
+    click(root.querySelector(`.rd-prize.pass[data-stop="${stop}"]`));
     const item = s.get().bag[0]!;
     expect(item).toBeTruthy();
     expect(root.querySelector("#roadPop")?.textContent).toContain(traitDef(item.def)!.name);
-    expect(s.get().roadClaimed).toContain("p3");
-    expect(root.querySelector('.rd-prize.pass[data-stop="3"]')?.classList.contains("got")).toBe(true);
+    expect(s.get().roadClaimed).toContain(roadKey("pass", stop));
+    expect(root.querySelector(`.rd-prize.pass[data-stop="${stop}"]`)?.classList.contains("got"))
+      .toBe(true);
   });
 
   it("does not offer a claim before the first threshold", () => {

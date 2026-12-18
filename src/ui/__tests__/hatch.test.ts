@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
-  HATCH_COST, LARVA_MYCEL, MemoryStore, ProfileStore, TRAITS, TRAIT_TIER,
+  COLONY_START, HATCH_COST, LARVA_MYCEL, MemoryStore, ProfileStore, TRAITS, TRAIT_TIER,
   TRAIT_TIERS, itemDef, tierOdds,
 } from "../../platform";
 import { HATCH_AVATARS } from "../../platform";
@@ -317,7 +317,7 @@ describe("mycelium into a larva", () => {
   /** Shut with everything else on this screen until the benches it feeds are open. */
   it("offers and fulfils the larva exchange from chapter one", () => {
     const s = withMycel(1e6);
-    s.update((p) => { p.colony = 40; });
+    s.update((p) => { p.colony = COLONY_START; });
     const before = s.get().mycel;
     const larva = s.get().larva;
     const root = build(s).root;

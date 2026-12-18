@@ -201,8 +201,17 @@ describe("the granary is a top-up, not a rival", () => {
     const colony = 640; // about chapter 10, where this was reported from.
     for (let i = 1; i < GRANARY_LEVELS.length; i++) {
       const lower = GRANARY_LEVELS[i - 1]!, upper = GRANARY_LEVELS[i]!;
-      expect(granaryFull(colony, upper.level), `granary level ${upper.level} holds no more`)
-        .toBeGreaterThan(granaryFull(colony, lower.level) * 1.25);
+      /*
+       * MEASURED AS THE SHARE, not as the floored troop count. A full store is
+       * `lid / hours` of one win whatever the colony is (granary.ts), while the TROOPS
+       * that works out to are floored — at a young colony the first few levels hold one
+       * and two troops, and a floor there measures how small the colony is rather than
+       * how much bigger the store got.
+       */
+      expect(granaryShare(upper.level), `granary level ${upper.level} holds no more`)
+        .toBeGreaterThan(granaryShare(lower.level) * 1.25);
+      expect(granaryFull(colony, upper.level), `granary level ${upper.level} carries less`)
+        .toBeGreaterThanOrEqual(granaryFull(colony, lower.level));
       expect(granaryRate(colony, upper.level), `granary level ${upper.level} is no faster`)
         .toBeGreaterThan(granaryRate(colony, lower.level) * 1.03);
     }

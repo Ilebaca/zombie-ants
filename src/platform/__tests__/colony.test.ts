@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  COLONY_FLOOR, COLONY_LOSS_SHARE, COLONY_START, COLONY_WIN, compact, exact, grownColony,
+  COLONY_LOSS_SHARE, COLONY_START, COLONY_WIN, compact, exact, grownColony,
   losses, winnings,
 } from "../colony";
 import { ROAD_LAST } from "../road";
@@ -20,10 +20,16 @@ describe("colony growth", () => {
     expect(grownColony(COLONY_START, false)).toBe(COLONY_START);
   });
 
-  it("pays the floor while the percentage is worth less than it", () => {
-    // A first win that moved the number by five would read as nothing happening.
-    expect(COLONY_START * COLONY_WIN).toBeLessThan(COLONY_FLOOR);
-    expect(grownColony(COLONY_START, true)).toBe(COLONY_START + COLONY_FLOOR);
+  /*
+   * THE SMALLEST WIN IN THE GAME IS THE SHARE ITSELF. A colony starts at a hundred —
+   * "every colony should start with 100 units" — so fourteen percent of it is fourteen
+   * troops, and the floor that used to carry a colony of forty through its opening
+   * matches could never fire again (colony.ts).
+   */
+  it("pays the ordinary share on the very first win", () => {
+    expect(winnings(COLONY_START)).toBe(Math.round(COLONY_START * COLONY_WIN));
+    expect(grownColony(COLONY_START, true))
+      .toBe(COLONY_START + Math.round(COLONY_START * COLONY_WIN));
   });
 
   it("pays and charges what winnings() and losses() say", () => {
@@ -60,13 +66,14 @@ describe("colony growth", () => {
    */
   it("pays the share the documents say it does", () => {
     const pct = (c: number): number => (winnings(c) / c) * 100;
-    const published: [number, number][] = [[40, 20], [1e3, 7], [1e5, 2.5], [5e6, 1]];
+    const published: [number, number][] = [[100, 14], [1e3, 8.4], [1e5, 3], [5e6, 1.3]];
     for (const [colony, said] of published) {
       expect(pct(colony), `a win at ${colony} pays ${pct(colony).toFixed(1)}%, not ${said}%`)
         .toBeCloseTo(said, 0);
     }
-    // ...and the floor under a young colony's win, which the same sentence promises.
-    expect(winnings(40), "the win floor moved").toBe(8);
+    // ...and a colony can never be smaller than the start, so nothing below it is priced.
+    expect(winnings(40), "a colony smaller than the start was priced")
+      .toBe(winnings(COLONY_START));
   });
 
   /** The end of the road is a reward a player can read, not a wall of digits. */

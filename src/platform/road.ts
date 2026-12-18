@@ -25,25 +25,31 @@ import { TRAIT_TIERS } from "./traits";
 import type { TraitTier } from "./traits";
 
 /**
- * A chapter is FIVE checkpoints wide, and the fifth is the one that closes it.
+ * A chapter is TWO checkpoints wide, and the second is the one that closes it.
  *
- * It was TWO — one free reward a chapter, a pass reward on each rung — which gave the
- * screen nothing to be a road OF: two cards under a chapter label, fifty times. Five
- * checkpoints is a stretch a player walks, with a visibly bigger reward at the end of it.
+ * IT WAS FIVE, AND FIVE MADE THE REWARDS MEANINGLESS AT THE BOTTOM. The whole ladder is a
+ * fixed ratio from a young colony to five million, so the number of rungs IS the size of
+ * the step between them: two hundred and fifty rungs is 4.4% each, which at a starting
+ * colony of a hundred is a checkpoint every four troops. "Should be a bigger gap between
+ * rewards, at least a double."
  *
- * WIDENING IT DID NOT MULTIPLY THE ROAD'S INCOME, and that is the whole of the care here.
- * A chapter has a PURSE (`freePurse`/`passPurse`) and its checkpoints SPLIT it
- * (`splitPurse`), so the road pays exactly what it paid before — in five pieces instead
- * of one. Paying each of the five what the single stop used to pay would have been two and
- * a half times the free track's lifetime income, straight through the band
- * `economy.test.ts` holds mycelium to.
+ * Two rungs a chapter is a hundred of them and an 11.4% step — two and a half times the
+ * gap, and the same fifty chapters, fifty regions and fifty avatars on the other side of
+ * it. The rewards do not shrink either: a chapter has a PURSE (`freePurse`/`passPurse`)
+ * and its checkpoints divide it, so fewer checkpoints means BIGGER ones and the road's
+ * lifetime income is exactly what it was — the band `economy.test.ts` holds mycelium to
+ * never moves.
+ *
+ * THE OPENER PAYS THE PICTURE AND THE CLOSER PAYS THE PURSE. With five rungs the middle
+ * one was the avatar and the last was the biggest share; with two there is one of each,
+ * which is the same shape with nothing in between.
  */
-export const ROAD_CHAPTER_STOPS = 5;
+export const ROAD_CHAPTER_STOPS = 2;
 export const ROAD_CHAPTERS = 50;
 export const ROAD_STOPS = ROAD_CHAPTERS * ROAD_CHAPTER_STOPS;
 
 /**
- * The first rung, and the last: the whole ladder, from a young colony to five million troops.
+ * The last rung, and the ladder that reaches it: from a brand-new colony to five million.
  *
  * The last rung used to be two trillion, which is what a flat compounding win rate reaches
  * — and a chapter-50 victory paid a hundred and thirty-six billion troops, a number that
@@ -51,7 +57,6 @@ export const ROAD_STOPS = ROAD_CHAPTERS * ROAD_CHAPTER_STOPS;
  * comes down to meet it: five million is about two hundred wins of climbing, and a victory
  * there pays a hundred and fifty thousand.
  */
-export const ROAD_FIRST = 100;
 export const ROAD_LAST = 5e6;
 
 /**
@@ -59,8 +64,19 @@ export const ROAD_LAST = 5e6;
  *
  * Solved from the two ends rather than picked, so retuning either end keeps the ladder
  * evenly spaced instead of bunching at one of them.
+ *
+ * AND IT IS ANCHORED AT THE STARTING COLONY, not at the first rung. "Then next reward
+ * should be as close to a starting unit count as the one reward it to another. Same
+ * ratio." The first checkpoint used to be typed in — a hundred troops, two and a half
+ * times a new colony — so the first step of the road was nothing like any of the two
+ * hundred and forty-nine after it. Now every step is the same multiple, the first one
+ * included: a new colony is already standing on the ladder, one rung below the first
+ * reward.
  */
-export const ROAD_GROWTH = (ROAD_LAST / ROAD_FIRST) ** (1 / (ROAD_STOPS - 1));
+export const ROAD_GROWTH = (ROAD_LAST / COLONY_START) ** (1 / ROAD_STOPS);
+
+/** The first rung — one ordinary step above a colony that has never won anything. */
+export const ROAD_FIRST = COLONY_START * ROAD_GROWTH;
 
 export type RoadTrack = "free" | "pass";
 
@@ -86,7 +102,7 @@ export interface RoadStop {
 /** The colony size that reaches rung `index` (1-based). */
 export function stopColony(index: number): number {
   if (index < 1) return COLONY_START;
-  const raw = ROAD_FIRST * ROAD_GROWTH ** (index - 1);
+  const raw = COLONY_START * ROAD_GROWTH ** index;
   // Rounded to something a player would read: three significant figures is as much as the
   // compact label can show anyway, and a rung of "1,047,382" is a number nobody wants.
   return roundish(raw);
@@ -119,7 +135,9 @@ export const roadKey = (track: RoadTrack, index: number): string =>
 function rewardIndex(track: RoadTrack, index: number): number {
   if (index < 1 || index > ROAD_STOPS) return index;
   const rung = rungOfChapter(index);
-  const swap = track === "free" ? rung === 2 || rung === 4 : rung === 1 || rung === 5;
+  // The free track shuffles its PURSE rung and the pass track its PICTURE rung, so the
+  // two cards at one checkpoint are never both the neighbouring chapter's.
+  const swap = track === "free" ? rung === ROAD_CHAPTER_STOPS : rung === 1;
   if (!swap) return index;
   const paired = index + (chapterAt(index) % 2 === 1 ? ROAD_CHAPTER_STOPS : -ROAD_CHAPTER_STOPS);
   return paired <= ROAD_STOPS ? paired : index;
@@ -185,14 +203,13 @@ const STEP_SHARE = 1 / 8;
  * THE ONE CHECKPOINT A CHAPTER THAT PAYS A FACE INSTEAD OF A PURSE.
  *
  * Fifty avatars, one per chapter, asked for directly — "50 best ones available in colony
- * road, one per each chapter, somewhere instead of the resources". The THIRD of five is
- * the one, and that is a choice: the fifth closes the chapter and has to stay the visibly
- * biggest currency payout (that is what `splitPurse` exists for), and the first is a
- * player's introduction to the chapter. The middle is a beat in the walk.
+ * road, one per each chapter, somewhere instead of the resources". It was the middle of
+ * five; with two rungs to a chapter it is the OPENER, because the closer has to stay the
+ * visibly biggest currency payout. So a chapter is a picture and then a purse.
  *
  * It is the FREE track, so the whole set is walked to rather than bought.
  */
-const AVATAR_RUNG = 3;
+const AVATAR_RUNG = 1;
 
 /**
  * HOW ONE CHAPTER'S PURSE IS SHARED OUT ACROSS THE CHECKPOINTS THAT PAY CURRENCY.

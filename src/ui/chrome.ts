@@ -9,7 +9,7 @@
  * player-chosen name, and a template string would happily inject it as markup.
  */
 import {
-  ROAD_STOPS, compact, freeReward, levelReward, roadKey, rewardText, stopColony,
+  COLONY_START, ROAD_STOPS, compact, freeReward, levelReward, roadKey, rewardText, stopColony,
   stopReached, tierOf,
 } from "../platform";
 import { faceOf } from "../platform";
@@ -351,7 +351,17 @@ function colonyProgress(colony: number): {
   key: string; reward: RoadReward | null; pct: number;
 } {
   const index = Math.min(ROAD_STOPS, stopReached(colony) + 1);
-  const from = index > 1 ? stopColony(index - 1) : 0;
+  /*
+   * THE FIRST SEGMENT STARTS AT A NEW COLONY, not at zero troops.
+   *
+   * It measured from zero because the first rung used to be typed in well above the
+   * starting colony — a hundred troops against a start of forty — so "from zero" was a
+   * near-enough fiction. The road is anchored at the starting colony now
+   * (platform/road.ts): a player who has never won anything is standing exactly one rung
+   * below the first reward, and measuring that first stretch from zero drew their empty
+   * bar nine tenths full.
+   */
+  const from = index > 1 ? stopColony(index - 1) : COLONY_START;
   const next = stopColony(index);
   return {
     key: roadKey("free", index),
