@@ -3158,6 +3158,21 @@ button:not(.playbtn):active,
 /* A colony with no painting yet keeps its drawn head, in a pane of the same shape — a
    pane that vanished would put every colony after it one place out on the rail. */
 .coverpane.plain { display: grid; place-items: center; }
+/* A COLONY THE PLAYER DOES NOT OWN, drawn in black and white — "ones that player
+   doesn't own should be black and white". Grey, never see-through: a faded ant reads
+   as a picture that failed to load, a grey one reads as a thing that is not yours
+   yet. The price on top keeps its colour, because that is the way out of the grey. */
+.coverpane.locked .coverimg,
+.coverpane.locked .coverhead { filter: grayscale(1) contrast(.95) brightness(.85); }
+/* ON the picture, low and centred: it belongs to the ant above it, not to the row of
+   controls under the rail, and it must not sit where the name is about to be read. */
+.coverbuy {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  z-index: 2;
+}
 .coverhead { width: 160px; height: 160px; opacity: .85; }
 
 .setupfoot {

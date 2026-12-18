@@ -26,7 +26,7 @@ vi.mock("../../render", async (real) => {
 });
 import { MAPS, SPECIES, START_SHAPES } from "../../engine";
 import type { ShapeId, SpeciesId } from "../../engine";
-import { MemoryStore, ProfileStore, SPECIES_ORDER } from "../../platform";
+import { MemoryStore, ProfileStore, SPECIES_ORDER, SPECIES_UNLOCK } from "../../platform";
 import { MAP_PAD_TILES, buildSetup, rollAISpecies, shapeName } from "../setup";
 import { App } from "../app";
 import { TOUR_VERSION, chapterOf } from "../../platform";
@@ -231,11 +231,78 @@ describe("the setup screen", () => {
   });
 
   /** One pane per colony the player may field, in the order the arrows walk them. */
-  it("carries every colony it can step to on the rail", () => {
+  /*
+   * EVERY COLONY IS ON THE RAIL, and the locked ones are IN BLACK AND WHITE — "when
+   * choosing species should see others as well but ones that player doesn't own should be
+   * black and white. Button play on them should be gray and not clickable until you
+   * choose the specie you own. Maybe place purchase button on top of the bnw image so
+   * they can by directly if they have funds."
+   *
+   * It used to walk only what the player owned, because an arrow that steps onto
+   * something the screen then refuses is a dead end. What makes it not a dead end is
+   * saying so on the pane itself.
+   */
+  it("carries every colony on the rail, locked ones greyed with their price on them", () => {
     const store = new ProfileStore(new MemoryStore());
-    const owned = SPECIES_ORDER.filter((id) => store.isUnlocked(id));
     const { root } = build(store);
-    expect(root.querySelectorAll(".coverpane").length).toBe(owned.length);
+    const panes = Array.from(root.querySelectorAll<HTMLElement>(".coverpane"));
+    expect(panes.length, "the rail no longer carries the whole collection")
+      .toBe(SPECIES_ORDER.length);
+
+    for (const pane of panes) {
+      const id = pane.dataset.species as SpeciesId;
+      const locked = pane.classList.contains("locked");
+      expect(locked, `${id} is drawn as the wrong half of the collection`)
+        .toBe(!store.isUnlocked(id));
+      const buy = pane.querySelector<HTMLButtonElement>(".buybtn.coverbuy");
+      if (!locked) {
+        expect(buy, `${id} is owned and still carries a price`).toBeNull();
+      } else if (store.canUnlock(id)) {
+        expect(buy, `${id} cannot be bought where it is shown`).toBeTruthy();
+        expect(buy?.textContent).toContain(String(SPECIES_UNLOCK[id]));
+      } else {
+        // A premium colony is not sold for mycelium anywhere (platform/profile.ts), so
+        // putting a mycelium price on it would be an offer the app cannot honour.
+        expect(buy, `${id} is for sale at a price that does not buy it`).toBeNull();
+      }
+    }
+
+    // BLACK AND WHITE, not faded: a see-through ant reads as a picture that failed.
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    const rule = /\.coverpane\.locked [^{]*\{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(rule, "a locked colony looks exactly like an owned one").toMatch(/grayscale/);
+    expect(rule, "the locked colony is see-through rather than grey").not.toMatch(/opacity/);
+  });
+
+  it("refuses to play a colony it does not own, and plays it once bought", () => {
+    const store = new ProfileStore(new MemoryStore());
+    const locked = SPECIES_ORDER.find((id) => store.canUnlock(id)) as SpeciesId;
+    const { root, choices } = build(store);
+    const go = root.querySelector<HTMLButtonElement>("#setupGo")!;
+    press(root, "setupGo");                                   // formation step -> colony
+    expect(go.disabled, "an owned colony cannot be played").toBe(false);
+
+    while (choices.species !== locked) press(root, "pickNext");
+    expect(go.disabled, "a colony nobody owns could be played").toBe(true);
+
+    // ...and with the price in hand, the pane's own button buys it: the picture takes
+    // its colour back, the price goes, and PLAY comes alive without leaving the screen.
+    store.update((p) => { p.mycel = SPECIES_UNLOCK[locked]; });
+    press(root, "pickNext");                                  // any render refreshes it
+    press(root, "pickPrev");
+    const pane = (): HTMLElement =>
+      root.querySelector<HTMLElement>(`.coverpane[data-species="${locked}"]`)!;
+    const buy = pane().querySelector<HTMLButtonElement>(".coverbuy")!;
+    expect(buy.disabled, "the price was in hand and the button was dead").toBe(false);
+    buy.click();
+    expect(store.isUnlocked(locked), "the colony was not bought").toBe(true);
+    expect(store.get().mycel, "the purchase was free").toBe(0);
+    expect(pane().classList.contains("locked"), "the bought colony is still grey")
+      .toBe(false);
+    expect(pane().querySelector(".coverbuy"), "a colony already bought still has a price")
+      .toBeNull();
+    expect(go.disabled, "a colony that was just bought still cannot be played").toBe(false);
+    expect(choices.species).toBe(locked);
   });
 
   /**
@@ -269,16 +336,32 @@ describe("the setup screen", () => {
    * replaced showed locked colonies so the goal was visible and turned them down with a
    * toast; a stepper that lands on one is a dead end with no way to tell.
    */
-  it("steps only through the colonies the player owns", () => {
+  /*
+   * IT WALKS THE WHOLE COLLECTION NOW, locked colonies included — they are the black and
+   * white panes, and PLAY under one of them is dead rather than refusing after the fact.
+   * What this holds is that the screen OPENS on something playable: whatever was fielded
+   * last, or the first colony they own if that one has gone.
+   */
+  it("steps through every colony and opens on one the player owns", () => {
     const store = new ProfileStore(new MemoryStore());
     const owned = SPECIES_ORDER.filter((id) => store.isUnlocked(id));
-    expect(owned.length, "every colony is unlocked; nothing to hold").toBeLessThan(SPECIES_ORDER.length);
+    expect(owned.length, "every colony is unlocked; nothing to hold")
+      .toBeLessThan(SPECIES_ORDER.length);
     const { root, choices } = build(store);
     press(root, "setupGo");
+    expect(owned, "the screen opened on a colony that cannot be played")
+      .toContain(choices.species);
+    const seen = new Set<SpeciesId>();
     for (let i = 0; i < SPECIES_ORDER.length + 2; i++) {
-      expect(owned, `stepped onto ${choices.species}, which is locked`).toContain(choices.species);
+      seen.add(choices.species);
       press(root, "pickNext");
     }
+    for (let i = 0; i < SPECIES_ORDER.length + 2; i++) {
+      seen.add(choices.species);
+      press(root, "pickPrev");
+    }
+    expect([...seen].sort(), "a colony could not be stepped to at all")
+      .toEqual([...SPECIES_ORDER].sort());
   });
 
   it("plays only from the second step, and reports both", () => {
@@ -484,7 +567,9 @@ describe("the ends of the picker", () => {
 
   it("stops on the last colony rather than coming round to the first", () => {
     const store = new ProfileStore(new MemoryStore());
-    const owned = SPECIES_ORDER.filter((id) => store.isUnlocked(id));
+    // The rail carries the whole collection, owned or not, so the ends are the
+    // collection's ends.
+    const owned = [...SPECIES_ORDER];
     expect(owned.length, "one colony cannot test an end").toBeGreaterThan(1);
     const { root, choices } = build(store);
     press(root, "setupGo");

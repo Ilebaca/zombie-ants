@@ -23,12 +23,12 @@
  */
 import { SPECIES, START_SHAPES, createGame, razeTile } from "../engine";
 import type { Look, MapId, ShapeId, SpeciesId } from "../engine";
-import { SPECIES_ORDER, chapterOf } from "../platform";
+import { SPECIES_ORDER, SPECIES_UNLOCK, chapterOf } from "../platform";
 import type { ProfileStore } from "../platform";
 import { groundFor } from "./regions";
 import { antHead, drawSnapshot, groundReady, lookCol, setFactionColor } from "../render";
 import { cutCoverFor } from "./covers";
-import { el, screenEl, screenHeader, setupSteps } from "./chrome";
+import { buyButton, el, screenEl, screenHeader, setupSteps } from "./chrome";
 import { icon } from "./icons";
 import { powerTag, updatePowerTag } from "./power-tag";
 
@@ -81,12 +81,23 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   const root = screenEl("formation");
   let step: Step = "shape";
 
-  // THE COLONIES A PLAYER MAY ACTUALLY FIELD. The old picker showed locked ones so the
-  // goal was visible, and refused them with a toast — which is fine on a grid of cards a
-  // player is scanning. An arrow that steps ONTO something it will then not accept is a
-  // dead end, so the row walks what they own; the Antarium is where the rest are seen.
-  const owned = SPECIES_ORDER.filter((id) => o.profile.isUnlocked(id));
-  if (!owned.includes(o.choices.species)) o.choices.species = owned[0] as SpeciesId;
+  /*
+   * EVERY COLONY IS ON THE RAIL, owned or not — "when choosing species should see others
+   * as well but ones that player doesn't own should be black and white."
+   *
+   * It walked only what the player owned, because an arrow that steps onto something the
+   * screen then refuses is a dead end. What makes it not a dead end is saying so: a
+   * locked colony is drawn in black and white, PLAY goes grey and dead under it, and the
+   * price sits on the picture so it can be bought on the spot. The goal is visible again
+   * without the old version's silent refusal.
+   */
+  const all = SPECIES_ORDER.slice();
+  const owns = (id: SpeciesId): boolean => o.profile.isUnlocked(id);
+  // The screen still OPENS on something they can field: the last colony played, or the
+  // first they own if that one has gone.
+  if (!owns(o.choices.species)) {
+    o.choices.species = (all.find(owns) ?? all[0]) as SpeciesId;
+  }
   // THE PICKER OPENS ON THE LAST PICK. It used to reset to the first formation every time,
   // which meant a player with a favourite re-stepped to it before every single match. The
   // choice is carried on the profile (`lastShape`/`lastSpecies`, written when a match
@@ -108,7 +119,34 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   const reel = el("div", "coverslide");
   reel.id = "setupReel";
   const rail = el("div", "coverrail");
-  for (const id of owned) rail.appendChild(coverPane(id, o.profile.lookFor(id)));
+  /*
+   * The rail is rebuilt only when something it SHOWS has changed — which colonies are
+   * owned, and whether the purse covers the next price. Rebuilding it on every render
+   * would reload eight paintings each time an arrow is pressed; never rebuilding it
+   * leaves a dead price on a colony the player can now afford.
+   */
+  let railState = "";
+  const fillRail = (): void => {
+    rail.replaceChildren(...all.map((id) => coverPane(id, o.profile.lookFor(id), {
+      locked: !owns(id),
+      // PREMIUM COLONIES ARE NOT SOLD FOR MYCELIUM, here or anywhere (profile.canUnlock),
+      // so they carry no price — only the black and white picture and a dead PLAY.
+      cost: o.profile.canUnlock(id) ? SPECIES_UNLOCK[id] : null,
+      affordable: o.profile.get().mycel >= SPECIES_UNLOCK[id],
+      onBuy: () => {
+        if (!o.profile.unlockSpecies(id)) return;
+        o.choices.species = id;
+        render();
+      },
+    })));
+  };
+  const syncRail = (): void => {
+    const sig = `${all.filter(owns).join(",")}|${o.profile.get().mycel}`;
+    if (sig === railState) return;
+    railState = sig;
+    fillRail();
+  };
+  syncRail();
   reel.appendChild(rail);
   const preview = el("div", "setup-colony-preview power-host");
   const power = powerTag(o.profile.powerFor(o.choices.species).total, {level:o.profile.get().research[o.choices.species]?.level ?? 0, owned:o.profile.isUnlocked(o.choices.species)});
@@ -133,6 +171,7 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   root.appendChild(foot);
 
   const draw = (): void => {
+    syncRail();
     // The whole UI takes the colony's colours — the button, the chips, the board — so the
     // recolour has to happen before the picture is drawn, not after (§ skins).
     setFactionColor("you", o.choices.species, o.profile.lookFor(o.choices.species));
@@ -144,7 +183,7 @@ export function buildSetup(o: SetupOptions): HTMLElement {
     preview.classList.toggle("on", picking);
     updatePowerTag(power, o.profile.powerFor(o.choices.species).total, {level:o.profile.get().research[o.choices.species]?.level ?? 0, owned:o.profile.isUnlocked(o.choices.species)});
     shot.classList.toggle("off", picking);
-    rail.style.transform = `translate3d(${-100 * Math.max(0, owned.indexOf(o.choices.species))}%,0,0)`;
+    rail.style.transform = `translate3d(${-100 * Math.max(0, all.indexOf(o.choices.species))}%,0,0)`;
     // THE GROUND THE MATCH WILL BE PLAYED ON, not a generic one: the player is choosing a
     // formation FOR a place, and the region is decided by the chapter they are standing on
     // (§ THE BOARD'S GROUND IS PAINTED PER REGION). The lookup is done HERE because the
@@ -187,10 +226,14 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       ? shapeName(o.choices.shape)
       : SPECIES[o.choices.species].name));
     go.textContent = step === "shape" ? "Next" : "Play";
+    // A COLONY THEY DO NOT OWN CANNOT BE FIELDED, and the button says so rather than
+    // answering the press with a toast: "button play on them should be gray and not
+    // clickable until you choose the specie you own."
+    go.disabled = step === "species" && !owns(o.choices.species);
     // A DEAD ARROW HAS TO LOOK DEAD. Clamping without this is a control that answers a
     // press by doing nothing, which is the one thing this app keeps being bitten by —
     // from the outside it is indistinguishable from a button that has stopped working.
-    const list = step === "shape" ? (SHAPE_IDS as string[]) : (owned as string[]);
+    const list = step === "shape" ? (SHAPE_IDS as string[]) : (all as string[]);
     const at = list.indexOf(step === "shape" ? o.choices.shape : o.choices.species);
     prev.disabled = at <= 0;
     next.disabled = at >= list.length - 1;
@@ -223,8 +266,8 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       const i = SHAPE_IDS.indexOf(o.choices.shape);
       o.choices.shape = SHAPE_IDS[i + by] ?? o.choices.shape;
     } else {
-      const i = owned.indexOf(o.choices.species);
-      o.choices.species = owned[i + by] ?? o.choices.species;
+      const i = all.indexOf(o.choices.species);
+      o.choices.species = all[i + by] ?? o.choices.species;
     }
     render();
   };
@@ -337,8 +380,20 @@ function drawBoard(
  * before the art did. A pane that simply vanished would leave a hole in the rail and put
  * every colony after it one place out, which is the one thing a slider must not do.
  */
-function coverPane(id: SpeciesId, look: Look): HTMLElement {
+interface PaneLock {
+  locked: boolean;
+  /** Mycelium price, or null for a colony no amount of mycelium can buy. */
+  cost: number | null;
+  affordable: boolean;
+  onBuy: () => void;
+}
+
+function coverPane(id: SpeciesId, look: Look, lock: PaneLock): HTMLElement {
   const pane = el("div", "coverpane");
+  pane.dataset.species = id;
+  // BLACK AND WHITE, not faded: a greyed picture is a colony that exists and is not
+  // yours, where a see-through one is a colony that is half there.
+  pane.classList.toggle("locked", lock.locked);
   // THE CUT-OUT, not the painting: the pane supplies its own ground, so an ant with
   // its own lit brown rectangle baked in would be a photograph inside the frame
   // (ui/covers.ts). The species page's hero takes the other one.
@@ -362,6 +417,19 @@ function coverPane(id: SpeciesId, look: Look): HTMLElement {
     const ctx = mark.getContext("2d");
     if (ctx) antHead(ctx, 160, 160, 145, lookCol(id, look), look);
     pane.appendChild(mark);
+  }
+  /*
+   * THE PRICE SITS ON THE PICTURE — "maybe place purchase button on top of the bnw image
+   * so they can buy directly if they have funds." The Antarium is still where a colony is
+   * read about; this is the one tap that gets it while it is in front of them.
+   */
+  if (lock.locked && lock.cost !== null) {
+    const buy = buyButton({
+      icon: "mycel", cost: lock.cost, maxed: false,
+      affordable: lock.affordable, onBuy: lock.onBuy,
+    });
+    buy.classList.add("coverbuy");
+    pane.appendChild(buy);
   }
   return pane;
 }
