@@ -3164,6 +3164,11 @@ button:not(.playbtn):active,
    yet. The price on top keeps its colour, because that is the way out of the grey. */
 .coverpane.locked .coverimg,
 .coverpane.locked .coverhead { filter: grayscale(1) contrast(.95) brightness(.85); }
+/* The practice match offered at the top of How to play (ui/rules.ts). */
+#rules .ru-try { display: grid; gap: 10px; margin-bottom: 12px; }
+#rules .ru-try-p { margin: 0; color: var(--ink-soft); }
+#rules .ru-try-go { width: 100%; }
+
 /* THE PRICE IS NOT ON THE PICTURE. It was, for one build; it is on the button under
    the rail now — "play should just turn into buying button. Same size and everything
    just with price" — so there is one control in one place and nothing on the screen

@@ -40,19 +40,22 @@ function walkTo(host: HTMLElement, id: string): string {
   return "";
 }
 
-describe("counting the whole tutorial", () => {
-  /**
-   * ONE WALK, COUNTED THROUGH. The tutorial is two runs — the meta screens, then the first
-   * turn — and each counting from one said they were two different tutorials, with the
-   * first ending on "12 / 12" at the button that starts the second.
+describe("counting the walk", () => {
+  /*
+   * ONE WALK, AND IT IS THE META SCREENS. It used to be two runs counted as one — the
+   * screens, then a scripted first turn — because the first PLAY went to an arranged
+   * board. PLAY searches for a real match now (ui/app.ts), so the walk ends on the PLAY
+   * button and the count is its own steps.
    */
-  it("counts the match half in from the start", () => {
+  it("counts only the steps it is actually going to show", () => {
     const host = mount();
     new App(host, new ProfileStore(new MemoryStore())).start();
     const total = Number((host.querySelector(".tourcount")?.textContent ?? "").split("/")[1]);
     expect(host.querySelector(".tourcount")?.textContent?.trim()).toBe(`1 / ${total}`);
-    expect(total, "the counter stopped at the meta walk")
-      .toBeGreaterThan(MatchScreen.TOUR_STEPS + 1);
+    expect(total, "the walk has no steps at all").toBeGreaterThan(1);
+    // The match half is no longer part of this count: it is a separate thing a player
+    // asks for on How to play.
+    expect(total).toBeLessThan(MatchScreen.TOUR_STEPS + 20);
   });
 });
 
@@ -142,23 +145,58 @@ describe("the first match", () => {
    * real opponent takes over, and the first one a new player meets should not be the one
    * that beats `normal` 96% of the time.
    */
-  it("puts the enemy on easy however the settings are set", () => {
+  /*
+   * A BRAND-NEW COLONY PRESSING PLAY GETS A MATCH, not a lesson — "every time i click
+   * play i need it to try to find actual game. If it cant it should give you ai the way
+   * we already set it up." It used to get the arranged tutorial board, which is also
+   * what a player who had just RESET their colony got, with no way to ask for anything
+   * else.
+   */
+  it("searches for an opponent on the very first play", () => {
     const host = mount();
     const profile = new ProfileStore(new MemoryStore());
-    profile.update((p) => { p.difficulty = "hard"; });
     const app = new App(host, profile);
     app.start();
 
-    walkTo(host, "Into a match");
+    // STRAIGHT TO PLAY, with the walk still unfinished — which is the state a colony is
+    // in the moment it is reset, and the one that used to get the arranged board.
+    expect(profile.get().tourSeen, "the walk was already settled").toBeLessThan(TOUR_VERSION);
     host.querySelector<HTMLButtonElement>("#goPlay")?.click();
     host.querySelector<HTMLButtonElement>("#setupGo")?.click();   // the formation
     host.querySelector<HTMLButtonElement>("#setupGo")?.click();   // the colony, then play
 
+    const inner = app as unknown as {
+      match: { destroy: () => void } | null;
+      matchmaking: { destroy: () => void } | null;
+    };
+    expect(inner.matchmaking, "the first play skipped the search").toBeTruthy();
+    expect(inner.match, "a match started without looking for anybody").toBeNull();
+    inner.matchmaking?.destroy();
+  });
+
+  /*
+   * ...AND THE LESSON IS STILL THERE, behind its own button on How to play: an arranged
+   * board and an opponent on easy, whatever the save's difficulty says.
+   */
+  it("plays the walkthrough on easy when it is asked for", () => {
+    const host = mount();
+    const profile = new ProfileStore(new MemoryStore());
+    profile.update((p) => { p.difficulty = "hard"; p.tourSeen = TOUR_VERSION; });
+    const app = new App(host, profile);
+    app.start();
+
+    host.querySelector<HTMLButtonElement>(".settingsfab")?.click();
+    host.querySelector<HTMLButtonElement>('.menuitem[data-go="rules"]')?.click();
+    const go = host.querySelector<HTMLButtonElement>("#rulesWalkthrough");
+    expect(go, "How to play offers no walkthrough").toBeTruthy();
+    go?.click();
+
     const match = (app as unknown as {
-      match: { opts: { difficulty: string }; destroy: () => void };
+      match: { opts: { difficulty: string; tutorial?: boolean }; destroy: () => void };
     }).match;
-    expect(match, "the match never started").toBeTruthy();
-    expect(match.opts.difficulty, "a new player was handed the hard opponent").toBe("easy");
+    expect(match, "the walkthrough never started").toBeTruthy();
+    expect(match.opts.tutorial, "the walkthrough played an ordinary board").toBe(true);
+    expect(match.opts.difficulty, "the lesson was handed the hard opponent").toBe("easy");
     match.destroy();
   });
 });

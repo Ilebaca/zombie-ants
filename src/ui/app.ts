@@ -150,6 +150,18 @@ export class App {
    */
   private matchmaker: Matchmaker = new LocalMatchmaker();
   private matchmaking: MatchmakingScreen | null = null;
+  /*
+   * THE WALKTHROUGH IS A THING A PLAYER ASKS FOR, not what the first PLAY quietly does.
+   *
+   * It used to be decided by `tourSeen`: a brand-new colony — or one that has just been
+   * reset — pressing PLAY got the arranged tutorial board and an easy opponent instead of
+   * a match. Reported as exactly that: "when I enter into a game to play I get a setup
+   * from tutorial. I want you to set it up for an actual game, every time I click play I
+   * need it to try to find actual game."
+   *
+   * So PLAY always searches, and the lesson is behind its own button on How to play.
+   */
+  private walkthrough = false;
   /**
    * The two other offline stand-ins, held the same way the matchmaker is: an interface
    * each, so a server-backed implementation is one line here and nothing else moves.
@@ -605,12 +617,14 @@ export class App {
     this.show("home");
     const steps = this.metaSteps();
     this.tour.start(steps, {
-      // One tutorial, counted straight through into the match (see MatchScreen.TOUR_STEPS).
+      // THE WALK ENDS ON THE PLAY BUTTON, and what happens after it is a real match: the
+      // scripted board is behind its own button on How to play now, so the count is this
+      // screen's steps and nothing else.
       done: 0,
-      total: steps.length + MatchScreen.TOUR_STEPS,
-      // Skipping is a decision about the whole tutorial, not this screen: it is not shown
-      // again. Finishing the meta walk is NOT the end — the match tour still has to run.
+      total: steps.length,
+      // Either way it is over for good — the walk is not shown twice.
       onSkip: () => this.tutorialSeen(),
+      onDone: () => this.tutorialSeen(),
     });
   }
 
@@ -1202,7 +1216,14 @@ export class App {
     if (id === "history") {
       return buildHistory(this.profile, () => this.show("profile"), (log) => this.watch(log));
     }
-    if (id === "rules") return buildRules(() => this.show("home"));
+    if (id === "rules") {
+      return buildRules(() => this.show("home"), () => {
+        // The lesson, asked for: an arranged board and a scripted opponent, played with
+        // whatever colony and formation the player last fielded.
+        this.walkthrough = true;
+        this.startMatch();
+      });
+    }
     if (id === "shop") return buildShop(this.profile, this.purchases);
     // THE STORE, not a copy of three fields off it: the screen settles the week that has
     // ended and pays what it was worth (platform/league.ts), which is a write.
@@ -1599,8 +1620,11 @@ export class App {
    */
   private findOpponent(): void {
     if (this.tour.running) this.tour.signal("shape");
-    // The tutorial goes straight to its arranged board: there is nobody to find.
-    if (this.profile.get().tourSeen < TOUR_VERSION) { this.startMatch(); return; }
+    // THE WALKTHROUGH IS NOT AN OPPONENT: its board is arranged and its moves are
+    // scripted, so searching for somebody to play it against would be a lie about what
+    // is happening. Everything else — every PLAY, on a brand-new colony too — goes
+    // through the search, which seats a person if there is one and a bot if there is not.
+    if (this.walkthrough) { this.startMatch(); return; }
 
     const me = this.profile.get();
     this.clearMatchmaking();
@@ -1752,7 +1776,8 @@ export class App {
     // Whether this match is the tutorial one, decided once: the board is arranged for it
     // and the match screen runs the walkthrough on it. A resumed match is never the
     // tutorial — the walkthrough is not suspended, so there is nothing to pick up.
-    const tutorial = !resume && this.profile.get().tourSeen < TOUR_VERSION;
+    const tutorial = !resume && this.walkthrough;
+    this.walkthrough = false;
     // A resumed challenge brings its own latch back: the scenario it was being played for,
     // and whether the reward has already been paid (ui/settle.ts).
     if (resume) this.challenge = resume.challenge ? { ...resume.challenge } : null;

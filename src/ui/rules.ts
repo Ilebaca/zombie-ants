@@ -24,7 +24,7 @@ import type { GameState, Player, Structure, Terrain } from "../engine";
 import { drawSnapshot } from "../render";
 import { el, screenEl, screenHeader } from "./chrome";
 
-export function buildRules(onBack: () => void): HTMLElement {
+export function buildRules(onBack: () => void, onWalkthrough?: () => void): HTMLElement {
   const root = screenEl("rules");
   /*
    * AND IT NEEDED AN ARROW THE DAY THE TAB BAR LEFT. This was dressed as a bottom-nav
@@ -37,6 +37,30 @@ export function buildRules(onBack: () => void): HTMLElement {
   screenHeader(root, { title: "How to play", onBack });
 
   const body = el("div", "screenbody");
+
+  /*
+   * THE LESSON LIVES HERE, not on the first PLAY.
+   *
+   * An arranged board with a scripted opponent used to be what a brand-new colony got
+   * when it pressed PLAY — "every time i click play i need it to try to find actual
+   * game. If it cant it should give you ai the way we already set it up." So PLAY
+   * searches, always, and the walkthrough is a thing a player can ask for: on the page
+   * that is already about how the game works, at the top, where somebody who is lost is
+   * already looking.
+   */
+  if (onWalkthrough) {
+    const ask = el("div", "card ru-try");
+    ask.append(
+      el("p", "ru-try-p", "Rather be shown? Play a practice match with me talking you "
+        + "through the first turn — it does not count for anything."),
+    );
+    const go = el("button", "cta ru-try-go", "Walk me through a match");
+    go.id = "rulesWalkthrough";
+    go.onclick = onWalkthrough;
+    ask.appendChild(go);
+    body.appendChild(ask);
+  }
+
   const card = el("div", "card");
   const page = el("div", "rules");
   page.style.marginTop = "0";
