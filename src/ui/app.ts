@@ -1023,8 +1023,30 @@ export class App {
       tile.querySelector(".uptag")?.remove();
       if (on) tile.appendChild(upTag());
     };
-    paint("anthill", this.profile.anthillUpgradable());
+    // ONE BADGE PER TAB, and the red one wins — the same rule the daily tab follows.
+    // A tab wearing two marks is a tab saying two things at once in one place.
+    const traitsWaiting = this.profile.traitWaiting("hill");
+    paint("anthill", this.profile.anthillUpgradable() && !traitsWaiting);
     paint("antarium", this.profile.antariumUpgradable());
+
+    /*
+     * ...AND A RED `!` ON THE ANTHILL WHEN A TRAIT IS SITTING IN THE BAG, asked for
+     * directly: "there should be exclamation tag on the anthill when there's a empty slot
+     * in the traits and the player has a trait to put in."
+     *
+     * Not the blue arrow: that one means "you could buy this", and this costs nothing —
+     * it is the same red circle the daily and the hatch wear when something is waiting to
+     * be collected, which is the nearest thing to what this is.
+     */
+    const hill = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="anthill"]');
+    if (hill) {
+      hill.querySelector(".navtag-bang")?.remove();
+      if (traitsWaiting) {
+        const tag = el("span", "newtag navtag-bang dailyfab-bang", "!");
+        tag.setAttribute("aria-hidden", "true");
+        hill.appendChild(tag);
+      }
+    }
 
     /*
      * ...AND THE SHOP SAYS "FREE" WHILE THE DAILY GIFT IS SITTING THERE, asked for

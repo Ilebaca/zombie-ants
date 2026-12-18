@@ -1038,6 +1038,24 @@ export class ProfileStore {
     return this.profile.bag.filter((i) => fitsScope(i, scope) && !worn.has(i.uid));
   }
 
+  /**
+   * AN OPEN SLOT WITH SOMETHING TO PUT IN IT — the one question the Anthill's tab, and
+   * the empty socket itself, are both asking.
+   *
+   * Asked for directly: "there should be exclamation tag on the anthill when there's a
+   * empty slot in the traits and the player has a trait to put in."
+   *
+   * It is `spare()` that decides what counts as something to put in, which is the same
+   * list the picker opens with — a flag that counted differently from the screen it
+   * points at would send a player to a panel with nothing in it.
+   */
+  traitWaiting(scope: TraitScope): boolean {
+    const open = this.slotsOpen();
+    if (open <= 0) return false;
+    if (!this.bench(scope).slice(0, open).some((item) => !item)) return false;
+    return this.spare(scope).length > 0;
+  }
+
   /** Equip into an open slot, moving this owned copy from any previous loadout. */
   equipTrait(scope: TraitScope, uid: string, slot?: number): boolean {
     const item = this.profile.bag.find(b => b.uid === uid);

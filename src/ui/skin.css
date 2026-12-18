@@ -5151,6 +5151,35 @@ button:not(.playbtn):active,
   border: 1px dashed var(--line);
   color: var(--muted);
 }
+/* AN EMPTY SLOT WITH A TRAIT WAITING FOR IT — "the trait slot should be pulsing
+   brighter if there's a trait to be added. Plus there should be a red tag with text
+   ADD onto it." It brightens and dims on a slow clock rather than flashing: the
+   point is to catch the eye of somebody scrolling past, not to be the loudest thing
+   on the screen. Brightness and border only, so nothing moves and no layout runs. */
+.trtile.empty.calling {
+  border-color: var(--danger);
+  color: var(--ink);
+  animation: trtile-call 2.2s ease-in-out infinite;
+}
+@keyframes trtile-call {
+  0%, 100% { background: rgba(0, 0, 0, .24); }
+  50% { background: color-mix(in srgb, var(--danger) 26%, rgba(0, 0, 0, .24)); }
+}
+/* The red word, in the corner the rest of the app puts its badges in. */
+.trtile.empty.calling .trtile-add {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  padding: 1px 6px;
+  font-size: max(8px, calc((10px) * var(--ui-type-scale, .92)));
+  line-height: 1.3;
+}
+.trtile.empty { position: relative; overflow: visible; }
+/* A player who has asked for less movement gets the colour, not the pulse. */
+@media (prefers-reduced-motion: reduce) {
+  .trtile.empty.calling { animation: none; }
+}
+
 /* A slot the road has not opened. DRAWN, so the bench keeps the shape of the
    five it is working toward, and it names its chapter — a number is something
    to play toward where a padlock only says you cannot. */

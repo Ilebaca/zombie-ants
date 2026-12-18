@@ -147,6 +147,15 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
   };
 
   const slotRow = (): HTMLElement => {
+    /*
+     * ONE SLOT ASKS, NOT ALL OF THEM. The bench has one fact about it — something is
+     * spare — and five slots all shouting ADD is that fact said five times, which reads
+     * as an error state rather than an invitation. The FIRST empty one wears it, which
+     * is also where a tap would land.
+     */
+    const calling = store.traitWaiting(scope)
+      ? store.bench(scope).findIndex((item, i) => !item && i < store.slotsOpen())
+      : -1;
     const row = el("div", "trgrid");
     row.classList.add("trait-slot-row");
     store.bench(scope).forEach((item, i) => {
@@ -172,6 +181,22 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
         cell.append(traitSocket(), icon("plus", 18));
         cell.setAttribute("aria-label", `Empty slot ${i + 1}`);
         cell.onclick = select;
+        /*
+         * AN EMPTY SLOT WITH SOMETHING TO PUT IN IT SAYS SO — "the trait slot should be
+         * pulsing brighter if there's a trait to be added. Plus there should be a red tag
+         * with text ADD onto it."
+         *
+         * An empty socket on its own is just a slot the player has not earned anything
+         * for yet; the thing worth flagging is a trait sitting in the bag doing nothing.
+         * Same red tag as everywhere else in the app, so it means what it already means.
+         */
+        if (i === calling) {
+          cell.classList.add("calling");
+          const tag = el("span", "newtag trtile-add", "ADD");
+          tag.setAttribute("aria-hidden", "true");
+          cell.appendChild(tag);
+          cell.setAttribute("aria-label", `Empty slot ${i + 1} — a trait is waiting`);
+        }
       }
       cell.classList.toggle("worn", !!item);
       cell.classList.toggle("armed", selectedSlot === i);

@@ -6,6 +6,8 @@
  * screen, because the whole reason the two halves share a page is that you can watch the
  * second happen when you do the first.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, beforeEach } from "vitest";
 import { ProfileStore, TRAITS, TRAIT_SLOTS, TRAIT_TIER, effectFigure } from "../../platform";
 import { MemoryStore } from "../../platform";
@@ -57,6 +59,46 @@ describe("the trait picker", () => {
   const equip = (root: HTMLElement): void => {
     root.querySelector<HTMLButtonElement>(".trait-detail-equip")!.click();
   };
+
+  /*
+   * AN EMPTY SLOT WITH SOMETHING TO PUT IN IT SAYS SO — "the trait slot should be pulsing
+   * brighter if there's a trait to be added. Plus there should be a red tag with text ADD
+   * onto it."
+   *
+   * An empty socket on its own is only a slot nothing has been found for yet; what is
+   * worth flagging is a trait sitting in the bag doing nothing. So the flag follows the
+   * BAG, not the emptiness: it appears when something is spare and goes the moment the
+   * last spare one is worn.
+   */
+  it("calls an empty slot only while a trait is waiting for it", () => {
+    const s = store();
+    const empty = bench(s);
+    expect(empty.querySelector(".trtile.empty.calling"),
+      "an empty bench with an empty bag is calling for something").toBeNull();
+    expect(empty.querySelector(".trtile-add")).toBeNull();
+
+    s.findTrait(UNIVERSAL[0]!.id, "rare");
+    const root = bench(s);
+    // ONE slot asks, and it is the first empty one: five of them shouting ADD is one
+    // fact said five times, which reads as an error rather than an invitation.
+    const called = Array.from(root.querySelectorAll<HTMLElement>(".trtile.empty.calling"));
+    expect(called.length, "the whole bench shouted at once").toBe(1);
+    expect(called[0]!.dataset.slot, "the call is not on the first empty slot").toBe("0");
+    expect(called[0]!.querySelector(".trtile-add")?.textContent).toBe("ADD");
+
+    // ...and it brightens rather than moving: jsdom runs no animations, so the pulse is
+    // read out of the stylesheet by name.
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    const rule = /\.trtile\.empty\.calling \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(rule, "the waiting slot does not pulse").toMatch(/animation:\s*trtile-call/);
+
+    // Worn, and the whole bench goes quiet again.
+    choose(root, 0);
+    inspect(root, s.get().bag[0]!.uid);
+    equip(root);
+    expect(root.querySelector(".trtile.empty.calling"),
+      "the slots kept calling with nothing left to put in them").toBeNull();
+  });
 
   it("keeps five individual slots and opens inventory only below the selected slot", () => {
     const s = store();

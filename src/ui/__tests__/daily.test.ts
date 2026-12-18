@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_SWEEP_BONUS, TOUR_VERSION, dayIndex,
+  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_SWEEP_BONUS, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
   questDef,
 } from "../../platform";
 import { App } from "../app";
@@ -368,6 +368,51 @@ describe("the New sticker on the daily tab", () => {
     // ...and the two tabs that sell no levels stay clean however rich the player is.
     expect(arrow(host, "shop"), "the shop tab grew an upgrade arrow").toBeNull();
     expect(arrow(host, "home"), "the home tab grew an upgrade arrow").toBeNull();
+  });
+
+  /*
+   * ...AND A RED `!` ON THE NEST WHEN A TRAIT IS SITTING IN THE BAG — "there should be
+   * exclamation tag on the anthill when there's a empty slot in the traits and the player
+   * has a trait to put in."
+   *
+   * Not the blue arrow: that one means "you could buy this", and equipping something
+   * already owned costs nothing. It is the red circle the daily and the hatch wear when
+   * something is waiting — and the red one WINS, so the tab never carries two marks in
+   * the same corner saying two different things.
+   */
+  it("puts a red mark on the nest tab while a trait is waiting for a slot", () => {
+    vi.useFakeTimers();
+    const s = store();
+    s.update((p) => { p.colony = ROAD_LAST; });              // every slot open
+    const bang = (host: HTMLElement): Element | null =>
+      host.querySelector('.navitem[data-nav="anthill"] .navtag-bang');
+
+    let host = mount(s);
+    expect(bang(host), "the nest is calling with an empty bag").toBeNull();
+
+    document.body.replaceChildren();
+    s.findTrait(TRAITS[0]!.id, "rare");
+    expect(s.traitWaiting("hill"), "a trait in the bag is not waiting for anything")
+      .toBe(true);
+    host = mount(s);
+    expect(bang(host), "the nest tab says nothing about the trait in the bag").toBeTruthy();
+    expect(bang(host)?.textContent).toBe("!");
+    expect(bang(host)?.classList.contains("newtag")).toBe(true);
+
+    // THE RED ONE WINS over the blue arrow: one badge per tab, one meaning.
+    document.body.replaceChildren();
+    s.update((p) => { p.mycel = 100_000; });
+    host = mount(s);
+    expect(s.anthillUpgradable(), "a full purse digs nothing").toBe(true);
+    expect(bang(host), "the red mark lost to the arrow").toBeTruthy();
+    expect(host.querySelector('.navitem[data-nav="anthill"] .uptag'),
+      "the nest tab wore two marks at once").toBeNull();
+
+    // Worn, and the mark goes.
+    document.body.replaceChildren();
+    s.equipTrait("hill", s.get().bag[0]!.uid, 0);
+    host = mount(s);
+    expect(bang(host), "the mark stayed with nothing left to equip").toBeNull();
   });
 
   /**
