@@ -3248,10 +3248,19 @@ button:not(.playbtn):active,
   color: var(--ink-soft);
   cursor: pointer;
 }
-/* UNDUG: on the screen, holding its row, and plainly not working yet. Dimmed
+/* UNDUG: on the screen, holding its row, and plainly not working yet. Greyed
    rather than hidden, because a row that comes and goes moves everything under
-   it, and a player cannot learn about a room they have never seen. */
-.granpill.undug { opacity: .55; }
+   it, and a player cannot learn about a room they have never seen.
+
+   NO TRANSPARENCY. `opacity` let the forest show through the pill, so the one
+   chip on home that is not working was also the one you could see the jungle
+   behind. It is a solid, colourless version of the same object instead: the
+   same face, grey ink, a grey mark. */
+.granpill.undug {
+  background: var(--panel);
+  color: var(--muted);
+  filter: grayscale(1);
+}
 /* Waiting to be collected, it is a control. Filling, it is a readout — same
    object either way, so nothing moves when it crosses over. */
 .granpill.ready {

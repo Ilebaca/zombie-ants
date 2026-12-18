@@ -1823,8 +1823,11 @@ describe("the granary pill", () => {
     expect(collected, "an undug granary paid out").toBe(0);
     // ...and dimmed, which is the only part of "locked" that is not in the words.
     const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
-    expect(/\.granpill\.undug \{[^}]*opacity:\s*\.?\d/.test(sheet),
-      "an undug pill looks exactly like a working one").toBe(true);
+    // ...and GREY, not see-through: "no transparency". An `opacity` here let the forest
+    // show through the one chip on home that is not working.
+    const rule = /\.granpill\.undug \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(rule, "an undug pill looks exactly like a working one").toMatch(/grayscale/);
+    expect(rule, "the pill is see-through rather than grey").not.toMatch(/opacity/);
   });
 
   // Empty, it says what it is DOING. A blank control reads as a broken one.
