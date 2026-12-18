@@ -5162,12 +5162,24 @@ button:not(.playbtn):active,
    on the screen. Brightness and border only, so nothing moves and no layout runs. */
 .trtile.empty.calling {
   border-color: var(--upmark);
+  border-style: solid;
   color: var(--ink);
-  animation: trtile-call 2.2s ease-in-out infinite;
+  animation: trtile-call 1.6s ease-in-out infinite;
 }
+/* IT HAS TO BE SEEN FROM THE TOP OF THE SCREEN — "empty slot isn't pulsing bright. It
+   should grab a bit of attention."
+   THE SOCKET IS A DRAWING, not the tile's fill: the dark notched disc is an SVG sitting
+   INSIDE the tile (ui/trait-emblem.ts), so the first version — which moved the tile's
+   background — was pulsing a colour nothing could see, hidden behind the picture.
+   A filter and a transform reach the drawing as well as the box: the whole socket
+   brightens, takes a blue glow and grows a little. Both are composited, so an animation
+   that runs for as long as the bench is open never lays anything out again. */
 @keyframes trtile-call {
-  0%, 100% { background: rgba(0, 0, 0, .24); }
-  50% { background: color-mix(in srgb, var(--upmark) 30%, rgba(0, 0, 0, .24)); }
+  0%, 100% { filter: none; transform: scale(1); }
+  50% {
+    filter: brightness(1.45) drop-shadow(0 0 8px var(--upmark));
+    transform: scale(1.08);
+  }
 }
 /* BLUE, THE UPGRADE BLUE — "let's actually have it same blue as the one in the
    upgrade". Equipping something already owned is the same KIND of thing as the
@@ -9939,7 +9951,10 @@ body,
    juggle, one meaning — drawn as a circle rather than a stamp. */
 .colhero-bang,
 /* The nest tab's trait mark takes the SAME blue as the arrow it replaces. */
-.navitem .navtag-bang { background: var(--upmark) !important; }
+/* THE `!` IS ALWAYS RED — "exclamation tag is always red." It is the same circle the
+   daily and the hatch wear when something is waiting, and a red `!` that is sometimes
+   blue is two marks wearing one glyph. The BLUE is the slot's own ADD, which is an
+   upgrade-shaped thing; this one is a nudge. */
 .dailyfab-bang {
   display: grid;
   place-items: center;

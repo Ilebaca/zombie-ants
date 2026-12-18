@@ -399,15 +399,17 @@ describe("the New sticker on the daily tab", () => {
     expect(bang(host)?.textContent).toBe("!");
     expect(bang(host)?.classList.contains("newtag")).toBe(true);
     /*
-     * ...IN THE UPGRADE BLUE — "let's actually have it same blue as the one in the
-     * upgrade". Equipping something already owned is the same KIND of thing the arrow
-     * means: a step forward that is there for the taking. Red belongs to a reward going
-     * uncollected, which this is not. jsdom computes no cascade, so the colour is read
-     * out of the stylesheet by name.
+     * ...AND IT IS RED, like every other `!` in the app — "exclamation tag is always
+     * red." It wears `.dailyfab-bang`, the same circle the daily tab and the hatch use,
+     * so there is one red `!` with one meaning rather than a glyph that changes colour
+     * by screen. The BLUE belongs to the slot's own ADD, which is an upgrade-shaped
+     * thing; this is a nudge toward it.
      */
+    expect(bang(host)?.classList.contains("dailyfab-bang"), "the `!` is not the red one")
+      .toBe(true);
     const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
-    expect(sheet, "the nest's trait mark is not the upgrade blue")
-      .toMatch(/\.navitem \.navtag-bang \{[^}]*background:\s*var\(--upmark\)/);
+    expect(sheet, "the nest's trait mark was given a colour of its own")
+      .not.toMatch(/\.navitem \.navtag-bang \{[^}]*background:/);
 
     // THE RED ONE WINS over the blue arrow: one badge per tab, one meaning.
     document.body.replaceChildren();

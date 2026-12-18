@@ -91,6 +91,19 @@ describe("the trait picker", () => {
     const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
     const rule = /\.trtile\.empty\.calling \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
     expect(rule, "the waiting slot does not pulse").toMatch(/animation:\s*trtile-call/);
+    /*
+     * ...AND THE PULSE HAS TO BE SEEN — "empty slot isn't pulsing bright. It should grab
+     * a bit of attention." The first version moved the fill a shade and vanished against
+     * the painted soil behind it, so what is held is that the keyframes swing the socket
+     * itself: its fill AND its size, rather than a few percent of tint.
+     */
+    const frames = sheet.slice(sheet.indexOf("@keyframes trtile-call"));
+    const body = frames.slice(0, frames.indexOf("\n}"));
+    // THE SOCKET IS A DRAWING inside the tile, so a pulse on the tile's own background
+    // is a colour nobody can see: it has to be a filter, which reaches the picture too.
+    expect(body, "the pulse does not reach the socket's own drawing")
+      .toMatch(/filter:[^;]*(brightness|drop-shadow)/);
+    expect(body, "the pulse does not change the socket's size").toMatch(/scale\(1\.0[3-9]/);
 
     // Worn, and the whole bench goes quiet again.
     choose(root, 0);
