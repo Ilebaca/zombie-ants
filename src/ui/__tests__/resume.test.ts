@@ -312,9 +312,12 @@ describe("leaving a match", () => {
     const first = new App(host, played(store));
     first.start();
     await playSome(host);
-    expect(new SuspendStore(store, PROFILE_KEY).peek()).not.toBeNull();
+    const before = new SuspendStore(store, PROFILE_KEY).peek();
+    expect(before).not.toBeNull();
+    expect(before?.moves.length, "nothing was played in the first match")
+      .toBeGreaterThan(1);
 
-    // Another match, closed before a single move is played.
+    // Another match, closed before the player has played a thing.
     document.body.replaceChildren();
     const again = mount();
     new App(again, reopen(store)).start();
@@ -323,9 +326,18 @@ describe("leaving a match", () => {
     // The record is rewritten the moment a match opens rather than on its first move,
     // so what is there is the NEW one — the point being that the previous match can
     // never be the thing a disconnect is judged against.
+    //
+    // IT IS THE OPENING that is checked rather than an empty move list: who moves first
+    // is a coin (§ who moves first), so an opponent that won it has legitimately played
+    // by the time the board is up, and a count of zero is a test that depends on the
+    // coin. The seed is the match's identity — a new one is a different board — and the
+    // player has still not moved, which is the whole claim.
     const now = new SuspendStore(store, PROFILE_KEY).peek();
     expect(now, "the new match was not written down").not.toBeNull();
-    expect(now?.moves.length, "the match before this one was still on offer").toBe(0);
+    expect(now?.setup.seed, "the match before this one was still on offer")
+      .not.toBe(before?.setup.seed);
+    expect(now?.moves.length, "more than the opponent's own opening was carried over")
+      .toBeLessThanOrEqual(1);
   });
 
   /** A save with no match waiting shows nothing: a band that is always there is noise. */
