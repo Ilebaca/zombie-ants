@@ -165,10 +165,17 @@ describe("the design scales", () => {
       .toMatch(/padding-top:\s*var\(--home-top\)/);
     expect(home, "the sides are not on the frame's inset")
       .toMatch(/padding-inline:\s*var\(--gutter\)/);
-    // `rulesFor`, because `#home .homeplay` is written twice — the column cap in the
-    // responsive block and the design's own padding in the HOME one.
-    expect(rulesFor(css, "#home .homeplay"), "the gap under PLAY is not three insets")
-      .toMatch(/margin-bottom:\s*calc\(3 \* var\(--gutter\) - 8 \* var\(--u\)\)/);
+    /*
+     * ...AND THE GAP UNDER PLAY IS THREE OF IT, OR LESS. It was exactly three insets at
+     * every height, which on a 568-tall phone is three insets the artwork does not get
+     * — asked for directly: "we need to gradually shrink the gap between play button and
+     * bottom navigation menu by pulling play button down." So the token is the SMALLER
+     * of the design's inset and a share of the height, and the row reads the token.
+     */
+    expect(rulesFor(css, ":root"), "the gap under PLAY is not three insets, capped")
+      .toMatch(/--home-play-foot:\s*min\(calc\(28 \* var\(--u\)\), calc\([\d.]+ \* var\(--game-vh\)\)\)/);
+    expect(rulesFor(css, "#home .homeplay"), "the row stopped reading the token")
+      .toMatch(/margin-bottom:\s*var\(--home-play-foot\)/);
   });
 
   /**
@@ -543,7 +550,9 @@ describe("the drawer is drawn to the design", () => {
 
   it("gives every row the design's own plate", () => {
     const row = rulesFor(css, ".menudraw .menuitem");
-    expect(row).toMatch(dp("height", 24));
+    // The design's 24 units, and never shorter than a thumb: 24 of them measured 21px
+    // on a 320 phone, which is half what a finger needs (§ every control is a thumb).
+    expect(row).toMatch(/height:\s*max\(var\(--tap\), calc\(24 \* var\(--u\)\)\)/);
     expect(row).toMatch(/background:\s*rgba\(255, 255, 255, \.05\)/);
     expect(row).toContain("12 * var(--u)");
     expect(row).toContain("var(--ui-type-scale");
@@ -785,8 +794,15 @@ describe("the home screen's ledge survives the blanket", () => {
    */
   it("cuts the artwork off the top rather than the bottom", () => {
     const home = rulesFor(css, "#home");
+    /*
+     * PINNED TO ITS FOOT, AND THEN PUSHED BELOW IT. The crop still comes off the top —
+     * that is what `100% + drop` means — but the foot is pushed past the bottom of the
+     * screen by whatever keeps the lowest mound above PLAY at every width, asked for
+     * directly: "we need to pull the background image gradually down as well so the
+     * first and lowest anthill always sits right above play button."
+     */
     expect(home, "the artwork is not pinned to its foot")
-      .toMatch(/background-position:\s*center bottom/);
+      .toMatch(/background-position:\s*center calc\(100% \+ var\(--home-art-drop\)\)/);
     // Pinning it is only meaningful while the picture is still filling the width.
     expect(home).toMatch(/background-size:\s*cover/);
   });

@@ -136,7 +136,7 @@ describe("anthill screen", () => {
 
     const gain = band?.querySelector(".hz-gain");
     expect(gain?.querySelector("svg"), "no mark on the stat row").toBeTruthy();
-    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("At match start");
+    expect(gain?.querySelector(".hz-gain-k")?.textContent).toBe("At start");
     expect(gain?.querySelector(".hz-gain-v")?.textContent, "the figure is not what it reads now")
       .toBe("1");
     expect(gain?.querySelector(".hz-gain-up")?.textContent, "the green figure is not the increase")

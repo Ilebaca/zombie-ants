@@ -1236,7 +1236,28 @@ body,
      So the foot is pinned and the sky is what goes. On a tall phone nothing is lost
      either way (360x800 and 412x915 crop by nothing at all); on a short one the whole
      cut lands on the top of the picture, where there is nothing to lose. */
-  background-position: center bottom;
+  /*
+   * ...AND IT DROPS WITH THE BUTTON. "We need to pull the background image gradually
+   * down as well so the first and lowest anthill always sits right above play button."
+   *
+   * The picture is width-scaled (`cover` on a frame narrower than the art), so the
+   * lowest mound sits a fixed share of the WIDTH above the artwork's foot — measured at
+   * 0.56 of it. PLAY's top, meanwhile, is set by the tray, the button and the gap above
+   * it, none of which scale with the width the same way. Left pinned, the two drift: the
+   * mound sits 25px over the button on a small phone and 72px over it on a large one.
+   *
+   * So the foot of the picture is pushed BELOW the foot of the screen by whatever it
+   * takes to put the mound one tenth of the width above PLAY — on every phone, the same
+   * reading. The drop is never negative, so a frame with no room to give keeps the old
+   * bottom-pinned crop, and nothing is lost that was not already under the tray.
+   */
+  --home-art-anchor: .56;
+  --home-art-clear: .075;
+  --home-art-drop: max(0px, calc(
+    var(--home-art-anchor) * var(--frame-width) - var(--nav-space)
+      - var(--home-play-foot) - var(--primary-action-height)
+      - var(--home-art-clear) * var(--frame-width)));
+  background-position: center calc(100% + var(--home-art-drop));
   background-size: cover;
   background-repeat: no-repeat;
 }
@@ -3467,6 +3488,8 @@ button:not(.playbtn):active,
    opening a dialog for one line of text. */
 .setname {
   width: 8.4em;
+  /* Tall enough to tap and to type in: a 30px field is a target a thumb misses. */
+  min-height: var(--tap);
   padding: 7px 12px;
   border-radius: 99px;
   background: rgba(0, 0, 0, .3);
@@ -4779,6 +4802,26 @@ button:not(.playbtn):active,
 }
 
 #granaryPill.granpill { min-height: var(--tap); }
+/* The price beside a room's stat strip is the widest fixed thing on that row, and on a
+   320 phone the 12px it does not need is the 12px the stat's NAME does. */
+#app #anthill .hz-foot > .buybtn { padding-inline: clamp(6px, calc(10 * var(--u)), 10px); }
+
+/* THE BANNER IS A CONTROL, and the design draws it 37 tall. Same answer as the
+   steppers: the FLOOR goes on an invisible `::after` so the target is a thumb's
+   while the bar keeps the height it was drawn at. */
+#colonyHero.colhero { position: relative; }
+#colonyHero.colhero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--tap);
+  transform: translateY(-50%);
+}
+/* The two links at the foot of Support are rows, not words: a row a finger can miss
+   is the same fault as a button it can miss. */
+.spfact-link { min-height: var(--tap); }
 
 .setval,
 .setswitch,
@@ -5962,7 +6005,9 @@ button:not(.playbtn):active,
   gap: 7px;
   margin-top: -4px;
   padding: 7px 8px 7px 12px;
-  min-height: 34px;
+  /* A FINGER, not a line of text: 34 was the design's box and 44 is what a thumb
+     lands on (§ THE TOUCH TARGET). */
+  min-height: var(--tap);
   border-radius: 99px;
   background: none;
   border: 1px dashed var(--line);
@@ -6444,6 +6489,9 @@ button:not(.playbtn):active,
   z-index: 30;
   width: calc(48 * var(--rd-u));
   height: calc(46 * var(--rd-u));
+  /* The road scales its own unit, and on a 320 phone 48 of them measured 43 — a pixel
+     under the floor every other control in the app clears. */
+  min-width: var(--tap);
   min-height: var(--tap);
   border: none;
   border-radius: calc(5 * var(--rd-u));
@@ -7055,6 +7103,9 @@ button:not(.playbtn):active,
      one and not the other. It is on `:root` rather than on `#home` because the TRAY and
      the DRAWER both measure against it from outside that element. */
   --homemax: 640px;
+  /* The air between PLAY's foot and the tray — the design's inset on a tall phone, a
+     share of the height on a short one (§ THE ACTION). The artwork reads it too. */
+  --home-play-foot: min(calc(28 * var(--u)), calc(2.4 * var(--game-vh)));
   --primary-action-width: calc(min(var(--frame-width) - 2 * var(--hudgut), var(--homemax)) - 2 * (50 * var(--u) - var(--hudgut)));
   --primary-action-height: max(52px, calc(54 * var(--u)));
   --primary-action-bottom: calc(var(--nav-space) + 3 * var(--hudgut));
@@ -7307,7 +7358,11 @@ button:not(.playbtn):active,
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: max(8px, calc((calc(16 * var(--u))) * var(--ui-type-scale, .92)));
+  /* 15, NOT 16. A five-figure purse in the design's 16 ran two pixels past the chip on
+     the wider phones (412, 414, 430 measured) and ellipsed itself — "48,210" became
+     "48,21…", which is a number that is not true. The chip and the figure both ride
+     `--u`, so the margin this buys holds at every width. */
+  font-size: max(8px, calc((calc(15 * var(--u))) * var(--ui-type-scale, .92)));
   line-height: 1;
   color: var(--hud-ink);
   text-align: center;
@@ -7469,18 +7524,33 @@ button:not(.playbtn):active,
   min-height: 0;
   margin: 0;
   padding: calc(8 * var(--u)) calc(12 * var(--u));
-  overflow: hidden;
+  /* NOT CLIPPED HERE. The clipping belongs to the LINE inside it (`.gp-l`), which is
+     what can run long; on the pill itself it also clipped the invisible `::after` that
+     gives this chip a thumb-sized target, leaving a 27px-tall control on a 320 phone. */
+  position: relative;
   border: none;
   border-radius: calc(7 * var(--u));
   background: var(--hud-face);
   color: var(--hud-ink);
   box-shadow: var(--hud-ledge) !important;
 }
+/* The design draws this chip 27 tall; a finger needs 44. Same answer as the steppers
+   and the banner: the floor goes on an invisible box centred on it. */
+#home #granaryPill.granpill::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--tap);
+  transform: translateY(-50%);
+}
 #home .gp-l {
   display: flex;
   align-items: center;
   gap: calc(5 * var(--u));
   min-width: 0;
+  overflow: hidden;
 }
 #home .gp-ic { display: flex; color: var(--hud-ink); }
 #home .gp-ic svg,
@@ -7616,9 +7686,21 @@ button:not(.playbtn):active,
 
      It is 36 MINUS the row's own 8 of padding, because what the eye reads is the gap
      between the two BOXES — PLAY's foot to the top edge of the tray — and the row's
-     padding is already inside that. Measured: 32 at 320 wide, 36 at 360, 39 at 390,
-     43 at 430, and the same at every height. */
-  margin-bottom: calc(3 * var(--gutter) - 8 * var(--u));
+     padding is already inside that.
+
+     AND IT ANSWERS THE HEIGHT TOO, asked for directly: "we need to gradually shrink the
+     gap between play button and bottom navigation menu by pulling play button down.
+     That will give us more space to fit image better on the screen." An inset is the
+     honest way to measure air on a WIDE screen; on a SHORT one it is height that is
+     scarce, and three gutters of it between the button and the tray is three gutters
+     the picture does not get. So the gap is the smaller of the two readings — the
+     design's inset, and a share of the height — which leaves it untouched on a tall
+     phone and pulls PLAY down on a short one. Asked for twice: first to shrink the gap
+     at all, then "button should be lower and image should be lower if possible", which
+     is what took the share from 3.2 of the height to 2.4. Measured, button foot to tray:
+     14 at 320x568, 16 at 375x667, 20 at 390x844, 22 at 430x932, against 25 / 29 / 30 /
+     33 before. */
+  margin-bottom: var(--home-play-foot);
 }
 #home .playbtn {
   width: var(--primary-action-width);
@@ -7793,9 +7875,21 @@ button:not(.playbtn):active,
 }
 /* A ROW IS 24px TALL AND ITS MARK IS 30, which is the design's own arithmetic: the
    icon stands a little proud of the plate it sits on at both ends. The 16px gap is
-   what leaves room for it, so neither number moves without the other. */
+   what leaves room for it, so neither number moves without the other.
+
+   ...AND NEVER SHORTER THAN A THUMB. The design's 24 measured 21px on a 320 phone,
+   which is half the 44px a finger actually needs — nine of them stacked a few pixels
+   apart is a list where the row you get is not always the row you meant. So the row
+   takes the LARGER of the design's height and the touch target; the drawer still fits
+   on the shortest phone it will meet (measured: 462 of 522 at 320x568) and scrolls on
+   anything smaller. */
 .menudraw .menuitem {
-  height: calc(24 * var(--u));
+  height: max(var(--tap), calc(24 * var(--u)));
+  /* AND IT DOES NOT GIVE. The drawer is a flex column with a cap on its height, so
+     without this the nine rows shrank to fit it — 30px each on a 320 phone, under the
+     floor the line above exists to hold. They keep their height and the column scrolls,
+     which is what the cap is for. */
+  flex: none;
   gap: calc(12 * var(--u));
   padding: 0 0 0 calc(5 * var(--u));
   border: none;
@@ -8499,7 +8593,12 @@ button:not(.playbtn):active,
   flex: none;
   flex-direction: row;
   gap: 6px;
-  min-height: 0;
+  /* IT SHRINKS WITH THE SCREEN, BUT NEVER BELOW A THUMB. On a 568-tall phone the
+     measured pill was 36x32 — small enough to miss, and this is the one control on the
+     board that must be hit on purpose rather than by accident. It floats above the
+     footer, so the extra height comes out of the air over it and never off the board. */
+  min-height: var(--tap);
+  min-width: var(--tap);
   border-radius: 999px;
   padding: clamp(5px, calc(1 * var(--game-vh)), 8px) clamp(8px, calc(1.6 * var(--game-vh)), 11px);
 }
@@ -9681,7 +9780,13 @@ body,
 .live-update-actions .cta, .live-update-actions .ghostbtn { min-height: var(--tap); }
 #home .live-mail-count { position: absolute; top: -4px; right: -4px; z-index: 1; }
 .menudraw {
-  max-height: calc(var(--installed-height, calc(100 * var(--game-vh))) - var(--home-top) - var(--safe-bottom) - 24px);
+  /* IT ENDS WHERE THE SCREEN DOES. The drawer opens under the floating button — the
+     wrap pads it down by 158u plus the frame's top inset — and the cap here only
+     counted the inset, so on a 320x568 phone the box ran 114px past the bottom of the
+     glass with its last three entries unreachable and nothing to scroll. The cap is
+     the room actually left below where it STARTS. */
+  max-height: calc(var(--installed-height, calc(100 * var(--game-vh)))
+    - (158 * var(--u) + var(--home-top)) - 12 * var(--u) - var(--safe-bottom));
   overflow-y: auto;
 }
 

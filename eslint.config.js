@@ -28,7 +28,10 @@ const forbid = (...layers) => ({
 });
 
 export default ts.config(
-  { ignores: ["dist/**", "legacy/**", "node_modules/**", "android/**", "*.config.js", "tools/icons.ts", "tools/mapshot.ts", "tools/mapshot/**", "tools/shots.ts", "tools/shots/**", "tools/gdd-pdf.ts"] },
+  { ignores: ["dist/**", "legacy/**", "node_modules/**", "android/**", "*.config.js", "tools/icons.ts", "tools/mapshot.ts", "tools/mapshot/**", "tools/shots.ts", "tools/shots/**", "tools/gdd-pdf.ts",
+    // The responsive audit drives a real browser through Playwright: plain CommonJS,
+    // run by hand against a preview build, outside the typed project.
+    "tools/responsive.cjs"] },
   js.configs.recommended,
   ...ts.configs.recommended,
   {

@@ -55,7 +55,11 @@ export interface GainDef {
  * a line that is mostly numbers. Asked for directly: "remove soldier from sentances.
  * Make it shorter showing how much. For example 1/turn -> 2/turn."
  *
- * So each one is the FIGURE and what it is a figure of, and nothing else. The word that
+ * So each one is the FIGURE and what it is a figure of, and nothing else — and the
+ * names are SHORT, because the strip is a mark, two figures, a name and a price on one
+ * line, and a 320-wide phone has 50 pixels for the name. "Base defence" was cut to
+ * "Base defe…" there; the shield beside it was already saying "defence", so the word
+ * that went is the one the mark repeats. The word that
  * went first is "soldier", because every number in this game is soldiers — the colony is
  * counted in them and the board is played in them — so naming them says nothing a player
  * did not already know.
@@ -133,7 +137,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
       // the room ends up near where it ended before. "It's ok that some level give 0 so
       // we keep the balance" — and a level that adds nothing shows no green figure,
       // because a green "+0" is worse than silence.
-      icon: "swords", label: "At match start",
+      icon: "swords", label: "At start",
       at: (l) => `${chamberGain.royal(l)}`, step: (l, max) => stepOf(chamberGain.royal, l, max),
     },
   },
@@ -141,7 +145,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
     id: "brood", icon: "brood", name: "Brood Nursery", max: CHAMBER_MAX.brood,
     desc: "Nurse workers tend eggs around the clock, hatching replacements.",
     gain: {
-      icon: "swords", label: "Hatched per turn",
+      icon: "swords", label: "Per turn",
       at: (l) => `${chamberGain.brood(l)}`, step: (l, max) => stepOf(chamberGain.brood, l, max),
     },
   },
@@ -151,7 +155,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
     gain: {
       // TEN LEVELS AT HALF A STEP each, so the room ends exactly where five whole ones
       // ended: 2.5% a level to the same 25%. The ladder got longer, not stronger.
-      icon: "defence", label: "Base defence",
+      icon: "defence", label: "Defence",
       at: (l) => `${l * 2.5}%`, step: (l, max) => (l >= max ? null : "+2.5%"),
     },
   },
@@ -161,7 +165,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
     gain: {
       // It counts DOWNWARD and the step is still a gain: less damage taken is the thing
       // bought, so the green figure reads "−5%" and means "better by five".
-      icon: "flask", label: "Damage taken",
+      icon: "flask", label: "Damage",
       at: (l) => `−${l * 2.5}%`, step: (l, max) => (l >= max ? null : "−2.5%"),
     },
   },
@@ -169,7 +173,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
     id: "cultivate", icon: "leaf", name: "Fungal Cultivation", max: CHAMBER_MAX.cultivate,
     desc: "Research lets the colony cultivate captured resource tiles — each upgrade makes every resource yield more.",
     gain: {
-      icon: "leaf", label: "Per resource tile",
+      icon: "leaf", label: "Per tile",
       at: (l) => `${chamberGain.cultivate(l)}`,
       step: (l, max) => stepOf(chamberGain.cultivate, l, max),
     },
