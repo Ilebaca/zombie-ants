@@ -148,7 +148,7 @@
 
    Colony Road uses flat area colors; its panels need no artwork exemption.
    ====================================================================== */
-*:not(#home):not(#luckyhatch):not(#splash):not(.rd-card):not(.rd-cardface), *::before, *::after { background-image: none !important; }
+*:not(#home):not(#shop):not(#luckyhatch):not(#splash):not(.rd-card):not(.rd-cardface), *::before, *::after { background-image: none !important; }
 
 /* Surfaces the legacy sheet fills with a gradient and this file does not
    otherwise dress. */
@@ -7907,6 +7907,33 @@ button:not(.playbtn):active,
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding-bottom: var(--nav-space);
+}
+/*
+ * THE SHOP HAS A ROOM. "This should be dimmed background image for shop. Should be
+ * fixed with no scrolling. Only content should scroll."
+ *
+ * IT DOES NOT MOVE, and nothing had to be done to make it so: the shop IS the scroller
+ * (the rule above), and a background on a scrolling box is painted against the BOX, not
+ * against the content inside it — so the shelves stay where they are while the goods
+ * slide over them. `fixed` would pin it to the window instead, which on a phone is the
+ * one thing that breaks when the address bar moves.
+ *
+ * DIMMED by a flat wash laid over it in the same property rather than by a
+ * pseudo-element, because every `::before` in the app has its picture stripped by the
+ * blanket above and a wash drawn there would be the only one that survived by accident.
+ * Two thirds down, which is what it takes for the cream type and the green buttons to
+ * read against lamplight and wood: the painting is scenery, and the goods are the screen.
+ */
+#shop {
+  background-image:
+    linear-gradient(rgba(9, 14, 11, .76), rgba(9, 14, 11, .82)),
+    url("./backdrops/shop.webp");
+  background-repeat: no-repeat;
+  background-size: cover;
+  /* Anchored to the TOP: the shelves are up there and the floor at the foot of the
+     picture is the part worth losing on a short phone. */
+  background-position: center top;
+  background-color: #0b150f;
 }
 /* AND NOTHING INSIDE MAY SCROLL ON ITS OWN. An inner scroller takes the
    gesture and holds the page still — the header stops moving again and the

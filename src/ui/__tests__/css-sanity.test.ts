@@ -2278,3 +2278,40 @@ describe("home and navigation spacing has one owner", () => {
     expect(rulesFor(css, ".screen")).toMatch(/padding-top:\s*var\(--screen-top\)/);
   });
 });
+
+/**
+ * THE SHOP HAS A ROOM BEHIND IT.
+ *
+ * "This should be dimmed background image for shop. Should be fixed with no scrolling.
+ * Only content should scroll."
+ *
+ * Three things have to hold together, and one of them is somewhere else in the file: the
+ * shop is the SCROLLER (§ nothing inside may scroll on its own), and a background painted
+ * on a scrolling box stays against the box while its content moves. Lose that and the
+ * shelves slide away with the goods.
+ */
+describe("the shop's backdrop", () => {
+  const css = code(read("skin.css"));
+
+  it("is exempt from the blanket that clears every other picture", () => {
+    const blanket = css.split("\n").find((l) => l.includes("background-image: none !important"));
+    expect(blanket, "the blanket rule moved").toBeTruthy();
+    expect(blanket, "the shop's picture is stripped before it is ever drawn")
+      .toContain(":not(#shop)");
+  });
+
+  it("carries the painting and a wash over it", () => {
+    const shop = rulesFor(css, "#shop");
+    expect(shop).toMatch(/url\("\.\/backdrops\/shop\.webp"\)/);
+    expect(shop, "the picture is not dimmed").toMatch(/linear-gradient\(rgba\(/);
+    expect(shop).toMatch(/background-size:\s*cover/);
+  });
+
+  it("is painted against the box, not pinned to the window", () => {
+    // `fixed` pins to the viewport, which on a phone moves with the address bar.
+    expect(rulesFor(css, "#shop")).not.toMatch(/background-attachment:\s*fixed/);
+    // ...and the shop itself is what scrolls, which is what holds the picture still.
+    expect(rulesFor(css, "#shop, #anthill, #antarium, #challenges"))
+      .toMatch(/overflow-y:\s*auto/);
+  });
+});
