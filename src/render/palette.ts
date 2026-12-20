@@ -109,9 +109,73 @@ export const lookCol = (
 ): readonly [string, string, string] =>
   look?.pal ?? SPECIES_COL[species] ?? SPECIES_COL.fire;
 
+/**
+ * THE SAME COLONY ON BOTH SIDES OF THE BOARD.
+ *
+ * "For each specie we need to have a main color which we already have and a slightly
+ * darker version for when same colonies play against each other so there is distinction.
+ * Also for each player's perspective they will be the one with main color."
+ *
+ * DERIVED, not typed out. A second palette per species is sixteen more hex codes to keep
+ * in step with the first, and the day somebody retunes fire's orange the twin would still
+ * be the old one. The rule is the whole design instead: the same hue, carried down.
+ *
+ * `0.62` rather than something gentler because this is read at the size of a tile on a
+ * dark board, across a whole army — the two have to be told apart at a glance and from
+ * the other end of the grid, which a few percent cannot do. The glow and the shadow come
+ * down with it, so the twin is a complete colony palette and not a base colour wearing
+ * somebody else's highlights.
+ */
+const MIRROR = 0.62;
+
+/** One channel at a time, on a `#rgb` or `#rrggbb`; anything else is handed back. */
+export function shade(colour: string, k: number): string {
+  const raw = colour.trim();
+  if (!raw.startsWith("#")) return raw;
+  let hex = raw.slice(1);
+  if (hex.length === 3) hex = hex.split("").map((x) => x + x).join("");
+  if (hex.length !== 6 || !/^[0-9a-f]{6}$/i.test(hex)) return raw;
+  const n = parseInt(hex, 16);
+  const ch = (v: number): string =>
+    Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, "0");
+  return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
+}
+
+/** The same colony, carried down a shade: what the OTHER side fields in a mirror match. */
+export const mirrorPal = (
+  pal: readonly [string, string, string],
+): readonly [string, string, string] =>
+  [shade(pal[0], MIRROR), shade(pal[1], MIRROR), shade(pal[2], MIRROR)];
+
+/**
+ * Do these two colonies turn up in the same colours?
+ *
+ * The SPECIES is not the question — a skin replaces a species' palette outright
+ * (engine/skins.ts), so two leafcutters can already be told apart if one of them is
+ * wearing something, and two different species could in principle land on the same
+ * palette. What is compared is what will actually be painted.
+ */
+export function sharePalette(
+  a: SpeciesId, b: SpeciesId, lookA?: Look | null, lookB?: Look | null,
+): boolean {
+  return lookCol(a, lookA).join() === lookCol(b, lookB).join();
+}
+
 /** Repaint one faction in its species colours. Rewrites the CSS vars, then reloads `COL`. */
-export function setFactionColor(faction: Player, species: SpeciesId, look?: Look | null): void {
-  const pal = lookCol(species, look);
+export function setFactionColor(
+  faction: Player, species: SpeciesId, look?: Look | null,
+  /**
+   * Field the darker twin instead of the species' own colours.
+   *
+   * Only ever passed for the OPPONENT, and only when both sides would otherwise paint the
+   * same: "for each player's perspective they will be the one with main color." Each
+   * device decides this for itself, so both players see their own colony in the colour
+   * they chose and the other one a shade down — which is the only arrangement where
+   * neither player has to learn a colour that is not theirs.
+   */
+  mirror = false,
+): void {
+  const pal = mirror ? mirrorPal(lookCol(species, look)) : lookCol(species, look);
   const s = document.documentElement.style;
   s.setProperty("--" + faction, pal[0]);
   s.setProperty("--" + faction + "-glow", pal[1]);

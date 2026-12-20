@@ -7,7 +7,10 @@ export {
   antGlyph, antSkinOverlay, antHead, antHeadSkin, nestArt, basicLook, looksFor,
 } from "./art";
 export type { Look, HillStyle, SkinStyle } from "./art";
-export { COL, MAP, SPECIES_COL, hexA, loadColors, lookCol, ownerCol, setFactionColor } from "./palette";
+export {
+  COL, MAP, SPECIES_COL, hexA, loadColors, lookCol, mirrorPal, ownerCol, setFactionColor,
+  shade, sharePalette,
+} from "./palette";
 export { drawSnapshot } from "./snapshot";
 // A STILL has to be redrawn when the region's picture lands; the board, which redraws
 // every frame, does not (§ terrain.ts). It is also what HOME calls to fetch that picture

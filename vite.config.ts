@@ -204,6 +204,9 @@ export default defineConfig({
       ["src/render/__tests__/layout.test.ts", "jsdom"],
       // The ground plate bakes into an offscreen canvas, so its own tests need a document.
       ["src/render/__tests__/terrain.test.ts", "jsdom"],
+      // The palette writes CSS variables onto the document, so reading back what a
+      // mirror match painted needs one.
+      ["src/render/__tests__/mirror.test.ts", "jsdom"],
     ],
   },
 });

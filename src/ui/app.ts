@@ -17,7 +17,7 @@ import type {
   DuelInvite, DuelService, Feedback, Friend, FriendService, MatchLog, Matchmaker, Opponent,
   Person, PurchaseGateway, SupportGateway, TraitScope,
 } from "../platform";
-import { setFactionColor } from "../render";
+import { setFactionColor, sharePalette } from "../render";
 import { buildAnthill } from "./anthill";
 import { buildAvatarPicker } from "./avatarpicker";
 import { buildInventory } from "./traits";
@@ -1867,7 +1867,14 @@ export class App {
     // a colony has to read as the species it is, and the one wearing something found is
     // the player's.
     setFactionColor("you", mySpecies, this.profile.lookFor(mySpecies));
-    setFactionColor("ai", aiSpecies);
+    /*
+     * ...AND WHEN THE TWO WOULD BE THE SAME COLOUR, THE OTHER SIDE DROPS A SHADE.
+     * "A slightly darker version for when same colonies play against each other so there
+     * is distinction. Also for each player's perspective they will be the one with main
+     * color" — so it is always the opponent that moves, never this player.
+     */
+    setFactionColor("ai", aiSpecies, null,
+      sharePalette(mySpecies, aiSpecies, this.profile.lookFor(mySpecies)));
 
     // Player upgrades come from the profile. Campaign equipment and skill are assigned
     // once at opening; a resumed match keeps both verbatim so later purchases cannot alter

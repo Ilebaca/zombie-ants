@@ -14,7 +14,7 @@ import { animate } from "./animate";
 import { floodDuration, floodFade, planFlood, type Flood } from "./flood";
 import { groundPainted } from "./terrain";
 import { basicLook, type Look } from "./art";
-import { loadColors, setFactionColor } from "./palette";
+import { loadColors, setFactionColor, sharePalette } from "./palette";
 import { drawPlates, drawSockets, rowsOf, seamsHeld, type Plate } from "./plates";
 import {
   drawBackground, drawFillets, drawFlood, drawSelection, drawSurge, drawTile, drawTileBevels,
@@ -95,10 +95,19 @@ export class BoardRenderer {
     this.rememberHomes();
   }
 
-  /** One repaint for both factions, taking each one's look with it. */
+  /**
+   * One repaint for both factions, taking each one's look with it.
+   *
+   * ...AND THE MIRROR RULE (§ the same colony on both sides of the board). When the two
+   * colonies would be painted in the same colours, the OPPONENT drops a shade: "for each
+   * player's perspective they will be the one with main color." It is decided here
+   * because this is the last word on the board's palette — the shell colours the HUD
+   * before a renderer exists, and whatever it set is overwritten by this.
+   */
   private paint(): void {
     setFactionColor("you", this.opts.species.you, this.looks.you);
-    setFactionColor("ai", this.opts.species.ai, this.looks.ai);
+    setFactionColor("ai", this.opts.species.ai, this.looks.ai,
+      sharePalette(this.opts.species.you, this.opts.species.ai, this.looks.you, this.looks.ai));
   }
 
   /** Point the renderer at a new match without rebuilding the canvas. */

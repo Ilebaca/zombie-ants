@@ -17,6 +17,7 @@ import { createGame, START_SHAPES } from "../../engine";
 import type { ShapeId } from "../../engine";
 import type { GameState } from "../../engine";
 import { BoardRenderer } from "../renderer";
+import { SPECIES_COL, mirrorPal } from "../palette";
 import { makeRecorder, type Recorder } from "./recorder";
 
 /** A canvas whose context records, inside a container of the size a test asks for. */
@@ -298,4 +299,39 @@ it("uses the new identities and palette after resetting the renderer", () => {
   expect(rec.texts()).toContain("New colony");
   expect(rec.texts()).toContain("troops:4321");
   expect(document.documentElement.style.getPropertyValue("--you")).toBe("#7d5733");
+});
+
+/**
+ * THE MIRROR RULE LIVES HERE, not in the shell: this repaint is the last word on the
+ * board's palette, so a match of one species against itself has to come out of the
+ * renderer with two colours (§ the same colony on both sides of the board).
+ */
+describe("two colonies of the same ant", () => {
+  const colour = (name: string): string =>
+    document.documentElement.style.getPropertyValue(name);
+
+  it("paints the opponent a shade down and leaves the player alone", () => {
+    const state = createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 7 });
+    const { canvas, host } = mount();
+    new BoardRenderer(canvas, state, { species: { ...state.species } });
+    try {
+      expect(colour("--you"), "the player lost their own colour").toBe(SPECIES_COL.fire[0]);
+      expect(colour("--ai"), "both sides are the same colour").not.toBe(colour("--you"));
+      expect(colour("--ai")).toBe(mirrorPal(SPECIES_COL.fire)[0]);
+    } finally {
+      host.remove();
+    }
+  });
+
+  it("changes nothing when the two are different ants", () => {
+    const state = createGame({ map: "small", species: { you: "fire", ai: "ghost" }, seed: 7 });
+    const { canvas, host } = mount();
+    new BoardRenderer(canvas, state, { species: { ...state.species } });
+    try {
+      expect(colour("--ai"), "an opponent that needed no twin was darkened")
+        .toBe(SPECIES_COL.ghost[0]);
+    } finally {
+      host.remove();
+    }
+  });
 });
