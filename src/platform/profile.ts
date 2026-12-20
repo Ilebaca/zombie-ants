@@ -894,6 +894,7 @@ function granaryElapsed(since: number, now: number): number {
 export class ProfileStore {
   private profile: Profile;
   private crystalListeners = new Set<() => void>();
+  private changeListeners = new Set<() => void>();
 
   /**
    * `key` is which SAVE this store is reading.
@@ -947,6 +948,20 @@ export class ProfileStore {
     return () => { this.crystalListeners.delete(listener); };
   }
 
+  /**
+   * ANYTHING AT ALL CHANGED.
+   *
+   * The badges in the tab bar are read off this save, and until this existed they were
+   * repainted only on a screen change — so collecting the last thing on a list left the
+   * red `!` sitting on the tab until the player went somewhere else: "it should
+   * disappear immediately once the thing is done." Every write says so now, and the
+   * shell repaints (`ui/app.ts`).
+   */
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => { this.changeListeners.delete(listener); };
+  }
+
   /** Apply a change and persist. The callback receives a mutable draft. */
   update(fn: (p: Profile) => void): Readonly<Profile> {
     const beforeCrystals = this.profile.pheromone;
@@ -957,6 +972,9 @@ export class ProfileStore {
       for (const listener of this.crystalListeners) {
         try { listener(); } catch { /* Presentation must never interrupt a banked reward. */ }
       }
+    }
+    for (const listener of this.changeListeners) {
+      try { listener(); } catch { /* Presentation must never interrupt a saved change. */ }
     }
     return this.profile;
   }

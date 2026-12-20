@@ -1,6 +1,9 @@
 /** Anchored loadout layers remain attached while the player scrolls. */
 import { mountPopupScroll } from "./popup-scroll";
 
+/** How many rows of traits the picker shows before it starts scrolling. */
+export const TRAIT_ROWS = 3;
+
 export function traitPopupHost(owner: HTMLElement): HTMLElement {
   return owner.closest<HTMLElement>("#app") ?? owner.closest<HTMLElement>(".screen") ?? owner;
 }
@@ -46,6 +49,26 @@ export function mountTraitPicker(
     panel.style.width = `${width}px`;
     panel.style.left = `${left}px`;
     panel.style.maxHeight = `${Math.max(100,Math.min(360,viewport.height - 32))}px`;
+    /*
+     * THREE ROWS AND THEN A SCROLLBAR, asked for directly: "it should show 3 row and
+     * have scroll for the rest. So fixed hight for only 3 row."
+     *
+     * A row is a tile, and a tile is square and a fifth of the grid — so its height is
+     * only knowable once the panel has been given its width, which is the line above.
+     * Hence measured here rather than written in the stylesheet: no amount of CSS can
+     * say "three of whatever these turn out to be" in a grid of `1fr` columns.
+     */
+    const grid = panel.querySelector<HTMLElement>(".trait-picker-grid");
+    const tile = grid?.querySelector<HTMLElement>(".trtile");
+    const square = tile?.getBoundingClientRect().height ?? 0;
+    // A tile with no height yet is a panel that has not been laid out — capping the
+    // grid at three of NOTHING would close it to a sliver. Left alone until there is
+    // something to measure; `place` runs again on every scroll and resize.
+    if (grid && square > 0) {
+      const gap = parseFloat(getComputedStyle(grid).rowGap) || 6;
+      const pad = parseFloat(getComputedStyle(grid).paddingBottom) || 0;
+      grid.style.maxHeight = `${square * TRAIT_ROWS + gap * (TRAIT_ROWS - 1) + pad + 2}px`;
+    }
     panel.style.top = `${edge.bottom - viewport.top + 14}px`;
     panel.style.bottom = "auto";
     panel.style.setProperty("--trait-arrow", `${Math.max(16, Math.min(width - 16, target.left + target.width / 2 - viewport.left - left))}px`);

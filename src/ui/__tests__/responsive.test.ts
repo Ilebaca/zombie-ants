@@ -98,8 +98,16 @@ describe("every control is a thumb wide", () => {
    * field 30, the surrender pill 32, the road's back arrow 43, the Support links 42.
    */
   it("holds the floor on every control that was under it", () => {
+    /*
+     * THE DRAWER'S ROW IS THE ONE THAT SCALES INSTEAD. Taking the larger of the design
+     * and the floor made a 320 phone's rows a third taller than everything beside them
+     * ("the button size is too large. Should be the same ratio"), so the row is the
+     * floor's own size ON THE WIDEST PHONE written in units — 44 ÷ 1.19 — which leaves
+     * the big screen exactly as it was and keeps every smaller one in proportion. 33px
+     * at 320, with the drawer's gap around it.
+     */
     expect(rule(skin, ".menudraw .menuitem"))
-      .toMatch(/height:\s*max\(var\(--tap\), calc\(24 \* var\(--u\)\)\)/);
+      .toMatch(/height:\s*calc\(37 \* var\(--u\)\)/);
     // ...AND THE ROW DOES NOT GIVE: the drawer is a capped flex column, so without this
     // the nine rows shrink to fit it — measured at 30px each, under the floor above.
     expect(rule(skin, ".menudraw .menuitem"), "the rows can shrink out of the floor again")
@@ -137,7 +145,8 @@ describe("every control is a thumb wide", () => {
   it("caps the drawer at the room left below where it starts", () => {
     const cap = rule(skin, ".menudraw");
     expect(cap).toMatch(/max-height:\s*calc\(/);
-    expect(cap, "the cap forgot where the drawer starts").toContain("158 * var(--u)");
+    expect(cap, "the cap forgot where the drawer starts").toContain("--menu-top");
+    expect(cap, "nothing to fall back on off home").toContain("158 * var(--u)");
     expect(cap).toContain("--home-top");
     expect(cap).toContain("--safe-bottom");
   });

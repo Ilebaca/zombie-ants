@@ -35,16 +35,23 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { id: "settings", icon: "gear", label: "Settings" },
   { id: "rules", icon: "book", label: "How to play" },
   { id: "news", icon: "news", label: "News" },
-  { id: "inbox", icon: "news", label: "Inbox" },
   { id: "friends", icon: "friends", label: "Friends" },
   { id: "support", icon: "support", label: "Support" },
   // The inventory sits next to the one thing that fills it. Everything found is here,
   // across every bench — the per-bench screens show only what fits THAT bench, so
   // without this there is nowhere in the app that shows a collection as a collection.
   { id: "inventory", icon: "gift", label: "Inventory" },
-  { id: "leaderboard", icon: "star", label: "Leaderboard" },
-  { id: "achievements", icon: "trophy", label: "Colony Road" },
 ];
+
+/*
+ * THREE ENTRIES TAKEN OUT, asked for directly: "let's remove inbox, leaderboard, and
+ * colony road from that dropdown menu."
+ *
+ * The COLONY ROAD keeps its door — the colony bar across the top of home opens it, which
+ * is the row the road is a reading of. The INBOX and the LEADERBOARD do not have one
+ * anywhere else in the app: both screens are still built and still route, so a tap that
+ * reaches them still works, but nothing in the shell now offers them.
+ */
 
 export function buildMenu(
   onPick: (id: string) => void, onDismiss: () => void, unreadNews = 0,

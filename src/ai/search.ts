@@ -4,6 +4,7 @@ import {
   endTurn,
   snapshot, restore,
   abilityOf, abilityReady, abilitySpendsTurn, activateAbility, frontline,
+  nestTile, rally,
 } from "../engine";
 import type {
   ActionContext, Coord, EngineEvent, GameState, Move, Player, PlayerMods,
@@ -32,6 +33,7 @@ import type { AdaptiveControl, Difficulty } from "../engine";
 export type AiLevel = Difficulty | AdaptiveControl;
 export type { Difficulty } from "../engine";
 import { IMPOSSIBLE_WEIGHTS, executePlannedTurn, planImpossibleTurn } from "./impossible";
+import { shouldLastStand } from "./laststand";
 
 export interface Profile {
   /** Plies of full-width search. One ply = one action by one side. */
@@ -443,6 +445,24 @@ export function aiTurn(
   into?: Move[],
 ): EngineEvent[] {
   if (state.over) return [];
+  /*
+   * THE ONE MOVE THAT IS NOT A SEARCH RESULT: everything home, when home is about to
+   * fall (ai/laststand.ts). It is checked before anything else because it replaces the
+   * turn — there is no board left to improve if the nest goes — and before the levels
+   * split, because it was asked for "on all levels".
+   */
+  if (shouldLastStand(state, me, difficulty, Math.random())) {
+    const nest = nestTile(state, me);
+    if (nest) {
+      state.current = me;
+      const to = { c: nest.c, r: nest.r };
+      const stand = rally(state, to);
+      if (stand.length) {
+        into?.push({ do: "rally", to });
+        return stand;
+      }
+    }
+  }
   if (difficulty === "impossible") {
     const decision = planImpossibleTurn(state, me, ctx, PROFILES.impossible);
     return executePlannedTurn(state, me, decision.plan, ctx, into);

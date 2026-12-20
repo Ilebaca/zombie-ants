@@ -88,7 +88,7 @@ describe("the lucky hatch", () => {
     const pill = host.querySelector<HTMLElement>("#home .granpill");
     expect(pill, "the row went missing on a colony with no granary").toBeTruthy();
     expect(pill?.className).toContain("undug");
-    expect(pill?.textContent).toContain("resting");
+    expect(pill?.textContent).toContain("+0.0/h");
     // ...and it leads to the room that digs it rather than paying out nothing.
     pill?.click();
     expect(host.querySelector<HTMLElement>(".navitem.active")?.dataset.nav,

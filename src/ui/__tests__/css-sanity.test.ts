@@ -524,10 +524,12 @@ describe("a box that sizes a portrait sizes both kinds", () => {
 describe("the drawer is drawn to the design", () => {
   const css = code(read("skin.css"));
 
-  it("hangs off the menu button", () => {
-    // The drawer uses home's top clearance, with no independent safe-area addition.
+  it("hangs off the button under the menu button", () => {
+    // It STARTS where that button's own top edge is — measured when the drawer opens
+    // (`ui/app.ts`, placeMenu) — with the old design figure as the fallback for a
+    // drawer opened from anywhere there is no home screen to measure.
     expect(rulesFor(css, ".menuwrap"))
-      .toMatch(/padding:\s*calc\(158 \* var\(--u\) \+ var\(--home-top\)\)/);
+      .toMatch(/padding:\s*var\(--menu-top, calc\(158 \* var\(--u\) \+ var\(--home-top\)\)\)/);
   });
 
   /** Home owns the top clearance; the legacy top block must not pull it up again. */
@@ -544,18 +546,19 @@ describe("the drawer is drawn to the design", () => {
     expect(panel).toMatch(/box-shadow:\s*var\(--hud-ledge\)\s*!important/);
     expect(panel, "the panel is a hole, not a tile standing on the screen")
       .not.toContain("--hud-gloss");
-    expect(panel).toMatch(dp("padding", 12));
-    expect(panel).toMatch(dp("gap", 16));
+    expect(panel).toMatch(dp("padding", 7));
+    expect(panel).toMatch(dp("gap", 5));
   });
 
   it("gives every row the design's own plate", () => {
     const row = rulesFor(css, ".menudraw .menuitem");
-    // The design's 24 units, and never shorter than a thumb: 24 of them measured 21px
-    // on a 320 phone, which is half what a finger needs (§ every control is a thumb).
-    expect(row).toMatch(/height:\s*max\(var\(--tap\), calc\(24 \* var\(--u\)\)\)/);
+    // One scale for the whole row: the frame's own unit, sized so the widest phone is
+    // left exactly where the touch floor had it (§ it scales, full stop).
+    expect(row).toMatch(/height:\s*calc\(37 \* var\(--u\)\)/);
     expect(row).toMatch(/background:\s*rgba\(255, 255, 255, \.05\)/);
-    expect(row).toContain("12 * var(--u)");
-    expect(row).toContain("var(--ui-type-scale");
+    expect(row).toMatch(/font-size:\s*calc\(13 \* var\(--u\)\)/);
+    expect(row, "the narrow-phone type scale shrinks the label a second time")
+      .not.toContain("var(--ui-type-scale");
     expect(row).toMatch(/color:\s*var\(--hud-ink\)/);
   });
 

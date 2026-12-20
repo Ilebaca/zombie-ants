@@ -27,7 +27,7 @@ import { buildAntarium } from "./antarium";
 import { buildSpeciesPage } from "./species";
 import { buildProfile } from "./profile";
 import { icon } from "./icons";
-import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, topBar, upTag } from "./chrome";
+import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, topBar, upTag } from "./chrome";
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
 import { buildDaily, dailyWaiting } from "./daily";
@@ -995,6 +995,20 @@ export class App {
     if (!this.nav) {
       this.nav = bottomNav((tab) => this.onNav(tab));
       this.host.appendChild(this.nav);
+      /*
+       * THE BADGES ANSWER TO THE SAVE, not to the screen changing.
+       *
+       * "When it collected them it is still there until I change the screen. That should
+       * not happen." The tags are a reading of the save, so every write to the save
+       * repaints them — on the microtask after, because a screen usually makes several
+       * writes in a row and one repaint is enough for all of them.
+       */
+      let due = false;
+      this.profile.onChange(() => {
+        if (due) return;
+        due = true;
+        queueMicrotask(() => { due = false; this.paintNavTags(); });
+      });
     }
     const visible = id !== null && NAV_SCREENS.includes(id);
     this.nav.classList.toggle("hidden", !visible);
@@ -1020,8 +1034,7 @@ export class App {
     const paint = (tab: NavId, on: boolean): void => {
       const tile = this.nav?.querySelector<HTMLElement>(`.navitem[data-nav="${tab}"]`);
       if (!tile) return;
-      tile.querySelector(".uptag")?.remove();
-      if (on) tile.appendChild(upTag());
+      setTag(tile, ".uptag", on, upTag);
     };
     // ONE BADGE PER TAB, and the red one wins — the same rule the daily tab follows.
     // A tab wearing two marks is a tab saying two things at once in one place.
@@ -1040,12 +1053,11 @@ export class App {
      */
     const hill = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="anthill"]');
     if (hill) {
-      hill.querySelector(".navtag-bang")?.remove();
-      if (traitsWaiting) {
+      setTag(hill, ".navtag-bang", traitsWaiting, () => {
         const tag = el("span", "newtag navtag-bang dailyfab-bang", "!");
         tag.setAttribute("aria-hidden", "true");
-        hill.appendChild(tag);
-      }
+        return tag;
+      });
     }
 
     /*
@@ -1060,12 +1072,11 @@ export class App {
      */
     const shop = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="shop"]');
     if (shop) {
-      shop.querySelector(".freetag")?.remove();
-      if (this.profile.dailyGiftReady()) {
+      setTag(shop, ".freetag", this.profile.dailyGiftReady(), () => {
         const tag = el("span", "newtag freetag", "FREE");
         tag.setAttribute("aria-hidden", "true");   // the tab's own name already says it
-        shop.appendChild(tag);
-      }
+        return tag;
+      });
     }
   }
 
@@ -1083,13 +1094,20 @@ export class App {
   private paintDailyTab(): void {
     const tab = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="challenges"]');
     if (!tab) return;
-    tab.querySelector(".newtag")?.remove();
     const claim = dailyWaiting(this.profile);
-    if (!claim && !this.profile.dailyUnseen()) return;
-    const tag = el("span", claim ? "newtag dailyfab-bang" : "newtag navtag-new",
-      claim ? "!" : "NEW");
-    tag.setAttribute("aria-hidden", "true");   // the tab's own name already says it
-    tab.appendChild(tag);
+    // TWO BADGES, ONE SLOT. Each is set on its own so that the one already standing
+    // there is left alone — a repaint that removed and re-added it would replay the
+    // arrival pop on every screen change.
+    setTag(tab, ".dailyfab-bang", claim, () => {
+      const tag = el("span", "newtag dailyfab-bang", "!");
+      tag.setAttribute("aria-hidden", "true");   // the tab's own name already says it
+      return tag;
+    });
+    setTag(tab, ".navtag-new", !claim && this.profile.dailyUnseen(), () => {
+      const tag = el("span", "newtag navtag-new", "NEW");
+      tag.setAttribute("aria-hidden", "true");
+      return tag;
+    });
   }
 
   /**
@@ -1136,6 +1154,27 @@ export class App {
     );
     this.host.appendChild(this.menu);
     this.menu.classList.remove("hidden");
+    this.placeMenu();
+  }
+
+  /*
+   * THE DRAWER STARTS WHERE THE BUTTON UNDER THE BURGER DOES, asked for directly: "it
+   * opens too low. Its top right corner should be in the same place as the top right
+   * corner of the button below."
+   *
+   * The stylesheet's own figure for this was a guess in design units (158u plus the
+   * frame's top inset) and drifted every time anything above it changed height. The
+   * button is on the screen, so it is measured instead; the CSS keeps the old figure as
+   * the fallback for the one case there is nothing to measure (the drawer opened from a
+   * screen that is not home).
+   */
+  private placeMenu(): void {
+    const wrap = this.menu;
+    if (!wrap) return;
+    const anchor = this.host.querySelector<HTMLElement>("#home .homefabs > :nth-child(2)");
+    if (!anchor) return;
+    const top = anchor.getBoundingClientRect().top - this.host.getBoundingClientRect().top;
+    if (top > 0) wrap.style.setProperty("--menu-top", `${Math.round(top)}px`);
   }
 
   private closeMenu(): void {

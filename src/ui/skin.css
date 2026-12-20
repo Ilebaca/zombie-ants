@@ -1134,9 +1134,29 @@ body,
    * that repaints the page behind it costs a composite per frame for four
    * seconds at a time; a transform runs on its own layer.
    */
-  animation: newtag-juggle 4s ease-in-out infinite;
-  transform-origin: 85% 90%;
+  /*
+   * IT GROWS IN FROM NOTHING, and `ui/chrome.ts` shrinks it the same way on the way
+   * out: "it should grow smoothly from center and shrink the same way. This should be
+   * the case for all tags."
+   *
+   * The arrival is written on the `scale` PROPERTY rather than inside a transform, so
+   * the two animations compose: the juggle keeps `transform` to itself and neither has
+   * to know the other exists.
+   */
+  animation: tag-in .2s cubic-bezier(.34, 1.56, .64, 1) both,
+             newtag-juggle 4s ease-in-out infinite;
+  /* Centre, because that is where it grows from — the wobble reads the same either
+     way at this size, and the pop does not. */
+  transform-origin: 50% 50%;
 }
+.newtag.tagout {
+  /* One animation, so this replaces both of the above: a badge on its way out has
+     nothing left to draw attention with. */
+  animation: tag-out .17s ease-in both;
+  pointer-events: none;
+}
+@keyframes tag-in { from { scale: 0; } to { scale: 1; } }
+@keyframes tag-out { from { scale: 1; } to { scale: 0; } }
 @keyframes newtag-juggle {
   /* Still for most of the cycle. */
   0%, 76% { transform: rotate(0deg) scale(1); }
@@ -1150,6 +1170,9 @@ body,
 @media (prefers-reduced-motion: reduce) {
   /* The sticker is the point; the wobble is how it asks to be looked at. */
   .newtag { animation: none; }
+  /* It still has to GO, so the exit stays — a quick fade in place of the shrink. */
+  .newtag.tagout { animation: tag-fade .17s linear both; }
+  @keyframes tag-fade { to { opacity: 0; } }
 }
 
 /* ----------------------------------------------------------- THE ACTION
@@ -7515,12 +7538,16 @@ button:not(.playbtn):active,
 }
 #home .granpill,
 #home #granaryPill.granpill {
-  flex: 0 1 calc(163 * var(--u));
-  display: flex;
+  /* IT IS AS WIDE AS WHAT IS IN IT. The chip was built for a figure and a word, and the
+     word is gone — "since we dont have any text there, reduce size so only numbers fit"
+     — so a 163-unit box left a third of itself empty. It hugs the mark and the figure
+     now and grows with them, which is also what keeps "+1.4M" from ellipsing. */
+  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: calc(8 * var(--u));
-  width: calc(163 * var(--u));
+  width: auto;
   min-height: 0;
   margin: 0;
   padding: calc(8 * var(--u)) calc(12 * var(--u));
@@ -7536,6 +7563,68 @@ button:not(.playbtn):active,
 }
 /* The design draws this chip 27 tall; a finger needs 44. Same answer as the steppers
    and the banner: the floor goes on an invisible box centred on it. */
+/*
+ * READY, AND IT SAYS SO THE WAY EVERY OTHER WAITING THING IN THE APP DOES — "same
+ * animation we have for tags to the +469 in this example when there's something to
+ * collect." Three seconds still, then one quick wobble: the figure is the only thing on
+ * the chip now, so the figure is what moves.
+ */
+#home #granaryPill.granpill.ready .gp-n {
+  animation: newtag-juggle 4s ease-in-out infinite;
+  transform-origin: 50% 70%;
+}
+/*
+ * ...AND WHEN IT CANNOT HOLD ANY MORE, THE CHIP GOES RED. "When it reaches a cap fill
+ * inside of the block should be red." A full store is earning nothing — every hour it
+ * stays full is an hour the colony did not grow — which is the one state on this chip
+ * worth a colour of its own. The ledge stays black, so the chip keeps its shape.
+ */
+/* The id is in the selector because the chip's own fill is set with one too, and a
+   class rule loses to it however late it is written (§ THE GRANARY PILL).
+
+   RED ROUND THE EDGE, NOT THROUGH THE MIDDLE — "let's do outer part to be red not the
+   inside fill", after a first version that filled the whole chip. The fill stays the
+   chrome's own face, so the figure on it is read exactly as it is read in every other
+   state, and the RIM carries the warning. It breathes, which is the other half of what
+   was asked: "red needs to be red and maybe pulsing as well in color somehow."
+
+   An inset ring rather than a border, because a border would change the box and move
+   the figure by two pixels the moment the store filled; and it is drawn in the same
+   `box-shadow` as the ledge, which that rule sets with `!important`. */
+#home #granaryPill.granpill.full::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: calc(2.5 * var(--u)) solid var(--danger);
+  border-radius: inherit;
+  /* THE LEDGE GOES RED TOO — "whole outer part should be red, also the part that
+     extends below to create 3d effect" — in the SAME red as the rim, and STRAIGHT
+     DOWN. The chip's own ledge also steps 3 units to the right; black on a dark
+     screen nobody ever saw that, and in red it read as the chip changing shape ("you
+     changed the shape, added more on the right"), so only the part that shows is
+     coloured. The chrome's ledge is set with `!important`, which an animation cannot
+     beat, so the ring carries this one and covers it. */
+  box-shadow: 0 calc(4 * var(--u)) 0 var(--danger);
+  pointer-events: none;
+  animation: gran-full 1.9s ease-in-out infinite;
+}
+@keyframes gran-full {
+  0%, 100% { border-color: var(--danger); box-shadow: 0 calc(4 * var(--u)) 0 var(--danger); }
+  50% { border-color: #ff9d85; box-shadow: 0 calc(4 * var(--u)) 0 #ff9d85; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #home #granaryPill.granpill.full::before { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #home #granaryPill.granpill.ready .gp-n { animation: none; }
+}
+/* THE ARROW RIDES THE CORNER, NOT THE FIGURE. The chip is only as wide as its number
+   now, so the badge's usual -8px landed on the last digit. Out by its own width and up
+   by its own height, it sits outside the box the way a sticker does. */
+#home #granaryPill.granpill > .uptag {
+  top: calc(-9 * var(--u));
+  right: calc(-11 * var(--u));
+}
 #home #granaryPill.granpill::after {
   content: "";
   position: absolute;
@@ -7857,7 +7946,9 @@ button:not(.playbtn):active,
 /* The drawer follows the same top clearance as home. The scaled top-block offset
    excludes the currency row's removed 8px padding. */
 .menuwrap {
-  padding: calc(158 * var(--u) + var(--home-top)) var(--homeside) calc(12 * var(--u));
+  /* `--menu-top` is measured off the button under the burger when the drawer opens
+     (`ui/app.ts`, placeMenu); the design figure stays as the fallback. */
+  padding: var(--menu-top, calc(158 * var(--u) + var(--home-top))) var(--homeside) calc(12 * var(--u));
   background: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -7866,8 +7957,11 @@ button:not(.playbtn):active,
   width: auto;
   min-width: calc(158 * var(--u));
   max-width: 76vw;
-  gap: calc(16 * var(--u));
-  padding: calc(12 * var(--u));
+  /* TIGHT. "This needs a much smaller gap between elements." The rows carry their own
+     thumb-sized height, so the air between them was doing nothing but pushing the last
+     entry off short phones. */
+  gap: calc(5 * var(--u));
+  padding: calc(7 * var(--u));
   border: none;
   border-radius: calc(7 * var(--u));
   background: var(--hud-face);
@@ -7884,7 +7978,18 @@ button:not(.playbtn):active,
    on the shortest phone it will meet (measured: 462 of 522 at 320x568) and scrolls on
    anything smaller. */
 .menudraw .menuitem {
-  height: max(var(--tap), calc(24 * var(--u)));
+  /*
+   * IT SCALES, FULL STOP. "For the drop down menu on small screens, responsiveness is
+   * bad. The button size is too large. Should be the same ratio."
+   *
+   * It used to take the LARGER of the design's row and the 44px touch floor, and on a
+   * 320 phone the floor won by half — a row a third taller than everything around it,
+   * with the mark adrift in the middle of it. 37 units is what the floor measures on
+   * the widest phone (44 ÷ 1.19), so the big screen is unchanged and every smaller one
+   * now keeps its proportions: 33px at 320, which is still a comfortable target with
+   * the gap around it.
+   */
+  height: calc(37 * var(--u));
   /* AND IT DOES NOT GIVE. The drawer is a flex column with a cap on its height, so
      without this the nine rows shrank to fit it — 30px each on a 320 phone, under the
      floor the line above exists to hold. They keep their height and the column scrolls,
@@ -7898,7 +8003,11 @@ button:not(.playbtn):active,
   color: var(--hud-ink);
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: max(8px, calc((calc(12 * var(--u))) * var(--ui-type-scale, .92)));
+  /* AND SO DOES THE LABEL. The narrow-phone type scale (.84) was being applied ON TOP
+     of the unit, so the text shrank twice while the row did not shrink at all — "the
+     text seems too small somehow. Not the same ration as on the big screen." One
+     scale, the frame's own. */
+  font-size: calc(13 * var(--u));
   line-height: 1;
 }
 .menudraw .menuitem:active {
@@ -9786,7 +9895,7 @@ body,
      glass with its last three entries unreachable and nothing to scroll. The cap is
      the room actually left below where it STARTS. */
   max-height: calc(var(--installed-height, calc(100 * var(--game-vh)))
-    - (158 * var(--u) + var(--home-top)) - 12 * var(--u) - var(--safe-bottom));
+    - var(--menu-top, calc(158 * var(--u) + var(--home-top))) - 12 * var(--u) - var(--safe-bottom));
   overflow-y: auto;
 }
 

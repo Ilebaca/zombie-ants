@@ -477,8 +477,10 @@ describe("the New sticker on the daily tab", () => {
   it("holds still for most of a long cycle and then wobbles", () => {
     const sheet = css();
     const rule = sheet.slice(sheet.indexOf(".newtag {"), sheet.indexOf("@keyframes newtag-juggle"));
-    expect(rule, "the sticker does not animate").toMatch(/animation:\s*newtag-juggle/);
-    const seconds = Number(/animation:\s*newtag-juggle\s+([\d.]+)s/.exec(rule)?.[1]);
+    // The arrival pop is listed first and the juggle second; both run (§ a tag leaves
+    // the way it arrived), and each keeps to its own property.
+    expect(rule, "the sticker does not animate").toMatch(/newtag-juggle/);
+    const seconds = Number(/newtag-juggle\s+([\d.]+)s/.exec(rule)?.[1]);
     expect(seconds, "the juggle is not a few seconds apart").toBeGreaterThanOrEqual(3);
     expect(rule, "the juggle does not repeat").toMatch(/infinite/);
 

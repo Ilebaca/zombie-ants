@@ -1808,13 +1808,53 @@ describe("the granary pill", () => {
     return s;
   };
 
-  it("offers the store when there is something in it", () => {
+  /*
+   * ONE FIGURE AND NOTHING ELSE — "let's remove word collect and foraging there. And
+   * same animation we have for tags to the +469 in this example when there's something
+   * to collect."
+   *
+   * The words were saying what the figure already says, and the whole chip is the button,
+   * so "Collect" was naming the thing the player was already pressing. What is left is
+   * the troops waiting — and it wobbles, the same four-second juggle every other waiting
+   * thing in the app uses.
+   */
+  it("offers the store as a figure that asks to be tapped", () => {
     const s = dug(10_000);
     s.update((p) => { p.granaryAt = Date.now() - 6 * HOUR; });
     const pill = granaryPill(s, () => {});
     expect(pill.className).toContain("ready");
-    expect(pill.querySelector(".gp-go")?.textContent).toBe("Collect");
+    expect(pill.querySelector(".gp-go"), "the word came back").toBeNull();
+    expect(pill.querySelector(".gp-k"), "the word came back").toBeNull();
     expect(pill.querySelector(".gp-n")?.textContent).toBe(`+${compact(s.granary().stored)}`);
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    expect(sheet, "the waiting figure does not ask to be looked at")
+      .toMatch(/#home #granaryPill\.granpill\.ready \.gp-n \{[^}]*animation:\s*newtag-juggle/);
+  });
+
+  /*
+   * ...AND A FULL STORE GOES RED — "when it reaches a cap fill inside of the block should
+   * be red." A store that has stopped filling earns nothing: every hour it stays full is
+   * an hour the colony did not grow, which is the one state on this chip worth a colour.
+   */
+  it("turns red once the store has stopped filling", () => {
+    const s = dug(10_000);
+    s.update((p) => { p.granaryAt = Date.now() - 2 * HOUR; });
+    expect(s.granary().fillsIn, "the fixture is already full").toBeGreaterThan(0);
+    expect(granaryPill(s, () => {}).className, "a filling store is already shouting")
+      .not.toContain("full");
+
+    s.update((p) => { p.granaryAt = Date.now() - 400 * HOUR; });
+    expect(s.granary().fillsIn).toBe(0);
+    const pill = granaryPill(s, () => {});
+    expect(pill.className, "a capped store says nothing about it").toContain("full");
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    // THE RIM, not the fill — "let's do outer part to be red not the inside fill" — and
+    // it breathes, which is the rest of what was asked for.
+    const capped = /#home #granaryPill\.granpill\.full::before \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(capped, "the capped chip is not red").toMatch(/border:[^;]*var\(--danger\)/);
+    expect(capped, "the red does not pulse").toMatch(/animation:\s*gran-full/);
+    expect(capped, "the red went through the middle rather than round the edge")
+      .not.toMatch(/background:/);
   });
 
   /*
@@ -1833,8 +1873,10 @@ describe("the granary pill", () => {
     const pill = granaryPill(s, () => { collected += 1; }, undefined, () => { sent += 1; });
     expect(pill.className).toContain("undug");
     expect(pill.className).not.toContain("ready");
+    // The figure is the whole chip now (§ ONE FIGURE AND NOTHING ELSE), so an undug
+    // granary says what it forages — nothing — and the grey says the rest.
     expect(pill.querySelector(".gp-n")?.textContent).toBe("+0.0/h");
-    expect(pill.querySelector(".gp-k")?.textContent).toBe("resting");
+    expect(pill.querySelector(".gp-k"), "the word came back").toBeNull();
     expect(pill.querySelector(".gp-go"), "offered to collect from a hole").toBeNull();
     pill.click();
     expect(sent, "the tap went nowhere").toBe(1);
@@ -1871,7 +1913,7 @@ describe("the granary pill", () => {
     // ...and FORAGING, with the next level in reach.
     s.update((p) => { p.granary = 1; p.granaryAt = Date.now(); });
     const pill = granaryPill(s, () => {});
-    expect(pill.textContent).toContain("foraging");
+    expect(pill.textContent).toContain("/h");
     expect(s.canUpgradeGranary(), "the next level is out of reach in this fixture").toBe(true);
     expect(pill.querySelector(".uptag"), "a granary that could be dug deeper says nothing")
       .toBeTruthy();
@@ -1889,7 +1931,6 @@ describe("the granary pill", () => {
     const pill = granaryPill(s, () => {});
     expect(pill.className).not.toContain("ready");
     expect(pill.textContent).toContain("/h");
-    expect(pill.textContent?.toLowerCase()).toContain("foraging");
     expect(pill.querySelector(".gp-go"), "offered to collect an empty store").toBeNull();
   });
 

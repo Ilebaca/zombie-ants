@@ -266,6 +266,51 @@ export function upTag(): HTMLElement {
   return tag;
 }
 
+/*
+ * A TAG LEAVES THE WAY IT ARRIVED.
+ *
+ * "It should disappear immediately once the thing is done... it should grow smoothly
+ * from center and shrink the same way. This should be the case for all tags."
+ *
+ * Growing is the stylesheet's job (`.newtag` runs `tag-in` on the `scale` property, so
+ * it composes with the four-second juggle instead of fighting it). SHRINKING cannot be,
+ * because an element removed from the page has no frames left to animate in — so it is
+ * flagged, left in place for the length of the shrink, and taken out at the end. The
+ * flag also marks it as going, which is how a repaint knows not to count it as present.
+ */
+export const TAG_OUT_MS = 170;
+
+export function dropTag(tag: Element | null | undefined): void {
+  if (!tag || !(tag instanceof HTMLElement) || tag.classList.contains("tagout")) return;
+  tag.classList.add("tagout");
+  const gone = (): void => tag.remove();
+  // Belt and braces: `animationend` never fires under reduced motion or in a document
+  // that is not being painted, and a badge that never leaves is the bug this fixes.
+  tag.addEventListener("animationend", gone, { once: true });
+  setTimeout(gone, TAG_OUT_MS + 60);
+}
+
+/**
+ * Put a tag on something, or take it off, without disturbing one already there.
+ *
+ * The old code removed and re-appended on every repaint, which was invisible while a
+ * tag just sat there and becomes a badge popping on the spot several times a screen now
+ * that arriving is animated.
+ */
+export function setTag(
+  host: HTMLElement, selector: string, on: boolean, make: () => HTMLElement,
+): void {
+  const have = host.querySelector<HTMLElement>(selector);
+  const live = have && !have.classList.contains("tagout") ? have : null;
+  if (on === !!live) return;
+  if (on) {
+    have?.remove();                 // one on its way out: replaced, not stacked
+    host.appendChild(make());
+  } else {
+    dropTag(live);
+  }
+}
+
 /* ------------------------------------------------------------------- TOP BAR */
 
 export interface TopBarOptions {
@@ -457,31 +502,33 @@ export function granaryPill(
      * It was drawn only once the room existed, so resetting a colony took a whole row off
      * the home screen and everything under it jumped up. A player who has never dug one
      * cannot learn it is there by its absence either. So it is always on the screen,
-     * dimmed and reading +0.0/h · resting, and tapping it goes to the room that digs it
-     * rather than paying out nothing.
+     * dimmed, and tapping it goes to the room that digs it rather than paying out nothing.
      */
     const undug = g.level <= 0;
     const ready = !undug && g.stored >= 1;
+    /*
+     * FULL IS A STATE OF ITS OWN — "when it reaches a cap fill inside of the block should
+     * be red." A store that has stopped filling is earning nothing, and that is the one
+     * thing about this chip worth shouting: every hour it stays full is an hour the
+     * colony did not grow.
+     */
+    const full = ready && g.fillsIn <= 0;
     pill.classList.toggle("undug", undug);
     pill.classList.toggle("ready", ready);
-    // A MARK AND A FIGURE, then one word. It wears the colony's own mark rather than the
-    // granary's, because what it pays out is TROOPS — the same thing the banner above it
-    // counts — and the room it is dug in is named on the screen that digs it.
+    pill.classList.toggle("full", full);
+    /*
+     * ONE FIGURE AND NOTHING ELSE — "let's remove word collect and foraging there". The
+     * words were doing what the figure already does: "+469" is plainly something waiting
+     * to be taken, and "+1.2/h" is plainly a rate ticking up. The whole chip is the
+     * button, so a word naming the action was naming the thing the player is already
+     * pressing.
+     */
     const left = el("span", "gp-l");
     left.append(
       iconSlot("gp-ic", "swords", 14),
-      // Full, it says what is waiting; empty, it says what it is doing — never nothing, or
-      // a control that does nothing when tapped looks broken rather than patient.
       el("b", "gp-n", ready ? `+${compact(g.stored)}` : `+${perHourLabel(g.rate)}/h`),
     );
     pill.append(left);
-    // ONE WORD IN THE RIGHT-HAND SLOT, whichever state it is in, so nothing on the row
-    // moves as the store crosses over. `.gp-go` is still only drawn when there is
-    // something to collect: it is the half that makes this a control rather than a
-    // readout, and offering Collect over an empty store is the screen lying.
-    pill.append(ready
-      ? el("span", "gp-go", "Collect")
-      : el("span", "gp-k", undug ? "resting" : "foraging"));
     /*
      * ...AND THE BLUE ARROW WHEN THE ROOM COULD BE DUG DEEPER — "add upgrade tag to
      * foraging on the home screen, as well as when it's resting if a player can upgrade

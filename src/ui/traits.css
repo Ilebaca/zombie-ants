@@ -39,7 +39,22 @@
   overscroll-behavior: contain;
   min-height: 0;
   flex: 0 1 auto;
-  padding: 2px 2px calc(var(--action-depth) + 2px);
+  /* Room on the right for the bar, so the last column is never under it. */
+  padding: 2px 10px calc(var(--action-depth) + 2px) 2px;
+  /*
+   * A CLEAN BAR DOWN THE SIDE: "then clean simple scroll bar only that on the side."
+   * Thin, no arrows, no track furniture — the two lines below are the whole of it on
+   * Firefox, and the three rules under them say the same thing to WebKit.
+   */
+  scrollbar-width: thin;
+  scrollbar-color: var(--hud-dim, #8d8f9a) transparent;
+  scrollbar-gutter: stable;
+}
+#app .trait-picker-grid::-webkit-scrollbar { width: 6px; }
+#app .trait-picker-grid::-webkit-scrollbar-track { background: transparent; }
+#app .trait-picker-grid::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--hud-dim, #8d8f9a);
 }
 #app .trait-picker-grid .trtile { min-width: 0; }
 #app .trait-picker-grid .other-scope { opacity: .55; }
