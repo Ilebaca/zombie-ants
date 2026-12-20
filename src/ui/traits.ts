@@ -88,13 +88,32 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
       el("p", "trait-detail-scope", owner && !worn ? `Moves from ${scopeName(owner)} when equipped` : "Usable on any ant or the anthill"),
     );
 
-    const equip = el("button", "action-button trait-detail-equip", worn ? "Equipped" : "Equip") as HTMLButtonElement;
+    /*
+     * A TRAIT THAT IS ALREADY SOMEWHERE SAYS SO ON THE BUTTON — "when clicked on it
+     * button should say equip here, then pop up show warning that it will be removed
+     * from and state where it is."
+     *
+     * There is one copy of a found trait, so equipping it here is always a MOVE: the
+     * bench it is on loses it. The button names the place it would land and the sheet
+     * names the place it would leave, so neither half of the trade is a surprise.
+     */
+    // ONLY A MOVE BETWEEN BENCHES IS A WARNING. Dragging a trait from one slot of THIS
+    // bench to another costs nothing — the same five slots keep the same trait — so a
+    // sheet there would be a question about nothing.
+    const moving = !!owner && owner !== scope && !worn;
+    const equip = el("button", "action-button trait-detail-equip",
+      worn ? "Equipped" : moving ? "Equip here" : "Equip") as HTMLButtonElement;
     equip.type = "button";
     equip.disabled = !compatible || worn || selectedSlot === null;
-    equip.onclick = event => {
-      event.stopPropagation();
+    const doEquip = (): void => {
       if (selectedSlot === null || !store.equipTrait(scope, item.uid, selectedSlot)) return;
       changed("equip");
+    };
+    equip.onclick = event => {
+      event.stopPropagation();
+      if (selectedSlot === null) return;
+      if (moving && owner) { warnMove(item, owner, doEquip); return; }
+      doEquip();
     };
     card.appendChild(equip);
     layer.appendChild(card);
@@ -115,6 +134,43 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
     close.focus({ preventScroll: true });
   };
 
+  /*
+   * THE WARNING BEFORE A MOVE. A trait is one object: putting it here takes it off
+   * wherever it is, and a player who has spent a chapter building a colony's bench
+   * should never find a slot empty because of a tap two screens ago.
+   */
+  const warnMove = (item: TraitItem, from: TraitScope, go: () => void): void => {
+    const def = itemDef(item);
+    const wrap = el("div", "buyask trait-warn");
+    const card = el("div", "buyask-card");
+    card.append(
+      el("h2", "buyask-h", `Move ${def?.name ?? "this trait"}?`),
+      el("p", "buyask-p",
+        `It is equipped on ${scopeName(from)}. Equipping it here takes it off ${scopeName(from)}.`),
+    );
+    const row = el("div", "buyask-row");
+    const no = el("button", "btn buyask-no", "Cancel") as HTMLButtonElement;
+    const yes = el("button", "cta buyask-yes", "Equip here") as HTMLButtonElement;
+    no.type = "button"; yes.type = "button";
+    row.append(no, yes);
+    card.appendChild(row);
+    wrap.appendChild(card);
+    const shut = (): void => { wrap.remove(); };
+    // A tap on the dark is a no; a tap inside the card is not, or the thing being read
+    // would dismiss itself.
+    wrap.onclick = (e) => { e.stopPropagation(); if (e.target === wrap) shut(); };
+    no.onclick = (e) => { e.stopPropagation(); shut(); };
+    yes.onclick = (e) => { e.stopPropagation(); shut(); go(); };
+    /*
+     * INSIDE THE DETAIL LAYER, not beside it. The picker closes itself on any click that
+     * lands outside the panel, the slot row and that layer (ui/trait-popovers.ts) — so a
+     * sheet appended anywhere else would dismiss the very panel it was asking about, and
+     * answering it would leave the player staring at the bench.
+     */
+    (detail ?? traitPopupHost(root)).appendChild(wrap);
+    queueMicrotask(() => { if (yes.isConnected) yes.focus({ preventScroll: true }); });
+  };
+
   const picker = (): HTMLElement => {
     const panel = el("section", "trait-picker");
     panel.id = `traitPicker-${scope}`;
@@ -130,6 +186,11 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
     for (const item of items) {
       const cell = readOnlyTile(item, () => openDetail(item, cell));
       cell.classList.toggle("worn", worn.has(item.uid));
+      // ...AND ONE ALREADY IN USE IS DIMMED RIGHT DOWN — "if a trait is already equipped,
+      // when showing all available trait when wanting to add trait to a different slot,
+      // used trait should be very dimmed." It is still THERE, because taking it is a
+      // real choice; it simply is not one of the spares.
+      cell.classList.toggle("taken", worn.has(item.uid));
       cell.classList.toggle("other-scope", !fitsScope(item, scope));
       list.appendChild(cell);
     }

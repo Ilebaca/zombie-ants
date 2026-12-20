@@ -5257,6 +5257,20 @@ button:not(.playbtn):active,
   background: var(--grass);
 }
 
+/* ALREADY IN USE, SEEN FROM THE PICKER — "used trait should be very dimmed."
+   It stays on the list because taking it from another bench is a real choice, but
+   it must never be mistaken for one of the spares. GREYED rather than faded: a
+   see-through tile reads as a picture that failed to load, where a grey one reads
+   as a thing that is somewhere else. The green dot the inventory puts on a worn
+   tile still shows through at full strength, since that is the one part of it that
+   is saying "in use". */
+.trait-picker-grid .trtile.taken { filter: grayscale(.9) brightness(.42); }
+.trait-picker-grid .trtile.taken::after { filter: none; }
+
+/* The sheet that warns a move will empty another bench (ui/traits.ts). It sits in
+   the popup host, which is already above the bench and the picker. */
+.trait-warn { position: fixed; z-index: 60; }
+
 /* ---- The inventory's group headings ----
    Every group is a DOOR into the bench it names: seeing something you are not
    using and going to use it should be one tap, not a walk back through the

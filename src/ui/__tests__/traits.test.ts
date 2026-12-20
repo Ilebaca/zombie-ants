@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, beforeEach } from "vitest";
-import { ProfileStore, TRAITS, TRAIT_SLOTS, TRAIT_TIER, effectFigure } from "../../platform";
+import { ProfileStore, TRAITS, TRAIT_SLOTS, TRAIT_TIER, effectFigure, scopeName } from "../../platform";
 import { MemoryStore } from "../../platform";
 import { buildInventory, buildTraitSlots } from "../traits";
 import { dismissTraitPopups } from "../trait-popovers";
@@ -176,6 +176,75 @@ describe("the trait picker", () => {
     expect(root.querySelector(".trait-detail-layer")).toBeNull();
     expect(root.querySelector(".trait-picker")).toBeNull();
     expect(changes).toBe(1);
+  });
+
+  /*
+   * A TRAIT WORN SOMEWHERE ELSE IS DIMMED, SAYS "EQUIP HERE", AND ASKS FIRST — "if a
+   * trait is already equipped, when showing all available trait when wanting to add
+   * trait to a different slot, used trait should be very dimmed. When clicked on it
+   * button should say equip here, then pop up show warning that it will be removed from
+   * and state where it is."
+   *
+   * There is ONE copy of a found trait, so equipping it here is always a move: the bench
+   * it is on loses it. Nothing about that may be a surprise.
+   */
+  it("warns before taking a trait off another bench, and names the bench", () => {
+    const s = store();
+    const item = s.findTrait(UNIVERSAL[0]!.id, "rare")!;
+    s.equipTrait("fire", item.uid, 0);
+    const root = bench(s);                                   // the ANTHILL's bench
+    choose(root, 0);
+
+    // Dimmed in the list, and still on it: taking it is a real choice.
+    const cell = root.querySelector<HTMLElement>(`.trait-picker-grid [data-uid="${item.uid}"]`)!;
+    expect(cell.classList.contains("taken"), "a worn trait is not marked as taken").toBe(true);
+    const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    const rule = /\.trait-picker-grid \.trtile\.taken \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(rule, "a trait in use looks like a spare").toMatch(/grayscale|brightness/);
+    expect(rule, "the tile is see-through rather than dimmed").not.toMatch(/opacity/);
+
+    inspect(root, item.uid);
+    const button = root.querySelector<HTMLButtonElement>(".trait-detail-equip")!;
+    expect(button.textContent, "the button does not say where it would land")
+      .toBe("Equip here");
+
+    // THE TAP ASKS, and names the bench it would empty.
+    button.click();
+    const warn = document.querySelector<HTMLElement>(".trait-warn")!;
+    expect(warn, "nothing warned before moving it").toBeTruthy();
+    expect(warn.textContent).toContain(scopeName("fire"));
+    expect(s.bench("fire")[0]?.uid, "the tap moved it before asking").toBe(item.uid);
+
+    // No leaves both benches as they were, AND leaves the panel it asked about open:
+    // the picker closes on an outside click, so a sheet in the wrong place would take
+    // the screen with it (ui/trait-popovers.ts).
+    warn.querySelector<HTMLButtonElement>(".buyask-no")!.click();
+    expect(document.querySelector(".trait-warn"), "the sheet stayed up").toBeNull();
+    expect(root.querySelector(".trait-picker"), "cancelling closed the picker too")
+      .toBeTruthy();
+    expect(s.bench("fire")[0]?.uid).toBe(item.uid);
+    expect(s.bench("hill")[0]).toBeNull();
+
+    // ...and yes performs the move.
+    root.querySelector<HTMLButtonElement>(".trait-detail-equip")!.click();
+    document.querySelector<HTMLButtonElement>(".trait-warn .buyask-yes")!.click();
+    expect(s.bench("hill")[0]?.uid, "the trait did not arrive").toBe(item.uid);
+    expect(s.bench("fire")[0], "the other bench kept a copy of it").toBeNull();
+  });
+
+  /** Moving one between slots of the SAME bench costs nothing, so nothing asks. */
+  it("moves a trait between its own bench's slots without asking", () => {
+    const s = store();
+    const item = s.findTrait(UNIVERSAL[0]!.id, "rare")!;
+    s.equipTrait("hill", item.uid, 0);
+    const root = bench(s);
+    choose(root, 1);
+    inspect(root, item.uid);
+    expect(root.querySelector(".trait-detail-equip")!.textContent).toBe("Equip");
+    equip(root);
+    expect(document.querySelector(".trait-warn"), "a move inside one bench asked").toBeNull();
+    expect(s.bench("hill")[1]?.uid).toBe(item.uid);
+    expect(s.bench("hill")[0]).toBeNull();
   });
 
   it("replaces a filled slot without deleting the previous item", () => {
