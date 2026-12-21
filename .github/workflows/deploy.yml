@@ -108,7 +108,11 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
 
       # Copy only AFTER Capacitor sync, so the APK never contains a copy of itself.
-      - run: python tools/package_apk.py --retain-published
+      # The fingerprint is the key the CI debug keystore holds (cached above). Naming it
+      # here is what lets a key CHANGE through: see tools/package_apk.py.
+      - run: >-
+          python tools/package_apk.py --retain-published
+          --adopt-certificate dd8e51a16614a464582e308a22ba87cb61b4f2aecef57120df759f51102c6fbf
 
       - uses: actions/upload-artifact@v4
         with:

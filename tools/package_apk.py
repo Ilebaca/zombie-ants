@@ -46,6 +46,18 @@ with urllib.request.urlopen(request, timeout=30) as response:
     previous = json.load(response)
 old_certificate = previous.get("certificateSha256") or \
     "ae4360e1752501295f71b2f8f940b68a3ee3ce721838199d940f30eff0164c41"
+# THE KEY THIS PROJECT SIGNS WITH NOW, named in the workflow so that adopting a new one
+# is a commit somebody has to write rather than something a lost cache can do by itself.
+# A published APK signed with a different key cannot update an installed one in place —
+# that is what the check below is for — so a change here is a deliberate break: everyone
+# holding the old build reinstalls once, after backing their colony up. If the key that
+# turns up at build time is NOT this one (a cache evicted, a runner that minted its own),
+# the retain path still runs and the download is left exactly as it was.
+adopt = ""
+if "--adopt-certificate" in sys.argv:
+    adopt = sys.argv[sys.argv.index("--adopt-certificate") + 1].strip().lower()
+if adopt and adopt == certificate:
+    old_certificate = certificate
 if old_certificate and old_certificate != certificate:
     if "--retain-published" not in sys.argv:
         raise RuntimeError("Signing certificate changed: refusing to publish an incompatible APK update")
