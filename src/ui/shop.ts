@@ -27,7 +27,7 @@
  * `.stile` and `.buybar` (the tests), `#shopLarva` (the hatch's plus sign) and
  * `#shopRestore` (the store-policy test).
  */
-import { DAILY_GIFT, SHOP_PRODUCTS } from "../platform";
+import { DAILY_GIFT, SHOP_PRODUCTS, tierOf } from "../platform";
 import type { ProfileStore, Product, PurchaseGateway } from "../platform";
 import { el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
@@ -119,7 +119,9 @@ export function buildShop(
     wrap.append(label("Pheromone crystal"), row(byKind("currency", "pheromone")));
     wrap.append(label("Mycelium"), row(byKind("currency", "mycel")));
     wrap.append(label("Bundles"), row(byKind("bundle")));
-    wrap.append(label("Unlocks"), row([...byKind("pass"), ...byKind("species")]));
+    const unlocks = label("Unlocks");
+    unlocks.id = "shopUnlocks";      // where the Antarium and the picker send a buyer
+    wrap.append(unlocks, row([...byKind("pass"), ...byKind("species")]));
     wrap.appendChild(restoreRow());
 
     body.appendChild(wrap);
@@ -158,7 +160,18 @@ export function buildShop(
       cell.appendChild(el("span", `ribbon ${product.ribbonClass ?? ""}`.trim(), product.ribbon));
     }
 
-    cell.appendChild(art(product));
+    // A COLONY IS SHOWN THE WAY THE ANTARIUM SHOWS ONE: its portrait in a frame, on the
+    // colour of its rarity — red, for the Demon Ant. Loose on the card it was a picture
+    // cut off at the edges with nothing round it.
+    const sold = product.grant.species;
+    if (product.kind === "species" && sold) {
+      const frame = el("div", "sh-portrait");
+      frame.style.setProperty("--fill", tierOf(sold).fill);
+      frame.appendChild(art(product));
+      cell.appendChild(frame);
+    } else {
+      cell.appendChild(art(product));
+    }
 
     // WHAT IT IS, in one line. A currency tile says the AMOUNT, because that is the whole
     // of what it sells; a pass or a colony says its name and then what it does.

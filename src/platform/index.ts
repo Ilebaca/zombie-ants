@@ -75,7 +75,7 @@ export {
 export type { SaveRisk } from "./persistence";
 export type { Account, AccountService } from "./accounts";
 export { scoreQuestEvents } from "./scoring";
-export { DemoGateway, SHOP_PRODUCTS, productById } from "./purchases";
+export { DemoGateway, SHOP_PRODUCTS, productById, productForSpecies } from "./purchases";
 export type { Grant, Product, ProductKind, PurchaseGateway, PurchaseResult } from "./purchases";
 export {
   QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, dayIndex, isClaimable, isComplete,

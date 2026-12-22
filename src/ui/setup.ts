@@ -23,7 +23,7 @@
  */
 import { SPECIES, START_SHAPES, createGame, razeTile } from "../engine";
 import type { Look, MapId, ShapeId, SpeciesId } from "../engine";
-import { SPECIES_ORDER, SPECIES_UNLOCK, chapterOf } from "../platform";
+import { SPECIES_ORDER, SPECIES_UNLOCK, chapterOf, productForSpecies } from "../platform";
 import type { ProfileStore } from "../platform";
 import { groundFor } from "./regions";
 import { antHead, drawSnapshot, groundReady, lookCol, setFactionColor } from "../render";
@@ -48,6 +48,8 @@ export interface SetupOptions {
   onBack: () => void;
   /** Play: the flow is done and the match can be found. */
   onBegin: () => void;
+  /** The shop, for the colony that is sold for money. */
+  onShop?: () => void;
   /** The router's cue that a step was completed, for the guided tour. */
   onStep?: (step: Step) => void;
 }
@@ -220,8 +222,8 @@ export function buildSetup(o: SetupOptions): HTMLElement {
      *
      * One control in one place, so nothing on the screen moves as the rail steps from a
      * colony that can be played to one that has to be bought: PLAY on a colony they own,
-     * the PRICE on one they do not, and a dead button on the one colony mycelium cannot
-     * buy at all (profile.canUnlock — premium is a shop purchase).
+     * the PRICE on one they do not, and the way to the shop on the one colony mycelium
+     * cannot buy at all (profile.canUnlock — premium is sold for money).
      */
     go.replaceChildren();
     go.classList.remove("off", "buycta");
@@ -245,9 +247,9 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       go.disabled = !affordable;
       go.setAttribute("aria-label", `Unlock ${SPECIES[id].name} for ${cost} mycelium`);
     } else {
-      // No price, because no price would buy it here.
-      go.textContent = "In the shop";
-      go.disabled = true;
+      const product = productForSpecies(id);
+      go.textContent = product ? `Buy in shop · ${product.price}` : "In the shop";
+      go.disabled = !product || !o.onShop;
       go.removeAttribute("aria-label");
     }
     // A DEAD ARROW HAS TO LOOK DEAD. Clamping without this is a control that answers a
@@ -378,6 +380,7 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       return;
     }
     // The same button, and what it does is whatever it currently SAYS.
+    if (!owns(o.choices.species) && productForSpecies(o.choices.species)) { o.onShop?.(); return; }
     if (!owns(o.choices.species)) { askToBuy(o.choices.species); return; }
     o.onStep?.("species");
     o.onBegin();

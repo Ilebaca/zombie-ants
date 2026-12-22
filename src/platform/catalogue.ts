@@ -183,8 +183,8 @@ export const CHAMBERS: readonly ChamberDef[] = [
 /**
  * Mycelium price of each species, paced against a few daily matches at an even record.
  * Zero means a starter colony — the three the player already has (profile.ts
- * STARTER_SPECIES). Demon is premium: it is priced here so the Antarium can show a number,
- * but `premium` species are gated by the shop, not by mycel.
+ * STARTER_SPECIES). Demon is premium: only the shop sells it, for money, so its figure here
+ * is never shown and never charged (`productForSpecies` is where its price lives).
  */
 export const SPECIES_UNLOCK: Record<SpeciesId, number> = {
   ghost: 600, pharaoh: 800, leafcutter: 0, fire: 0, army: 1400,

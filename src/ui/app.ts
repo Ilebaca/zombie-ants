@@ -1417,6 +1417,7 @@ export class App {
         this.profile.update((p) => { p.lastSpecies = species; });
         this.show("antup");
       },
+      onShop: () => this.showShop("shopUnlocks"),
     });
   }
 
@@ -1676,6 +1677,7 @@ export class App {
       // The tour walks this screen a step at a time and the screen does not know it
       // exists: it reports the step it finished and the tour decides what that means.
       onStep: (step) => { if (this.tour.running) this.tour.signal(step); },
+      onShop: () => this.showShop("shopUnlocks"),
       onBegin: () => {
         this.challenge = null;
         // A duel does not go looking for a stranger. Hosting one asks WHO next; accepting

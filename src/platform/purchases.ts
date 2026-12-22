@@ -132,6 +132,10 @@ export const SHOP_PRODUCTS: readonly Product[] = [
 export const productById = (id: string): Product | undefined =>
   SHOP_PRODUCTS.find((p) => p.id === id);
 
+/** What the shop sells a colony as, or nothing for one mycelium buys. */
+export const productForSpecies = (id: string): Product | undefined =>
+  SHOP_PRODUCTS.find((p) => p.kind === "species" && p.grant.species === id);
+
 export interface PurchaseResult {
   ok: boolean;
   /** What to hand the player. Empty when the purchase failed or was cancelled. */

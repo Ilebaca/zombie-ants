@@ -2696,12 +2696,7 @@ button:not(.playbtn):active,
   border-radius: var(--av-r);
   object-fit: cover;
 }
-/* The level rides the portrait rather than sitting beside it: one object,
-   and the number is the thing that changes. */
 .pf-level {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
   min-width: 24px;
   padding: 2px 6px;
   border-radius: 99px;
@@ -2713,7 +2708,6 @@ button:not(.playbtn):active,
 }
 .pf-who { min-width: 0; display: grid; gap: 4px; }
 .pf-name { font-size: max(8px, calc((17px) * var(--ui-type-scale, .92))); font-weight: 900; letter-spacing: .2px; }
-.pf-sub { font-size: max(8px, calc((11px) * var(--ui-type-scale, .92))); font-weight: 800; letter-spacing: .3px; color: var(--muted); }
 .pf-xp { font-size: max(8px, calc((10.5px) * var(--ui-type-scale, .92))); font-weight: 800; letter-spacing: .3px; color: var(--ink-soft); }
 /* Its OWN bar. The legacy sheet gives `.qbar` a height only inside `.qhero`, so borrowing
    that class here drew a track with no height at all — invisible, and silently so. */
@@ -8173,6 +8167,25 @@ button:not(.playbtn):active,
 #shop .sh-gift img.sh-art,
 #shop .sh-gift svg.sh-art { width: 62px; height: 62px; }
 
+/* A COLONY'S PORTRAIT on its rarity's colour. The frame is the Antarium tile's own
+   (panels.css), so the two cannot drift. */
+#shop .sh-portrait {
+  flex: none;
+  width: 84px;
+  height: 74px;
+  margin-bottom: var(--action-depth);
+  overflow: hidden;
+  background: var(--fill, var(--hud-lock));
+}
+#shop .sh-portrait .sh-art,
+#shop .sh-portrait img.sh-art {
+  width: calc(100% - 2 * var(--action-stroke));
+  height: calc(100% - 2 * var(--action-stroke));
+  margin: var(--action-stroke);
+  border-radius: var(--r-card);
+  object-fit: cover;
+}
+
 /* WHAT IT IS, then what it does. The name is the figure on a currency tile, so
    it carries the body size; the line under it on an unlock is the small one. */
 #shop .sh-name {
@@ -9055,17 +9068,24 @@ button:not(.playbtn):active,
   letter-spacing: 0;
   color: var(--hud-ink);
 }
-#profile .pf-sub { font-size: var(--fs-small); color: var(--hud-dim); }
 #profile .pf-xp { font-size: var(--fs-small); color: var(--hud-dim); }
+/* THE BAR IS AS THICK AS THE LEVEL BOX beside it: "progress bar should be thickness of a
+   level box." Both take the row's one height, so neither can be changed without the other.
+   The collection rows further down keep their own thin bar. */
+#profile .pf-levelrow {
+  --pf-level-h: 22px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#profile .pf-levelrow .pf-bar { flex: 1 1 0; min-width: 0; height: var(--pf-level-h); }
 #profile .pf-bar { height: 8px; border-radius: var(--r-btn); background: var(--hud-well); }
 #profile .pf-bar i { border-radius: var(--r-btn); }
-/* The level badge is the Antarium's, which is the same object doing the same job:
-   a number lying ON a picture, in the well's dark so it reads at any size. */
+/* A square at one digit, and wider rather than overflowing at two or three. */
 #profile .pf-level {
-  right: -3px;
-  bottom: -3px;
-  min-width: 22px;
-  height: 22px;
+  flex: none;
+  min-width: var(--pf-level-h);
+  height: var(--pf-level-h);
   padding: 0 5px;
   display: flex;
   align-items: center;

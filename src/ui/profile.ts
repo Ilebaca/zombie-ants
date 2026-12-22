@@ -187,21 +187,23 @@ function who(
   face.appendChild(avatarFace(store.face, 76, "pf-av"));
   face.title = store.avatar ? "Change your avatar" : "Choose an avatar";
   face.setAttribute("aria-label", face.title);
-  // The level rides the portrait rather than sitting beside it: one object, and the
-  // number is the part that changes.
-  face.appendChild(el("span", "pf-level", String(progress.level)));
 
   const side = el("div", "pf-who");
-  side.append(
-    el("div", "pf-name", profile.name),
-    el("div", "pf-sub", `Colony level ${progress.level}`),
-    el("div", "pf-sub", SPECIES[profile.lastSpecies].name),
-  );
+  side.append(el("div", "pf-name", profile.name));
   const bar = el("div", "pf-bar");
   const fill = el("i");
   fill.style.width = `${Math.round(progress.pct * 100)}%`;
   bar.appendChild(fill);
-  side.append(bar,
+  /*
+   * THE LEVEL SITS AT THE HEAD OF ITS OWN BAR, and is said once: "there should be no text
+   * current level... and leafcutter ant... That level number should be next to progress
+   * bar." It was on the portrait and in a line of text as well.
+   */
+  const level = el("span", "pf-level", String(progress.level));
+  level.setAttribute("aria-label", `Colony level ${progress.level}`);
+  const line = el("div", "pf-levelrow");
+  line.append(level, bar);
+  side.append(line,
     el("div", "pf-xp", `${progress.into} / ${progress.need} XP to level ${progress.level + 1}`));
 
   box.append(face, side);

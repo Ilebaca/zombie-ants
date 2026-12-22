@@ -2,7 +2,7 @@
 import { SPECIES, SPECIES_LEVEL_MAX } from "../engine";
 import type { SpeciesId } from "../engine";
 import {
-  SPECIES_ORDER, SPECIES_UNLOCK, TIERS, tierOf,
+  SPECIES_ORDER, SPECIES_UNLOCK, TIERS, productForSpecies, tierOf,
 } from "../platform";
 import type { ProfileStore } from "../platform";
 import { cardArt } from "./cards";
@@ -14,6 +14,8 @@ import { el, hudMark, redraw, resourcePrice, screenEl, screenHeader, toast, upTa
 export interface AntariumOptions {
   /** Opens the per-species page. The app router owns which screen is showing. */
   onOpenSpecies: (id: SpeciesId) => void;
+  /** Opens the shop at the colonies it sells for money. */
+  onShop?: () => void;
 }
 
 /* ------------------------------------------------------------------ COLLECTION */
@@ -96,13 +98,20 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
     const affordable = store.get().mycel >= price;
     // A slab that cannot do anything darkens its FILL rather than staying green and
     // refusing — the same rule the shop's sold-out price follows.
-    const dead = !owned && (species.premium || !affordable);
+    // A colony sold for money is never dead: mycelium has nothing to do with it.
+    const product = owned ? undefined : productForSpecies(id);
+    const dead = !owned && !product && !affordable;
 
     const btn = el("button", "cta antcta" + (owned ? "" : " locked") + (dead ? " off" : ""));
     btn.id = "antCTA";
     btn.disabled = dead;
     if (owned) {
       btn.textContent = "Upgrade & research";
+    } else if (product) {
+      // THE REAL PRICE, AND THE PLACE THAT TAKES IT. It used to show 700 mycelium, a
+      // price nobody could pay: "demon ant is purchased in the shop for real life
+      // currency."
+      btn.textContent = `Buy in shop · ${product.price}`;
     } else {
       const amount = resourcePrice(price, !affordable);
       amount.classList.add("ant-price");
@@ -112,9 +121,7 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
 
     btn.onclick = () => {
       if (owned) { opts.onOpenSpecies(id); return; }
-      // Premium colonies are a shop purchase (roadmap step 5); soft currency must not
-      // reach them however much of it the player has.
-      if (species.premium) { toast(root, `${species.name} arrives with the shop.`, "warn"); return; }
+      if (product) { opts.onShop?.(); return; }
       if (!affordable) { toast(root, "Not enough mycel — win matches to earn more.", "warn"); return; }
       if (store.unlockSpecies(id)) {
         render();

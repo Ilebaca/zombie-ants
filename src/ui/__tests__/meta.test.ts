@@ -5,6 +5,7 @@
  * screens survive a context they cannot draw into, which is the same failure mode as a
  * hidden tab (PROJECT_GUIDE.md §10). Everything asserted here is structure and state, never looks.
  */
+import { App } from "../app";
 import { describe, expect, it, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,7 +16,7 @@ import {
 import type { SpeciesId } from "../../engine";
 import {
   COLONY_START, GRANARY_LEVELS, MemoryStore, ProfileStore, REGIONS,
-  QUESTS_PER_DAY, RESEARCH_TOTAL_MAX, ROAD_AVATARS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_STOPS, SPECIES_UNLOCK, TIERS,
+  QUESTS_PER_DAY, RESEARCH_TOTAL_MAX, ROAD_AVATARS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_STOPS, SPECIES_UNLOCK, TIERS, TOUR_VERSION, productForSpecies,
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
@@ -648,6 +649,23 @@ describe("profile screen", () => {
       "removing it from the profile took it off the species page too").toBeTruthy();
   });
 
+  /** "No text current level... and leafcutter ant... level number next to progress bar." */
+  it("says the level once, beside a bar as thick as it is", () => {
+    const s = store(0);
+    const root = buildProfile(s, { onBack: () => {}, onSpecies: () => {}, onHill: () => {},
+      onQuests: () => {}, onHistory: () => {}, onTraits: () => {}, onAvatars: () => {} } as never);
+    const hero = root.querySelector(".pf-hero");
+    expect(hero?.textContent).not.toMatch(/colony level/i);
+    expect(hero?.textContent, "the colony is named again").not.toContain(SPECIES[s.get().lastSpecies].name);
+    expect(hero?.querySelector(".pf-face .pf-level"), "it is back on the portrait").toBeNull();
+    const row = hero?.querySelector(".pf-levelrow");
+    expect(Array.from(row?.children ?? []).map((c) => c.className)).toEqual(["pf-level", "pf-bar"]);
+    expect(row?.querySelector(".pf-level")?.textContent).toBe(String(s.level().level));
+    const css = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
+    expect(css).toMatch(/#profile \.pf-levelrow \.pf-bar \{[^}]*height: var\(--pf-level-h\)/);
+    expect(css).toMatch(/#profile \.pf-level \{[^}]*\n {2}height: var\(--pf-level-h\)/);
+  });
+
   it("says nothing rather than zero for a win that has never happened", () => {
     const root = buildProfile(played({ bestMs: 0 }), nowhere);
     const cell = Array.from(root.querySelectorAll<HTMLElement>(".pf-stat"))
@@ -938,6 +956,51 @@ describe("antarium collection", () => {
     click(root.querySelector("#antCTA"));
     expect(s.isUnlocked("demon")).toBe(false);
     expect(s.get().mycel).toBe(100000);
+  });
+
+  /*
+   * "Demon ant is purchased in the shop for real life currency." The button used to read
+   * 700 mycelium, a price nobody could pay, and be dead. Both places that offer the
+   * colony now name the shop's own price, and lead there.
+   */
+  it("sends a buyer of the Demon Ant to the shop, at the shop's price", () => {
+    const price = productForSpecies("demon")?.price ?? "";
+    expect(price).toMatch(/\d/);
+    const s = store(10);
+    s.update((p) => { p.tourSeen = TOUR_VERSION; p.newsSeen = Date.now(); });
+    const host = document.createElement("div");
+    host.id = "app";
+    document.body.replaceChildren(host);
+    const app = new App(host, s);
+    app.start();
+    const tab = (): string | undefined => host.querySelector<HTMLElement>(".navitem.active")?.dataset.nav;
+    try {
+      host.querySelector<HTMLElement>('.navitem[data-nav="antarium"]')?.click();
+      host.querySelector<HTMLElement>('#antarium .ccard[data-ant="demon"]')?.click();
+      const cta = host.querySelector<HTMLButtonElement>("#antCTA");
+      expect(cta?.textContent).toContain(price);
+      expect(cta?.textContent, "it still asks for mycelium").not.toContain(String(SPECIES_UNLOCK.demon));
+      expect(cta?.querySelector(".hudmark"), "a mycelium mark on a price in money").toBeNull();
+      expect(cta?.disabled, "the button is dead").toBe(false);
+      cta?.click();
+      expect(tab(), "it does not lead to the shop").toBe("shop");
+
+      host.querySelector<HTMLElement>('.navitem[data-nav="home"]')?.click();
+      host.querySelector<HTMLElement>(".playbtn")?.click();
+      const go = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>("#setupGo");
+      go()?.click();
+      for (let i = 0; i < 12; i++) host.querySelector<HTMLElement>("#pickNext")?.click();
+      expect(go()?.textContent, "the picker's last colony is not the Demon Ant").toContain(price);
+      go()?.click();
+      expect(tab(), "the picker does not lead to the shop").toBe("shop");
+      expect(s.isUnlocked("demon")).toBe(false);
+      const tile = host.querySelector('[data-product="species.demon"]');
+      expect(tile?.querySelector<HTMLElement>(".sh-portrait")?.style.getPropertyValue("--fill"),
+        "the shop shows it on something other than its rarity's colour").toBe(tierOf("demon").fill);
+      expect(tile?.querySelector(".sh-portrait .sh-art")).toBeTruthy();
+    } finally {
+      app.destroy();
+    }
   });
 
   it("shows only the disabled icon price and current balance when unaffordable", () => {

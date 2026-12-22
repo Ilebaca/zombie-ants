@@ -41,6 +41,7 @@
 
 /* Collection art has its own colored tile, separate from the text beneath it. */
 #app #antarium .an-tile,
+#app #shop .sh-portrait,
 #app .mmk-head {
   border-radius: var(--action-radius) !important;
   outline: var(--action-stroke) solid var(--action-frame) !important;

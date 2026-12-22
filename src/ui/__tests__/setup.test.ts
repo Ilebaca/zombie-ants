@@ -273,7 +273,7 @@ describe("the setup screen", () => {
    * size and everything just with price, also confirmation pop up."
    *
    * One control in one place: PLAY on a colony they own, the price on one they do not,
-   * dead on the one colony mycelium cannot buy at all. And it ASKS before it spends,
+   * the way to the shop on the one colony mycelium cannot buy at all. And it ASKS before it spends,
    * because the tap that starts a match lands on exactly the same spot.
    */
   it("turns Play into the price, and asks before it spends", () => {
