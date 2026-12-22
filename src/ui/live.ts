@@ -2,9 +2,8 @@ import type { MailMessage, Mailbox, UpdateOffer } from "../platform/live";
 import { agoOf } from "../platform";
 import { el, screenEl, screenHeader } from "./chrome";
 
-export function buildUpdatePrompt(
-  offer: UpdateOffer, update: () => void, later: () => void,
-): HTMLElement {
+/** No way out but the update: no "Not now", no close button, and Back is swallowed. */
+export function buildUpdatePrompt(offer: UpdateOffer, update: () => void): HTMLElement {
   const overlay = el("div", "overlay");
   overlay.id = "updateAvailable";
   const wrap = el("div", "overModalWrap");
@@ -12,17 +11,15 @@ export function buildUpdatePrompt(
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-modal", "true");
   card.setAttribute("aria-labelledby", "updateTitle");
-  const title = el("h1", undefined, "Update available");
+  const title = el("h1", undefined, "Update required");
   title.id = "updateTitle";
   card.append(title, el("p", "live-copy", offer.kind === "apk"
-    ? "A newer version of Zombie Ants is ready. Install the update, then reopen the game."
-    : "A newer version of Zombie Ants is ready. Reload to get the latest improvements."));
+    ? "A new version of Zombie Ants is out. Install the update to keep playing."
+    : "A new version of Zombie Ants is out. Update to keep playing."));
   const actions = el("div", "live-update-actions");
   const go = el("button", "cta", "Update");
   go.onclick = update;
-  const dismiss = el("button", "ghostbtn", "Not now");
-  dismiss.onclick = later;
-  actions.append(go, dismiss);
+  actions.appendChild(go);
   card.appendChild(actions);
   wrap.appendChild(card);
   overlay.appendChild(wrap);

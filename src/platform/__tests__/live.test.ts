@@ -78,7 +78,8 @@ describe("live refresh", () => {
     offline.dispose();
   });
   it("clears an obsolete web offer after a rollback to the installed build", async () => {
-    let build = release.build;
+    // Far enough ahead to be newer than whatever is running: an older stamp is no offer.
+    let build = "abcdef1 · 2099-01-01";
     const live = new LiveService({ store: () => new MemoryStore(), native: false, now: () => NOW,
       fetch: async (url) => response(String(url).includes("mail.json")
         ? { schema: 1, messages: [] } : { build }) });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION } from "../../platform";
-import { LiveService, Mailbox } from "../../platform/live";
+import { LiveService, Mailbox, webUpdateDue } from "../../platform/live";
 import { buildInbox, buildUpdatePrompt } from "../live";
 import { App } from "../app";
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -22,19 +22,19 @@ describe("inbox", () => {
     expect(root.querySelector(".mail-body img")).toBeNull();
     expect(mailbox.unread([message])).toBe(0);
   });
-  it("presents update and postpone actions on an overlay", () => {
-    let installed = 0, dismissed = 0;
+  it("offers the update and nothing else", () => {
+    let installed = 0;
     const root = buildUpdatePrompt({ id: "2", build: "abcdef1 · 2026-11-20",
-      kind: "apk", url: "https://example.test/app.apk" }, () => { installed++; }, () => { dismissed++; });
+      kind: "apk", url: "https://example.test/app.apk" }, () => { installed++; });
     expect(root.classList.contains("overlay")).toBe(true);
+    expect(root.querySelectorAll("button").length, "there is a way past the update").toBe(1);
     root.querySelector<HTMLButtonElement>(".cta")?.click();
-    root.querySelector<HTMLButtonElement>(".ghostbtn")?.click();
     expect(installed).toBe(1);
-    expect(dismissed).toBe(1);
   });
 });
 
-it("defers a new update during setup and presents it when the player returns home", async () => {
+/** An app on home, or wherever `first` leaves it, that then hears about a newer build. */
+async function outdated(first: (host: HTMLElement) => void = () => {}): Promise<HTMLElement> {
   const store = new MemoryStore();
   const profile = new ProfileStore(store);
   profile.update((p) => { p.tourSeen = TOUR_VERSION; p.newsSeen = now; });
@@ -43,44 +43,58 @@ it("defers a new update during setup and presents it when the player returns hom
   document.body.appendChild(host);
   app = new App(host, profile);
   app.start();
-  host.querySelector<HTMLButtonElement>(".playbtn")?.click();
-  expect(host.querySelector("#formation:not(.hidden)")).not.toBeNull();
-  const service = new LiveService({ store: () => store, native: true, installedVersion: async () => 1,
-    fetch: async (url) => new Response(JSON.stringify(String(url).includes("mail.json")
-      ? { schema: 1, messages: [message] }
-      : { package: "io.github.ilebaca.zombieants", variant: "debug", versionCode: 2,
-        build: "abcdef1 · 2026-11-20", sha256: "a".repeat(64) })) });
-  app.enableLiveServices(service);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(service.update).not.toBeNull();
-  expect(host.querySelector("#updateAvailable")).toBeNull();
-  host.querySelector<HTMLButtonElement>("#setupBack")?.click();
-  await Promise.resolve();
-  expect(host.querySelector("#updateAvailable")).not.toBeNull();
-  host.querySelector<HTMLButtonElement>("#updateAvailable .ghostbtn")?.click();
-  expect(host.querySelector("#updateAvailable")).toBeNull();
-  app.goBack();
-  await Promise.resolve();
-  expect(host.querySelector("#updateAvailable")).toBeNull();
-});
-
-it("treats hardware Back on an update prompt as postponing it", async () => {
-  const store = new MemoryStore();
-  const profile = new ProfileStore(store);
-  profile.update((p) => { p.tourSeen = TOUR_VERSION; p.newsSeen = now; });
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  app = new App(host, profile);
-  app.start();
-  const live = new LiveService({ store: () => store, native: true, installedVersion: async () => 1,
+  first(host);
+  app.enableLiveServices(new LiveService({ store: () => store, native: true,
+    installedVersion: async () => 1,
     fetch: async (url) => new Response(JSON.stringify(String(url).includes("mail.json")
       ? { schema: 1, messages: [] }
       : { package: "io.github.ilebaca.zombieants", variant: "debug", versionCode: 2,
-        build: "abcdef1 · 2026-11-20", sha256: "a".repeat(64) })) });
-  app.enableLiveServices(live);
+        build: "abcdef1 · 2026-11-20", sha256: "a".repeat(64) })) }));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(host.querySelector("#updateAvailable")).not.toBeNull();
-  expect(app.goBack()).toBe(true);
-  await Promise.resolve();
-  expect(host.querySelector("#updateAvailable")).toBeNull();
+  return host;
+}
+const prompts = (host: HTMLElement): number => host.querySelectorAll("#updateAvailable").length;
+
+it("stops the player on the setup screen too, not only on home", async () => {
+  const host = await outdated((h) => h.querySelector<HTMLButtonElement>(".playbtn")?.click());
+  expect(host.querySelector("#formation:not(.hidden)")).not.toBeNull();
+  expect(prompts(host), "the player can set up a match on an old build").toBe(1);
+});
+
+it("cannot be backed out of, tapped away or navigated past", async () => {
+  const host = await outdated();
+  expect(prompts(host)).toBe(1);
+  for (let i = 0; i < 3; i++) {
+    expect(app?.goBack(), "Back left the app instead of being swallowed").toBe(true);
+    expect(prompts(host), "Back closed it").toBe(1);
+  }
+  host.querySelector<HTMLElement>("#updateAvailable")?.click();
+  host.querySelector<HTMLElement>("#updateAvailable .overModalWrap")?.click();
+  expect(prompts(host), "a tap outside closed it").toBe(1);
+  for (const tab of ["shop", "anthill", "home"]) {
+    host.querySelector<HTMLElement>(`.navitem[data-nav="${tab}"]`)?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(prompts(host), `the ${tab} tab got past it`).toBe(1);
+  }
+});
+
+it("will not start a match on an old build", async () => {
+  const host = await outdated();
+  host.querySelector<HTMLButtonElement>(".playbtn")?.click();
+  host.querySelector<HTMLButtonElement>("#setupGo")?.click();
+  host.querySelector<HTMLButtonElement>("#setupGo")?.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(host.querySelector(".mmk"), "it went looking for an opponent").toBeNull();
+  expect(host.querySelector("#cv")).toBeNull();
+  expect(prompts(host)).toBe(1);
+});
+
+it("never locks a browser that has already taken the update", () => {
+  const site = "https://example.test/game/";
+  const next = "abcdef1 · 2026-12-22";
+  expect(webUpdateDue(next, "1234567 · 2026-12-21", site)).toBe(true);
+  expect(webUpdateDue(next, "1234567 · 2026-12-22", site)).toBe(true);
+  expect(webUpdateDue(next, next, site)).toBe(false);
+  expect(webUpdateDue(next, "1234567 · 2026-12-21", site + "?v=abcdef1"), "a reload loop").toBe(false);
+  expect(webUpdateDue(next, "1234567 · 2026-12-23", site), "it would go backwards").toBe(false);
 });

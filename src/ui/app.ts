@@ -269,7 +269,6 @@ export class App {
   private liveUnsubscribe: () => void = () => {};
   private activeScreen: ScreenId = "home";
   private inboxOpen: string | null = null;
-  private dismissedUpdate: string | null = null;
   private get mailbox(): Mailbox {
     const { store, key } = this.profile.slot;
     return new Mailbox(store, key);
@@ -317,15 +316,28 @@ export class App {
     }
   }
 
+  /** A newer build is out, and this player is past the walkthrough that must not break. */
+  private get mustUpdate(): boolean {
+    return !!this.live?.update && !this.tour.running
+      && this.profile.get().tourSeen >= TOUR_VERSION;
+  }
+
+  /**
+   * AN UPDATE IS NOT OPTIONAL: "you can't skip it or close the popup, in order to play a
+   * player has to update."
+   *
+   * It covers every screen, and nothing takes it down but the update itself. A match
+   * already on the board is finished first, since tearing it down would cost the player a
+   * defeat they did not play; the next one cannot start (`findOpponent`). With no
+   * connection there is no offer, so an offline player is never locked out.
+   */
   private presentUpdate(): void {
     const offer = this.live?.update;
-    if (!offer || offer.id === this.dismissedUpdate || document.hidden
-      || this.activeScreen !== "home" || !this.deckShowing || this.match || this.replay
-      || this.matchmaking || this.tour.running || this.profile.get().tourSeen < TOUR_VERSION || this.overlay
+    const page = [...this.screens.values()].some((el) => !el.classList.contains("hidden"));
+    if (!offer || !this.mustUpdate || document.hidden || !(this.deckShowing || page)
+      || this.match || this.replay || this.matchmaking || this.overlay
       || (this.menu && !this.menu.classList.contains("hidden"))) return;
-    const later = (): void => { this.dismissedUpdate = offer.id; this.clearOverlay(); };
     const prompt = buildUpdatePrompt(offer, () => {
-      later();
       if (offer.kind === "web") {
         location.replace(offer.url);
       } else {
@@ -337,7 +349,7 @@ export class App {
         link.click();
         link.remove();
       }
-    }, later);
+    });
     this.host.appendChild(prompt);
     this.overlay = prompt;
   }
@@ -630,7 +642,8 @@ export class App {
 
   private tutorialSeen(): void {
     this.profile.update((p) => { p.tourSeen = TOUR_VERSION; });
-    queueMicrotask(() => this.presentHomeGain());
+    // A brand-new player is let through the walkthrough first, then asked.
+    queueMicrotask(() => { this.presentUpdate(); this.presentHomeGain(); });
   }
 
   private metaSteps(): TourStep[] {
@@ -826,13 +839,14 @@ export class App {
    * press or throw the game away.
    */
   goBack(): boolean {
+    // Back does not get past an update either: swallowed, with the prompt left standing.
+    if (this.overlay?.id === "updateAvailable") return true;
     if (dismissTraitPopups(this.host)) return true;
     if (dismissRewardReveal(this.host)) return true;
     // The tour holds the interface until it gets the tap it asked for. Swallowed rather
     // than obeyed: closing the app is not the answer to a step somebody is reading.
     if (this.tour.running) return true;
     if (this.overlay) {
-      if (this.overlay.id === "updateAvailable") this.dismissedUpdate = this.live?.update?.id ?? null;
       this.clearOverlay();
       this.show("home");
       return true;
@@ -898,6 +912,9 @@ export class App {
     if (id !== "home") this.homeGain.cancel();
     this.activeScreen = id;
     queueMicrotask(() => { this.syncMailBadge(); this.presentUpdate(); });
+    // Asked on the way round the app too, not only when it is opened: an app left open
+    // all day would otherwise go on playing an old build. Throttled to once a minute.
+    void this.live?.check();
     // The tour's PLAY step ends when the setup flow actually opens, never on the press:
     // a press the app did not act on left the tutorial asking for a screen that was never
     // coming. The two steps INSIDE that screen report themselves (`onStep`).
@@ -1686,6 +1703,9 @@ export class App {
     // is happening. Everything else — every PLAY, on a brand-new colony too — goes
     // through the search, which seats a person if there is one and a bot if there is not.
     if (this.walkthrough) { this.startMatch(); return; }
+    // No new match on an old build. This is reached from the result card too, where the
+    // prompt has not had a screen to stand on yet.
+    if (this.mustUpdate) { this.show("home"); return; }
 
     const me = this.profile.get();
     this.clearMatchmaking();
@@ -1750,6 +1770,7 @@ export class App {
    * the one person or rejects.
    */
   private playDuel(person: Person): void {
+    if (this.mustUpdate) { this.show("home"); return; }
     const me = this.profile.get();
     const friend = me.friends.find((f) => f.id === person.id);
     const seat: Friend = friend ?? { ...person, since: 0 };

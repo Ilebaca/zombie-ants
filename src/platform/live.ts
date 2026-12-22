@@ -61,6 +61,21 @@ export function apkOffer(value: unknown, installed: number): UpdateOffer | null 
   return { id: String(item.versionCode), build: item.build, kind: "apk", url: url.href };
 }
 
+/**
+ * A web update that has already been tried, or that would go backwards, is not one.
+ *
+ * The prompt cannot be closed, so a wrong offer is a locked game. Pages serves its files
+ * from many caches: for a few minutes after a deploy a phone can be handed the old page
+ * beside the new version file, or the reverse. Reloading puts the build in the address, so
+ * a page already carrying the offered build has done all it can and lets the player in.
+ */
+export function webUpdateDue(build: string, running: string, href: string): boolean {
+  if (build === running) return false;
+  if (new URL(href).searchParams.get("v") === build.slice(0, build.indexOf(" "))) return false;
+  const day = (stamp: string): string => stamp.split(" · ")[1] ?? "";
+  return !(BUILD_PATTERN.test(running) && day(build) < day(running));
+}
+
 export class Mailbox {
   private readonly key: string;
   constructor(private store: KeyValueStore, profileKey: string) { this.key = profileKey + ".mail-read"; }
@@ -171,8 +186,12 @@ export class LiveService {
             } else {
               const raw = object(await read("version.json"));
               const build = raw?.build;
-              if (active() && build === BUILD) this.update = null;
-              else if (active() && text(build, 80) && BUILD_PATTERN.test(build)) {
+              if (!active()) return;
+              if (build === BUILD) { this.update = null; return; }
+              if (!text(build, 80) || !BUILD_PATTERN.test(build)) return;
+              const here = globalThis.location?.href ?? LIVE_SITE;
+              if (!webUpdateDue(build, BUILD, here)) this.update = null;
+              else {
                 const url = new URL(LIVE_SITE);
                 url.searchParams.set("v", build.slice(0, build.indexOf(" ")));
                 this.update = { id: build, build, url: url.href, kind: "web" };
