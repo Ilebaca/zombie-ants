@@ -807,7 +807,9 @@ describe("the home screen's ledge survives the blanket", () => {
     expect(home, "the artwork is not pinned to its foot")
       .toMatch(/background-position:\s*center calc\(100% \+ var\(--home-art-drop\)\)/);
     // Pinning it is only meaningful while the picture is still filling the width.
-    expect(home).toMatch(/background-size:\s*cover/);
+    // `cover` alone is exactly screen-tall on a 20:9 phone, so the drop bared the top.
+    expect(home, "the drop uncovers the top of a tall phone")
+      .toMatch(/background-size:\s*max\(100%, calc\(\(var\(--installed-height[\s\S]*?\+ var\(--home-art-drop\)\) \/ var\(--home-art-ratio\)\)\) auto/);
   });
 
   /**

@@ -15,7 +15,6 @@ import { HOME_BACKDROP, backdropFor, backdropsDrawn, bandsDrawn } from "../backd
 
 const FOLDER = resolve(__dirname, "..", "backdrops");
 const banded = (): string[] => readdirSync(FOLDER).filter((f) => /^rg\d+/.test(f));
-const chaptered = (): string[] => readdirSync(FOLDER).filter((f) => /^ch\d+/.test(f));
 
 describe("the home artwork follows the chapter", () => {
   it("answers for every chapter on the road", () => {
@@ -62,35 +61,16 @@ describe("the home artwork follows the chapter", () => {
   });
 
   /**
-   * A CHAPTER WEARS ITS OWN PICTURE WHERE ONE IS PAINTED, AND ITS REGION'S WHERE IT IS NOT
-   * — which is the whole point of the two tiers, and the desert is now the case that
-   * exercises it. Its five chapters were five numbered variations of one scene; the
-   * repainted desert carries no numbers, so one file serves the region and five identical
-   * copies of it are five times the bytes to say the same thing.
-   *
-   * What a test can hold is that nothing falls through to the placeholder, and that a
-   * chapter which HAS its own file is not quietly reading the band behind it.
+   * EVERY CHAPTER HAS ITS OWN PICTURE NOW, and that is the thing the per-chapter tier was
+   * held open for. The five in a region are the same SCENE with the path walked one mound
+   * further, so they are fifty different files rather than ten — a test cannot see a
+   * scene, but it can hold that no two chapters share a url and that nobody fell back.
    */
-  it("paints every chapter, by its own picture or its region's", () => {
-    const own = backdropsDrawn();
-    expect(own, "the per-chapter tier emptied out altogether").toBeGreaterThan(0);
-    expect(own + REGION_CHAPTERS, "more chapter pictures than there are chapters")
-      .toBeLessThanOrEqual(ROAD_CHAPTERS + REGION_CHAPTERS);
-    for (let at = 1; at <= ROAD_CHAPTERS; at++) {
-      expect(backdropFor(at), `chapter ${at} fell through to the placeholder`)
-        .not.toBe(HOME_BACKDROP);
-    }
-  });
-
-  /** ...and a region that shares one picture shares exactly one. */
-  it("gives the shared desert a single picture", () => {
-    const desert = new Set<string>();
-    for (let at = REGION_CHAPTERS + 1; at <= REGION_CHAPTERS * 2; at++) {
-      desert.add(backdropFor(at));
-    }
-    expect(desert.size, "the desert is no longer one scene").toBe(1);
-    expect([...desert][0], "the desert is not wearing its region's own picture")
-      .toContain("rg02");
+  it("gives every chapter a picture of its own", () => {
+    expect(backdropsDrawn(), "a chapter lost its artwork").toBe(ROAD_CHAPTERS);
+    const seen = new Set<string>();
+    for (let at = 1; at <= ROAD_CHAPTERS; at++) seen.add(backdropFor(at));
+    expect(seen.size, "two chapters share one picture").toBe(ROAD_CHAPTERS);
   });
 
   /** Ten pictures, not one: the road has to actually LOOK like it goes somewhere. */
@@ -111,12 +91,17 @@ describe("the home artwork follows the chapter", () => {
    */
   it("prefers a chapter's own picture to its region's", () => {
     expect(bandsDrawn(), "there is no band left to be overridden").toBe(REGIONS.length);
+    const bands = new Set(
+      Array.from({ length: REGIONS.length }, (_, i) => (i + 1))
+        .map((region) => banded().find((f) => Number(/^rg(\d+)/.exec(f)?.[1]) === region) ?? ""),
+    );
     for (let at = 1; at <= ROAD_CHAPTERS; at++) {
-      const own = `ch${String(at).padStart(2, "0")}`;
-      // Only the chapters that HAVE a file of their own: the desert deliberately has
-      // none and reads its region's, which the test above holds.
-      if (!chaptered().some((f) => f.startsWith(own))) continue;
-      expect(backdropFor(at), `chapter ${at} is wearing its region's picture`).toContain(own);
+      const url = backdropFor(at);
+      expect(url, `chapter ${at} is wearing its region's picture`)
+        .toContain(`ch${String(at).padStart(2, "0")}`);
+      for (const band of bands) {
+        expect(url, `chapter ${at} fell back to ${band}`).not.toContain(band.replace(/\.webp$/, ""));
+      }
     }
   });
 

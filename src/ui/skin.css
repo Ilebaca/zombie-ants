@@ -1281,7 +1281,18 @@ body,
       - var(--home-play-foot) - var(--primary-action-height)
       - var(--home-art-clear) * var(--frame-width)));
   background-position: center calc(100% + var(--home-art-drop));
-  background-size: cover;
+  /*
+   * COVER, PLUS THE DROP. Plain `cover` makes the picture exactly as tall as a 20:9
+   * screen, so pushing it down by the drop uncovered the same amount at the TOP: 30px of
+   * bare ground on a 412x915 phone. It is scaled to the screen AND the drop instead, so
+   * the mound stays over PLAY and nothing shows above it.
+   *
+   * The ratio is the squattest home picture's height over its width (2.196), rounded
+   * down: guessing low only makes the picture a hair larger.
+   */
+  --home-art-ratio: 2.19;
+  background-size: max(100%, calc((var(--installed-height, calc(100 * var(--game-vh)))
+    + var(--home-art-drop)) / var(--home-art-ratio))) auto;
   background-repeat: no-repeat;
 }
 /* NO WASH OVER THE ARTWORK. There was one — a gradient, deep at the foot — and it was
