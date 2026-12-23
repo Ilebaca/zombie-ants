@@ -36,6 +36,14 @@ describe("people", () => {
     expect([...people.friendsOf("b"), ...people.asksTo("c"), ...people.asksFrom("c")]).toEqual([]);
   });
 
+  it("lets go of somebody who has not played for a year, and nobody sooner", () => {
+    const people = stocked("a");
+    people.prune(Date.now() + 364 * 86_400_000);
+    expect(people.get("a")).not.toBeNull();
+    people.prune(Date.now() + 366 * 86_400_000);
+    expect(people.get("a")).toBeNull();
+  });
+
   it("reads a search as text, never as a pattern, and never offers yourself", () => {
     const people = stocked("Ada", "Adam", "100%");
     expect(people.search("ada", "Ada").map((p) => p.id)).toEqual(["Adam"]);

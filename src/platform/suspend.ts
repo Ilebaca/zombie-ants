@@ -32,7 +32,7 @@ import type { KeyValueStore } from "./storage";
 /** Saved matches use the shared difficulty identifiers. */
 export type SuspendDifficulty = Difficulty;
 
-/** Who was across the board. Absent for a match with nobody found — a challenge. */
+/** Who was across the board. Absent for a match with nobody found. */
 export interface SuspendFoe {
   name: string;
   species: SpeciesId;
@@ -52,8 +52,6 @@ export interface Suspended {
   queens: number;
   difficulty: SuspendDifficulty;
   foe?: SuspendFoe;
-  /** The scenario being attempted, if any, and whether its reward has already been paid. */
-  challenge?: { index: number; daily: boolean; done: boolean };
   /**
    * Which turn it was left on, read off the live board rather than counted from the moves.
    *
@@ -272,7 +270,6 @@ export class SuspendStore {
           ? parsed.difficulty as SuspendDifficulty
           : "normal",
         ...(parsed.foe ? { foe: parsed.foe } : {}),
-        ...(parsed.challenge ? { challenge: parsed.challenge } : {}),
         ...(typeof parsed.live === "string" ? { live: parsed.live } : {}),
         turn: Number(parsed.turn) || 1,
         at: Number(parsed.at) || 0,

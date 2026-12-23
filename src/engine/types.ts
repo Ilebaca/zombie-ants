@@ -259,7 +259,7 @@ export type EngineEvent =
  * limit: running the clock out used to hand the win to whoever held more ground, which
  * decided matches nobody had won.
  */
-export type GameOverReason = "nest" | "wipe" | "surrender" | "objective"
+export type GameOverReason = "nest" | "wipe" | "surrender"
   /** Between two people only: one of them went away, or stopped taking their turns. */
   | "left" | "idle";
 

@@ -29,13 +29,12 @@ export interface EconomyOptions {
   quests?: boolean;
   road?: boolean;
   levels?: boolean;
-  league?: boolean;
   pass?: boolean;
   turns?: number;
 }
 
 export interface Money { mycel: number; pheromone: number; larva: number }
-type Source = "matches" | "gift" | "quests" | "levels" | "road" | "league";
+type Source = "matches" | "gift" | "quests" | "levels" | "road";
 export interface EconomySnapshot {
   day: number; colony: number; chapter: number; level: number;
   earned: Money; wallet: Money; species: number; chamberLevels: number;
@@ -100,10 +99,9 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
     p.freeAt = 0;
     p.pass = options.pass ?? false;
   });
-  if (options.league) store.season(START);
   const earned = money();
   const sources = Object.fromEntries(
-    ["matches", "gift", "quests", "levels", "road", "league"]
+    ["matches", "gift", "quests", "levels", "road"]
       .map(key => [key, money()]),
   ) as Record<Source, Money>;
   const run: EconomyRun = {
@@ -264,7 +262,6 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
       const held = store.get().pendingHomeGain;
       if (held) store.acknowledgeHomeGain(held);
     }
-    if (options.league) track("league", () => { store.rollSeason(now); });
     if (options.spend !== false) spend(day, now);
     const p = store.get();
     if ((p.research[MAIN]?.level ?? 0) === SPECIES_LEVEL_MAX) run.mainMaxDay ??= day;

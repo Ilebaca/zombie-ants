@@ -90,9 +90,8 @@ export const SHOP_PRODUCTS: readonly Product[] = [
   { id: "mycel.650", kind: "currency", price: "€2.49", icon: "mycel", grant: { mycel: 650 } },
   {
     id: "mycel.1500", kind: "currency", price: "€4.99", icon: "mycel",
-    // NOT "MOST POPULAR", WHICH THIS GAME CANNOT KNOW. Nobody else is playing it — the
-    // ladder and the friends list are generated on the device — so a popularity claim was
-    // not merely unmeasured, it was about a population that does not exist. What is left
+    // NOT "MOST POPULAR", WHICH THIS GAME CANNOT KNOW. Purchases are not counted anywhere,
+    // so it would be a claim nobody has measured. What is left
     // is arithmetic anybody can check: 301 mycelium per euro against 261 and 222.
     ribbon: "BEST VALUE", ribbonClass: "best", grant: { mycel: 1500 },
   },

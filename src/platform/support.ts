@@ -114,12 +114,6 @@ export const FAQ: readonly FaqEntry[] = [
       + "third of what a win there pays. The granary adds to it while you are away.",
   },
   {
-    q: "What does Enemy AI change?",
-    a: "Easy, Normal and Hard control challenge opponents; matched opponents use Hard. "
-      + "Selecting Impossible applies to both: the enemy plans complete turns and has "
-      + "maximum chamber and research upgrades.",
-  },
-  {
     q: "I bought something and it has not arrived.",
     a: "Purchases are not live yet — this build grants what the shop sells without "
       + "charging, so nothing you tap there can cost you money. If something did not "
@@ -132,8 +126,9 @@ export const FAQ: readonly FaqEntry[] = [
       + "you between devices come with the server.",
   },
   {
-    q: "Is my leaderboard position real?",
-    a: "Not yet. The colonies you are ranked against are generated until there is a "
-      + "server; your own number is real and is exactly what you have earned.",
+    q: "Am I playing against a real person?",
+    a: "When online play is open the game looks for a real player first, and the computer "
+      + "only takes the seat when nobody is found. Until then every match is against the "
+      + "computer. Friends are always real people.",
   },
 ];

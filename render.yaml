@@ -1,0 +1,16 @@
+# The game server on Render: New > Blueprint, pick this repository, Apply.
+# The smallest plan that never sleeps: `free` does, and drops every match when it does.
+services:
+  - type: web
+    name: zombie-ants-server
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    # One machine: matches and the queue live in its memory.
+    numInstances: 1
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    disk:
+      name: people
+      mountPath: /data
+      sizeGB: 1

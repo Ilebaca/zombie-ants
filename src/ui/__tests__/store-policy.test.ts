@@ -26,7 +26,6 @@ import type { PurchaseGateway } from "../../platform";
 import { buildShop } from "../shop";
 import { buildSettings } from "../settings";
 import { MatchmakingScreen } from "../matchmaking";
-import { buildLeaderboard } from "../leaderboard";
 import type { Opponent } from "../../platform";
 import { trimPct } from "../odds";
 
@@ -173,13 +172,6 @@ describe("never claiming a simulation is other people", () => {
     expect(host.textContent).not.toMatch(/computer opponent/i);
     expect(host.querySelector(".mmk-status")?.textContent).not.toMatch(/opponent found/i);
     screen.destroy();
-  });
-
-  it("does not call the generated ladder a world ranking", () => {
-    const root = buildLeaderboard(store(), () => {});
-    expect(root.textContent).not.toMatch(/world ranking/i);
-    expect(root.textContent, "the ladder does not say its rivals are generated")
-      .toMatch(/generated on your device/i);
   });
 });
 

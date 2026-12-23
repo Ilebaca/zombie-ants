@@ -48,28 +48,26 @@ describe("the line", () => {
     expect(lines).toHaveLength(0);
   });
 
+  /** Drop the line and time how long it is before another is tried. */
+  const retryAfter = (): number => {
+    const before = lines.length;
+    now().onclose?.();
+    let ms = 0;
+    while (lines.length === before && ms < 120_000) { vi.advanceTimersByTime(100); ms += 100; }
+    return ms;
+  };
+
   it("puts a dropped line back, waiting longer each time but never long in a match", () => {
     const c = client();
     c.start(); now().welcome();
-    now().onclose?.();
-    expect(c.state).toBe("off");
-    vi.advanceTimersByTime(1100);
-    expect(lines).toHaveLength(2);
-    for (let i = 0; i < 8; i++) { now().onclose?.(); vi.advanceTimersByTime(40_000); }
-    now().welcome();
+    const waits = Array.from({ length: 10 }, retryAfter);
+    expect(waits[0]).toBeLessThan(1200);
+    expect(waits[9]).toBeGreaterThan(20_000);
+    expect(Math.max(...waits)).toBeLessThan(40_000);
     c.urgent = true;
-    for (let i = 0; i < 8; i++) {
-      const before = lines.length;
-      now().onclose?.();
-      vi.advanceTimersByTime(3300);
-      expect(lines).toHaveLength(before + 1);
-    }
+    expect(Math.max(...Array.from({ length: 10 }, retryAfter))).toBeLessThan(3400);
     now().welcome();
-    c.urgent = false;
-    for (let i = 0; i < 6; i++) { now().onclose?.(); if (i < 5) vi.advanceTimersByTime(40_000); }
-    const calm = lines.length;
-    vi.advanceTimersByTime(3300);
-    expect(lines).toHaveLength(calm);
+    expect(c.state).toBe("up");
   });
 
   it("notices a line that has gone quiet", () => {
@@ -84,15 +82,27 @@ describe("the line", () => {
     expect(c.state).toBe("off");
   });
 
-  it("stops asking once it is told it is out of date", async () => {
+  it("asks only now and then once it is told it is out of date", async () => {
     const c = client();
     c.start();
     now().onopen?.();
     now().say({ t: "turned-away", why: "outdated" });
     now().onclose?.();
-    vi.advanceTimersByTime(120_000);
+    vi.advanceTimersByTime(30_000);
     expect(lines).toHaveLength(1);
     expect(await c.ready(1000)).toBe(false);
+    for (let s = 0; s < 60 && lines.length < 2; s++) vi.advanceTimersByTime(1000);
+    now().welcome();
+    expect(await c.ready(1000), "still turned away by a server that has caught up").toBe(true);
+  });
+
+  it("does not fight another phone for the same colony", () => {
+    const c = client();
+    c.start(); now().welcome();
+    now().say({ t: "turned-away", why: "elsewhere" });
+    now().onclose?.();
+    vi.advanceTimersByTime(600_000);
+    expect(lines).toHaveLength(1);
   });
 });
 

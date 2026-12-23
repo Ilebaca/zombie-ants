@@ -39,6 +39,8 @@ export type LineState = "off" | "connecting" | "up";
 const PING_MS = 8_000;
 /** How long to leave it before trying again, doubling to the longer one. */
 const RETRY_MS = 800, RETRY_MAX_MS = 30_000;
+/** Different rules on the two ends. One of them is mid-update, so ask again in a while. */
+const RETRY_OUTDATED_MS = 60_000;
 /** While a match is on, somebody is waiting: never leave it longer than this. */
 const RETRY_PLAYING_MS = 2_500;
 
@@ -150,9 +152,9 @@ export class OnlineClient {
     let message: ServerMessage;
     try { message = JSON.parse(text) as ServerMessage; } catch { return; }
     this.listenForLife();
-    if (message.t === "welcome") { this.id = message.id; this.tries = 0; this.set("up"); return; }
+    if (message.t === "welcome") { this.id = message.id; this.tries = 0; this.refused = null; this.set("up"); return; }
     if (message.t === "turned-away") {
-      // "Busy" is a matter of time. The others are not, and trying again changes nothing.
+      // "Busy" is a matter of time, and so is an update. Nothing else is.
       if (message.why !== "busy") this.refused = message.why;
       return;
     }
@@ -172,8 +174,10 @@ export class OnlineClient {
   private dropped(): void {
     this.hangUp();
     this.set("off");
-    if (!this.running || this.refused) return;
-    const wait = Math.min(RETRY_MS * 2 ** this.tries++, this.urgent ? RETRY_PLAYING_MS : RETRY_MAX_MS);
+    const old = this.refused === "outdated";
+    if (!this.running || (this.refused && !old)) return;
+    const wait = old ? RETRY_OUTDATED_MS
+      : Math.min(RETRY_MS * 2 ** this.tries++, this.urgent ? RETRY_PLAYING_MS : RETRY_MAX_MS);
     // Spread out, or a server coming back meets everybody in the same second.
     this.retry = setTimeout(() => this.connect(), wait * (0.7 + Math.random() * 0.6));
   }

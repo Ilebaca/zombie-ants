@@ -24,7 +24,6 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION, normalise, defaultProfile, SHOP_PRODUCTS } from "../../platform";
 import { App } from "../app";
 import { buildSettings } from "../settings";
-import { buildLeaderboard } from "../leaderboard";
 import { hudIcon } from "../hud";
 import { shelfArt } from "../shelf";
 
@@ -95,7 +94,6 @@ describe("text a player types never becomes markup", () => {
         onDelete: () => {}, onSignOut: () => {}, onKeepSafe: () => {}, onRestored: () => {},
         playerCode: "ZA-TEST-TEST",
       }),
-      () => buildLeaderboard(named(), () => {}),
     ]) {
       const root = build();
       document.body.replaceChildren(root);

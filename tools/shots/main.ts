@@ -361,8 +361,6 @@ scene("44-replay", () => {
 }, { still: true, wait: 1500 });
 
 /* THE LADDER. */
-scene("50-leaderboard-week", () => { app.show("leaderboard"); }, { wait: 400 });
-scene("51-leaderboard-global", () => { host.querySelectorAll<HTMLElement>(".lbtab")[1]?.click(); });
 
 /* A COLONY'S OWN PAGE, one per species: this is where research and skins are bought. */
 for (const id of ALL) {

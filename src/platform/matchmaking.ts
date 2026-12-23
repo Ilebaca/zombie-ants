@@ -1,16 +1,9 @@
 /**
- * FINDING AN OPPONENT.
+ * THE COMPUTER OPPONENT, for when there is nobody to play (platform/online/service.ts).
  *
- * There is no server yet, so nobody is ever actually found — but the SHAPE is the real one,
- * because the screen in front of it (ui/matchmaking.ts) has to behave the same on the day
- * there is. `Matchmaker` is an interface with one method; `LocalMatchmaker` is the offline
- * implementation, and swapping in a real one is a new class and one line in `App`. That is
- * the same seam `PurchaseGateway` uses for the shop.
- *
- * THE RULE, when nobody answers: after `SEARCH_MS` the search gives up and seats a bot from
- * the roster for the player's own chapter. The player is not told — a bot has a name, a
- * colony and an identity portrait like anyone else. Campaign skill and legal equipment
- * are assigned separately by campaignOpponent when the match opens.
+ * After its wait it seats a bot from the roster for the player's own chapter. A bot has a
+ * name, a colony and a portrait like anyone else; its skill and equipment are assigned by
+ * campaignOpponent when the match opens.
  *
  * The roster is GENERATED, not typed out: twenty per chapter across the road's fifty is a
  * thousand names, and a table that long is a thousand chances to leave one stale when the
@@ -44,15 +37,6 @@ export const SEARCH_MS = 5000;
 /** How many bots stand in for each chapter of the road. */
 export const BOTS_PER_CHAPTER = 20;
 
-export interface Matchmaker {
-  /**
-   * Find someone near this colony. Resolves with whoever was seated — a person, or a bot
-   * once the search has waited long enough. `signal` aborts a search the player left.
-   */
-  find(colony: number, signal?: AbortSignal): Promise<Opponent>;
-}
-
-/** A tiny deterministic generator, so a chapter's roster is the same every time. */
 /**
  * The twenty who play this chapter.
  *
@@ -86,13 +70,8 @@ export function botsForChapter(chapter: number): Opponent[] {
   return out;
 }
 
-/**
- * The offline matchmaker: it searches honestly, finds nobody, and seats a bot.
- *
- * It really waits — the five seconds are not decoration. When a server exists the same
- * screen will show the same search and sometimes end it early with a person.
- */
-export class LocalMatchmaker implements Matchmaker {
+/** Seats a bot once the wait is over. `signal` is the player walking away from it. */
+export class LocalMatchmaker {
   constructor(private wait = SEARCH_MS, private pick = Math.random) {}
 
   find(colony: number, signal?: AbortSignal): Promise<Opponent> {

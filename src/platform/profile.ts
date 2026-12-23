@@ -21,10 +21,6 @@ import {
 } from "./quests";
 import { NEWS, newsLatestAt, unreadNews } from "./news";
 import {
-  LEAGUES, openSeason, placeOf, prizeFor, seasonScore, table, weekIndex,
-} from "./league";
-import type { Season, SeasonResult } from "./league";
-import {
   ROAD_STOPS, chapterOf, freeReward, isPassKey, passReward, rewardFor, roadColony, roadKey,
   stopReached,
 } from "./road";
@@ -159,16 +155,6 @@ export interface Profile {
    * Never shown and never the player code: that one is read out to strangers.
    */
   onlineKey: string;
-  /**
-   * THE WEEKLY LEAGUE season in progress, or null before the first one opens.
-   *
-   * It holds what the colony was worth when the week began, because the score is the
-   * DIFFERENCE (league.ts) — a defeat shrinks the colony, so a week's standing falls by
-   * itself and nothing has to remember to subtract. Null in `defaultProfile`, which is a
-   * constant and may not read a clock; the store opens one in its constructor, beside the
-   * player code and the first invitation and for the same reason.
-   */
-  season: Season | null;
   /**
    * The last few matches, newest first.
    *
@@ -339,9 +325,6 @@ export function defaultProfile(): Profile {
     granaryAt: 0,
     playerId: "",
     onlineKey: "",
-    // Opened by the store's constructor: a season is stamped with the week it belongs to,
-    // and this function may not read a clock.
-    season: null,
     history: [],
     bag: [],
     wearing: {},
@@ -499,7 +482,6 @@ export function normalise(raw: unknown): Profile {
     granaryAt: int(p.granaryAt, 0, 1e15, 0),
     playerId: typeof p.playerId === "string" && ID_SHAPE.test(p.playerId) ? p.playerId : "",
     onlineKey: typeof p.onlineKey === "string" && KEY_SHAPE.test(p.onlineKey) ? p.onlineKey : "",
-    season: season(p.season),
     history: matchLogs(p.history),
     ...bagAndBenches(p),
     ...skinsAndLooks(p),
@@ -602,29 +584,6 @@ function mintPlayerId(rand: () => number = Math.random): string {
 function mintOnlineKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/**
- * A season off the save, or null.
- *
- * The three fields are the three that decide a whole week's standing, so each is clamped:
- * a `startColony` a hand-edited save had set to something absurd would report a fortune
- * gained or lost, and a league index outside the table would index nothing. A season that
- * cannot be read is dropped rather than repaired — the store opens a fresh one on the next
- * read, which costs the current week and is right for ever after.
- */
-function season(raw: unknown): Season | null {
-  if (!raw || typeof raw !== "object") return null;
-  const s = raw as Partial<Season>;
-  const week = Number(s.week);
-  const start = Number(s.startColony);
-  if (!Number.isFinite(week) || week <= 0) return null;
-  if (!Number.isFinite(start) || start < 0) return null;
-  return {
-    week: Math.round(week),
-    startColony: Math.min(1e15, Math.round(start)),
-    league: Math.min(LEAGUES.length - 1, Math.max(0, Math.round(Number(s.league) || 0))),
-  };
 }
 
 /** How many found traits a save may hold. Generous, and a ceiling all the same. */
@@ -1292,77 +1251,6 @@ export class ProfileStore {
     if (!this.profile.onlineKey) this.update((p) => { p.onlineKey = mintOnlineKey(); });
     return this.profile.onlineKey;
   }
-
-  /* --------------------------------------------------------- THE WEEKLY LEAGUE */
-
-  /**
-   * The season in progress, opening one if there is not one yet.
-   *
-   * LAZY RATHER THAN MINTED IN THE CONSTRUCTOR, which is where the player code and the
-   * first invitation are seeded — and the difference matters. Those two are once-per-save
-   * and the constructor's gate is `!playerId`, so a save that already HAS a code never
-   * runs that block again: seeding a season there would give one to new colonies and to
-   * nobody else, which is every player who has ever opened the game. Opened on first ask
-   * instead, so an existing save joins the week it next looks at the ladder in.
-   */
-  season(now: number = Date.now()): Season {
-    const have = this.profile.season;
-    if (have) return have;
-    const fresh = openSeason(this.profile.colony, now);
-    this.update((p) => { p.season = fresh; });
-    return fresh;
-  }
-
-  /**
-   * Close a finished week, pay what it was worth, and open the next one.
-   *
-   * Returns what the week came to when one really ended, and null when the season is still
-   * running — so the screen has something to announce exactly once. SETTLED ONCE by
-   * construction: the new season carries the new week, so a second call finds nothing to
-   * close. That is the same shape the challenge rewards and the road claims use, and it is
-   * the only thing making the prize pay once.
-   *
-   * The table is built at the END of the week that is being settled, not at the moment
-   * somebody happens to open the screen — the rivals reveal their gains across the week
-   * (league.ts), so reading them on Monday morning would score a finished season against a
-   * field that had barely started.
-   */
-  rollSeason(now: number = Date.now()): SeasonResult | null {
-    const current = this.season(now);
-    if (current.week === weekIndex(now)) return null;
-
-    const ended = (current.week + 1) * 604_800_000 - 1;
-    const rows = table(current, {
-      name: this.profile.name,
-      species: this.profile.lastSpecies,
-      colony: this.profile.colony,
-    }, ended);
-    const place = placeOf(rows);
-    const prize = prizeFor(place);
-    const result: SeasonResult = {
-      week: current.week,
-      league: current.league,
-      place,
-      score: seasonScore(current, this.profile.colony),
-      prize,
-    };
-    if (prize) this.applyGrant(prize);
-    // Opened at what the colony is worth NOW, so the new week starts from zero rather than
-    // carrying last week's gain into it.
-    this.update((p) => { p.season = openSeason(p.colony, now); });
-    return result;
-  }
-
-  /*
-   * THERE IS NO CHALLENGE LEDGER ANY MORE.
-   *
-   * Five scripted positions, each beaten once for a reward, plus a daily draw from them
-   * stamped by day. All of it is gone — "daily challenges should not be games you play,
-   * it should be things you do in the games you normally play" — and what replaced it is
-   * the daily objectives above, which are satisfied by playing the game rather than by
-   * opening a scenario. `challenges` and `dailyDay` went off the profile with it; a save
-   * carrying them is simply read without them, which is what `normalise` is for (§12).
-   */
 
   /* ----------------------------------------------------------- NEWS & SUPPORT */
 

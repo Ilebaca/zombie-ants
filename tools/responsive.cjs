@@ -302,7 +302,7 @@ const SCREENS = [
   ["profile", async (p) => { await p.click(".tn-id"); }],
   ["hatch", async (p) => { await p.click(".hatchfab"); }],
   ["menu", async (p) => { await p.click(".settingsfab"); }],
-  ...["settings", "rules", "news", "inbox", "friends", "support", "inventory", "leaderboard"]
+  ...["settings", "rules", "news", "inbox", "friends", "support", "inventory"]
     .map((id) => [id, async (p) => {
       await p.click(".settingsfab"); await settle(p, 250);
       await p.click(`.menuitem[data-go="${id}"]`);

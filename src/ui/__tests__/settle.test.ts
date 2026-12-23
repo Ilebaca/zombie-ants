@@ -122,7 +122,7 @@ describe("settling a match", () => {
    * up, with a queen taken along the way and a larva already banked from an earlier win.
    */
   it("pays a loser no larva and always takes troops", () => {
-    for (const reason of ["nest", "wipe", "surrender", "objective"] as const) {
+    for (const reason of ["nest", "wipe", "surrender", "left", "idle"] as const) {
       for (const colony of [40, 100, 420, 2_000_000]) {
         const s = new ProfileStore(new MemoryStore());
         s.update((p) => { p.colony = colony; p.larva = 1; });

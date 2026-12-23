@@ -9,7 +9,7 @@ import {
   MAPS, actionTargets, canActFrom, endTurn, incomeOf, armyOf, moveOrAttack,
   rally, speciesOf, tileAt, travel, distance, isConnected,
   abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
-  endByObjective, nestTile,
+  nestTile,
   tilesOwnedBy, allTiles, neighbours, tutorialAiMove, furthestTravel,
 } from "../engine";
 import type {
@@ -117,11 +117,6 @@ export interface MatchOptions {
    * which is what every test and every platform without an audio device gets.
    */
   feedback?: Feedback;
-  /**
-   * Scenario objective. Returns the winner when a batch of events settles it, or null to
-   * play on. The match asks; it does not know what the objective is.
-   */
-  judge?: (events: readonly EngineEvent[]) => Player | null;
   /**
    * Walk a new player through their first turn. The overlay belongs to the app shell, so
    * the meta tour and this one are the same tour and never appear at once.
@@ -1088,7 +1083,7 @@ export class MatchScreen {
    * over a board frozen mid-fight told the player it was over without ever showing it; the
    * wash is the showing, and the card waits for it.
    *
-   * Reachable from several paths — a queen falling, a surrender, a challenge objective — and
+   * Reachable from several paths — a queen falling, a surrender, the server — and
    * more than once from some of them, so it latches. Without that a second call would start
    * a second wash and queue a second card.
    */
@@ -1502,18 +1497,7 @@ export class MatchScreen {
     this.cue(loudestOf(events));
     this.opts.onEvents?.(events);
     this.tourSignals(events);
-
-    // A scenario objective can settle mid-turn — a challenge that asks you to strike first
-    // is decided by the first attack, not by whose nest falls.
-    if (!this.state.over) {
-      const decided = this.opts.judge?.(events) ?? null;
-      if (decided) {
-        this.consume(endByObjective(this.state, decided));
-        this.finish();
-      }
-    }
   }
-
 }
 
 /**

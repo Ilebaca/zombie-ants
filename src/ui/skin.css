@@ -207,8 +207,6 @@ body {
 .dhero,
 .hillcut,
 .antcell,
-.lbbanner,
-.lbrow,
 .menudraw,
 .setrow,
 .roadhead {
@@ -372,7 +370,6 @@ body {
 .curchip,
 .tn-coin,
 .lootchip,
-.lbchip,
 .dailybadge,
 .passon,
 .dlvl,
@@ -384,8 +381,7 @@ body {
 /* Currency figures: the deep gold, not the bright one, so they read on cream. */
 .mycelchip b, .curchip b, .tn-coin b, .lootchip b { color: var(--gold-edge); }
 .mycelchip,
-.tn-coin,
-.lbchip { background: var(--panel-hi); border-radius: var(--r-pill); }
+.tn-coin { background: var(--panel-hi); border-radius: var(--r-pill); }
 .mycelchip b { color: var(--gold); }
 
 .tn-plus {
@@ -418,7 +414,7 @@ body {
 /* ======================================================================
    PROGRESS BARS — a deep well with a bright, rounded fill
    ====================================================================== */
-.qbar, .qp, .sb, .lbbar {
+.qbar, .qp, .sb {
   background: rgba(45, 70, 35, .16);
   border-radius: var(--r-pill);
   overflow: hidden;
@@ -680,7 +676,7 @@ footer { background: var(--bg1); }
    Dead-centring left a void above and below the picker while the header
    floated alone at the top. The content sits under its header now, with
    the remaining space below it where it reads as room rather than a gap. */
-.screenbody:not(.sb-top):not(.achbody):not(.lbbody):not(.shopbody) {
+.screenbody:not(.sb-top):not(.achbody):not(.shopbody) {
   justify-content: flex-start;
   padding-top: 4px;
 }
@@ -781,7 +777,7 @@ footer { background: var(--bg1); }
 
 /* Wells and tracks are a shadow cut into the surface. */
 .pip { background: rgba(0, 0, 0, .3); }
-.qbar, .qp, .sb, .lbbar { background: rgba(0, 0, 0, .34); }
+.qbar, .qp, .sb { background: rgba(0, 0, 0, .34); }
 .dcard .rtrack, .hcrow { background: none; }
 .ccard .cveil { background: rgba(6, 14, 9, .62); }
 .ccard .cveil .cc { color: var(--gold); }
@@ -866,7 +862,7 @@ body,
    A face lit from above, a solid edge below it, and a hairline of light
    along the top. No borders anywhere. */
 .card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
-.stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell, .lbbanner, .lbrow,
+.stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
 .menudraw, .setrow, .roadhead {
   background: var(--panel);
   border-radius: 13px;
@@ -1191,7 +1187,7 @@ body,
 /* -------------------------------------------------------------- LISTS
    Cards were all edge-to-edge slabs at the same weight, so a screen read
    as one long striped wall. Consistent inset, consistent gap. */
-.chcard, .dcard, .challcard, .setrow, .lbrow, .qcard {
+.chcard, .dcard, .challcard, .setrow, .qcard {
   padding: var(--pad);
   margin-left: 16px;
   margin-right: 16px;
@@ -1522,7 +1518,7 @@ body,
 .csico { color: var(--muted); font-size: 0; display: block; margin-bottom: 8px; }
 
 /* Quest and division marks get the same plate every other list icon has. */
-.qic, .lbbadge {
+.qic {
   display: grid;
   place-items: center;
   border-radius: 9px;
@@ -1532,7 +1528,7 @@ body,
   font-size: 0;
 }
 .qic { width: 40px; height: 40px; }
-.lbbadge { width: 48px; height: 48px; border-radius: 10px; color: var(--gold-glow); }
+
 .qstreak { color: var(--gold-glow); font-weight: 800; letter-spacing: .3px; }
 
 /* ======================================================================
@@ -2493,7 +2489,7 @@ button:not(.playbtn):active,
 .screentop:has(.mycelchip) { padding-left: 0; padding-right: 0; }
 
 /* ...and nothing inside the column insets itself again. */
-.chcard, .dcard, .challcard, .setrow, .lbrow, .qcard {
+.chcard, .dcard, .challcard, .setrow, .qcard {
   margin-left: 0;
   margin-right: 0;
 }
@@ -3616,188 +3612,6 @@ button:not(.playbtn):active,
 }
 
 /* ============================================================================
-   ==  THE LADDER  ============================================================
-   ============================================================================
-
-   The whole body was one scroller, and the screen opened by scrolling the
-   player's own row into the middle of it — which pushed the division chips and
-   the banner off the top. A player arrived at a column of strangers' names with
-   nothing on screen saying what they were a ranking of.
-
-   Two boxes now: a fixed head, and a table that scrolls under it.
-   ============================================================================ */
-.screenbody.lbbody {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;             /* the TABLE scrolls, not the screen */
-  min-height: 0;
-}
-.lbtop { flex: none; }
-.lblist {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 8px;
-  /* The list runs under the fixed head as it scrolls; a hairline says so. */
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-.lbtop .lbbanner { margin-bottom: 10px; }
-
-/* The banner carries three lines now, so it is a grid rather than a row: the
-   badge beside a block, not a badge beside two labels. */
-.lbbanner { align-items: start; }
-.lbmeta { min-width: 0; display: grid; gap: 3px; flex: 1; }
-/* Where the player stands, in words. A highlighted row says which one is
-   theirs; it never said what place that was. */
-.lbstand {
-  font-size: max(8px, calc((12px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
-  letter-spacing: .1px;
-  color: var(--gold-glow);
-}
-.lbstand.past { color: var(--muted); }
-.lbtrack {
-  height: 6px;
-  margin-top: 3px;
-  border-radius: 99px;
-  background: rgba(0, 0, 0, .38);
-  overflow: hidden;
-}
-.lbtrack i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
-.lbnext {
-  font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
-  font-weight: 800;
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- The two tabs ----
-   A WEEK and a CAREER are two different measures, so they are two tables. The
-   control is one segmented pill rather than two buttons: they are alternatives,
-   and a pair of separate buttons reads as two things to press rather than one
-   thing to choose. */
-.lbtabs {
-  flex: none;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: var(--stack);
-  border-radius: var(--r-pill);
-  background: var(--bg1);
-  border: 1px solid var(--line);
-}
-.lbtab {
-  /* No height of its own: it is on the app's tap floor with every other tab and chip
-     in this app (§ `--tap`), which the Leaderboard's two were the last pair to miss. */
-  border: none;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: max(8px, calc((12.5px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
-  letter-spacing: .2px;
-  cursor: pointer;
-}
-.lbtab.on { background: var(--panel-hi); color: var(--ink); }
-
-/* ---- The week's gain ----
-   The score the whole league is played for, so it is the biggest thing in the
-   banner. A losing week is printed in the losing colour, exactly as a defeat is
-   on the result card: the number really does go down. */
-.lbgain {
-  font-size: max(8px, calc((15px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
-  color: var(--grass-glow);
-  font-variant-numeric: tabular-nums;
-}
-.lbgain.down { color: var(--danger); }
-.lbpts.down { color: var(--danger); }
-
-/* The clock rides BESIDE the track that draws the same thing rather than under it: the
-   banner already carries five lines, and a sixth for four characters is a line spent. */
-.lbtime { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
-.lbtime .lbtrack { flex: 1; margin-top: 0; }
-.lbclock {
-  font-size: max(8px, calc((11px) * var(--ui-type-scale, .92)));
-  font-weight: 800;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- What last week came to ----
-   Shown on the one open where it is news. It sits ABOVE the banner because it
-   is about a week that is over, and the banner is about the one running. */
-.lblast {
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-.lblast.paid { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--panel)); }
-.lblastname { font-size: max(8px, calc((11px) * var(--ui-type-scale, .92))); font-weight: 800; color: var(--muted); letter-spacing: .3px; }
-.lblastplace {
-  font-size: max(8px, calc((15px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.lblastprize { font-size: max(8px, calc((12px) * var(--ui-type-scale, .92))); font-weight: 800; color: var(--ink-soft); margin-top: 2px; }
-.lblast.paid .lblastprize { color: var(--gold-glow); }
-
-/* A paid place is marked on the row itself: the ten that are playing for
-   something have to be visible from the middle of the table, not only from the
-   line under it. */
-.lbrow.paid { border-left: 3px solid var(--gold); }
-
-/* ---- What a place pays, on the place ----
-   Under the name, in the gold the prize is paid in, so the ten rows worth
-   playing for are readable as a ladder rather than as ten identical rows with
-   a stripe. `svg` sizing is stated because the mark inherits the row's font
-   size otherwise and lands a pixel off the figure beside it. */
-.lbpay {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 2px;
-  font-size: max(8px, calc((10.5px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
-  color: var(--gold-glow);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.lbpay svg { flex: none; opacity: .95; }
-.lbpay span { margin-right: 5px; }
-.lbpay span:last-child { margin-right: 0; }
-
-/* ---- The career table ----
-   Two lines in the name cell: who, and the chapter they have reached. That is
-   the whole of what this tab shows about a colony. */
-.lbpname { display: flex; flex-direction: column; justify-content: center; gap: 1px; }
-.lbwho { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lbch { font-size: max(8px, calc((10.5px) * var(--ui-type-scale, .92))); font-weight: 800; color: var(--muted); }
-
-/* A rival is a colony, not a string: every other screen in the game gives an
-   opponent a head, and this was the one that did not. */
-.lbface {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-}
-.lbface canvas, .lbface img { display: block; width: 30px; height: 30px; }
-
-/* The top three are the only ranks worth marking. Below that a number is a
-   number, and colouring all fifteen would mark none of them. */
-.lbrank.gold { color: var(--gold); }
-.lbrank.silver { color: #cfd8dc; }
-.lbrank.bronze { color: #cd8a52; }
-
-/* ============================================================================
    ==  NEWS  ==================================================================
    ============================================================================
 
@@ -4798,14 +4612,13 @@ button:not(.playbtn):active,
 /* ----------------------------------------------------------------------
    THREE BODIES THAT IGNORED THE COLUMN
 
-   `.achbody`, `.lbbody` and `.shopbody` each set `width: 100%` in the
+   `.achbody` and `.shopbody` each set `width: 100%` in the
    legacy sheet, and two classes outrank the one that puts a `.screenbody`
    in the reading column. On a phone nothing showed; on a tablet all three
    had a 440px header sitting over an 800px body — a narrow screen drawn on
    a wide one, which is the exact thing the responsive pass exists to stop.
    ---------------------------------------------------------------------- */
 .screenbody.achbody,
-.screenbody.lbbody,
 .screenbody.shopbody {
   width: min(100%, var(--page));
   margin-inline: auto;
@@ -4818,7 +4631,7 @@ button:not(.playbtn):active,
    thumb: the guidance everywhere is 44px, and this app had a dozen
    controls under it — the back button on every screen, the currency
    steppers, the granary pill, every switch in Settings, and the chip rows
-   in Friends, Support and the Leaderboard.
+   in Friends and Support.
 
    Where a control has to stay visually small, the SIZE and the TARGET are
    separated: the mark keeps its drawn size and an invisible box around it
@@ -4883,13 +4696,11 @@ button:not(.playbtn):active,
 .setval,
 .setswitch,
 .frtab,
-.lbtab,
 .spkind,
-.spqhead,
-.lbchip {
+.spqhead {
   /* THE TOKEN, never the number. These were a literal 42 — two pixels under the floor
      this whole block exists to hold, on every switch in Settings and every chip in
-     Friends, Support and the Leaderboard. A copy of a number is a copy that can be
+     Friends and Support. A copy of a number is a copy that can be
      two off, and nothing measures it. */
   min-height: var(--tap);
   align-items: center;
@@ -4905,9 +4716,7 @@ button:not(.playbtn):active,
 .setval,
 .setswitch,
 .frtab,
-.lbtab,
-.spkind,
-.lbchip {
+.spkind {
   display: inline-flex;
   justify-content: center;
 }
@@ -6329,26 +6138,6 @@ button:not(.playbtn):active,
   cursor: pointer;
 }
 
-/* ---- Saying what is simulated ----
-   The ladder's rivals and the friends directory are generated on the device
-   (there is no server yet), and a screen that lets a player believe they are
-   other people is the most misleading thing this app could do. The ladder's
-   note sits under its table, where somebody who has read it arrives; the
-   friends note sits above the tabs, because somebody about to send a request
-   needs it before they send one. */
-.lbnote,
-.frnote {
-  margin: var(--stack) 0 0;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--bg1);
-  font-size: max(8px, calc((11.5px) * var(--ui-type-scale, .92)));
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.frnote { margin: 0 0 var(--stack); }
 
 /* ---- RESTORE PURCHASES ----
    Apple requires the mechanism ("make sure you have a restore mechanism for
@@ -9243,7 +9032,7 @@ button:not(.playbtn):active,
    AND THE TOUR IS A POP-UP TOO. Its bubble is the first thing a new player
    ever sees and it was the app's oldest language — a green panel with a
    pill button — over a screen that has been charcoal for weeks. */
-#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+#anthill, #challenges, #daily, #quests, #settings, #news,
 #friends, #support, #antup, #traits, #inventory, #history, #replay,
 #keepsafe, #rules, #formation, #luckyhatch, #avatars,
 .overlay, .rd-pop, .tourwrap {
@@ -9290,11 +9079,11 @@ button:not(.playbtn):active,
 
    And the radius is set here as well, because the shared card rule above
    writes `13px` as a LITERAL — a token remap reads nothing. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
-    .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell, .lbbanner, .lbrow,
+    .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
     .setrow, .setrow2, .setpanel, .room, .room-open, .chalcard, .chalmore, .chalsum, .newscard, .frrow,
     .spbox, .spfact, .spq, .spgcard, .spghero, .skincard, .spgtd,
     .trtile, .tropen, .trtotals, .fb-row,
@@ -9320,10 +9109,10 @@ button:not(.playbtn):active,
    ledge at all, because nothing here stands out of the page. An EMPTY STATE
    is in this group rather than the one above for exactly that reason — a
    raised tile saying "nothing found yet" is a thing to press that is not. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #keepsafe,
     #luckyhatch)
-:is(.lbtrack, .qbar, .spgstat-b, .setcode, .frfield, .sptext, .rtrack,
+:is(.qbar, .spgstat-b, .setcode, .frfield, .sptext, .rtrack,
     .frghost, .histempty, .trempty) {
   border: none;
   border-radius: var(--r-btn);
@@ -9333,7 +9122,7 @@ button:not(.playbtn):active,
 
 /* EVERY BUTTON INSIDE A CARD TAKES THE BUTTON'S CORNER, which is the second
    of the two radii and the only other one these screens may have. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch)
 :is(.cta, .buybtn, .qbtn, .passbuy, .buybar, .setbtn, .claimchip, .antcta,
@@ -9371,7 +9160,7 @@ button:not(.playbtn):active,
 
    `.tierhead .tname` is the Antarium's and is settled in its own block; it is
    named here because the Traits screen uses the same class. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch)
 :is(.sechead h3, .secthead, .tierhead .tname) {
@@ -9390,7 +9179,7 @@ button:not(.playbtn):active,
    request that produced the shared language. `--stack` is the older sheet's
    answer to the same question and is 10; the design's is 12, so the two are
    brought together rather than left to disagree by two pixels. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch) {
   --stack: var(--block);
@@ -9506,11 +9295,11 @@ body,
    `.spq` is one of those too and was missed on the first pass — the FAQ's
    question carries its own padding AND the tap floor, so padding the card
    round it as well made every question a 146px slab of mostly nothing. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
-    .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell, .lbbanner, .lbrow,
+    .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
     .setrow, .setrow2, .setpanel, .room-open, .chalcard, .chalmore, .chalsum,
     .frrow, .spbox, .spfact, .spgcard, .spghero, .skincard, .spgtd,
     .tropen, .trtotals, .fb-row, .histrow, .kscard, .hatchprize,
@@ -9524,7 +9313,7 @@ body,
    level down. The gap BELOW is the container's own, never a margin of the
    heading's — a margin on the thing itself is a different answer everywhere
    it is not set (§ ONE VERTICAL RHYTHM). */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
 :is(.sechead, .tierhead, .secthead) {
@@ -9593,18 +9382,18 @@ body,
    owns that gap now and the wrappers inside it own none, which is the rule
    `--stack` is already on record for one level down: a gap belongs to the
    space between two things, never to the thing itself. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
 .screenbody {
   padding-top: var(--block);
   padding-bottom: var(--block);
 }
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopwrap, .setwrap, .antscroll, .hillwrap, .challist, .chalwrap, .newswrap,
-    .frbody, .spwrap, .spgwrap, .trwrap, .histlist, .kswrap, .lblist,
+    .frbody, .spwrap, .spgwrap, .trwrap, .histlist, .kswrap,
     .hatchwrap, .quests) {
   padding-top: 0;
   margin-top: 0;
@@ -9614,12 +9403,12 @@ body,
    of its own, which on the first block is 24px of nobody's gap added to the
    body's 12. Zeroing it where it is FIRST keeps the margin doing its job
    everywhere else in the list. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
 :is(.screenbody, .shopwrap, .setwrap, .antscroll, .hillwrap, .challist,
     .chalwrap, .newswrap, .frbody, .spwrap, .spgwrap, .trwrap, .histlist,
-    .kswrap, .lblist, .hatchwrap, .quests) > :first-child {
+    .kswrap, .hatchwrap, .quests) > :first-child {
   margin-top: 0;
 }
 
@@ -9628,10 +9417,10 @@ body,
    blue over a charcoal page, which reads as a different material rather
    than as a quieter one. Sunk instead of raised, which is what the language
    already says a disclosure is. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
-:is(.shopnote, .testnote, .demo-note, .passnote, .hatchnote, .lbnote) {
+:is(.shopnote, .testnote, .demo-note, .passnote, .hatchnote) {
   padding: var(--block);
   border: none;
   border-radius: var(--r-card);
@@ -9658,7 +9447,7 @@ body,
    WHAT IS EXEMPT IS WHAT A STROKE IS FOR. A control that is ON, armed, worn
    or being chosen keeps its frame — that is the one thing an outline says
    here, and it only says it while nothing else is wearing one. */
-:is(#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
 *:not(.on):not(.armed):not(.worn):not(.sel):not(.active):not(:focus-visible) {

@@ -40,7 +40,8 @@ npm run check      # typecheck + lint + tests — what CI gates the deploy on
 | `src/ai/` | Lookahead search + evaluation. Consumes the engine only. |
 | `src/render/` | Canvas board. Consumes engine EVENTS and draws them. |
 | `src/ui/` | Screens: the shell, the match, and every meta screen. |
-| `src/platform/` | Storage, progression, matchmaking, purchases. Never reached from the engine. |
+| `src/platform/` | Storage, progression, purchases, and the phone's half of online play. Never reached from the engine. |
+| `server/` | The game server: owns every match between two people. `npm run server`. |
 | `tools/` | AI measurement scripts — the ladder, arenas, weight sweeps. |
 | `docs/GDD.html` | Design document — accurate to shipped rules. |
 | `legacy/` | The original single-file build. Still playable; behavioural reference. |
@@ -57,4 +58,5 @@ Run `npm run check` for strict type checking, architecture lint rules and the fu
 Run `npm run build` for the production bundle. Deployment is gated by those checks.
 
 The game includes the renderer, progression screens, local accounts, offline support and an
-Android shell. Web purchases and social opponents currently use local demo services.
+Android shell. Web purchases use a local demo service. Playing other people needs the server
+(`PROJECT_GUIDE.md` §9b); without one every match is against the computer.

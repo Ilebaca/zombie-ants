@@ -179,15 +179,15 @@ describe("the design scales", () => {
   });
 
   /**
-   * THREE BODIES THAT IGNORED THE COLUMN. `.achbody`, `.lbbody` and `.shopbody` each set
+   * TWO BODIES THAT IGNORED THE COLUMN. `.achbody` and `.shopbody` each set
    * `width: 100%` in the legacy sheet, and two classes outrank the one rule that puts a
-   * `.screenbody` in the reading column — so on a tablet the Colony Road, the Leaderboard
+   * `.screenbody` in the reading column — so on a tablet the Colony Road
    * and the Shop each had a 440px header sitting over an 800px body. Nothing showed on a
    * phone, which is why it survived the responsive pass.
    */
-  it("keeps every screen body in the column, including the three that opted out", () => {
+  it("keeps every screen body in the column, including the two that opted out", () => {
     const css = code(read("skin.css"));
-    const rule = ruleFor(css, ".screenbody.achbody,\n.screenbody.lbbody,\n.screenbody.shopbody");
+    const rule = ruleFor(css, ".screenbody.achbody,\n.screenbody.shopbody");
     expect(rule).toMatch(/width:\s*min\(100%, var\(--page\)\)/);
     expect(rule).toContain("margin-inline: auto");
   });
@@ -258,9 +258,9 @@ describe("the design scales", () => {
   });
 
   /**
-   * THE FLOOR IS THE TOKEN, never the number. These six selectors carried a literal
-   * `42px` — two under `--tap`, on every switch in Settings and every chip in Friends,
-   * Support and the Leaderboard — while the block they sit in exists to hold 44.
+   * THE FLOOR IS THE TOKEN, never the number. These selectors carried a literal
+   * `42px` — two under `--tap`, on every switch in Settings and every chip in Friends
+   * and Support — while the block they sit in exists to hold 44.
    */
   /**
    * THE NEST NARROWS ON A NARROW PHONE, and the tunnel stub follows the shaft.
@@ -330,11 +330,8 @@ describe("the design scales", () => {
 
   it("holds every control on the tap floor to the token", () => {
     const css = code(read("skin.css"));
-    const rule = ruleFor(css, ".setval,\n.setswitch,\n.frtab,\n.lbtab,\n.spkind,\n.spqhead,\n.lbchip");
+    const rule = ruleFor(css, ".setval,\n.setswitch,\n.frtab,\n.spkind,\n.spqhead");
     expect(rule).toMatch(/min-height:\s*var\(--tap\)/);
-    // The Leaderboard's two tabs were the last pair under it, at their own literal 36.
-    expect(ruleFor(css, ".lbtab"), "the Leaderboard's tabs keep a height of their own")
-      .not.toMatch(/min-height/);
   });
 });
 
@@ -1698,7 +1695,7 @@ describe("every other screen is written in the shared language", () => {
   /** The nineteen screens the remap reaches. The Colony Road and the match are not here
       on purpose — each is drawn to a design of its own. */
   const SCREENS = [
-    "#anthill", "#challenges", "#daily", "#quests", "#leaderboard", "#settings", "#news",
+    "#anthill", "#challenges", "#daily", "#quests", "#settings", "#news",
     "#friends", "#support", "#antup", "#traits", "#inventory", "#history", "#replay",
     "#keepsafe", "#rules", "#formation", "#luckyhatch", "#avatars",
   ];
@@ -1897,7 +1894,7 @@ describe("every block is padded the same", () => {
 
   /** A NOTE IS A WELL — flat and darker, never a tinted box of its own colour. */
   it("sinks the notices rather than tinting them", () => {
-    const at = pad.indexOf(".passnote, .hatchnote, .lbnote)");
+    const at = pad.indexOf(".passnote, .hatchnote)");
     expect(at, "the notices are out of the well group").toBeGreaterThan(-1);
     const note = pad.slice(at, pad.indexOf("}", at));
     expect(note).toMatch(/background:\s*var\(--hud-well\)/);
@@ -2147,7 +2144,7 @@ describe("the pop-ups are in the design", () => {
   /** The remap is ONE list, so a pop-up has to be IN it rather than beside it. */
   it("takes its tokens from the same remap the nineteen screens do", () => {
     const remap = rulesFor(whole, [
-      "#anthill, #challenges, #daily, #quests, #leaderboard, #settings, #news",
+      "#anthill, #challenges, #daily, #quests, #settings, #news",
       "#friends, #support, #antup, #traits, #inventory, #history, #replay",
       "#keepsafe, #rules, #formation, #luckyhatch, #avatars",
       ".overlay, .rd-pop, .tourwrap",

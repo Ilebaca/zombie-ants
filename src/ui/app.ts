@@ -31,7 +31,6 @@ import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, toa
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
 import { buildDaily, dailyWaiting } from "./daily";
-import { buildLeaderboard } from "./leaderboard";
 import { buildShop } from "./shop";
 import { buildQuests } from "./quests";
 import { buildMenu } from "./screens-simple";
@@ -88,7 +87,7 @@ type ScreenId =
   | "home" | "formation" | "history"
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
-  | "luckyhatch" | "leaderboard" | "shop" | "inventory" | "keepsafe"
+  | "luckyhatch" | "shop" | "inventory" | "keepsafe"
   | "avatars" | "inbox";
 
 /**
@@ -171,9 +170,6 @@ export class App {
   private dropCrystalSound: () => void = () => {};
   /** Redraw the home top bar in place. Set when home is built; a no-op before that. */
   private rebuildHomeBar: () => void = () => {};
-  /** The challenge being played, if this match is one. */
-  private challenge: { index: number; done: boolean; daily: boolean } | null = null;
-
   /**
    * THE MATCH THIS COLONY LEFT UNFINISHED (platform/suspend.ts).
    *
@@ -1368,9 +1364,6 @@ export class App {
       });
     }
     if (id === "shop") return buildShop(this.profile, this.purchases);
-    // THE STORE, not a copy of three fields off it: the screen settles the week that has
-    // ended and pays what it was worth (platform/league.ts), which is a write.
-    if (id === "leaderboard") return buildLeaderboard(this.profile, () => this.show("home"));
     /*
      * THE FIFTH DECK TAB IS THE DAY'S OBJECTIVES, and the Daily button on home opens the
      * same screen. One list, two ways in: a tab for somebody browsing and a button for
@@ -1747,7 +1740,6 @@ export class App {
       onStep: (step) => { if (this.tour.running) this.tour.signal(step); },
       onShop: () => this.showShop("shopUnlocks"),
       onBegin: () => {
-        this.challenge = null;
         // A duel does not go looking for a stranger: it already knows who.
         if (this.duel) { this.playDuel(this.duel); return; }
         this.findOpponent();
@@ -1936,9 +1928,6 @@ export class App {
     // tutorial — the walkthrough is not suspended, so there is nothing to pick up.
     const tutorial = !resume && this.walkthrough;
     this.walkthrough = false;
-    // A resumed challenge brings its own latch back: the scenario it was being played for,
-    // and whether the reward has already been paid (ui/settle.ts).
-    if (resume) this.challenge = resume.challenge ? { ...resume.challenge } : null;
     // "Play again" comes straight back here, so tear the old match down first — otherwise
     // its render loop and timers keep running behind the new one.
     this.clearMatch();
@@ -1990,7 +1979,7 @@ export class App {
     // platform/suspend.ts); it is simply no longer what decides a new one.
     const difficulty: SuspendDifficulty = resume?.difficulty ?? (tutorial ? "easy" : "normal");
     const baseMods = this.profile.modsFor(mySpecies, difficulty);
-    const campaign = !opening && !tutorial && !this.challenge && !seated?.human
+    const campaign = !opening && !tutorial && !seated?.human
       ? campaignOpponent(chapterOf(this.profile.get().colony), aiSpecies, mySpecies, baseMods.you)
       : null;
     const mods = opening?.mods ?? (campaign ? {you:baseMods.you, ai:campaign.mods} : baseMods);
@@ -2014,7 +2003,7 @@ export class App {
      * a different difficulty on different days.
      */
     const first: Player = opening?.first
-      ?? (tutorial || this.challenge ? "you" : startsFirst(seed));
+      ?? (tutorial ? "you" : startsFirst(seed));
     // Named rather than rolled inline: a record has to carry the enemy's formation too, or
     // replaying it opens a different board (engine/protocol.ts).
     const enemyShape = opening?.aiShape ?? START_SHAPES[rollShape()];
@@ -2084,7 +2073,6 @@ export class App {
           colony: seated.colony, human: seated.human,
           ...(seated.avatar ? { avatar: seated.avatar } : {}),
         } } : {}),
-        ...(this.challenge ? { challenge: { ...this.challenge } } : {}),
         at: Date.now(),
       });
     };

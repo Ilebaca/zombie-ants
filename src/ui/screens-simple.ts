@@ -44,13 +44,8 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
 ];
 
 /*
- * THREE ENTRIES TAKEN OUT, asked for directly: "let's remove inbox, leaderboard, and
- * colony road from that dropdown menu."
- *
- * The COLONY ROAD keeps its door — the colony bar across the top of home opens it, which
- * is the row the road is a reading of. The INBOX and the LEADERBOARD do not have one
- * anywhere else in the app: both screens are still built and still route, so a tap that
- * reaches them still works, but nothing in the shell now offers them.
+ * No Colony Road here: the colony bar across the top of home opens it. The Inbox still
+ * routes and still fills, but nothing in the shell offers it at the moment.
  */
 
 export function buildMenu(

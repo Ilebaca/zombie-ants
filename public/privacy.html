@@ -12,12 +12,10 @@
   reviewer, and anybody else, can open. It sits in `public/`, which Vite copies into the
   build, so it deploys with everything else and needs no second host.
 
-  IT DESCRIBES WHAT THE CODE ACTUALLY DOES, and the interesting half of that is the list
-  of things it does NOT do. There is no server, no account, no analytics and no ad SDK, so
-  the honest policy is short — and the parts that ARE true (the page is served by GitHub,
-  the build check fetches one file, a support message goes through the player's own mail app)
-  are named rather than buried, because those are the only places a request leaves the
-  device at all.
+  IT DESCRIBES WHAT THE CODE ACTUALLY DOES. Playing other people needs a game server, and
+  what that server is told and keeps is server/people.ts and src/platform/online/loadout.ts:
+  change either and this page changes with it. There is no analytics, no ad SDK and no email
+  or password anywhere.
 
   The address below is held against `SUPPORT_EMAIL` by a test: two copies of a contact
   address is one that goes stale, and the stale one is always the one in the policy.
@@ -44,12 +42,13 @@
 <body>
 <main>
   <h1>Privacy</h1>
-  <p class="sub">Zombie Ants · last updated 9 November 2026</p>
+  <p class="sub">Zombie Ants · last updated 23 December 2026</p>
 
   <p class="lead">
-    Zombie Ants does not collect, transmit or sell any personal information. There is no
-    account, no sign-up and no server holding anything about you. Everything the game
-    remembers is stored on your own device.
+    Zombie Ants does not ask for your name, your email address or a password, has no ads and
+    no tracking, and never sells anything about you. Your progress is stored on your own
+    device. When you play other people, our game server is told what a match needs, and that
+    is described below.
   </p>
 
   <h2>What the game stores, on your device</h2>
@@ -65,8 +64,30 @@
       save.</li>
   </ul>
   <p>
-    None of it is sent anywhere. It is readable only by the game on that device, and it is
-    deleted when you reset your colony in Settings or uninstall the app.
+    It is readable only by the game on that device, and it is deleted when you reset your
+    colony in Settings or uninstall the app. The part of it that another player would see or
+    fight is also sent to the game server, as set out next.
+  </p>
+
+  <h2>Playing other people</h2>
+  <p>
+    When online play is open, the game connects to our game server so it can find you an
+    opponent and run the match. The server receives:
+  </p>
+  <ul>
+    <li>your colony name, its size and your avatar, which other players can see and can find
+      by searching for the name;</li>
+    <li>the ants you field, with the upgrades and traits they carry, and the moves you make;</li>
+    <li>a random key made on your device, which is how it knows it is you. It keeps only a
+      scrambled form of that key;</li>
+    <li>your friends, your friend requests and your challenges;</li>
+    <li>your IP address, as any server does, to run the connection and limit abuse.</li>
+  </ul>
+  <p>
+    It keeps your name, colony size, avatar, last ant and friends list so friends can find
+    you. Matches are held only while they are played and until you have seen the result. It is
+    used for nothing but the game, and shared with nobody except the company that hosts the
+    server for us. Choose a colony name you are happy for strangers to read.
   </p>
 
   <h2>What the game does not do</h2>
@@ -75,7 +96,7 @@
     <li>No advertising and no ad networks.</li>
     <li>No trackers, no third-party cookies and no advertising identifiers.</li>
     <li>No location, no contacts, no camera, no microphone, no files.</li>
-    <li>Nothing is sold or shared with anyone, because nothing is collected.</li>
+    <li>Nothing is sold, and nothing is used to advertise to you.</li>
   </ul>
 
   <h2>When the device does talk to the internet</h2>
@@ -101,8 +122,7 @@
     third-party scripts and no content loaded from anyone else.
   </p>
   <p>
-    The game itself is played entirely on your device. Matches are against the computer;
-    nothing about them leaves the device.
+    Matches against the computer are played entirely on your device.
   </p>
 
   <h2>If you contact support</h2>
@@ -129,26 +149,26 @@
   </p>
 
   <h2>Deleting your colony and your data</h2>
-  <p>
-    Everything the game stores is on your device, so deleting it is entirely in your hands
-    and nothing has to be requested from us:
-  </p>
+  <p>Nothing has to be requested from us:</p>
   <ul>
-    <li><b>Delete one colony.</b> Settings → Delete this colony. The save is erased and the
-      colony is removed from the picker.</li>
+    <li><b>Delete one colony.</b> Settings → Delete this colony. The save is erased, the
+      colony is removed from the picker, and the game server deletes your name, your friends
+      and everything else it holds about you.</li>
     <li><b>Start a colony over</b> without deleting it: Settings → Reset everything.</li>
     <li><b>Delete everything.</b> Uninstall the app, or clear the site data in your browser.
-      Nothing survives it, here or anywhere else.</li>
+      Delete the colony first if you have played online, so the server forgets it too.</li>
   </ul>
   <p>
-    We hold no copy of any of it, so there is nothing for us to delete on our side and no
-    request to make. If you have emailed support, ask us and we will delete that message.
+    Do it while you are online, so the server hears about it. Anything left behind is deleted
+    by itself once you have not played for a year, or sooner if you write to us. If you have
+    emailed support, ask us and we will delete that message too.
   </p>
 
   <h2>Children</h2>
   <p>
-    The game is suitable for all ages and collects no personal information from anybody,
-    children included.
+    The game is suitable for all ages. It never asks anybody for personal information, there
+    is no chat, and players see nothing of each other but a colony name, an avatar and a
+    size. Children should not use their real name as a colony name.
   </p>
 
   <h2>Changes</h2>

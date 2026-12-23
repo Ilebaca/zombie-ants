@@ -48,7 +48,7 @@ export interface MatchStart {
 }
 
 /** How a match between two people ended. */
-export type Ending = Exclude<GameOverReason, "objective">;
+export type Ending = GameOverReason;
 
 export interface MatchOver {
   id: string;

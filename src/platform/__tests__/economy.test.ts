@@ -14,7 +14,6 @@ import { MemoryStore } from "../storage";
 import { SPECIES_ORDER, tierOf } from "../catalogue";
 import { FUSE_COST, FUSE_DEALS, FUSE_FUEL, LARVA_MYCEL } from "../exchange";
 import { WIN_LARVA } from "../traits";
-import { prizeFor } from "../league";
 import { finiteSinks, simulateEconomy } from "../../../tools/economy-model";
 
 const GAMES_PER_DAY = 3;
@@ -96,19 +95,6 @@ describe("progress at three daily matches and an even record", () => {
       expect(run.mainMaxDay).toBeGreaterThanOrEqual(28);
       expect(run.mainMaxDay).toBeLessThanOrEqual(65);
     }
-  });
-
-  /*
-   * THE DAILY CHALLENGE IS NO LONGER A FAUCET OF ITS OWN. It was a scripted position
-   * paying once a day; the day's objectives replaced it, and those are already counted
-   * under `quests`. What is left in this scenario is the league prize.
-   */
-  it("includes the optional league prize in the engaged scenario", () => {
-    const run = simulateEconomy({ days: 90, gamesPerDay: 3, winRate: .5,
-      seed: 7, league: true });
-    expect(run.sources.league.mycel).toBeGreaterThan(0);
-    expect(run.earned.mycel).toBeGreaterThan(day(90).earned.mycel);
-    expect(run.mainMaxDay).toBeLessThanOrEqual(regular.mainMaxDay!);
   });
 });
 
@@ -288,12 +274,5 @@ describe("the collection remains an ongoing goal", () => {
     expect(cost / perDay.pheromone).toBeGreaterThan(20);
     // Optimistic lower bound: all common rolls become traits, ignoring avatar substitution.
     expect(fuel / (GAMES_PER_DAY * WIN_RATE * WIN_LARVA * .6)).toBeGreaterThan(60);
-  });
-
-  it("keeps the maximum weekly prize a bonus rather than the main source of progress", () => {
-    const first = prizeFor(1)!;
-    expect(first.mycel).toBeLessThan(7 * GAMES_PER_DAY * (MATCH_MYCEL.win + MATCH_MYCEL.loss) / 2);
-    expect(first.pheromone).toBeLessThan(2 * DAILY_GIFT.pheromone);
-    expect(first.larva).toBeLessThan(7 * GAMES_PER_DAY * WIN_RATE * WIN_LARVA);
   });
 });

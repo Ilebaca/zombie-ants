@@ -57,7 +57,8 @@ src/ui/        Screens. `app.ts` is the shell and router ONLY: the setup flow is
                `setup.ts`, the result card is `result.ts`, the match is `match.ts`, and
                every meta screen is its own file. It was a 1,200-line file that did all
                four, which is the shape every one of these files is kept out of.
-src/platform/  Storage, Capacitor, purchases.
+src/platform/  Storage, Capacitor, purchases; `online/` is the phone's half of multiplayer.
+server/        The game server: owns every board between two people (§9b).
 ```
 
 **And the layering is ENFORCED, not remembered.** `eslint.config.js` carries a
@@ -273,6 +274,9 @@ same difficulty against itself with the same species has essentially ONE outcome
 assignment — the seed only shifts ability scatter. Four of six species hand the first player
 every game on the small board; two hand it to the second. That is determinism, not a
 balance measurement, and it says nothing about whether the game is fair for a human.
+**The same is true of any match-up**, so a colony is balanced with `tools/balance.ts`, which
+randomises the formations and the first four turns. Repeating one opening a hundred times
+measured the same fourteen games and gave the Fire Ant 28%, 50% and 23% at rising strengths.
 `tools/fairness.ts` reports it per species so the shape is visible.
 
 **Two evenly matched AIs cannot be told apart by a short match.** `match()` alternates
@@ -1404,16 +1408,11 @@ and one line in `App`.
   newest stands open, because a feed that opens collapsed has said nothing. Opening the
   screen marks it read — the badge is about posts not SEEN — and the count rides the
   drawer's News entry, which is the only route to it.
-- **Friends** (`platform/friends.ts`, `ui/friends.ts`) is three tabs, because stacking them
-  buries the requests — the one part waiting on the player — under a list that only grows.
-  The directory is generated from `RIVAL_NAMES` and seeded per entry, so a colony's size
-  does not move between searches. **A new colony arrives to two requests**: nothing can ever
-  arrive on its own without a server, and accept/decline nobody can reach is a screen nobody
-  can tell is finished. Adding somebody who has already asked YOU accepts instead of sending
-  one back — two people tapping Add should end up friends, not with a request each. A friend
-  row carries two marks — the crossed swords that challenge them and the X that drops them
-  (§ CHALLENGING A FRIEND) — and removing turns the row into the question rather than asking
-  twice on one button.
+- **Friends** (`ui/friends.ts`) are real players and the lists are the server's (§9b). Three
+  tabs, because stacking them buries the requests under a list that only grows. A button
+  asks; the page changes when the answer comes back. With no line it says so and shows
+  nobody. A row carries two marks, the swords that challenge and the X that removes, and
+  removing turns the row into the question rather than asking twice on one button.
 - **Support** (`platform/support.ts`, `ui/support.ts`) leads with the FAQ, because the
   question a player has is usually one somebody has asked; then the composer; then the build
   and the player's code, which whoever reads a message needs and should never have to ask
@@ -1430,90 +1429,6 @@ and one line in `App`.
   screen — `buildComingSoon` is gone, because a "Coming soon" helper that nothing calls is
   an invitation to ship another dead entry.
 
-**THE LADDER'S HEAD DOES NOT SCROLL** (`src/ui/leaderboard.ts`). The body was one
-scroller and the screen opened by scrolling the player's own row into the middle of it,
-which took the chips and the banner off the top with it — so a player arrived at a column
-of strangers' names with nothing on screen saying what they were a ranking OF. Two boxes
-now: a fixed head, and a table that scrolls under it.
-- **A ladder exists to say WHERE YOU STAND**, and a highlighted row never said what place
-  that was. The banner carries the rank in words, the score, the distance to a prize and
-  how much of the week is left.
-- **The note under the table scrolls WITH it.** Pinned to the foot of the screen it took a
-  fifth of the page for ever and left five rows of a fifty-colony league showing. The HEAD
-  is what has to stay put; a disclosure is read once.
-
-**THE WEEKLY LEAGUE — the ladder was seven names and nothing behind them**
-(`platform/league.ts`, the two tabs in `ui/leaderboard.ts`). A colony sat in Forager or
-Raider because of its size and that was the whole of it: nothing to win, nothing to lose,
-and no way for a week of playing to show up anywhere. Four decisions, each of them a rule
-rather than a detail:
-- **THE SCORE IS WHAT YOU GAINED THIS WEEK, never what you hold.** Ranking by total troops
-  ranks by how long somebody has played — a table decided before the week starts, with the
-  biggest colony winning it for ever. Gain is the one measure a young colony and an old one
-  compete at on the same terms, because a win already pays a SHARE of the colony (§8a): 12%
-  of a small one and 3% of a large one are both a good week. And a DEFEAT SHRINKS THE
-  COLONY, so the score falls by itself — which is exactly why it is a difference between
-  two readings (`seasonScore`) and not a tally somebody has to remember to decrement.
-  Nothing in the match settler knows this feature exists.
-- **THE LEAGUE IS THE SIZE BAND**, so everybody in one is playing for the same kind of
-  number, and it NAMES THE CHAPTERS it spans — a band that does not tie back to the road is
-  a second scale to learn. The bands moved out of the screen and into `platform/` because
-  what a week is worth is a progression decision, not a screen's private business (§7).
-- **FIFTY COLONIES, TOP TEN PAID, and the prize tapers.** The prizes are FLAT ACROSS THE
-  LEAGUES on purpose: the currencies buy the same chambers and the same research whatever
-  the colony is worth, so a prize scaled by band would be worth most to the players who
-  need it least. Sized against what playing pays — first place is about half a week of
-  quests and tenth is a rounding error on it — and `economy.test.ts` holds that ceiling, in
-  larva as well, or finishing a league would beat playing as the way to reach the hatch.
-- **A SEASON IS SETTLED ONCE.** `ProfileStore.rollSeason` closes a week that has ENDED,
-  pays it and opens the next; it answers null while one is still running, so the screen has
-  something to announce exactly once. Same shape as the challenge rewards and the road
-  claims, and the only thing making the prize pay once. It is opened LAZILY rather than in
-  the store's constructor — that block is gated on `!playerId`, so seeding a season there
-  would give one to brand-new colonies and to nobody else, which is every player who has
-  ever opened the game.
-- **The finished table is built at the END of the week it settles**, not at the moment
-  somebody opens the screen. The rivals reveal their gains across the week, so reading them
-  on Monday morning would score a finished season against a field that had barely started.
-- **The rivals are seeded on the WEEK AND THE LEAGUE**, so it is a standing table — the
-  same names all week rather than a fresh cast per visit — and their gains come in ACROSS
-  the week with a pace of their own, which is what makes it something to climb rather than
-  a picture taken on Monday.
-- **The second tab is a different question, and that is why it is a second tab.** Biggest
-  Colonies is every colony by TOTAL troops with the chapter it has reached: no bands, no
-  prize, no reset. A week rewards playing now and a career rewards having played; one table
-  trying to be both answers neither, which is what the old one did. It tops out at the
-  ROAD'S LAST RUNG — past five million every row reads "Chapter 50", so a list that ran to
-  twenty million had the one fact it exists to carry blank at the end everybody looks at.
-- **EVERY PAID PLACE PRINTS WHAT IT PAYS, on the row.** Stating it only for the row the
-  player is standing on says what THIS week is worth and nothing about what climbing is
-  worth — and the prize TAPERS, so the difference between one row and the row above it is
-  the whole reason to climb. Marks and figures rather than words: three currencies written
-  out is a line and a half in a row that is one line tall, and the words survive as the
-  row's `title` and `aria-label`.
-- **The distance to a prize is counted FORWARDS.** It was `PAID_PLACES - place + 1`, which
-  is places-left-inside-the-paid-ten — positive only for somebody already being paid, so
-  everybody else was told they were "−27 places to a prize".
-- Both tabs still say the other colonies are generated on the device (§ WHAT THE TWO STORES
-  REQUIRE). What is NOT invented is the player's own score, their place and the prize.
-**A COLLECTION CARD CARRIES THE NAME AND NOTHING UNDER IT.** Two things used to sit there
-and both were reported as "a line under the name that I guess is the level":
-- the colony's attack and defence as a bare pair — "0.86 · 0.87" — two numbers with no
-  label, no scale and nothing to compare them against, which is exactly what an unlabelled
-  figure under a name reads as. Both are a tap away as LABELLED chips on the banner above,
-  and the colony's own page draws them as bars measured against every other colony. What is
-  lost is comparing two colonies without tapping either; the bars are where that belongs.
-- a RESEARCH BAR, which drew the same number the "LV 15" badge already carries, unlabelled
-  — and only appeared once a colony HAD research, so it showed under two cards out of nine
-  and read as a stray rule rather than as a measure of anything. Hiding it at level zero
-  (which is what it already did) was the half-fix; the badge was always saying it.
-
-A test holds `.cname` as the card's LAST child, so nothing can creep back under it.
-
-- **A rival is a colony, not a string.** The search, the nameplate and the result card all
-  give an opponent a head; this was the one screen that did not. Rivals draw a non-premium
-  species seeded off their place in the table — a premium colony on the ladder is a shop
-  window, not a player.
 - **`antPortrait` in `chrome.ts` owns the picture.** It was written out four times, which
   is four places to fix when the drawing changes (§7). A face drawn at twice the size it is
   shown at and scaled by the stylesheet is what keeps it sharp on a phone.
@@ -1527,19 +1442,12 @@ A test holds `.cname` as the card's LAST child, so nothing can creep back under 
   setup stage, the replay stage, the news picture), where an `img` selector would match
   nothing.
 
-**CHALLENGING A FRIEND** (`platform/duels.ts`, `ui/duel.ts`, the row in `ui/friends.ts`).
-A ranked match is against whoever the finder seats; a DUEL is against a named person. It is
-deliberately the ORDINARY setup flow, entered from the friend rather than from home:
+**CHALLENGING A FRIEND** (`ui/friends.ts`, `ui/duel.ts`, `App.playDuel`). The ordinary
+setup flow, entered from the friend rather than from home:
 
     challenging   the drawer → Friends → crossed swords → formation → colony → the match
-    invited       the bar → formation → colony → the match, on their ground
+    invited       the card over any screen → formation → colony → the match
 
-- **IT STARTS ON THE FRIEND, and that is why a screen went away.** There was a third
-  floating button on home which opened a PICKER of friends — a whole screen whose only job
-  was to ask a question the friends list is already an answer to, and home was carrying a
-  button for a feature most players open once a week. The challenge is a control on the
-  ROW now (`buildFriends`'s `onChallenge`), beside the one that removes them: the two
-  verbs this list exists for, in the one place every friend is already shown.
 - **BOTH ARE MARKS, NOT WORDS.** Crossed swords to play them, an X to drop them. A row
   carrying a face, a name, a colony size and two words as well wraps on a 320px phone;
   neither is unlabelled, because `title` and `aria-label` carry the name (§ EVERY CONTROL
@@ -1551,20 +1459,9 @@ deliberately the ORDINARY setup flow, entered from the friend rather than from h
 - **THE BADGE MOVED WITH THE FLOW.** The count of invitations waiting rode that floating
   button; it is on the drawer's Friends entry now, which is the only route to the list. A
   badge nowhere at all is an invitation nobody can be told about.
-- **THE INVITATION SITS ON THE SCREEN IT INTERRUPTS.** The bar used to ride the MAP
-  PICKER, because the ground was the one choice an invitation had already made. With one
-  board what it has settled is the OPPONENT, so it rides the SETUP screen — the one thing
-  standing between the player and playing them — and the screen makes its own room for it
-  (`#formation.hasinvite`) rather than being covered by it.
-- **Accept AND decline.** An invitation you can only accept is a demand.
-- **An invitation is answered exactly ONCE.** `answerDuel` returns it and removes it, and a
-  null means somebody already did — the same reason a challenge reward returns a boolean:
-  accepting is what starts a match, so an invitation that could be taken twice starts two.
-- **The first invitation is minted in the store's CONSTRUCTOR**, beside the player code and
-  for the same reason: it needs the clock, and neither `defaultProfile` (a constant) nor
-  `normalise` (a pure function of its input) may read one. Once per save, so accepting it
-  does not summon another — and it exists at all because nothing arrives on its own without
-  a server, and an Accept button nobody can reach is a feature nobody can tell is finished.
+- **The invitation is shown over whatever screen the player is on** (`App.presentInvite`).
+  It waits ninety seconds, so it cannot be left somewhere for them to find. Accept and
+  decline are both on it, and it goes by itself when the other player gives up.
 - **A CHALLENGE IS NOT A SEARCH.** It reuses the matchmaking screen, because the moment —
   between choosing and playing — is the same one; but the reel is the player's own friends
   and the status names the person (`awaiting`). "Searching for an opponent" over somebody
@@ -1578,9 +1475,6 @@ deliberately the ORDINARY setup flow, entered from the friend rather than from h
   being the one before it. Both ordinary ways in say which flow they are (`playOrdinary`,
   `leaveSetup`), because the screen is two flows and the way in is the only thing that can
   decide.
-- **`waitingFor` is not `agoOf`.** A news post lives for weeks and is dated in days, so
-  "Today" is right for one. A challenge lives for minutes, and "Today" says nothing about
-  whether the person who sent it is still sitting there.
 
 **THE CLOCK WARNS IN ITS LAST FIVE SECONDS** (`.low`, `@keyframes timelow`). Asked for
 directly: "when time is low, on the last 5 seconds the whole timer block should blink red
@@ -1615,11 +1509,8 @@ as a warning that the time is running out."
 you on the left, the seat across the board on the right, and the right half REELS —
 profiles scrolling past under motion blur — until somebody is seated, then stops DEAD on
 them and the halves part onto the board.
-- **Nobody is ever found, and that is an implementation detail.** `Matchmaker` is an
-  interface with one method and `LocalMatchmaker` is the offline one; a server-backed
-  finder is a new class and one line in `App`, the same seam `PurchaseGateway` uses. The
-  search really waits `SEARCH_MS` (5s) — five seconds of decoration would have to be
-  rewritten the day it is real.
+- **A person first** (`App.seek`): ten seconds on the server's queue (§9b), and only then
+  `LocalMatchmaker`. With no line to the server the whole wait is `SEARCH_MS` (5s).
 - **When nobody answers it seats a BOT.** A bot stands in for a person, and a person who
   folds is worse than no opponent: the player would see it was not real. What it plays is
   the campaign opponent — NORMAL, on every chapter (§ THE PLAY STYLE DOES NOT SCALE in
@@ -1688,10 +1579,8 @@ were playing for it. Two words on the ground: the name, and its size.
   of the name. It is the page's ink like the name now, which is also the only colour that
   stays legible on every region there will ever be (a dark orange or blue number sits on
   whatever the artwork chose to put there).
-- **The opponent is generated** (`platform/rival.ts`), because there is no server yet — a
-  name from the same pool the Leaderboard draws its rivals from, and a colony near the
-  player's own, which is what a ranked ladder would serve them. Keyed by the match seed, so
-  it does not change under the player mid-match.
+- **A computer opponent is generated** (`platform/rival.ts`), keyed by the match seed, so it
+  does not change under the player mid-match.
 - **AND HOW FAR OUT EACH ROW SITS IS A DIFFERENT NUMBER AT EACH EDGE**, because the
   painted plaque is. One gap for both put the enemy's name half on top of the stone it is
   written above.
@@ -2093,7 +1982,7 @@ war, and the store is emptied into the colony from the home screen.
 3. Meta UI ✅ — every legacy screen is ported, including the **lucky hatch**, plus a
    profile card the legacy build could not reach. Built: home with its top bar and five-tab
    bottom nav, the three setup steps, Anthill, Antarium + per-species page, Colony/quests
-   with the XP spine, Trophy Road, Challenges, daily challenge, Leaderboard, Settings, the
+   with the XP spine, Trophy Road, Challenges, daily challenge, Settings, the
    slide-in menu, How to play, and the result card.
    The shop is built and sells through `platform/purchases.ts`: a `PurchaseGateway`
    interface with a `DemoGateway` that grants without charging. Swapping in RevenueCat is
@@ -2119,52 +2008,47 @@ war, and the store is emptied into the colony from the home screen.
    created there with these ids (`platform/purchases.ts`), and a RevenueCat key.
 7. Play Console release
 
-Later, server-backed: async PvP, ranked ladder, seasons. Determinism makes server-side
-verification nearly free — keep it that way. Replays are already built and local (see
-"A match is remembered" below); a server only has to store the records.
-
 Also still local: **the save lives on one device**. `platform/backup.ts` is the honest
 stand-in — the profile as one string a player can carry — and an account replaces it.
 
-**9b. WHAT IS ALREADY BUILT FOR MULTIPLAYER, AND WHAT IS NOT.** Everything here works and
-is tested with no server anywhere; the point of building it early is that the SHAPES are
-decided by the game rather than by whatever backend turns up.
-- **`engine/protocol.ts` is the wire format.** `Move` is one action as plain data — five
-  verbs, which is the whole game. A match is `MatchSetup` (map, species, shapes, mods and
-  the SEED) plus a list of moves; `replayMatch` rebuilds the board from it. No board ever
-  needs to cross the wire, and a server can check a result it never watched.
-- **`applyMove` REFUSES, and that is why it exists.** Every action function was written for
-  a screen that only offers legal taps, so none of them ask whose turn it is — and
-  `moveOrAttack` reads the attacker off the tile it is handed, so passed an enemy tile it
-  marches the enemy's army. A client could play its opponent's turn. The turn, the
-  ownership and the target are checked here against the same functions the screen uses to
-  decide what to offer, so there is one answer to "is this legal" rather than two that can
-  drift.
-- **An action that produced nothing did not happen.** The engine says no with an empty
-  event list (§5); reporting that as a success lets a client burn its opponent's clock with
-  moves the board never felt.
-- **`ui/opponent.ts` is where the enemy's turn comes from.** The match screen used to call
-  the local search directly, which left no way in for a turn from another player.
-  `AiOpponent` and `RemoteOpponent` both answer with the BOARD THEY LEFT BEHIND plus the
-  events — the AI's own shape — so a remote turn lands through exactly the same code that
-  lands a searched one. One landing path, so a remote match cannot drift from a local one.
-  A refused move STOPS the turn: replaying the rest onto a board that has already diverged
-  puts the two players on different boards, which is worse than a stall.
-- **`platform/results.ts` is who decides who won.** Today the client does, which is fine
-  against a bot and not fine the moment two people play for a ladder place — the colony and
-  the currencies live in `localStorage`. `verify` replays the record and compares; it is
-  the server's job, written here because it is pure and belongs to the game. It refuses a
-  record containing an impossible move even when the winner matches, because a record that
-  can carry arbitrary extra moves can carry anything.
-- **A challenge ends in an OUTCOME, not a person** (`DuelOutcome`). Declined, timed out,
-  offline and abandoned are ordinary answers a real opponent gives; an exception is for
-  something going wrong. `subscribe` is the receiving half — offline it registers a
-  listener and never calls it, which is honest, and it is there because a badge that can
-  only change when the local code writes it is not a notification.
-- **STILL MISSING, and it needs the server:** the transport itself, accounts and identity,
-  and a clock — an async match has to survive both players closing the app, which means
-  turn deadlines and a way to resume. `platform/duels.ts` carries the endpoint list a
-  backend can be built against.
+**9b. MULTIPLAYER.** Nine matches in ten are meant to be against a person; the computer is
+what happens when nobody is there. Three parts, and only the first is the game:
+
+    src/engine/seats.ts, protocol.ts   one match, two chairs, and what a move is
+    server/                            owns the board, the clock, the queue, the friends
+    src/platform/online/               the phone's half; `ui/` reaches it through `Online`
+
+- **THE SERVER OWNS THE BOARD.** A phone says what it wants to do, never what happened.
+  `Room.play` runs it through `applyMove` and either both players see it or neither does.
+  `applyMove` REFUSES what a screen would never offer: the wrong turn, the enemy's army, a
+  long send called a step. The room adds the one rule the screen owns, a single march a turn.
+- **BOTH PLAYERS ARE "you", BOTTOM LEFT.** The second seat plays the same board turned half
+  way round with the sides swapped, and `GameState.host` says who holds the first seat.
+  Anything that walks the board in order or runs once a round reads `host`, or the two
+  phones drift. `seats.test.ts` plays every pair of colonies from both chairs. Everything on
+  the wire is in the first seat's terms; only `LiveMatch` turns anything.
+- **ONLY MOVES TRAVEL**, with a fingerprint of the board after each (`boardKey`). A phone that
+  disagrees rebuilds from the server's list. A lost line works the same way: the match
+  reopens from that list, and moves nobody heard are said again.
+- **A move this player makes lands at once**; the other one's arrives through the same path as
+  the AI's (`RemoteOpponent`), a move at a time.
+- **THE CLOCK IS THE SERVER'S.** Fifteen seconds shown, eight more for the animation and the
+  journey, four for an ability card. Three turns in a row left to run out is a defeat, and so
+  is thirty seconds away. A phone that goes off screen says so.
+- **THE RESULT IS THE SERVER'S TOO.** `finish()` waits for it. A player who was not there is
+  told on their next launch, from the record on their own phone (`App.settleAway`), and is
+  charged once. If the server itself went down nobody loses anything.
+- **RULES MUST MATCH.** `rulesId()` plays a few hundred turns and fingerprints the figures; the
+  build stamps it into the bundle and the server works out its own. Different, and the phone
+  is turned away as outdated and plays the computer until it updates. Nobody bumps a number.
+- **WHO SOMEBODY IS** is a random key on their save (`Profile.onlineKey`); the server keeps a
+  hash. A backup code carries it, so friends survive a new phone. `server/people.ts` is all
+  that is written down, and `public/privacy.html` has to say the same.
+- **WHAT IT DOES NOT PROVE.** Progress still lives on the phone. The server holds a loadout to
+  what the game allows (`readLoadout`), not to what was earned.
+- **RUNNING IT.** `npm run server`, and `VITE_SERVER_URL=ws://localhost:8080 npm run dev`. Live:
+  the `Dockerfile`, `render.yaml`, and the repository variable `GAME_SERVER_URL`. No variable,
+  no server, and the game is against the computer. One machine only: matches live in memory.
 
 **TRAITS — THE COLLECTABLE HALF OF A COLONY** (`platform/traits.ts`, `ui/traits.ts`).
 Chambers and research are BOUGHT: a straight line from mycelium to a number, the same for
@@ -2796,7 +2680,7 @@ purchase options."
   went missing is still a mark rather than a hole. Nine call sites moved: the header purse
   chip (which was already painting pheromone and drawing mycelium — the two currencies
   rendered in two families, in one chip row), every price button, the challenge reward,
-  the hatch's purse and fuse rows, the league prize column and the result card's payouts.
+  the hatch's purse and fuse rows, and the result card's payouts.
 - **THE COLONY AND THE XP ARE NOT RESOURCES** and keep their drawn glyph on the result
   card, which is also what lets them be TINTED: `.pay-colony svg` colours the mark green
   or red by whether the colony went up, and an `<img>` cannot take `currentColor`.
@@ -4679,9 +4563,8 @@ frozen device.
 URL that works whether or not anybody has installed the game, so it cannot be a screen in
 the app; `public/` is copied into the build, so it deploys with everything else and needs
 no second host. It describes what the code actually does, and the interesting half is what
-it does NOT: no server, no account, no analytics, no ads. The two places a request leaves
-the device at all — Pages serving the page and the version check — are named rather than
-buried, and the third that used to be there (Google Fonts) is named as gone. Two tests
+it does NOT: no analytics, no ads, no email or password. What the game server is told is
+listed there, and so are the other places a request leaves the device. Two tests
 hold it: its address must be `SUPPORT_EMAIL` (two copies of a contact address is one that
 goes stale, and it is always the one in the policy), and no shipped source may mention an
 analytics SDK while the page says there is none.
@@ -4716,21 +4599,9 @@ failing. The test file names the requirement beside each assertion.
   colony** erases the save and takes it off the picker. Each says what it LEAVES BEHIND
   rather than only what it takes, and each asks twice on its own button. The privacy page
   spells out the routes, because it is where a player who cannot find the button will look.
-- **NOTHING MAY CLAIM A SIMULATION IS OTHER PEOPLE.** This is the one that was a real risk
-  rather than a missing control. There is no server, so the opponent, the ladder and the
-  friends list are all generated on the device — and the app said "Searching for an
-  opponent…", then "Opponent found", under a Leaderboard headed "World ranking", beside a
-  Friends screen whose requests go nowhere. Apple 2.3.1 requires that an app's
-  "functionality should be clear to end users"; more to the point it was untrue.
-  - The search says **"Choosing your opponent…"** and the seated card carries **"Computer
-    opponent"**. The moment is kept — the reel really does choose, from the roster this
-    chapter fields, and where it stops really is who turns up. Only the claim goes. A DUEL
-    carries no tag, because that one is a real person off this device's own friends list.
-  - The ladder is a **"Practice ladder"** with a line under the table saying the colonies
-    are generated here and that ranking against other players arrives with online matches.
-  - Friends says so **above the tabs**, not below the list: somebody about to send a
-    request needs it before they send one.
-  When the server lands, these three lines are what has to change with it.
+- **NOTHING MAY CLAIM A SIMULATION IS OTHER PEOPLE.** Friends are real or absent, and there
+  is no generated ladder. The search seats the computer when nobody is found, without a tag on
+  the card; the terms and the first FAQ about it say so plainly.
 - **NO CLAIM THE GAME CANNOT SUPPORT.** The shop said "MOST POPULAR" on a mycelium tile —
   a claim about a population that does not exist, since nobody else is playing — and "BEST
   VALUE" on the Brood Bundle, which gives 281 units per euro against the Queen's Hoard's
@@ -4792,9 +4663,10 @@ failing. The test file names the requirement beside each assertion.
 ts`). A standard backend checklist was run against this build — auth, sessions, rate
 limits, SQL injection, CSRF, file uploads, admin routes, secrets in environment variables,
 CORS, TLS, audit logs. **Fourteen of the twenty items have no subject here**, and that is
-worth writing down rather than re-deriving: there is no server, no database, no API, no
-account and no upload. What runs is a static bundle and a save in `localStorage`, and
-GitHub Pages serves it over TLS with the headers it chooses. The remaining six were
+worth writing down rather than re-deriving: that was the static bundle and its save. The
+game server came later and has its own answers in `server/`: every message is read by
+`readClient` or refused, lines are limited by rate, size and address, SQL is only ever
+bound, and nothing in the database is a credential. The remaining six were
 checked, and two of them are rules the suite now holds.
 - **THE ATTACKER IS THE PLAYER, and the thing they can edit is the SAVE.** That is the
   whole threat model: `localStorage` is theirs, so a hand-edited profile is not an attack
@@ -4803,15 +4675,14 @@ checked, and two of them are rules the suite now holds.
   research level of 500 and a `look` naming another colony's skin comes back as a playable
   profile with every number finite and every level inside its cap. What it CANNOT do is
   stop somebody giving themselves mycelium, and it must not try: there is nothing to
-  cheat at, no ladder anybody else is on, and a client that refuses its own save is a
-  colony deleted. The day there is a server, `platform/results.ts` is already the half
-  that decides who won (§9b).
+  cheat at alone, and a client that refuses its own save is a colony deleted. A match
+  against a person is refereed elsewhere (§9b).
 - **A COLONY'S NAME IS ATTACKER TEXT, and it is drawn on eight screens.** It goes on the
-  plates beside the nest, the profile, the leaderboard, Settings, the sign-in roster and
+  plates beside the nest, the profile, Settings, the sign-in roster and
   the top bar. Every one of them builds nodes and sets `textContent`, so a name of
   `<img src=x onerror=...>` renders as those characters — verified in a real browser
   (0 dialogs, 0 injected elements, 0 page errors) and held by a test that walks all five
-  deck tabs plus Settings and the Leaderboard. The rule underneath it is the one worth
+  deck tabs plus Settings. The rule underneath it is the one worth
   keeping: **the only `innerHTML` in the app is the match screen's static `MARKUP`
   constant**, and a test greps every shipped file for an assignment with anything else on
   the right-hand side. A screen that starts building its rows from a template string is
@@ -4904,8 +4775,8 @@ mine"; this answers the harder one — the browser deciding the save is disposab
   about, so stamping the copy would tell a player with the code safely in a note that they
   have never backed up.
 
-**STILL NOT SOLVED, and it needs a server:** a password, and an account that survives the
-device. Everything above reduces the chance of losing a colony; none of it stops somebody
+**STILL NOT SOLVED:** a password, and an account that survives the device. The game server
+knows who somebody is and not what they have. Everything above reduces the chance of losing a colony; none of it stops somebody
 picking another colony off the roster on an unlocked phone, and a password on a local save
 would not either (see ACCOUNTS).
 
@@ -5180,7 +5051,6 @@ These differ from the legacy build **on purpose**. Anything else that differs is
   them, so they match the rest of the screen.
 - **`RESEARCH LV NaN`.** The legacy species page reads a field that does not exist. Ours
   counts the levels properly.
-- **Leaderboard "You".** Legacy shows a hardcoded 999 points; ours shows real trophies.
 - **Venom Rain's description.** The legacy build says "10 troops/turn" and its engine does
   7. Ours interpolates `VENOM_BITE`, so the sentence cannot disagree with the rule.
 

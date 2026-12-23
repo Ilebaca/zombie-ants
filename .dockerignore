@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!server
+!src
+src/**/*.png
+src/**/*.webp
+src/**/*.jpg
+**/__tests__

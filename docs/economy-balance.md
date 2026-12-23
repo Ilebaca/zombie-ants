@@ -68,8 +68,6 @@ species reached level 10 on days 37–38, chambers finished on days 129–131 an
 research on days 333–338. The close range reflects this fixed routine and income floor,
 not a prediction that real players behave identically.
 
-The more engaged scenario includes a daily-challenge attempt and claiming weekly league
-prizes. It maxes the main species around day 35 and all free research around day 318.
 Neither a pass nor purchases are required for these projections.
 
 ## Simulation assumptions and limits
@@ -94,9 +92,7 @@ An optional day count can be supplied, for example `npm run economy -- 365`.
   Fire first, then other owned species. Choosing to save everything or to buy more
   collection items changes the dates.
 - Hatch rolls are earned but not spent by this core-upgrade plan. Fusion, larva trades,
-  cash purchases and pass rewards are optional diversions. Optional league and daily
-  challenge income are shown separately. One-time normal challenge clears are not
-  assumed in the base routine; each still pays its real 12 mycelium.
+  cash purchases and pass rewards are optional diversions.
 
 The gift is a dependable income floor. Keeping it, match payouts, quest rewards and road
 rewards unchanged avoids an additional reward nerf while prices are rebalanced.

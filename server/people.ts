@@ -123,6 +123,11 @@ export class People {
     this.db.prepare("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").run(a, b, b, a);
   }
 
+  /** Let go of everybody who has not been here for a year, which is what the policy promises. */
+  prune(now = Date.now()): void {
+    this.db.prepare("DELETE FROM people WHERE seen < ?").run(now - 365 * 86_400_000);
+  }
+
   /** Their name, their friends and their requests, all of it. */
   forget(id: string): void { this.db.prepare("DELETE FROM people WHERE id = ?").run(id); }
 

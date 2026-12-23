@@ -12,7 +12,10 @@ const port = Number(process.env.PORT ?? 8080);
 const dir = process.env.DATA_DIR ?? "data";
 mkdirSync(dir, { recursive: true });
 
-const running = await serve(new Lobby(new People(join(dir, "people.db"))), port);
+const people = new People(join(dir, "people.db"));
+people.prune();
+setInterval(() => people.prune(), 86_400_000).unref();
+const running = await serve(new Lobby(people), port);
 console.warn(`zombie ants server on ${port}, rules ${rulesId()}`);
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

@@ -25,3 +25,4 @@ export/
 *.pdf
 dist-server/
 data/
+__pycache__/
