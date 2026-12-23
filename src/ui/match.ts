@@ -53,8 +53,18 @@ const CARD_WATCHDOG_MS = 6000;
  * thread and whatever it spends comes out of the pause, so Easy deciding in a millisecond
  * and Hard searching for a third of a second still feel like the same opponent thinking.
  */
-const AI_THINK_MIN_MS = 1000;
-const AI_THINK_MAX_MS = 4000;
+const AI_THINK_MIN_MS = 900;
+const AI_THINK_MAX_MS = 7500;
+
+/**
+ * One turn's worth of thinking, the way people spread theirs: mostly two or three seconds,
+ * now and then a move they had ready, now and then a long look at the board.
+ */
+export function thinkingTime(rand: () => number = Math.random): number {
+  // A bell curve on a stretched scale. Three rolls are near enough to one.
+  const bell = (rand() + rand() + rand()) / 1.5 - 1;
+  return Math.min(AI_THINK_MAX_MS, Math.max(AI_THINK_MIN_MS, 2300 * Math.exp(1.15 * bell)));
+}
 
 /**
  * How long a match against a person holds on without a line to the server. Longer than the
@@ -977,7 +987,7 @@ export class MatchScreen {
     if (this.state.over) { this.finish(); return; }
     const gen = this.generation;
     const started = performance.now();
-    const thinkFor = AI_THINK_MIN_MS + Math.random() * (AI_THINK_MAX_MS - AI_THINK_MIN_MS);
+    const thinkFor = thinkingTime();
 
     const thought = await this.opponent.takeTurn(this.state, this.thinking.signal);
     // The match may have ended — surrendered, or torn down — while it was thinking. Adopting

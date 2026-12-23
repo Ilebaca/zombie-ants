@@ -76,9 +76,10 @@ The target is a ceiling, not a promise that every opponent has equal power.
 Only part of earned player power is mirrored, so upgrades preserve an advantage.
 No stats or policy are adjusted during a fight.
 
-Early enemy rosters use Fire in chapter 1, starter species through chapter 7,
-add Ghost/Pharaoh at 8 and Army/Bullet at 16. Cosmetics and wallet balances do
-not determine strength.
+Who is fielded is random (`fieldOdds`, platform/matchmaking.ts). Chapters 1-5 use the three
+starting colonies evenly. From 6 the rare and exceptional ones join, about a third of the
+time together, and by 16 all seven are even. Never the same colony twice running. Cosmetics
+and wallet balances do not determine strength.
 
 ## Universal loadout power, version 2
 

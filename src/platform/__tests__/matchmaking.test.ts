@@ -1,64 +1,102 @@
 /**
- * FINDING AN OPPONENT.
- *
- * Nobody is ever really found — there is no server — so what is tested here is the part
- * that will still be true when there is: that the search WAITS, that giving up seats
- * somebody sensible rather than nobody, and that leaving abandons it.
+ * THE COMPUTER OPPONENT. It stands in for a person, so what is tested is that it is as hard
+ * to predict as one, that the search waits, and that leaving abandons it.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-  BOTS_PER_CHAPTER, LocalMatchmaker, SEARCH_MS, botsForChapter,
-} from "../matchmaking";
-import { COLONY_START } from "../colony";
-import { ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, chapterOf, stopColony } from "../road";
-import { SPECIES_ORDER } from "../catalogue";
+import { lookById, seeded } from "../../engine";
+import type { SpeciesId } from "../../engine";
 import { AVATAR_IDS } from "../avatars";
-import { rivalAvatar } from "../rival";
+import { tierOf } from "../catalogue";
+import { COLONY_START } from "../colony";
+import { LocalMatchmaker, SEARCH_MS, fieldOdds, makeRival, reelOf } from "../matchmaking";
+import type { Opponent } from "../matchmaking";
+import { plainName } from "../online/loadout";
+import { ROAD_CHAPTER_STOPS, stopColony } from "../road";
 
-describe("the bot roster", () => {
-  it("fields twenty per chapter, the same twenty every time", () => {
-    const a = botsForChapter(7);
-    const b = botsForChapter(7);
-    expect(a.length).toBe(BOTS_PER_CHAPTER);
-    expect(a).toEqual(b);
-    // ...and a different chapter is different PEOPLE, not the same twenty resized. The
-    // roster is seeded on the chapter for exactly that: a player climbing the road should
-    // meet new names, not the same ones with bigger colonies.
-    const names = (n: number): string[] => botsForChapter(n).map((x) => x.name);
-    expect(names(8), "every chapter fields the same twenty names").not.toEqual(names(7));
+const colonyIn = (chapter: number): number => stopColony((chapter - 1) * ROAD_CHAPTER_STOPS) + 3;
+
+/** A career of matches in one chapter, each remembered the way the history remembers it. */
+function career(chapter: number, games = 3000): Opponent[] {
+  const rand = seeded(chapter * 7919 + 1), met: Array<{ foe: SpeciesId; foeName: string }> = [];
+  return Array.from({ length: games }, () => {
+    const foe = makeRival(colonyIn(chapter), met, rand);
+    met.unshift({ foe: foe.species, foeName: foe.name });
+    return foe;
   });
+}
+const share = (foes: Opponent[], test: (id: SpeciesId) => boolean): number =>
+  foes.filter((f) => test(f.species)).length / foes.length;
 
-  /**
-   * A bot stands in for a person, so it has to be one: a name, a colony that belongs to
-   * this chapter, and a colony to field. The plate on the board says all three.
-   */
-  it("gives every bot a name, a colony in its own band, and a species", () => {
-    for (const at of [1, 12, 30, ROAD_CHAPTERS]) {
-      const low = stopColony((at - 1) * ROAD_CHAPTER_STOPS + 1);
-      const high = stopColony(at * ROAD_CHAPTER_STOPS + 1);
-      for (const bot of botsForChapter(at)) {
-        expect(bot.name.length, `chapter ${at} fielded a nameless bot`).toBeGreaterThan(2);
-        expect(bot.colony).toBeGreaterThanOrEqual(low);
-        expect(bot.colony).toBeLessThanOrEqual(high);
-        expect(SPECIES_ORDER).toContain(bot.species);
-        expect(AVATAR_IDS).toContain(bot.avatar);
-        expect(bot.avatar).toBe(rivalAvatar(bot.name));
-        // A bot never claims to be a person. The PLAYER is not told; the code knows.
-        expect(bot.human).toBe(false);
+describe("who the computer fields", () => {
+  /** "Most of the time I play versus fire ant, that's odd. It should be random." */
+  it("favours nobody: every colony of a rarity is met equally often", () => {
+    for (const chapter of [1, 3, 5, 6, 10, 16, 50]) {
+      const foes = career(chapter);
+      for (const tier of ["uncommon", "rare", "exceptional"]) {
+        const ids = (Object.keys(fieldOdds(chapter)) as SpeciesId[]).filter((id) => tierOf(id).k === tier);
+        const shares = ids.map((id) => share(foes, (at) => at === id));
+        if (ids.length) expect(Math.max(...shares) - Math.min(...shares), `chapter ${chapter}, ${tier}`).toBeLessThan(0.05);
       }
     }
   });
 
-  it("clamps a chapter off either end of the road", () => {
-    expect(botsForChapter(0)).toEqual(botsForChapter(1));
-    expect(botsForChapter(999)).toEqual(botsForChapter(ROAD_CHAPTERS));
+  it("keeps to the starting colonies in the first area and brings the rest in after it", () => {
+    const beyond = (id: SpeciesId): boolean => tierOf(id).k !== "uncommon";
+    for (const chapter of [1, 5]) expect(share(career(chapter), beyond)).toBe(0);
+    for (const tier of ["rare", "exceptional"]) {
+      const shares = [6, 11, 16].map((chapter) => share(career(chapter), (id) => tierOf(id).k === tier));
+      expect(shares[0], `no ${tier} colony in chapter 6`).toBeGreaterThan(0.08);
+      expect(shares[1]).toBeGreaterThan(shares[0]!);
+      expect(shares[2]).toBeGreaterThan(shares[1]!);
+    }
+    expect(fieldOdds(50).demon, "a colony that is only sold").toBeUndefined();
   });
 
-  /** The reel and the seat both come from the player's OWN chapter, or the sizes jar. */
-  it("puts a colony in the chapter its size belongs to", () => {
-    expect(chapterOf(COLONY_START)).toBe(1);
-    expect(chapterOf(stopColony(ROAD_CHAPTER_STOPS * 5 + 1))).toBe(6);
-    expect(chapterOf(1e15)).toBe(ROAD_CHAPTERS);
+  it("is never the same colony twice running, nor somebody just met", () => {
+    const foes = career(4, 400);
+    foes.forEach((foe, i) => {
+      if (i) expect(foe.species).not.toBe(foes[i - 1]!.species);
+      expect(foes.slice(Math.max(0, i - 20), i).map((f) => f.name)).not.toContain(foe.name);
+    });
+  });
+});
+
+describe("a computer opponent, as somebody to look at", () => {
+  it("is about the player's size, with a face, and never claims to be a person", () => {
+    for (const chapter of [1, 12, 50]) {
+      for (const foe of career(chapter, 200)) {
+        const mine = colonyIn(chapter);
+        expect(foe.colony).toBeGreaterThanOrEqual(Math.min(COLONY_START, Math.floor(mine * 0.75)));
+        expect(foe.colony).toBeLessThanOrEqual(Math.max(COLONY_START, Math.ceil(mine * 1.35)));
+        expect(AVATAR_IDS).toContain(foe.avatar);
+        expect(foe.human).toBe(false);
+      }
+    }
+  });
+
+  it("is called what a player might be called, in more than one way", () => {
+    const names = career(8, 4000).map((f) => f.name);
+    for (const name of names) expect(plainName(name), "a name no player would be allowed").toBe(name);
+    expect(new Set(names).size).toBeGreaterThan(1500);
+    const some = (test: RegExp): number => names.filter((n) => test.test(n)).length / names.length;
+    for (const [what, test] of [["a number", /\d$/], ["none", /^\D+$/], ["lower case", /^[^A-Z]+$/], ["_", /_/], ["a space", / /]] as const) {
+      expect(some(test), what).toBeGreaterThan(0.05);
+      expect(some(test), what).toBeLessThan(0.8);
+    }
+  });
+
+  it("sometimes wears a skin that fits it, and more often further on", () => {
+    expect(career(1, 1000).filter((f) => f.look).length / 1000).toBeLessThan(0.06);
+    const foes = career(20, 1000), dressed = foes.filter((f) => f.look);
+    expect(dressed.length / foes.length).toBeGreaterThan(0.2);
+    expect(dressed.length / foes.length).toBeLessThan(0.4);
+    for (const foe of dressed) expect(lookById(foe.look!)?.species).toBe(foe.species);
+  });
+
+  it("goes past in a crowd of different people while the search runs", () => {
+    const reel = reelOf(colonyIn(9), seeded(4));
+    expect(new Set(reel.map((f) => f.name)).size).toBeGreaterThan(15);
+    expect(new Set(reel.map((f) => f.species)).size).toBeGreaterThan(3);
   });
 });
 
@@ -77,13 +115,13 @@ describe("the offline matchmaker", () => {
     vi.useRealTimers();
   });
 
-  it("seats somebody from the player's own chapter", async () => {
+  it("remembers who was met last", async () => {
     vi.useFakeTimers();
-    const colony = stopColony(ROAD_CHAPTER_STOPS * 9 + 1);
-    const found = new LocalMatchmaker(10).find(colony);
-    await vi.advanceTimersByTimeAsync(20);
-    const foe = await found;
-    expect(botsForChapter(chapterOf(colony)).map((b) => b.name)).toContain(foe.name);
+    for (let i = 0; i < 30; i++) {
+      const found = new LocalMatchmaker(10, seeded(i)).find(500, undefined, [{ foe: "fire", foeName: "Ada" }]);
+      await vi.advanceTimersByTimeAsync(20);
+      expect((await found).species).not.toBe("fire");
+    }
     vi.useRealTimers();
   });
 

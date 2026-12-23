@@ -12,12 +12,12 @@
  */
 import { describe, expect, it, vi, beforeAll, afterEach } from "vitest";
 import {
-  createGame, defaultContext, NEUTRAL_MODS, SPECIES, snapshot,
+  createGame, defaultContext, NEUTRAL_MODS, SPECIES, seeded, snapshot,
 } from "../../engine";
 import type { EngineEvent, GameState, Move, SpeciesId } from "../../engine";
 import type { LiveMatch, LiveMatchScreen, Verdict } from "../../platform/online/live-match";
 import type { OpponentSource } from "../opponent";
-import { MatchScreen, loudestOf } from "../match";
+import { MatchScreen, loudestOf, thinkingTime } from "../match";
 import { RemoteOpponent } from "../opponent";
 import { abilityArtFor } from "../abilityart";
 
@@ -820,4 +820,14 @@ it("waits for the server to say who won a match against a person", () => {
     expect(onExit.mock.calls[0]?.slice(0, 2)).toEqual(["ai", "left"]);
     screen.destroy();
   } finally { vi.useRealTimers(); }
+});
+
+/** A person does not take the same time over every move, and never the whole clock. */
+it("thinks for as long as a person might, and not always the same", () => {
+  const rand = seeded(5), turns = Array.from({ length: 2000 }, () => thinkingTime(rand)).sort((a, b) => a - b);
+  expect(turns[0]).toBeGreaterThanOrEqual(900);
+  expect(turns.at(-1)).toBeLessThanOrEqual(7500);
+  expect(turns[1000]).toBeGreaterThan(1800);
+  expect(turns[1000]).toBeLessThan(2900);
+  expect(turns[1900]).toBeGreaterThan(4000);
 });

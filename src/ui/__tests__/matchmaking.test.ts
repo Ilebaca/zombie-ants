@@ -10,12 +10,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { MatchmakingScreen } from "../matchmaking";
-import { DEFAULT_AVATAR, botsForChapter } from "../../platform";
+import { DEFAULT_AVATAR, reelOf } from "../../platform";
 import { cutCoverFor } from "../covers";
 import { avatarArt } from "../avatars";
 import type { Opponent } from "../../platform";
 
-const ROSTER = botsForChapter(4);
+const ROSTER = reelOf(400);
 const FOE: Opponent = { name: "Chitin64", colony: 1_100_000, species: "fire", avatar: "av46", human: false };
 
 const mount = (): HTMLElement => {

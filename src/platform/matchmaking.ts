@@ -1,20 +1,19 @@
 /**
  * THE COMPUTER OPPONENT, for when there is nobody to play (platform/online/service.ts).
  *
- * After its wait it seats a bot from the roster for the player's own chapter. A bot has a
- * name, a colony and a portrait like anyone else; its skill and equipment are assigned by
- * campaignOpponent when the match opens.
- *
- * The roster is GENERATED, not typed out: twenty per chapter across the road's fifty is a
- * thousand names, and a table that long is a thousand chances to leave one stale when the
- * road is retuned. It is derived from the chapter number instead, so the same chapter
- * always fields the same twenty and a player meets a familiar ladder rather than noise.
+ * It should be as hard to predict as a person. So everybody is made up on the spot, about
+ * the player's own size: there is no list to come round again. Skill and equipment are
+ * assigned by campaignOpponent when the match opens.
  */
 
-import { seeded } from "../engine";
+import { looksFor } from "../engine";
 import type { SpeciesId } from "../engine";
-import { ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, chapterOf, stopColony } from "./road";
-import { RIVAL_NAMES, rivalAvatar } from "./rival";
+import { FREE_AVATARS, AVATAR_IDS } from "./avatars";
+import { SPECIES_ORDER, tierOf } from "./catalogue";
+import { COLONY_START } from "./colony";
+import type { MatchLog } from "./history";
+import { REGION_CHAPTERS, chapterOf } from "./road";
+import { rivalName } from "./rival";
 
 /** Who is across the board: what the plate says, and what the board is dressed in. */
 export interface Opponent {
@@ -31,54 +30,77 @@ export interface Opponent {
   look?: string | null;
 }
 
-/** How long the search waits for a person before it seats a bot. */
+/** The longest a search goes on for before the computer sits down. */
 export const SEARCH_MS = 5000;
 
-/** How many bots stand in for each chapter of the road. */
-export const BOTS_PER_CHAPTER = 20;
+/** How many different faces go past while the search runs. */
+export const REEL = 20;
+
+/** By this chapter every colony is as likely as any other. */
+const ALL_EVEN = 16;
 
 /**
- * The twenty who play this chapter.
+ * How likely each colony is to be fielded against a player in this chapter.
  *
- * Their colonies are spread across the chapter's OWN band — from its first rung to the
- * next chapter's — so a player matched here meets someone their own size, which is what a
- * ranked ladder would serve them and what makes the plate on the board mean anything.
+ * The three everybody starts with are always even. Rare and exceptional colonies turn up
+ * once the first area is behind the player, a third of the time to begin with, and are met
+ * as often as anything else later, the way they would be among players who had bought them.
+ * The Demon is only ever sold, so meeting one means meeting a person.
  */
-export function botsForChapter(chapter: number): Opponent[] {
-  const at = Math.max(1, Math.min(ROAD_CHAPTERS, Math.round(chapter)));
-  const low = stopColony((at - 1) * ROAD_CHAPTER_STOPS + 1);
-  const high = stopColony(at * ROAD_CHAPTER_STOPS + 1);
-  const rand = seeded(0x9e3779b9 ^ (at * 0x85ebca6b));
-
-  const out: Opponent[] = [];
-  for (let i = 0; i < BOTS_PER_CHAPTER; i++) {
-    const stem = RIVAL_NAMES[Math.floor(rand() * RIVAL_NAMES.length)] as string;
-    const tag = 11 + Math.floor(rand() * 89);
-    const roster: SpeciesId[] = at === 1 ? ["fire"]
-      : at < 8 ? ["fire", "leafcutter", "carpenter"]
-        : at < 16 ? ["fire", "leafcutter", "carpenter", "ghost", "pharaoh"]
-          : ["fire", "leafcutter", "carpenter", "ghost", "pharaoh", "army", "bullet"];
-    const species = roster[Math.floor(rand() * roster.length)] as SpeciesId;
-    out.push({
-      name: `${stem}${tag}`,
-      colony: Math.round(low + (high - low) * rand()),
-      species,
-      avatar: rivalAvatar(`${stem}${tag}`),
-      human: false,
-    });
+export function fieldOdds(chapter: number): Partial<Record<SpeciesId, number>> {
+  const grown = Math.min(1, Math.max(0, (chapter - REGION_CHAPTERS - 1) / (ALL_EVEN - REGION_CHAPTERS - 1)));
+  const odds: Partial<Record<SpeciesId, number>> = {};
+  for (const id of SPECIES_ORDER) {
+    const tier = tierOf(id).k;
+    if (tier === "uncommon") odds[id] = 1;
+    else if (chapter > REGION_CHAPTERS && tier === "rare") odds[id] = 0.5 + 0.5 * grown;
+    else if (chapter > REGION_CHAPTERS && tier === "exceptional") odds[id] = 0.25 + 0.75 * grown;
   }
-  return out;
+  return odds;
 }
 
-/** Seats a bot once the wait is over. `signal` is the player walking away from it. */
-export class LocalMatchmaker {
-  constructor(private wait = SEARCH_MS, private pick = Math.random) {}
+type Met = Pick<MatchLog, "foe" | "foeName">;
 
-  find(colony: number, signal?: AbortSignal): Promise<Opponent> {
-    const roster = botsForChapter(chapterOf(colony));
-    const bot = roster[Math.floor(this.pick() * roster.length)] as Opponent;
+/**
+ * Somebody about this colony's size. `met` is who the player has fought, newest first:
+ * nobody meets the same colony twice running, or a name they still remember.
+ */
+export function makeRival(colony: number, met: readonly Met[] = [], rand: () => number = Math.random): Opponent {
+  const chapter = chapterOf(colony);
+  const field = (Object.entries(fieldOdds(chapter)) as Array<[SpeciesId, number]>)
+    .filter(([id]) => id !== met[0]?.foe);
+  let roll = rand() * field.reduce((sum, [, odds]) => sum + odds, 0);
+  const species = (field.find(([, odds]) => (roll -= odds) < 0) ?? field[0] as [SpeciesId, number])[0];
+
+  const known = new Set(met.slice(0, 20).map((log) => log.foeName));
+  let name = rivalName(rand);
+  for (let i = 0; i < 20 && known.has(name); i++) name = rivalName(rand);
+
+  // Faces and skins are found, so a small colony wears what everybody has.
+  const faces = rand() < Math.min(0.85, 0.15 + chapter * 0.05) ? AVATAR_IDS : FREE_AVATARS;
+  const skins = looksFor(species).filter((look) => look.tier);
+  const dressed = rand() < Math.min(0.3, chapter * 0.02);
+  return {
+    name, species, human: false,
+    colony: Math.max(COLONY_START, Math.round(colony * 0.75 * (1.35 / 0.75) ** rand())),
+    avatar: faces[Math.floor(rand() * faces.length)] as string,
+    // The commoner of the two skins more often than the other.
+    look: dressed ? skins[rand() < 0.75 ? 0 : skins.length - 1]?.id ?? null : null,
+  };
+}
+
+/** Everybody going past while the search runs. */
+export const reelOf = (colony: number, rand: () => number = Math.random): Opponent[] =>
+  Array.from({ length: REEL }, () => makeRival(colony, [], rand));
+
+/** Seats a computer opponent once the wait is over. `signal` is the player walking away from it. */
+export class LocalMatchmaker {
+  constructor(private wait = SEARCH_MS, private rand: () => number = Math.random) {}
+
+  find(colony: number, signal?: AbortSignal, met: readonly Met[] = []): Promise<Opponent> {
+    const rival = makeRival(colony, met, this.rand);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => resolve(bot), this.wait);
+      const timer = setTimeout(() => resolve(rival), this.wait);
       signal?.addEventListener("abort", () => {
         clearTimeout(timer);
         reject(new DOMException("search cancelled", "AbortError"));

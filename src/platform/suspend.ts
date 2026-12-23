@@ -40,6 +40,8 @@ export interface SuspendFoe {
   human: boolean;
   /** Identity portrait, retained independently from their fielded species. */
   avatar?: string | null;
+  /** The skin their colony was wearing. */
+  look?: string | null;
 }
 
 /** A match that was left unfinished, as data. */

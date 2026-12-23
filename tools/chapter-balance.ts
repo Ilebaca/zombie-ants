@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import {
-  NEUTRAL_MODS, createGame, defaultContext, endTurn, replayMatch, snapshot,
+  NEUTRAL_MODS, createGame, defaultContext, endTurn, replayMatch, seeded, snapshot,
 } from "../src/engine";
 import type { AdaptiveControl, MatchSetup, Move, Player, PlayerMods, SpeciesId } from "../src/engine";
 import { aiTurn } from "../src/ai/search";
 import { campaignOpponent, chapterLoadout } from "../src/platform/campaign-ai";
-import { botsForChapter } from "../src/platform/matchmaking";
+import { fieldOdds, makeRival } from "../src/platform/matchmaking";
+import { ROAD_CHAPTER_STOPS, stopColony } from "../src/platform/road";
 
 interface Agent { species:SpeciesId; mods:PlayerMods; control:AdaptiveControl }
 const control = (skill:number):AdaptiveControl => ({version:1,chapter:1+Math.round(skill*49),skill});
@@ -42,14 +43,11 @@ const chapters=[];
 try {
   for(let chapter=from;chapter<=to;chapter++){
     const p=(chapter-1)/49;
-    const available:SpeciesId[]=chapter<8?["fire","leafcutter","carpenter"]:
-      chapter<16?["fire","leafcutter","carpenter","ghost","pharaoh"]:
-        ["fire","leafcutter","carpenter","ghost","pharaoh","army","bullet"];
+    const available=Object.keys(fieldOdds(chapter)) as SpeciesId[];
     const results=[];
     for(let sample=0;sample<2;sample++){
       const species=available[(chapter+sample*3)%available.length]??"fire";
-      const rival=botsForChapter(chapter)[(chapter*3+sample*7)%20];
-      assert.ok(rival);
+      const rival=makeRival(stopColony((chapter-1)*ROAD_CHAPTER_STOPS+2),[],seeded(chapter*31+sample));
       const playerMods=chapterLoadout(chapter,species).mods;
       const bot=campaignOpponent(chapter,rival.species,species,playerMods);
       const player:Agent={species,mods:playerMods,control:control(.12+.80*p)};

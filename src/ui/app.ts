@@ -10,7 +10,7 @@ import type { MatchSetup, Player, SpeciesId } from "../engine";
 import type { ShapeId } from "../engine";
 import {
   DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
-  SEARCH_MS, SuspendStore, isNative, liveKey, loadoutFrom, TOUR_VERSION, botsForChapter, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  SEARCH_MS, SuspendStore, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
@@ -1791,9 +1791,9 @@ export class App {
 
     const me = this.profile.get();
     const screen: MatchmakingScreen = this.openMatchmaking({
-      // The reel shows the chapter the player is actually in, so the faces going past are
-      // the ones they could plausibly be seated against.
-      roster: botsForChapter(chapterOf(me.colony)),
+      // Colonies about the player's own size, so the faces going past are ones they could
+      // plausibly be seated against.
+      roster: reelOf(me.colony),
       opponentPower: (foe) => foe.human ? foe.power ?? 0
         : campaignOpponent(chapterOf(me.colony), foe.species, this.choices.species,
           this.profile.modsFor(this.choices.species).you).power.total,
@@ -1810,8 +1810,10 @@ export class App {
     const began = Date.now();
     const live = await this.online.find(this.entry(), signal);
     if (live) return this.seat(live);
-    // However long that took comes off the wait, so nobody pays for two searches.
-    return new LocalMatchmaker(Math.max(0, SEARCH_MS - (Date.now() - began))).find(colony, signal);
+    // However long that took comes off the wait, so nobody pays for two searches. And no
+    // two searches take the same time: people turn up when they turn up.
+    const wait = SEARCH_MS * (0.5 + 0.5 * Math.random());
+    return new LocalMatchmaker(Math.max(0, wait - (Date.now() - began))).find(colony, signal, this.profile.history);
   }
 
   /** Hold a match somebody was found for until the board opens on it. */
@@ -1975,7 +1977,7 @@ export class App {
     // The one across the board is remembered with the match, so a name and a colony size
     // on the soil do not change under the player between two sittings.
     const seated: Opponent | undefined = live ? { ...live.foe, human: true } : resume?.foe ?? foe;
-    const foeLook = live?.foe.look ? lookById(live.foe.look) : null;
+    const foeLook = seated?.look ? lookById(seated.look) : null;
     // The skin's palette is part of the colony (engine/skins.ts), so the whole UI takes
     // it — the board, the chips, the buttons. The opponent always fields the basic look:
     // a colony has to read as the species it is, and the one wearing something found is
@@ -2094,6 +2096,7 @@ export class App {
           name: seated.name, species: seated.species,
           colony: seated.colony, human: seated.human,
           ...(seated.avatar ? { avatar: seated.avatar } : {}),
+          ...(seated.look ? { look: seated.look } : {}),
         } } : {}),
         at: Date.now(),
       });

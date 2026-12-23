@@ -48,9 +48,8 @@ export {
   grownColony, losses, winnings,
 } from "./colony";
 export type { RoadReward, RoadStop, RoadTrack } from "./road";
-export { RIVAL_NAMES } from "./rival";
 export {
-  BOTS_PER_CHAPTER, LocalMatchmaker, SEARCH_MS, botsForChapter,
+  LocalMatchmaker, SEARCH_MS, reelOf,
 } from "./matchmaking";
 export type { Opponent } from "./matchmaking";
 export {

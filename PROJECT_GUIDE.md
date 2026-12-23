@@ -1516,11 +1516,12 @@ them and the halves part onto the board.
   the campaign opponent — NORMAL, on every chapter (§ THE PLAY STYLE DOES NOT SCALE in
   `docs/ai-progression.md`), with equipment scaled to the chapter. A challenge plays the
   same policy; only the tutorial's scripted opponent is Easy.
-- **The rosters are generated, not typed.** Twenty per chapter across fifty chapters is a
-  thousand names, and a table that long is a thousand chances to leave one stale when the
-  road is retuned. Seeded on the CHAPTER, so a chapter always fields the same twenty (a
-  familiar ladder, not noise) and climbing meets new names rather than the same ones
-  resized.
+- **A computer opponent has to be as hard to predict as a person** (`makeRival`). There was a
+  fixed list of twenty per chapter, all Fire in chapter 1 and thirteen of twenty in chapter 5,
+  so "most of the time I play versus fire ant". Everybody is made up on the spot now: a random
+  colony (`fieldOdds`), never the last one met, about the player's size, named in one of
+  several ways, sometimes in a skin. The wait and the thinking time
+  (`thinkingTime`, ui/match.ts) vary the way people's do.
 - **THE RATING SITS ON THE TROOPS LINE, not on the face** (`.mmk-stats`), asked for
   directly. It was pinned over the top of the avatar, where it covered the picture and
   read as a badge stuck on somebody's portrait. What the colony is WORTH and what it is
@@ -1579,8 +1580,6 @@ were playing for it. Two words on the ground: the name, and its size.
   of the name. It is the page's ink like the name now, which is also the only colour that
   stays legible on every region there will ever be (a dark orange or blue number sits on
   whatever the artwork chose to put there).
-- **A computer opponent is generated** (`platform/rival.ts`), keyed by the match seed, so it
-  does not change under the player mid-match.
 - **AND HOW FAR OUT EACH ROW SITS IS A DIFFERENT NUMBER AT EACH EDGE**, because the
   painted plaque is. One gap for both put the enemy's name half on top of the stone it is
   written above.
