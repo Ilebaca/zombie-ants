@@ -31,8 +31,10 @@ export interface MatchmakingOptions {
   /** Uses the same chapter equipment calculation as the upcoming match. */
   opponentPower?: (foe: Opponent) => number;
   opponentLevel?: (foe: Opponent) => number;
-  /** Resolves with whoever was seated; rejects if the search was abandoned. */
+  /** Resolves with whoever was seated; rejects, saying why, if nobody will be. */
   search: () => Promise<Opponent>;
+  /** Nobody is coming. The reason is a line to show the player. */
+  onFailed?: (why: string) => void;
   /** The opponent is on screen and the halves have parted. The match starts here. */
   onFound: (foe: Opponent) => void;
   /**
@@ -45,6 +47,8 @@ export interface MatchmakingOptions {
    * different.
    */
   awaiting?: string;
+  /** A way out of the wait. A person can take a minute and a half to answer. */
+  onCancel?: () => void;
 }
 
 /** How long the found opponent is held before the halves part. */
@@ -92,6 +96,11 @@ export class MatchmakingScreen {
 
     this.status.setAttribute("role", "status");
     this.root.append(top, bottom, this.status);
+    if (opts.onCancel) {
+      const cancel = el("button", "mmk-cancel", "Cancel");
+      cancel.onclick = opts.onCancel;
+      this.root.appendChild(cancel);
+    }
     host.appendChild(this.root);
 
     this.spin();
@@ -132,8 +141,10 @@ export class MatchmakingScreen {
     let foe: Opponent;
     try {
       foe = await this.opts.search();
-    } catch {
-      return;                               // the player left; `destroy` has cleaned up
+    } catch (error) {
+      // Left by the player, `destroy` has already cleaned up and there is nothing to say.
+      if (!this.done && this.opts.onFailed) this.opts.onFailed(error instanceof Error ? error.message : "");
+      return;
     }
     if (this.done) return;
     this.land(foe);

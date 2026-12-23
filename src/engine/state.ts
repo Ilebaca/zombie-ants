@@ -2,7 +2,7 @@ import { MAPS, START_SOLDIERS, chamberGain } from "./config";
 import { CURRENT_RULES_VERSION } from "./record-rules";
 import type { MapId } from "./config";
 import {
-  allTiles, isHiveTerrain, makeGrid, nestTile, otherPlayer, razeTile, tileAt,
+  isHiveTerrain, makeGrid, nestTile, otherPlayer, razeTile, tileAt,
 } from "./board";
 import { pruneAllVeins, recomputeConnectivity } from "./connectivity";
 import { setHiveDefence, hiveTick } from "./hive";
@@ -37,6 +37,8 @@ export interface NewGameOptions {
    * back into noise.
    */
   first?: Player;
+  /** Who holds the first seat (`GameState.host`). The player, unless a server said otherwise. */
+  host?: Player;
 }
 
 /**
@@ -85,6 +87,7 @@ export function createGame(opts: NewGameOptions): GameState {
 
   const state: GameState = {
     rulesVersion: opts.rulesVersion ?? CURRENT_RULES_VERSION,
+    host: opts.host ?? "you",
     grid,
     size: def.size,
     turn: 1,
@@ -112,8 +115,9 @@ export function createGame(opts: NewGameOptions): GameState {
   const mods = opts.mods ?? { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } };
   // ONCE PER MATCH, off the seeded stream, and BEFORE anything else may draw from it —
   // so the roll depends on the seed alone and not on how the map happened to be built.
-  state.boon.you = rollBoon(state, mods.you.boonPct);
-  state.boon.ai = rollBoon(state, mods.ai.boonPct);
+  const guest = otherPlayer(state.host);
+  state.boon[state.host] = rollBoon(state, mods[state.host].boonPct);
+  state.boon[guest] = rollBoon(state, mods[guest].boonPct);
   placeStart(state, "you", shape, mods.you);
   placeStart(state, "ai", aiShape, mods.ai);
 
@@ -297,7 +301,7 @@ export function startTurn(state: GameState, mods: Record<Player, PlayerMods>): E
 export function endTurn(state: GameState, mods: Record<Player, PlayerMods>): EngineEvent[] {
   if (state.over) return [];
   state.current = otherPlayer(state.current);
-  if (state.current === "you") state.turn++;
+  if (state.current === state.host) state.turn++;
 
   /*
    * NO TURN LIMIT (PROJECT_GUIDE.md §4.8).
@@ -360,7 +364,8 @@ export interface Snapshot {
 export function snapshot(state: GameState): Snapshot {
   return {
     rulesVersion: state.rulesVersion ?? CURRENT_RULES_VERSION,
-    tiles: allTiles(state).map((t) => ({ ...t })),
+    // GRID order, because `restore` writes them back in it. `allTiles` turns with the seat.
+    tiles: state.grid.flat().map((t) => ({ ...t })),
     turn: state.turn,
     current: state.current,
     over: state.over,

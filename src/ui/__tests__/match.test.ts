@@ -15,6 +15,7 @@ import {
   createGame, defaultContext, NEUTRAL_MODS, SPECIES, snapshot,
 } from "../../engine";
 import type { EngineEvent, GameState, Move, SpeciesId } from "../../engine";
+import type { LiveMatch, LiveMatchScreen, Verdict } from "../../platform/online/live-match";
 import type { OpponentSource } from "../opponent";
 import { MatchScreen, loudestOf } from "../match";
 import { RemoteOpponent } from "../opponent";
@@ -789,4 +790,34 @@ describe("a match picked back up", () => {
     expect(told).toBe(screen.record.length);
     screen.destroy();
   });
+});
+
+/** Two phones agree because one server decides. A board that thinks it has won says nothing yet. */
+it("waits for the server to say who won a match against a person", () => {
+  vi.useFakeTimers();
+  try {
+    const host = document.createElement("div");
+    document.body.replaceChildren(host);
+    const state = createGame({ map: "small", species: { you: "fire", ai: "fire" }, first: "you" });
+    state.over = true;
+    state.winner = "you";
+    let hear: LiveMatchScreen | undefined;
+    const live = {
+      verdict: null, gone: false, reconnecting: false, foeAwayUntil: null, land: () => {}, sync: () => {},
+      resign: () => {}, dispose: () => {}, next: () => new Promise(() => {}),
+      attach: (screen: LiveMatchScreen) => { hear = screen; },
+    } as unknown as LiveMatch & { verdict: Verdict | null };
+    const onExit = vi.fn();
+    const mods = { you: NEUTRAL_MODS, ai: NEUTRAL_MODS };
+    const screen = new MatchScreen(host, { state, mods, ctx: { mods }, difficulty: "normal", map: "small", live, onExit });
+    screen.start();
+    vi.advanceTimersByTime(20_000);
+    expect(onExit).not.toHaveBeenCalled();
+    live.verdict = { won: false, why: "left" };
+    hear?.onOver(live.verdict);
+    vi.advanceTimersByTime(20_000);
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(onExit.mock.calls[0]?.slice(0, 2)).toEqual(["ai", "left"]);
+    screen.destroy();
+  } finally { vi.useRealTimers(); }
 });

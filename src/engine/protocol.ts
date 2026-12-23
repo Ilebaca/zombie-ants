@@ -22,7 +22,7 @@
  */
 import { activateAbility } from "./abilities";
 import {
-  actionTargets, canActFrom, moveOrAttack, rally, rallyTargets, travel,
+  canActFrom, moveOrAttack, moveTargets, rally, rallyTargets, travel,
   travelTargets,
 } from "./actions";
 import type { ActionContext } from "./actions";
@@ -80,6 +80,8 @@ export interface MatchSetup {
    * played with the player first, so that is what an old one has to replay as.
    */
   first?: Player;
+  /** Who holds the first seat (`GameState.host`). Absent means "you". */
+  host?: Player;
 }
 
 /** A whole match, as data. Setup plus the moves, in the order they were played. */
@@ -112,7 +114,7 @@ export type MoveResult =
  *
  * That is fine for a UI and unsafe for anything that takes a move from elsewhere. So the
  * turn, the ownership and the target are all checked here, against the same functions the
- * screen uses to decide what to offer — `actionTargets`, `travelTargets`, `rallyTargets` —
+ * screen uses to decide what to offer — `moveTargets`, `travelTargets`, `rallyTargets` —
  * so there is one answer to "is this legal", not two that can drift apart.
  */
 export function applyMove(
@@ -146,7 +148,9 @@ export function applyMove(
   if (src.owner !== player) return { ok: false, why: "not-your-tile" };
   if (!canActFrom(state, src)) return { ok: false, why: "illegal-target" };
 
-  const reachable = move.do === "travel" ? travelTargets(state, src) : actionTargets(state, src);
+  // A MOVE IS ONE STEP. Everything further is a long send, which lays the trail that can be
+  // cut; accepting a far tile here would let an edited client teleport an army.
+  const reachable = move.do === "travel" ? travelTargets(state, src) : moveTargets(state, src);
   if (!reachable.some((c) => c.c === move.to.c && c.r === move.to.r)) {
     return { ok: false, why: "illegal-target" };
   }
@@ -178,6 +182,7 @@ export function openingBoard(setup: MatchSetup): GameState {
     // See `MatchSetup.first`: an absent starter is an old record, and every one of those
     // was played with the player moving first.
     first: setup.first ?? "you",
+    host: setup.host ?? "you",
   });
   applyRecordRules(state, setup, 0);
   return state;

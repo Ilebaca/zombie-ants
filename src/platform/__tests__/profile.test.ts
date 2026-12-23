@@ -73,7 +73,7 @@ describe("mods", () => {
 });
 
 describe("progression", () => {
-  it("grows the colony on a win and shrinks it on a loss, never below the start", () => {
+  it("grows the colony on a win and shrinks it on a loss, below the start too", () => {
     const s = store();
     expect(s.get().colony).toBe(COLONY_START);
 
@@ -83,8 +83,14 @@ describe("progression", () => {
     expect(s.get().colony).toBe(COLONY_START + winnings(COLONY_START));
     expect(s.get().stats.wins).toBe(1);
 
-    for (let i = 0; i < 20; i++) s.recordResult(false, "fire");
-    expect(s.get().colony).toBe(COLONY_START);        // a colony is never smaller than this
+    for (let i = 0; i < 20; i++) {
+      const before = s.get().colony;
+      s.recordResult(false, "fire");
+      expect(s.get().colony, `defeat ${i + 1} cost nothing`).toBeLessThan(before);
+    }
+    expect(s.get().colony).toBeLessThan(COLONY_START);
+    // ...and it is still that size when the save is read back.
+    expect(normalise(JSON.parse(JSON.stringify(s.get()))).colony).toBe(s.get().colony);
     expect(s.get().stats.games).toBe(21);
   });
 
@@ -383,7 +389,7 @@ describe("pending Home winnings", () => {
     // smaller, and there is no such colony to count up from now (colony.ts).
     for (const pendingHomeGain of [42, {}, { from: COLONY_START, amount: -1 },
       { from: NaN, amount: 2 }, { from: COLONY_START, amount: Infinity },
-      { from: COLONY_START - 1, amount: 5 }]) {
+      { from: 0, amount: 5 }]) {
       expect(normalise({ pendingHomeGain }).pendingHomeGain).toBeNull();
     }
     expect(normalise({ pendingHomeGain: { from: 160.8, amount: 5.9 } }).pendingHomeGain)

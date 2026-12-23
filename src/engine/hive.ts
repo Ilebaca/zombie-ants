@@ -103,7 +103,7 @@ export function hiveTick(
   }                                      // the first turn of the wait that follows it
   // The dead queen's own clock. She belongs to nobody while she is gone, so it runs once
   // per ROUND rather than once per side — tied to a player it would halve the wait.
-  if (state.hive.phase === "cooling" && p === "you") {
+  if (state.hive.phase === "cooling" && p === state.host) {
     state.hive.coolLeft--;
     if (state.hive.coolLeft <= 0) respawnHive(state, events, mods);
   }

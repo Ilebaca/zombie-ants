@@ -19,7 +19,22 @@ export function tile(state: GameState, c: number, r: number): Tile {
 /** Orthogonal neighbours only — the game has no diagonal movement. */
 /** Hoisted: `neighbours` runs in the AI's inner search loop, so it allocates one array
  *  per call rather than two. */
-const DELTAS: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+type Deltas = ReadonlyArray<readonly [number, number]>;
+const DELTAS: Deltas = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/*
+ * THE SAME MATCH FROM THE OTHER CHAIR.
+ *
+ * Every player sees themselves as "you", in the bottom-left corner. Between two people
+ * that means two boards, one the other turned half way round with the names swapped, and
+ * the same moves have to leave both in the same position. The rules are symmetric; the
+ * ORDER they walk the board in is not, and order decides which tile a scatter lands on or
+ * a bud picks. So the player in the second seat (`state.host === "ai"`) walks the board
+ * backwards, which is exactly the first seat's order turned round.
+ *
+ * `protocol.test.ts` plays whole matches on both boards and compares them after every move.
+ */
+const TURNED: Deltas = DELTAS.map(([dc, dr]) => [-dc, -dr] as const);
 
 /**
  * A tile loses everything it was holding: no owner, no structure, no garrison, no gallery.
@@ -42,7 +57,7 @@ export function razeTile(t: Tile): void {
 
 export function neighbours(state: GameState, t: Tile): Tile[] {
   const out: Tile[] = [];
-  for (const [dc, dr] of DELTAS) {
+  for (const [dc, dr] of state.host === "ai" ? TURNED : DELTAS) {
     const n = tileAt(state, t.c + dc, t.r + dr);
     if (n) out.push(n);
   }
@@ -68,7 +83,7 @@ export function forEachTile(state: GameState, fn: (t: Tile) => void): void {
 export function allTiles(state: GameState): Tile[] {
   const out: Tile[] = [];
   forEachTile(state, (t) => out.push(t));
-  return out;
+  return state.host === "ai" ? out.reverse() : out;
 }
 
 export function tilesOwnedBy(state: GameState, p: Player): Tile[] {

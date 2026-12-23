@@ -35,6 +35,7 @@ async function boot(): Promise<void> {
   const app = new App(root, undefined, new LocalAccounts(store));
   app.start();
   app.enableLiveServices();
+  app.enableOnline();
 
   // THE COVER COMES DOWN ONCE THERE IS A SCREEN UNDER IT, and not before: `start()` builds
   // home synchronously, so by this line there is one (platform/splash.ts).

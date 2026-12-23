@@ -1,17 +1,9 @@
-/**
- * NEWS, FRIENDS AND SUPPORT: the three screens that were "Coming soon" panels.
- *
- * Driven the way a player drives them — tap a tab, type a name, press Add — and asserted
- * on the profile afterwards, because every one of these screens writes to the save.
- */
-import { describe, expect, it, vi } from "vitest";
+/** NEWS AND SUPPORT, driven the way a player drives them. Friends are in server/__tests__/app.test.ts. */
+import { describe, expect, it } from "vitest";
 import {
-  FAQ, LocalFriendService, LocalSupportGateway, MemoryStore, NEWS, ProfileStore,
-  SUPPORT_EMAIL, directory, newsFeed,
+  FAQ, LocalSupportGateway, MemoryStore, NEWS, ProfileStore, SUPPORT_EMAIL, newsFeed,
 } from "../../platform";
-import type { Person } from "../../platform";
 import { buildNews } from "../news";
-import { buildFriends } from "../friends";
 import { buildSupport } from "../support";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -21,8 +13,6 @@ const click = (el: Element | null | undefined): void => {
   expect(el, "expected a clickable element").toBeTruthy();
   (el as HTMLElement).click();
 };
-const tab = (root: HTMLElement, id: string): void =>
-  click(root.querySelector(`.frtab[data-tab="${id}"]`));
 
 /* --------------------------------------------------------------------------- NEWS */
 
@@ -136,132 +126,6 @@ describe("the news screen", () => {
   });
 });
 
-/* ------------------------------------------------------------------------ FRIENDS */
-
-describe("the friends screen", () => {
-  /*
-   * A STORE SOMEBODY HAS WRITTEN TO. A new colony arrives to nothing now — the two seeded
-   * requests were the app reporting people who do not exist (platform/friends.ts) — so a
-   * test about the Requests tab puts the request there itself.
-   */
-  const asked = (...who: number[]): ProfileStore => {
-    const s = store();
-    s.update((p) => { p.friendsIn = who.map((n) => directory()[n] as Person); });
-    return s;
-  };
-
-  const build = (s = store()): { root: HTMLElement; store: ProfileStore } => {
-    const root = buildFriends(s, new LocalFriendService(), () => {});
-    document.body.replaceChildren(root);
-    return { root, store: s };
-  };
-
-  it("opens on the list and says what would be in it when it is empty", () => {
-    const { root } = build();
-    expect(root.querySelector(".frtab.on")?.textContent).toContain("Friends");
-    expect(root.querySelector(".frhint")?.textContent).toMatch(/no friends yet/i);
-  });
-
-  // A request waiting is the reason to open this screen at all.
-  it("counts waiting requests on the tab", () => {
-    const { root, store: s } = build(asked(17, 54));
-    expect(root.querySelector(".frtab[data-tab='requests'] .frbadge")?.textContent)
-      .toBe(String(s.get().friendsIn.length));
-  });
-
-  it("accepts a request and moves the person onto the list", () => {
-    const { root, store: s } = build(asked(17));
-    const person = s.get().friendsIn[0] as Person;
-    tab(root, "requests");
-    click(root.querySelector(`.frrow[data-person="${person.id}"] .frbtn`));
-    expect(s.get().friends.map((f) => f.id)).toContain(person.id);
-    tab(root, "list");
-    expect(root.querySelector(`.frrow[data-person="${person.id}"]`)).toBeTruthy();
-  });
-
-  it("declines a request and it does not come back", () => {
-    const { root, store: s } = build(asked(17));
-    const person = s.get().friendsIn[0] as Person;
-    tab(root, "requests");
-    click(root.querySelector(`.frrow[data-person="${person.id}"] .frghost`));
-    expect(s.get().friendsIn.some((f) => f.id === person.id)).toBe(false);
-    expect(s.get().friends.some((f) => f.id === person.id)).toBe(false);
-  });
-
-  it("searches, and asks somebody it found", async () => {
-    const { root, store: s } = build();
-    tab(root, "find");
-    const field = root.querySelector<HTMLInputElement>("#frQuery");
-    field!.value = "Mandible";
-    click(root.querySelector("#frSearch"));
-    await vi.waitFor(() => expect(root.querySelectorAll(".frrow").length).toBeGreaterThan(0));
-    const row = root.querySelector<HTMLElement>(".frrow");
-    const id = row?.dataset.person as string;
-    click(row?.querySelector(".frbtn"));
-    expect(s.friendship(id)).toBe("sent");
-  });
-
-  // A sent request has to READ as sent, or the player taps Add again and again.
-  it("shows a sent request as asked, and lets it be taken back", async () => {
-    const { root, store: s } = build();
-    const person = directory()[3] as Person;
-    s.sendFriendRequest(person);
-    tab(root, "find");
-    click(root.querySelector("#frSearch"));
-    await vi.waitFor(() => expect(root.querySelectorAll(".frrow").length).toBeGreaterThan(0));
-    tab(root, "requests");
-    click(root.querySelector(`.frrow[data-person="${person.id}"] .frghost`));
-    expect(s.friendship(person.id)).toBe("none");
-  });
-
-  it("says nothing is waiting when nothing is", () => {
-    const s = store();
-    s.update((p) => { p.friendsIn = []; p.friendsOut = []; });
-    const { root } = build(s);
-    tab(root, "requests");
-    expect(root.querySelector(".frhint")?.textContent).toMatch(/nothing waiting/i);
-  });
-
-  /**
-   * Removing asks, the way Settings' reset does: a stray tap in a list is easy. It asks IN
-   * THE ROW — the question replaces the two marks it is about — and it can be answered no,
-   * which the old "tap the same button twice" version had no way to do.
-   */
-  it("asks before removing a friend, and takes no for an answer", () => {
-    const s = asked(17);
-    const person = s.get().friendsIn[0] as Person;
-    s.acceptFriend(person.id);
-    const { root } = build(s);
-    const row = (): HTMLElement | null =>
-      root.querySelector<HTMLElement>(`.frrow[data-person="${person.id}"]`);
-    click(row()?.querySelector(".frdrop"));
-    expect(s.get().friends.length, "removed on the first tap").toBe(1);
-    expect(row()?.textContent).toMatch(/remove\?/i);
-
-    click(row()?.querySelector(".frkeep"));
-    expect(s.get().friends.length, "saying no removed them anyway").toBe(1);
-    expect(row()?.querySelector(".frfight"), "the row did not come back").toBeTruthy();
-
-    click(row()?.querySelector(".frdrop"));
-    click(row()?.querySelector(".frdrop.armed"));
-    expect(s.get().friends.length).toBe(0);
-  });
-
-  /** The other half of the row: the crossed swords are what start a challenge. */
-  it("offers a challenge on every friend", () => {
-    const s = asked(17);
-    const person = s.get().friendsIn[0] as Person;
-    s.acceptFriend(person.id);
-    let challenged = "";
-    const root = buildFriends(s, new LocalFriendService(), () => {},
-      (f) => { challenged = f.name; });
-    document.body.replaceChildren(root);
-    click(root.querySelector(`.frrow[data-person="${person.id}"] .frfight`));
-    expect(challenged, "the swords did not challenge anybody").toBe(person.name);
-  });
-});
-
-/* ------------------------------------------------------------------------ SUPPORT */
 
 describe("the support screen", () => {
   const build = (s = store()): { root: HTMLElement; store: ProfileStore } => {

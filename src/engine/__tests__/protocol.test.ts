@@ -16,7 +16,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  applyMove, createGame, endTurn, openingBoard, replayMatch, snapshot,
+  allTiles, applyMove, createGame, distance, endTurn, openingBoard, replayMatch, snapshot,
+  travelTargets,
 } from "../index";
 import type { MatchSetup, Move } from "../index";
 import { defaultContext, moveOrAttack, recomputeConnectivity } from "../index";
@@ -177,6 +178,16 @@ describe("refusing a move a client should not have sent", () => {
     const far = { do: "move", from: move.do === "move" ? move.from : { c: 0, r: 0 },
                   to: { c: state.size - 1, r: state.size - 1 } } as const;
     expect(applyMove(state, "you", far).ok, "a move across the whole board was allowed").toBe(false);
+  });
+
+  /** A long send lays a trail that can be cut. Calling it a step would skip the trail. */
+  it("will not take a long send dressed up as a step", () => {
+    const state = openingBoard(setup());
+    const pairs = allTiles(state).filter((t) => t.owner === "you")
+      .flatMap((t) => travelTargets(state, t).map((to) => ({ from: { c: t.c, r: t.r }, to })));
+    const far = pairs.find(({ from, to }) => distance(from, to) > 1)!;
+    expect(applyMove(state, "you", { do: "move", ...far })).toEqual({ ok: false, why: "illegal-target" });
+    expect(applyMove(state, "you", { do: "travel", ...far }).ok).toBe(true);
   });
 
   it("will not rally onto ground the player does not hold", () => {

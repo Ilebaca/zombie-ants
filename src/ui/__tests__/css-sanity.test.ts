@@ -1999,18 +1999,6 @@ describe("the setup screen's head is one block", () => {
     expect(pad, "the setup head is plated again").not.toContain("#formation .setuptop {");
     expect(ruleFor(pad, "#formation .setupsteps")).toMatch(/margin-top:\s*var\(--inrow\)/);
   });
-
-  /**
-   * AND THE INVITATION IS IN THE FLOW. It was `position: absolute; top: 0` with the
-   * header reserving a hand-measured 78px for it — two numbers that have to agree, and
-   * the day the bar became a card with the shared padding they stopped.
-   */
-  it("lays the invitation out rather than reserving room for it", () => {
-    const bar = ruleFor(pad, "#formation .invbar");
-    expect(bar).toMatch(/position:\s*static/);
-    expect(bar).toMatch(/margin:\s*0 auto var\(--block\)/);
-    expect(ruleFor(code(whole), ".setuptop")).not.toMatch(/position:\s*absolute|padding-top/);
-  });
 });
 
 /**

@@ -2,19 +2,16 @@
  * FRIENDS: the list, the requests, and finding somebody.
  *
  * Three tabs, because the three do different jobs and stacking them down one page buries
- * the requests — the one part of the screen that is waiting on the player — under a list
- * that only grows. The tab with something waiting carries a count, so the screen says what
- * it needs before it is opened.
+ * the requests, the one part waiting on the player, under a list that only grows.
  *
- * NOBODY IS REALLY OUT THERE. The directory is generated and a request never leaves the
- * device (platform/friends.ts), and the screen is built as though it did: the search is
- * async, a sent request sits as "Asked", and the two requests a new colony arrives to can
- * be accepted or turned down. When the server exists, `FriendService` gets a real
- * implementation and this file does not change.
+ * Everybody here is a real player and the lists are the server's (platform/online), so the
+ * screen draws what it was last told and redraws when it is told something new. A button
+ * asks; it is the answer coming back that changes the page. With no line to the server
+ * there is nobody to show, and it says so.
  */
 import { groupSections } from "./groups";
 import { FRIEND_MAX, compact } from "../platform";
-import type { Friend, FriendService, Person, ProfileStore } from "../platform";
+import type { Friend, Online, Person } from "../platform";
 import { antPortrait, el, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
 
@@ -27,47 +24,30 @@ const TABS: readonly { id: Tab; label: string }[] = [
 ];
 
 export function buildFriends(
-  store: ProfileStore, service: FriendService, onBack: () => void,
-  /**
-   * Play one of them.
-   *
-   * The screen does not know what a challenge IS — it hands back the friend and `App` runs
-   * the same flow the home screen's own button used to start (§ CHALLENGING A FRIEND), the
-   * seam every other screen here uses.
-   */
-  onChallenge: (friend: Friend) => void = () => {},
+  online: Online, onBack: () => void,
+  /** Play one of them. The screen hands back the friend; `App` runs the flow. */
+  onChallenge: (friend: Friend) => void,
 ): HTMLElement {
   const root = screenEl("friends");
   let tab: Tab = "list";
   let query = "";
-  let results: Person[] = [];
-  /** Kept so a re-render after a tap does not throw the search away. */
-  let searched = false;
+  /** What the last search found, or null before there has been one. */
+  let results: Person[] | null = null;
 
   const render = (): void => {
-    const profile = store.get();
+    // Typing is not interrupted by a friend coming online.
+    const typing = root.querySelector("#frQuery") === document.activeElement && tab === "find";
     redraw(root);
     screenHeader(root, { title: "Friends", onBack });
-
     const body = el("div", "screenbody sb-top frbody");
-
-    // SAID BEFORE THE LIST, not after it: this one is not a fact about the ranking, it is
-    // a fact about who these people ARE, and somebody about to send a request needs it
-    // first. Nothing here reaches another person — there is no server (platform/friends.ts)
-    // — and a screen that let a player believe a request had been sent to somebody would be
-    // the most misleading thing in the app.
-    body.appendChild(el("div", "frnote",
-      "Everyone here is generated on your device. Requests and challenges stay on this "
-      + "phone until online play arrives."));
 
     const bar = el("div", "frtabs");
     for (const t of TABS) {
       const btn = el("button", "frtab" + (t.id === tab ? " on" : ""), t.label);
       btn.dataset.tab = t.id;
-      // The count goes on the tab, not inside it: a request waiting is the reason to open
-      // this screen at all, and it has to be visible from the tab row.
-      if (t.id === "requests" && profile.friendsIn.length) {
-        btn.appendChild(el("span", "frbadge", String(profile.friendsIn.length)));
+      // The count goes on the tab: a request waiting is the reason to open this screen.
+      if (t.id === "requests" && online.circle.asks.length) {
+        btn.appendChild(el("span", "frbadge", String(online.circle.asks.length)));
       }
       btn.onclick = () => { tab = t.id; render(); };
       bar.appendChild(btn);
@@ -75,12 +55,52 @@ export function buildFriends(
     body.appendChild(bar);
 
     const panel = el("div", "frpanel");
-    if (tab === "list") listPanel(panel, store, render, root, onChallenge);
-    else if (tab === "requests") requestPanel(panel, store, render, root);
+    if (!online.up) {
+      panel.appendChild(hint(online.client.possible
+        ? "Connecting to the game server. Friends show up here once you are online."
+        : "Playing with friends is not open yet."));
+    } else if (tab === "list") listPanel(panel);
+    else if (tab === "requests") requestPanel(panel);
     else findPanel(panel);
     body.appendChild(panel);
     root.appendChild(body);
     groupSections(root);
+    if (typing) {
+      const field = root.querySelector<HTMLInputElement>("#frQuery");
+      field?.focus();
+      field?.setSelectionRange(field.value.length, field.value.length);
+    }
+  };
+
+  const listPanel = (panel: HTMLElement): void => {
+    // Whoever can be played right now comes first.
+    const friends = [...online.circle.friends]
+      .sort((a, b) => Number(b.online) - Number(a.online) || b.colony - a.colony);
+    if (!friends.length) {
+      panel.appendChild(hint("No friends yet. Find a player and ask: they show up here once "
+        + "they accept."));
+      return;
+    }
+    panel.appendChild(el("div", "secthead", `${friends.length} of ${FRIEND_MAX}`));
+    panel.appendChild(rows(friends, (friend) => friendRow(friend)));
+  };
+
+  const requestPanel = (panel: HTMLElement): void => {
+    const { asks, asked } = online.circle;
+    if (!asks.length && !asked.length) {
+      panel.appendChild(hint("Nothing waiting. Requests you send and receive show up here."));
+      return;
+    }
+    if (asks.length) {
+      panel.append(el("div", "secthead", "Asking to join you"), rows(asks, incomingRow));
+    }
+    if (asked.length) {
+      panel.append(el("div", "secthead", "You asked"), rows(asked, (person) => {
+        const row = personRow(person);
+        row.appendChild(button("Cancel", "frbtn frghost", () => online.unfriend(person.id)));
+        return row;
+      }));
+    }
   };
 
   /** The search: a field, and whatever it last returned. */
@@ -89,216 +109,125 @@ export function buildFriends(
     const field = el("input", "frfield") as HTMLInputElement;
     field.type = "search";
     field.id = "frQuery";
-    field.placeholder = "Search colonies";
+    field.placeholder = "Search players";
     field.maxLength = 18;
     field.value = query;
-    field.setAttribute("aria-label", "Search colonies");
+    field.setAttribute("aria-label", "Search players");
+    field.oninput = () => { query = field.value; };
 
     const run = (): void => {
-      query = field.value;
-      void service.search(query).then((hits) => {
-        results = hits;
-        searched = true;
+      void online.search(query).then((found) => {
+        if (found) results = found;
+        else toast(root, "No answer from the game server", "bad");
         render();
-        // The field is rebuilt by the render, so the caret is put back where it was.
-        const again = root.querySelector<HTMLInputElement>("#frQuery");
-        again?.focus();
-        again?.setSelectionRange(again.value.length, again.value.length);
       });
     };
     field.onkeydown = (e: KeyboardEvent): void => { if (e.key === "Enter") run(); };
-
-    const go = el("button", "frgo");
+    const go = button("", "frgo", run);
     go.id = "frSearch";
     go.setAttribute("aria-label", "Search");
     go.appendChild(icon("next", 16));
-    go.onclick = run;
     form.append(field, go);
     panel.appendChild(form);
 
-    if (!searched) {
-      panel.appendChild(hint("Search for a colony by name, or press search to see the "
-        + "largest ones."));
-      return;
-    }
-    if (!results.length) {
-      panel.appendChild(hint(`No colony matches "${query}".`));
-      return;
-    }
-    const list = el("div", "frlist");
-    for (const person of results) list.appendChild(findRow(person, store, render, root));
-    panel.appendChild(list);
+    if (!results) panel.appendChild(hint("Search for a player by name."));
+    else if (!results.length) panel.appendChild(hint("No player found with that name."));
+    else panel.appendChild(rows(results, findRow));
   };
 
+  /* --------------------------------------------------------------------- THE ROWS */
+
+  const findRow = (person: Person): HTMLElement => {
+    const row = personRow(person);
+    switch (online.standing(person.id)) {
+      case "friend": row.appendChild(el("span", "frstate", "Friends")); break;
+      case "asked": row.appendChild(button("Asked", "frbtn frghost", () => online.unfriend(person.id))); break;
+      case "asks": row.appendChild(button("Accept", "frbtn", () => online.answerAsk(person.id, true))); break;
+      default: row.appendChild(button("Add", "frbtn", () => {
+        if (online.circle.friends.length >= FRIEND_MAX) toast(root, "Your list is full", "bad");
+        else if (online.ask(person.id)) toast(root, `Asked ${person.name}`, "hive");
+      }));
+    }
+    return row;
+  };
+
+  const incomingRow = (person: Person): HTMLElement => {
+    const row = personRow(person);
+    const pair = el("div", "frpair");
+    pair.append(
+      button("Accept", "frbtn", () => {
+        if (online.circle.friends.length >= FRIEND_MAX) toast(root, "Your list is full", "bad");
+        else if (online.answerAsk(person.id, true)) toast(root, `${person.name} joined you`, "hive");
+      }),
+      button("Decline", "frbtn frghost", () => online.answerAsk(person.id, false)),
+    );
+    row.appendChild(pair);
+    return row;
+  };
+
+  /**
+   * A friend, and the two things you can do to one, as marks: a row carrying a face, a name,
+   * a colony size and two words as well wraps on a 320px phone.
+   *
+   * Removing asks, and it asks in the row: the question replaces the controls it is about.
+   */
+  const friendRow = (friend: Friend): HTMLElement => {
+    const row = personRow(friend, friend.online);
+    const pair = el("div", "frpair");
+    const fight = markButton("swords", `Challenge ${friend.name}`, "frfight");
+    fight.onclick = () => {
+      if (friend.online) onChallenge(friend);
+      else toast(root, `${friend.name} is not online`, "bad");
+    };
+    const drop = markButton("cross", `Remove ${friend.name}`, "frdrop");
+    drop.onclick = () => {
+      const yes = markButton("check", `Yes, remove ${friend.name}`, "frdrop armed");
+      yes.onclick = () => {
+        if (online.unfriend(friend.id)) toast(root, `Removed ${friend.name}`, "bad");
+      };
+      const no = markButton("cross", `Keep ${friend.name}`, "frkeep");
+      no.onclick = render;
+      pair.replaceChildren(el("span", "frask", "Remove?"), yes, no);
+    };
+    pair.append(fight, drop);
+    row.appendChild(pair);
+    return row;
+  };
+
+  // Drawn again whenever the server says something new, until the page is taken down.
+  const drop = online.subscribe(() => { if (root.isConnected) render(); else drop(); });
   render();
   return root;
 }
 
-/* --------------------------------------------------------------------- THE PANELS */
-
-function listPanel(
-  panel: HTMLElement, store: ProfileStore, render: () => void, root: HTMLElement,
-  onChallenge: (friend: Friend) => void,
-): void {
-  const friends = [...store.get().friends].sort((a, b) => b.colony - a.colony);
-  if (!friends.length) {
-    panel.appendChild(hint("No friends yet. Find a colony and ask — they show up here "
-      + "once they accept."));
-    return;
-  }
-  panel.appendChild(el("div", "secthead", `${friends.length} of ${FRIEND_MAX}`));
+const rows = <T extends Person>(people: readonly T[], row: (person: T) => HTMLElement): HTMLElement => {
   const list = el("div", "frlist");
-  for (const friend of friends) {
-    list.appendChild(friendRow(friend, store, render, root, onChallenge));
-  }
-  panel.appendChild(list);
-}
-
-function requestPanel(
-  panel: HTMLElement, store: ProfileStore, render: () => void, root: HTMLElement,
-): void {
-  const profile = store.get();
-  if (!profile.friendsIn.length && !profile.friendsOut.length) {
-    panel.appendChild(hint("Nothing waiting. Requests you send and receive show up here."));
-    return;
-  }
-  if (profile.friendsIn.length) {
-    panel.appendChild(el("div", "secthead", "Asking to join you"));
-    const list = el("div", "frlist");
-    for (const person of profile.friendsIn) {
-      list.appendChild(incomingRow(person, store, render, root));
-    }
-    panel.appendChild(list);
-  }
-  if (profile.friendsOut.length) {
-    panel.appendChild(el("div", "secthead", "You asked"));
-    const list = el("div", "frlist");
-    for (const person of profile.friendsOut) {
-      list.appendChild(outgoingRow(person, store, render, root));
-    }
-    panel.appendChild(list);
-  }
-}
-
-/* ----------------------------------------------------------------------- THE ROWS */
+  for (const person of people) list.appendChild(row(person));
+  return list;
+};
 
 /** The shell every row shares: a face, a name and a colony, then whatever acts. */
-function personRow(person: Person, sub: string): HTMLElement {
+function personRow(person: Person, online = false): HTMLElement {
   const row = el("div", "frrow");
   row.dataset.person = person.id;
   const face = el("div", "frface");
   face.appendChild(antPortrait(person.species, 72));
+  if (online) {
+    const dot = el("span", "fronline");
+    dot.title = "Online";
+    face.appendChild(dot);
+  }
   const mid = el("div", "frmid");
-  mid.append(el("div", "frname", person.name), el("div", "frsub", sub));
+  mid.append(el("div", "frname", person.name),
+    el("div", "frsub", `${compact(person.colony)} troops${online ? " · online" : ""}`));
   row.append(face, mid);
   return row;
 }
 
-function findRow(
-  person: Person, store: ProfileStore, render: () => void, root: HTMLElement,
-): HTMLElement {
-  const row = personRow(person, `${compact(person.colony)} troops`);
-  const state = store.friendship(person.id);
-  if (state === "friend") {
-    row.appendChild(el("span", "frstate", "Friends"));
-  } else if (state === "sent") {
-    const undo = el("button", "frbtn frghost", "Asked");
-    undo.onclick = () => {
-      store.cancelFriendRequest(person.id);
-      render();
-    };
-    row.appendChild(undo);
-  } else {
-    const add = el("button", "frbtn", "Add");
-    add.onclick = () => {
-      if (!store.sendFriendRequest(person)) {
-        toast(root, "Your list is full", "bad");
-        return;
-      }
-      render();
-      toast(root, `Asked ${person.name}`, "hive");
-    };
-    row.appendChild(add);
-  }
-  return row;
-}
-
-function incomingRow(
-  person: Person, store: ProfileStore, render: () => void, root: HTMLElement,
-): HTMLElement {
-  const row = personRow(person, `${compact(person.colony)} troops`);
-  const pair = el("div", "frpair");
-  const yes = el("button", "frbtn", "Accept");
-  yes.onclick = () => {
-    if (!store.acceptFriend(person.id)) {
-      toast(root, "Your list is full", "bad");
-      return;
-    }
-    render();
-    toast(root, `${person.name} joined you`, "hive");
-  };
-  const no = el("button", "frbtn frghost", "Decline");
-  no.onclick = () => { store.declineFriend(person.id); render(); };
-  pair.append(yes, no);
-  row.appendChild(pair);
-  return row;
-}
-
-function outgoingRow(
-  person: Person, store: ProfileStore, render: () => void, _root: HTMLElement,
-): HTMLElement {
-  const row = personRow(person, `${compact(person.colony)} troops`);
-  const undo = el("button", "frbtn frghost", "Cancel");
-  undo.onclick = () => { store.cancelFriendRequest(person.id); render(); };
-  row.appendChild(undo);
-  return row;
-}
-
-/**
- * A friend, and the two things you can do to one.
- *
- * BOTH ARE MARKS RATHER THAN WORDS: crossed swords to play them, an X to drop them. A row
- * carrying a face, a name, a colony size and two words as well is a row that wraps on a
- * 320px phone, and these two are the pair of verbs this list exists for — the icon is what
- * makes them read at a glance. Neither is unlabelled: the name is on `aria-label` and
- * `title`, which is what a screen reader gets and what the rest of the app's drawn chrome
- * already does (§ EVERY CONTROL SAYS WHAT IT IS).
- *
- * REMOVING ASKS, and it asks IN THE ROW. A confirm dialog for one row of a list would be
- * an overlay over the thing it is about; the row turns into the question instead, with a
- * way to say no — which the old "tap it twice" version did not have, and an accidental tap
- * in a list of fifty is exactly the thing being guarded against.
- */
-function friendRow(
-  friend: Friend, store: ProfileStore, render: () => void, root: HTMLElement,
-  onChallenge: (friend: Friend) => void,
-): HTMLElement {
-  const row = personRow(friend, `${compact(friend.colony)} troops`);
-  const pair = el("div", "frpair");
-
-  const fight = markButton("swords", `Challenge ${friend.name}`, "frfight");
-  fight.onclick = () => onChallenge(friend);
-
-  const drop = markButton("cross", `Remove ${friend.name}`, "frdrop");
-  drop.onclick = () => {
-    // The question replaces the controls it is about, so the row says what is being asked
-    // and nothing else on it can be pressed by mistake while it is up.
-    pair.replaceChildren();
-    const ask = el("span", "frask", "Remove?");
-    const yes = markButton("check", `Yes, remove ${friend.name}`, "frdrop armed");
-    yes.onclick = () => {
-      store.removeFriend(friend.id);
-      render();
-      toast(root, `Removed ${friend.name}`, "bad");
-    };
-    const no = markButton("cross", `Keep ${friend.name}`, "frkeep");
-    no.onclick = () => render();
-    pair.append(ask, yes, no);
-  };
-
-  pair.append(fight, drop);
-  row.appendChild(pair);
-  return row;
+function button(label: string, cls: string, press: () => void): HTMLButtonElement {
+  const btn = el("button", cls, label) as HTMLButtonElement;
+  btn.onclick = press;
+  return btn;
 }
 
 /** A control that is a MARK: the icon is the label, and the label is on the element. */

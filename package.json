@@ -21,7 +21,9 @@
     "ai:bench": "tsx tools/bench.ts",
     "android": "npm run build && cap sync android",
     "android:open": "npm run build && cap sync android && cap open android",
-    "economy": "tsx tools/economy.ts"
+    "economy": "tsx tools/economy.ts",
+    "server:build": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist-server/index.js --banner:js=\"import { createRequire as __r } from 'node:module'; const require = __r(import.meta.url);\"",
+    "server": "npm run server:build && node dist-server/index.js"
   },
   "engines": {
     "node": ">=22"
@@ -29,6 +31,8 @@
   "devDependencies": {
     "@capacitor/cli": "^8.5.1",
     "@types/node": "^26.2.0",
+    "@types/ws": "8.18.1",
+    "esbuild": "0.21.5",
     "eslint": "^9.39.5",
     "jsdom": "^30.0.1",
     "tsx": "^4.23.12",
@@ -41,6 +45,7 @@
     "@capacitor/android": "^8.5.1",
     "@capacitor/app": "^8.1.1",
     "@capacitor/core": "^8.5.1",
-    "@capacitor/preferences": "^8.0.1"
+    "@capacitor/preferences": "^8.0.1",
+    "ws": "8.18.3"
   }
 }

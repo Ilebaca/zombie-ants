@@ -1,0 +1,75 @@
+/** The one thing the server writes down. */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FRIEND_MAX } from "../../src/platform/friends";
+import { People } from "../people";
+
+const person = (id: string, name = id, colony = 100) => ({ id, name, colony, species: "fire" as const, avatar: null });
+const stocked = (...ids: string[]): People => {
+  const people = new People();
+  for (const id of ids) people.save(person(id));
+  return people;
+};
+
+describe("people", () => {
+  it("keeps everybody and their friends through a restart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ants-"));
+    try {
+      const before = new People(join(dir, "people.db"));
+      before.save(person("a")); before.save(person("b", "Bo", 700));
+      before.ask("a", "b"); before.answer("b", "a", true);
+      before.close();
+      const after = new People(join(dir, "people.db"));
+      expect(after.friendsOf("a")).toEqual([expect.objectContaining({ id: "b", name: "Bo", colony: 700 })]);
+      after.close();
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+
+  it("leaves nothing behind of somebody who deleted their account", () => {
+    const people = stocked("a", "b", "c");
+    people.ask("a", "b"); people.answer("b", "a", true); people.ask("c", "a"); people.ask("a", "c");
+    people.ask("a", "c");
+    people.forget("a");
+    expect(people.get("a")).toBeNull();
+    expect([...people.friendsOf("b"), ...people.asksTo("c"), ...people.asksFrom("c")]).toEqual([]);
+  });
+
+  it("reads a search as text, never as a pattern, and never offers yourself", () => {
+    const people = stocked("Ada", "Adam", "100%");
+    expect(people.search("ada", "Ada").map((p) => p.id)).toEqual(["Adam"]);
+    expect(people.search("%", "Ada").map((p) => p.id)).toEqual(["100%"]);
+    expect(people.search("'; DROP TABLE people; --", "Ada")).toEqual([]);
+    expect(people.get("Ada")).not.toBeNull();
+  });
+
+  it("only makes friends of two people who both said so", () => {
+    const people = stocked("a", "b");
+    people.answer("b", "a", true);
+    expect(people.areFriends("a", "b"), "nobody had asked").toBe(false);
+    people.ask("a", "b");
+    people.answer("a", "b", true);
+    expect(people.areFriends("a", "b"), "they answered their own request").toBe(false);
+    people.answer("b", "a", false);
+    expect(people.asksTo("b")).toEqual([]);
+    expect(people.areFriends("a", "b")).toBe(false);
+    // Asking somebody who has asked you is agreeing.
+    people.ask("a", "b"); people.ask("b", "a");
+    expect(people.areFriends("a", "b") && people.areFriends("b", "a")).toBe(true);
+    expect(people.asksTo("a").concat(people.asksTo("b"))).toEqual([]);
+    people.unfriend("b", "a");
+    expect(people.areFriends("a", "b") || people.areFriends("b", "a")).toBe(false);
+  });
+
+  it("holds a list to its length, and nobody can ask everybody", () => {
+    const ids = Array.from({ length: FRIEND_MAX + 2 }, (_, i) => `p${i}`);
+    const people = stocked("me", ...ids);
+    for (const id of ids) people.ask("me", id);
+    expect(people.asksFrom("me")).toHaveLength(30);
+    for (const id of ids) { people.ask(id, "me"); people.answer("me", id, true); }
+    expect(people.friendsOf("me")).toHaveLength(FRIEND_MAX);
+    people.ask("me", "nobody"); people.ask("me", "me");
+    expect(people.asksFrom("me").every((p) => ids.includes(p.id))).toBe(true);
+  });
+});

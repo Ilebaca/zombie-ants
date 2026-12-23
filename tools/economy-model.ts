@@ -99,8 +99,6 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
     p.granaryAt = START - DAY;
     p.freeAt = 0;
     p.pass = options.pass ?? false;
-    p.friends = [];
-    p.duelsIn = [];
   });
   if (options.league) store.season(START);
   const earned = money();

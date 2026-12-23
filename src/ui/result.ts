@@ -170,10 +170,18 @@ winner: Player | null, recap: Recap, act: ResultActions,
 const signed = (n: number): string => (n >= 0 ? `+${n}` : String(n));
 
 function resultFlavour(won: boolean, reason: GameOverReason | null, turns: number): string {
-if (reason === "surrender") {
-  return `You surrendered on turn ${turns}. The hollow falls silent.`;
-}
-return won
-  ? `Enemy nest captured on turn ${turns}. The fungus spreads.`
-  : `The enemy reached your queen on turn ${turns}.`;
+  switch (reason) {
+    case "surrender": return won
+      ? `The enemy surrendered on turn ${turns}.`
+      : `You surrendered on turn ${turns}. The hollow falls silent.`;
+    case "left": return won
+      ? `The enemy left the match on turn ${turns}.`
+      : `You left the match on turn ${turns}.`;
+    case "idle": return won
+      ? `The enemy stopped playing on turn ${turns}.`
+      : `You missed too many turns and lost on turn ${turns}.`;
+    default: return won
+      ? `Enemy nest captured on turn ${turns}. The fungus spreads.`
+      : `The enemy reached your queen on turn ${turns}.`;
+  }
 }

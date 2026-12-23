@@ -32,6 +32,10 @@ export interface Opponent {
   avatar?: string | null;
   /** False for a bot the search seated when nobody answered. */
   human: boolean;
+  /** What a person brought with them. A bot's are worked out when its match opens. */
+  power?: number;
+  level?: number;
+  look?: string | null;
 }
 
 /** How long the search waits for a person before it seats a bot. */

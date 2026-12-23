@@ -5,17 +5,17 @@
  * match — a match is created from the choices, handed to MatchScreen, and reported back
  * through `onExit`.
  */
-import { START_SHAPES, NEUTRAL_MODS, combatPower, arrangeTutorial, createGame, startsFirst } from "../engine";
+import { START_SHAPES, arrangeTutorial, createGame, lookById, startsFirst } from "../engine";
 import type { MatchSetup, Player, SpeciesId } from "../engine";
 import type { ShapeId } from "../engine";
 import {
-  DemoGateway, LocalDuels, LocalFriendService, LocalMatchmaker, LocalSupportGateway,
-  ProfileStore, TOUR_VERSION, botsForChapter, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
+  SEARCH_MS, SuspendStore, liveKey, loadoutFrom, TOUR_VERSION, botsForChapter, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
-  DuelInvite, DuelService, Feedback, Friend, FriendService, MatchLog, Matchmaker, Opponent,
-  Person, PurchaseGateway, SupportGateway, TraitScope,
+  ChallengeFailure, Entry, Feedback, Friend, Invite, LiveMatch, MatchLog, MatchOver, Opponent,
+  PurchaseGateway, SupportGateway, TraitScope,
 } from "../platform";
 import { setFactionColor, sharePalette } from "../render";
 import { buildAnthill } from "./anthill";
@@ -27,7 +27,7 @@ import { buildAntarium } from "./antarium";
 import { buildSpeciesPage } from "./species";
 import { buildProfile } from "./profile";
 import { icon } from "./icons";
-import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, topBar, upTag } from "./chrome";
+import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, toast, topBar, upTag } from "./chrome";
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
 import { buildDaily, dailyWaiting } from "./daily";
@@ -54,13 +54,13 @@ import { LocalAccounts } from "../platform";
 import type { Account, AccountService } from "../platform";
 import { buildSignIn } from "./signin";
 import { askToPersist, defaultStore, majorSince, onAwake, onHardwareBack, saveRisk } from "../platform";
-import { SuspendStore } from "../platform";
 import type { Resumed, SuspendDifficulty } from "../platform";
 import type { SaveRisk } from "../platform";
 import { buildKeepSafe } from "./keepsafe";
 import type { Choices, SetupOptions } from "./setup";
 import { buildResultCard } from "./result";
 import { MatchmakingScreen } from "./matchmaking";
+import type { MatchmakingOptions } from "./matchmaking";
 import type { Recap } from "./result";
 import { buildColonyRoad } from "./road";
 import { Deck } from "./deck";
@@ -113,8 +113,6 @@ const DECK = ["shop", "anthill", "home", "antarium", "challenges"] as const;
 type DeckId = (typeof DECK)[number];
 const isDeck = (id: string): id is DeckId => (DECK as readonly string[]).includes(id);
 
-
-/** Setup choices that survive between matches. */
 /**
  * How many matches before the app mentions keeping the save.
  *
@@ -135,20 +133,11 @@ export class App {
   private menu: HTMLElement | null = null;
   /** The five-tab deck. Built on first use, then it outlives every screen. */
   private deck: Deck<DeckId> | null = null;
-  /* NO `difficulty` FIELD. It was read from the profile at boot and handed to a match,
-     and the one control that set it is gone (§ NO "THE NEXT MATCH" SECTION in
-     ui/settings.ts): the tutorial plays Easy and everything else plays Normal, decided
-     where the match is opened rather than carried on the shell. */
   /**
    * Where purchases go. The demo gateway grants without charging, which is all the web
    * build can do; the Capacitor build swaps in RevenueCat behind the same interface.
    */
   private purchases: PurchaseGateway = new DemoGateway();
-  /**
-   * Who the player is put against. Offline it always ends in a bot, but the seam is the
-   * real one: a server-backed finder is a new class here and nothing else moves.
-   */
-  private matchmaker: Matchmaker = new LocalMatchmaker();
   private matchmaking: MatchmakingScreen | null = null;
   /*
    * THE WALKTHROUGH IS A THING A PLAYER ASKS FOR, not what the first PLAY quietly does.
@@ -162,17 +151,13 @@ export class App {
    * So PLAY always searches, and the lesson is behind its own button on How to play.
    */
   private walkthrough = false;
-  /**
-   * The two other offline stand-ins, held the same way the matchmaker is: an interface
-   * each, so a server-backed implementation is one line here and nothing else moves.
-   */
-  private readonly friends: FriendService = new LocalFriendService();
-  /**
-   * Who answers a challenge. Offline nobody really does, so `LocalDuels` sits the friend
-   * down after a moment — the same arrangement `Matchmaker` has, and the same one line to
-   * change when there is a server.
-   */
-  private readonly duels: DuelService = new LocalDuels();
+  /** Everybody else (platform/online). Offline until `enableOnline`, and in a build with no server. */
+  private online = this.lineTo(new OnlineClient({ me: () => this.me() }));
+  /** A match a person was found for, until the board opens on it. */
+  private seated: LiveMatch | null = null;
+  /** The end of a match nobody was watching, held back while another is being played. */
+  private late: MatchOver | null = null;
+  private inviteCard: HTMLElement | null = null;
   private readonly support: SupportGateway = new LocalSupportGateway();
   /**
    * Sound and haptics (platform/feedback.ts).
@@ -201,6 +186,12 @@ export class App {
     return new SuspendStore(store, key);
   }
 
+  /** The same for a match against a person, whose fate is the server's to say. */
+  private get heldLive(): SuspendStore {
+    const { store, key } = this.profile.slot;
+    return new SuspendStore(store, liveKey(key));
+  }
+
   /**
    * WHAT KIND OF MATCH THE SETUP FLOW IS SETTING UP.
    *
@@ -215,17 +206,8 @@ export class App {
    */
   private duel:
     | { host: true; seat: Friend }
-    | { host: false; invite: DuelInvite }
+    | { host: false; invite: Invite }
     | null = null;
-
-  /**
-   * The seed the two players share for a duel.
-   *
-   * A match is only replayable — and only verifiable by a server — if both sides open the
-   * same board (engine/protocol.ts), and ability scatter draws from this. Offline there is
-   * nobody to agree with, so `LocalDuels` picks one; with a server it is the server's.
-   */
-  private duelSeed: number | null = null;
 
   /** The replay on screen, if one is. Torn down by the router like a match is. */
   private replay: ReplayScreen | null = null;
@@ -293,6 +275,93 @@ export class App {
       this.live = null;
     };
     void this.live.check();
+  }
+
+  /* --------------------------------------------------------------------- ONLINE */
+
+  /** Enabled by the real bootstrap, like the live services: a screen test talks to nobody. */
+  enableOnline(client = new OnlineClient({ me: () => this.me() })): void {
+    this.online.client.stop();
+    this.online = this.lineTo(client);
+    client.start();
+  }
+
+  /** Who the server is told this is. Nobody, while the sign-in screen is up. */
+  private me(): { token: string; species: SpeciesId; loadout: Entry["loadout"] } | null {
+    if (!this.given && !this.accounts.current()) return null;
+    const { species } = this.choices;
+    return { token: this.profile.onlineKey(), species, loadout: loadoutFrom(this.profile.get(), species) };
+  }
+
+  /** What this player brings to a match: the colony and formation they have just picked. */
+  private entry(): Entry {
+    const { species, shape } = this.choices;
+    return { species, shape, loadout: loadoutFrom(this.profile.get(), species) };
+  }
+
+  private lineTo(client: OnlineClient): Online {
+    const online: Online = new Online(client, {
+      onMatch: (live) => this.returnTo(live),
+      onOver: (over) => this.settleAway(over),
+      onGone: (match) => { if (this.heldLive.peek()?.live === match) this.heldLive.clear(); },
+    });
+    let asked = false;
+    online.subscribe(() => {
+      if (!online.up) asked = false;
+      // The server speaks first about a match this phone was closed on. If it said nothing,
+      // either it has forgotten or the result was already collected.
+      const held = this.heldLive.peek()?.live;
+      if (online.up && !asked && held && !online.current && !this.late) { asked = true; online.askAfter(held); }
+      if (client.refused === "outdated") void this.live?.check();
+      this.presentInvite();
+    });
+    return online;
+  }
+
+  /** The app was closed on a match that is still being played: straight back to the board. */
+  private returnTo(live: LiveMatch): void {
+    // Nothing here remembers it, so it was found for a search that had been given up on.
+    if (this.heldLive.peek()?.live !== live.id) { this.online.abandon(live); return; }
+    this.clearOverlay();
+    this.clearMatchmaking();
+    this.startMatch(undefined, undefined, live);
+  }
+
+  /**
+   * A match ended without this player: the app was closed, or the line was down. The board
+   * is put back as they left it and the result shown on it, like a forfeit against the AI.
+   */
+  private settleAway(over: MatchOver): void {
+    const held = this.heldLive.peek();
+    if (held?.live !== over.id) { this.online.seen(over.id); return; }
+    if (this.match || this.matchmaking) { this.late = over; return; }
+    this.late = null;
+    const match = this.heldLive.resume();
+    if (!match) { this.online.seen(over.id); return; }
+    const seat = match.setup.host === "ai" ? 2 : 1;
+    this.startMatch(undefined, match);
+    this.showing?.conclude(over.winner === seat ? "you" : "ai", over.why);
+  }
+
+  /** The board `startMatch` has just put up, which the compiler cannot see it doing. */
+  private get showing(): MatchScreen | null { return this.match; }
+
+  /** A friend is waiting on an answer. Shown over any screen but a match or a search. */
+  private presentInvite(): void {
+    const invite = this.online.circle.invites[0];
+    const free = !this.match && !this.matchmaking && !this.replay && !this.duel && !this.overlay
+      && !this.tour.running;
+    if (this.inviteCard && (!free || this.inviteCard.dataset.invite !== invite?.id)) {
+      this.inviteCard.remove();
+      this.inviteCard = null;
+    }
+    if (!invite || !free || this.inviteCard) return;
+    this.inviteCard = inviteBar({
+      invite,
+      onAccept: () => { this.duel = { host: false, invite }; this.show("formation"); },
+      onDecline: () => this.online.decline(invite.id),
+    });
+    this.host.appendChild(this.inviteCard);
   }
 
   /** Home alone presents winnings, even when the result was left via another screen. */
@@ -435,7 +504,9 @@ export class App {
       // thing the app hears before the OS is free to kill it. Coming back is where the
       // thirty seconds are settled; the process surviving the wait changes nothing about
       // the answer, which is why both ways in ask the same function.
-      if (!this.match) return;
+      this.online.awake(awake);
+      // A match against a person is timed by the server, which has just been told.
+      if (!this.match || this.online.current) return;
       if (!awake) { this.suspended.leave(); return; }
       // The verdict FIRST, then the clock is stopped: asking afterwards would be asking
       // about a stamp this line had just removed.
@@ -502,6 +573,7 @@ export class App {
     this.dropBack = () => {};
     this.dropAwake();
     this.dropAwake = () => {};
+    this.online.client.stop();
     this.clearMatch();
     this.clearReplay();
     this.clearMatchmaking();
@@ -561,12 +633,14 @@ export class App {
     this.applyFeedbackPrefs();
     this.clearAccountView();
     this.show("home");
+    this.online.signedIn();
     if (this.profile.get().tourSeen < TOUR_VERSION) this.startTour();
   }
 
   /** Leave the colony without destroying it, and go back to the picker. */
   private signOut(): void {
     this.accounts.signOut();
+    this.online.signedOut();
     this.showSignIn();
   }
 
@@ -911,7 +985,12 @@ export class App {
     dismissRewardReveal(this.host);
     if (id !== "home") this.homeGain.cancel();
     this.activeScreen = id;
-    queueMicrotask(() => { this.syncMailBadge(); this.presentUpdate(); });
+    queueMicrotask(() => {
+      this.syncMailBadge();
+      this.presentUpdate();
+      this.presentInvite();
+      if (this.late && this.activeScreen === "home") this.settleAway(this.late);
+    });
     // Asked on the way round the app too, not only when it is opened: an app left open
     // all day would otherwise go on playing an old build. Throttled to once a minute.
     void this.live?.check();
@@ -1166,7 +1245,7 @@ export class App {
       (id) => { this.closeMenu(); this.show(id as ScreenId); },
       () => this.closeMenu(),
       this.profile.unread(),
-      this.profile.duels.length,
+      this.online.waiting,
       this.mailbox.unread(this.live?.messages ?? []),
     );
     this.host.appendChild(this.menu);
@@ -1227,21 +1306,7 @@ export class App {
   private build(id: ScreenId): HTMLElement {
     if (id === "home") return this.buildHome();
     if (id === "formation") {
-      // THE INVITATION SITS ON THE SCREEN IT REPLACES. It used to ride the map picker,
-      // because the ground was the one choice an invitation had already made; with one
-      // board what it has chosen is the OPPONENT, and this is the screen standing between
-      // the player and playing them.
-      const invite = this.profile.duels[0];
-      const screen = buildSetup(this.setup(() => this.leaveSetup()));
-      if (invite) {
-        screen.classList.add("hasinvite");
-        screen.prepend(inviteBar({
-          invite,
-          onAccept: () => this.acceptDuel(invite.id),
-          onDecline: () => { this.profile.answerDuel(invite.id); this.show("formation"); },
-        }));
-      }
-      return screen;
+      return buildSetup(this.setup(() => this.leaveSetup()));
     }
     if (id === "anthill") {
       return buildAnthill(this.profile);
@@ -1351,7 +1416,7 @@ export class App {
     if (id === "news") return buildNews(this.profile, () => this.show("home"));
     if (id === "friends") {
       return buildFriends(
-        this.profile, this.friends, () => this.show("home"),
+        this.online, () => this.show("home"),
         (friend) => this.challengeFriend(friend),
       );
     }
@@ -1387,6 +1452,8 @@ export class App {
         // before this colony — and the sign-in screen is where that leaves the player,
         // because there may be no colony left to show a home screen for.
         onDelete: () => {
+          this.online.forget();
+          this.online.signedOut();
           const on = this.accounts.current();
           if (on) this.accounts.forget(on.id);
           this.accounts.signOut();
@@ -1396,6 +1463,7 @@ export class App {
         playerCode: this.profile.get().playerId,
         onRestored: () => {
           this.adoptProfile();
+          this.online.signedIn();
           this.applyFeedbackPrefs();
           this.show("home");
         },
@@ -1680,10 +1748,8 @@ export class App {
       onShop: () => this.showShop("shopUnlocks"),
       onBegin: () => {
         this.challenge = null;
-        // A duel does not go looking for a stranger. Hosting one asks WHO next; accepting
-        // one already knows, and goes straight to the board with them.
-        if (this.duel?.host === true) { this.playDuel(this.duel.seat); return; }
-        if (this.duel) { this.playDuel(this.duel.invite.from); return; }
+        // A duel does not go looking for a stranger: it already knows who.
+        if (this.duel) { this.playDuel(this.duel); return; }
         this.findOpponent();
       },
     };
@@ -1710,29 +1776,62 @@ export class App {
     if (this.mustUpdate) { this.show("home"); return; }
 
     const me = this.profile.get();
-    this.clearMatchmaking();
-    this.syncNav(null);
-    for (const el of this.screens.values()) el.classList.add("hidden");
-
-    const screen: MatchmakingScreen = new MatchmakingScreen(this.host, {
-      you: { name: me.name, colony: me.colony, species: this.choices.species, avatar: faceOf(me.avatar),
-        power: this.profile.powerFor(this.choices.species).total, level: me.research[this.choices.species]?.level ?? 0 },
+    const screen: MatchmakingScreen = this.openMatchmaking({
       // The reel shows the chapter the player is actually in, so the faces going past are
       // the ones they could plausibly be seated against.
       roster: botsForChapter(chapterOf(me.colony)),
-      opponentPower: (foe) => foe.human ? combatPower(foe.species, NEUTRAL_MODS).total
+      opponentPower: (foe) => foe.human ? foe.power ?? 0
         : campaignOpponent(chapterOf(me.colony), foe.species, this.choices.species,
           this.profile.modsFor(this.choices.species).you).power.total,
-      opponentLevel: (foe) => foe.human ? 0 : campaignOpponent(chapterOf(me.colony), foe.species, this.choices.species,
+      opponentLevel: (foe) => foe.human ? foe.level ?? 0 : campaignOpponent(chapterOf(me.colony), foe.species, this.choices.species,
         this.profile.modsFor(this.choices.species).you).mods.researchLevel ?? 0,
-      search: () => this.matchmaker.find(me.colony, screen.signal),
-      // The halves are still parting: the match starts under them, so the opening
-      // plays through the widening gap rather than after it.
-      onFound: (foe) => { this.matchmaking = null; this.startMatch(foe); },
+      search: () => this.seek(me.colony, screen.signal),
     });
-    this.matchmaking = screen;
     // Started here, not in the constructor: `search` above closes over `screen`.
     screen.start();
+  }
+
+  /** A person if there is one, and the AI if there is not. */
+  private async seek(colony: number, signal: AbortSignal): Promise<Opponent> {
+    const began = Date.now();
+    const live = await this.online.find(this.entry(), signal);
+    if (live) return this.seat(live);
+    // However long that took comes off the wait, so nobody pays for two searches.
+    return new LocalMatchmaker(Math.max(0, SEARCH_MS - (Date.now() - began))).find(colony, signal);
+  }
+
+  /** Hold a match somebody was found for until the board opens on it. */
+  private seat(live: LiveMatch): Opponent {
+    this.seated = live;
+    return { ...live.foe, human: true };
+  }
+
+  /** The screen between choosing and playing, whoever is being waited for. */
+  private openMatchmaking(
+    opts: Omit<MatchmakingOptions, "you" | "onFound">,
+  ): MatchmakingScreen {
+    this.clearMatchmaking();
+    this.syncNav(null);
+    for (const el of this.screens.values()) el.classList.add("hidden");
+    const me = this.profile.get();
+    const { species } = this.choices;
+    const screen = new MatchmakingScreen(this.host, {
+      ...opts,
+      you: { name: me.name, colony: me.colony, species, avatar: faceOf(me.avatar),
+        power: this.profile.powerFor(species).total, level: me.research[species]?.level ?? 0 },
+      // The halves are still parting: the match starts under them, so the opening
+      // plays through the widening gap rather than after it.
+      onFound: (foe) => {
+        const live = this.seated ?? undefined;
+        this.seated = null;
+        this.matchmaking = null;
+        this.duel = null;
+        this.startMatch(foe, undefined, live);
+      },
+    });
+    this.matchmaking = screen;
+    this.presentInvite();
+    return screen;
   }
 
   /* -------------------------------------------------------------- REPLAYS */
@@ -1763,59 +1862,38 @@ export class App {
   /* ---------------------------------------------------------------- DUELS */
 
   /**
-   * Play the person, rather than whoever the finder seats.
-   *
-   * It goes through the SAME matchmaking screen, and that is deliberate rather than lazy:
-   * what that screen is for is the moment between choosing and playing, and a duel has one
-   * too — the friend has to sit down. The only differences are that the reel stops on
-   * somebody already known and that nobody else is ever seated, so `search` resolves with
-   * the one person or rejects.
+   * Play the person, rather than whoever the finder seats: the same screen, because the
+   * moment is the same one, waiting on somebody already named.
    */
-  private playDuel(person: Person): void {
+  private playDuel(duel: NonNullable<App["duel"]>): void {
     if (this.mustUpdate) { this.show("home"); return; }
-    const me = this.profile.get();
-    const friend = me.friends.find((f) => f.id === person.id);
-    const seat: Friend = friend ?? { ...person, since: 0 };
-    this.clearMatchmaking();
-    this.syncNav(null);
-    for (const el of this.screens.values()) el.classList.add("hidden");
-
-    const screen: MatchmakingScreen = new MatchmakingScreen(this.host, {
-      you: { name: me.name, colony: me.colony, species: this.choices.species, avatar: faceOf(me.avatar),
-        power: this.profile.powerFor(this.choices.species).total, level: me.research[this.choices.species]?.level ?? 0 },
-      // Their own friends go past rather than a chapter of strangers: this is a screen
-      // about people the player knows, and the one it stops on is one of them.
-      roster: me.friends
-        .filter((f) => f.id !== seat.id)
-        .map((f) => ({ name: f.name, colony: f.colony, species: f.species, avatar: f.avatar ?? null, human: true })),
-      awaiting: seat.name,
-      // Every way a challenge can end is an OUTCOME now, so anything but an accept is a
-      // reason the screen can state rather than an exception it has to catch. The
-      // matchmaking screen wants a promise that settles with an opponent, so the ones
-      // that are not an accept become a rejection HERE — one place, with the reason kept.
-      search: () => this.duels.challenge(seat, this.choices.map, screen.signal).then((out) => {
-        if (out.kind !== "accepted") throw new Error(out.kind);
-        // The SEED is the match: both players must open the same board, so it comes from
-        // whoever set the challenge up rather than from each client separately.
-        this.duelSeed = out.seed;
-        return { name: out.who.name, colony: out.who.colony, species: out.who.species,
-          avatar: out.who.avatar ?? null, human: true };
-      }),
-      onFound: (foe) => { this.matchmaking = null; this.duel = null; this.startMatch(foe); },
+    const who = duel.host ? duel.seat : duel.invite.from;
+    const entry = this.entry();
+    const screen: MatchmakingScreen = this.openMatchmaking({
+      // Their own friends go past rather than a chapter of strangers.
+      roster: this.online.circle.friends.filter((f) => f.id !== who.id).map((f) => ({ ...f, human: true })),
+      opponentPower: (foe) => foe.power ?? 0,
+      opponentLevel: (foe) => foe.level ?? 0,
+      awaiting: who.name,
+      onCancel: () => this.endDuel(),
+      onFailed: (why) => { this.endDuel(); toast(this.host, why, "bad"); },
+      search: async () => {
+        const out = await (duel.host
+          ? this.online.challenge(who.id, entry, screen.signal)
+          : this.online.accept(duel.invite.id, entry, screen.signal));
+        if (out === null || typeof out === "string") throw new Error(out ? refusal(out, who.name, duel.host) : "");
+        return this.seat(out);
+      },
     });
-    this.matchmaking = screen;
     screen.start();
   }
 
-  /**
-   * Open the challenge flow — the button under Daily on the home screen.
-   *
-   * ONE BUTTON FOR BOTH HALVES of the feature. It sends the player to the map picker,
-   * which is where a challenge begins; if somebody has invited THEM, the same screen
-   * carries the invitation on top of it, because an invitation replaces exactly that
-   * choice — the ground is already picked. A second button for "invitations" would be a
-   * screen that is empty almost every time it is opened.
-   */
+  private endDuel(): void {
+    this.duel = null;
+    this.show("friends");
+  }
+
+  /** Challenge a friend: the ordinary setup, with the opponent already chosen. */
   private challengeFriend(seat: Friend): void {
     this.duel = { host: true, seat };
     this.show("formation");
@@ -1838,24 +1916,20 @@ export class App {
     this.show("home");
   }
 
-  /** Take an invitation: the opponent is theirs, the colony and the shape are still yours. */
-  private acceptDuel(id: string): void {
-    const invite = this.profile.answerDuel(id);
-    // Gone already — accepted on another screen, or a stale button. Rebuild rather than
-    // start a match against an invitation that is no longer there.
-    if (!invite) { this.show("formation"); return; }
-    this.duel = { host: false, invite };
-    this.show("formation");
-  }
-
   private clearMatchmaking(): void {
     this.matchmaking?.destroy();
     this.matchmaking = null;
+    // Somebody was found and the player walked away before the board opened.
+    if (this.seated) { this.online.abandon(this.seated); this.seated = null; }
   }
 
   /* ---------------------------------------------------------------------- MATCH */
 
-  private startMatch(foe?: Opponent, resume?: Resumed): void {
+  /**
+   * Open a board. `live` is a match against a person, which comes with everything about its
+   * opening already settled by the server; otherwise it is all decided here.
+   */
+  private startMatch(foe?: Opponent, resume?: Resumed, live?: LiveMatch): void {
     if (this.tour.running) this.tour.signal("shape");
     // Whether this match is the tutorial one, decided once: the board is arranged for it
     // and the match screen runs the walkthrough on it. A resumed match is never the
@@ -1868,6 +1942,11 @@ export class App {
     // "Play again" comes straight back here, so tear the old match down first — otherwise
     // its render loop and timers keep running behind the new one.
     this.clearMatch();
+    if (live) this.online.current = live;
+    /** Where this match is written down, and what was written before if it was put down. */
+    const shelf = live || resume?.live ? this.heldLive : this.suspended;
+    const before = live && shelf.peek()?.live === live.id ? shelf.peek() : resume;
+    const opening = live?.setup ?? resume?.setup;
     // THE BED IS SET AFTER THE OLD MATCH IS TORN DOWN, never before. `clearMatch` puts the
     // MENU bed back — that is what a surrender or the card's Home button wants — so asking
     // for the war bed first and clearing second left "Play again" playing menu music over a
@@ -1879,12 +1958,13 @@ export class App {
     // showing something it did not mean. Only a match with nobody found rolls one.
     // A resumed match fields exactly the colonies it opened with: the setup is the record
     // (engine/protocol.ts), and a different opponent species would replay a different board.
-    const aiSpecies = resume?.setup.species.ai ?? foe?.species ?? rollAISpecies(this.choices.species);
-    const mySpecies = resume?.setup.species.you ?? this.choices.species;
-    const map = resume?.setup.map ?? this.choices.map;
+    const aiSpecies = opening?.species.ai ?? foe?.species ?? rollAISpecies(this.choices.species);
+    const mySpecies = opening?.species.you ?? this.choices.species;
+    const map = opening?.map ?? this.choices.map;
     // The one across the board is remembered with the match, so a name and a colony size
     // on the soil do not change under the player between two sittings.
-    const seated = resume?.foe ?? foe;
+    const seated: Opponent | undefined = live ? { ...live.foe, human: true } : resume?.foe ?? foe;
+    const foeLook = live?.foe.look ? lookById(live.foe.look) : null;
     // The skin's palette is part of the colony (engine/skins.ts), so the whole UI takes
     // it — the board, the chips, the buttons. The opponent always fields the basic look:
     // a colony has to read as the species it is, and the one wearing something found is
@@ -1896,8 +1976,8 @@ export class App {
      * is distinction. Also for each player's perspective they will be the one with main
      * color" — so it is always the opponent that moves, never this player.
      */
-    setFactionColor("ai", aiSpecies, null,
-      sharePalette(mySpecies, aiSpecies, this.profile.lookFor(mySpecies)));
+    setFactionColor("ai", aiSpecies, foeLook,
+      sharePalette(mySpecies, aiSpecies, this.profile.lookFor(mySpecies), foeLook));
 
     // Player upgrades come from the profile. Campaign equipment and skill are assigned
     // once at opening; a resumed match keeps both verbatim so later purchases cannot alter
@@ -1910,24 +1990,17 @@ export class App {
     // platform/suspend.ts); it is simply no longer what decides a new one.
     const difficulty: SuspendDifficulty = resume?.difficulty ?? (tutorial ? "easy" : "normal");
     const baseMods = this.profile.modsFor(mySpecies, difficulty);
-    const campaign = !resume && !tutorial && !this.challenge && !seated?.human
+    const campaign = !opening && !tutorial && !this.challenge && !seated?.human
       ? campaignOpponent(chapterOf(this.profile.get().colony), aiSpecies, mySpecies, baseMods.you)
       : null;
-    const mods = resume?.setup.mods ?? (campaign ? {you:baseMods.you, ai:campaign.mods} : baseMods);
+    const mods = opening?.mods ?? (campaign ? {you:baseMods.you, ai:campaign.mods} : baseMods);
     // Counted as the match runs: by the time it ends the surge may have lapsed and the
     // hive handed its tiles back, so the board can no longer say it happened.
-    let queensTaken = resume?.queens ?? 0;
+    let queensTaken = before?.queens ?? 0;
 
     // Held rather than inlined: the opponent's nameplate is drawn from it too, and the
     // state's own `rng` has moved on by the time the board is built.
-    //
-    // A DUEL'S SEED IS AGREED, not rolled. Two people playing each other have to open the
-    // same board or nothing replays and no server can verify it (engine/protocol.ts), so
-    // when there is one it comes from whoever set the challenge up. Everything else rolls
-    // its own, which is right: nobody else has to agree with it.
-    const seed = resume?.setup.seed ?? this.duelSeed
-      ?? ((Date.now() ^ (Math.random() * 0xffffffff)) | 0);
-    this.duelSeed = null;
+    const seed = opening?.seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) | 0);
     /*
      * WHO MOVES FIRST.
      *
@@ -1940,17 +2013,17 @@ export class App {
      * position judged against an objective, so a coin would quietly make the same challenge
      * a different difficulty on different days.
      */
-    const first: Player = resume?.setup.first
+    const first: Player = opening?.first
       ?? (tutorial || this.challenge ? "you" : startsFirst(seed));
     // Named rather than rolled inline: a record has to carry the enemy's formation too, or
     // replaying it opens a different board (engine/protocol.ts).
-    const enemyShape = resume?.setup.aiShape ?? START_SHAPES[rollShape()];
-    const myShape = resume?.setup.shape ?? START_SHAPES[this.choices.shape];
+    const enemyShape = opening?.aiShape ?? START_SHAPES[rollShape()];
+    const myShape = opening?.shape ?? START_SHAPES[this.choices.shape];
     // EVERYTHING NEEDED TO REBUILD THIS OPENING, in one place — it is what the history
     // entry is written from, and what a suspended match is resumed from. A resumed one
     // brings its own back verbatim rather than rebuilding a matching copy: two spellings
     // of one opening is two boards waiting to disagree.
-    const setup: MatchSetup = resume?.setup ?? {
+    const setup: MatchSetup = opening ?? {
       rulesVersion: 2,
       map,
       species: { you: mySpecies, ai: aiSpecies },
@@ -1963,7 +2036,7 @@ export class App {
       first,
       ...(campaign ? {aiControl:campaign.control} : {}),
     };
-    const state = resume?.state ?? createGame({
+    const state = live?.board ?? resume?.state ?? createGame({
       map,
       species: { you: mySpecies, ai: aiSpecies },
       shape: myShape,
@@ -1981,7 +2054,7 @@ export class App {
     if (!resume) {
       // A NEW MATCH REPLACES THE OLD ONE. Cleared here rather than left to the first move,
       // or an app closed on turn one would reopen offering the match before this one.
-      this.suspended.clear();
+      if (!before) shelf.clear();
       this.profile.update((p) => {
         p.lastSpecies = this.choices.species;
         p.lastShape = this.choices.shape;
@@ -1998,8 +2071,9 @@ export class App {
       if (tutorial) return;
       const held = this.match;
       if (!held) return;
-      this.suspended.save({
+      shelf.save({
         setup,
+        ...(live ? { live: live.id } : resume?.live ? { live: resume.live } : {}),
         moves: [...held.record],
         playedMs: held.playedMs,
         queens: queensTaken,
@@ -2042,7 +2116,7 @@ export class App {
       // The player's colony wears what they chose; the opponent always fields the basic
       // look, so it reads as the species it is. It reaches the nest's shape on the board
       // and, through the palette above, every tile the colony holds.
-      looks: { you: this.profile.lookFor(mySpecies) },
+      looks: { you: this.profile.lookFor(mySpecies), ...(foeLook ? { ai: foeLook } : {}) },
       // THE GROUND IS THE REGION THE COLONY HAS CLIMBED TO (ui/regions.ts). Read here
       // because the match screen does not know the profile exists — and read from the
       // COLONY, so a match resumed after a chapter was gained is played on the new one.
@@ -2057,7 +2131,10 @@ export class App {
       map,
       // Picked back up rather than started: the board is already the one it left off on,
       // so this is the moves that got it there and the clock already spent on them.
-      ...(resume ? { resumed: { moves: resume.moves, playedMs: resume.playedMs } } : {}),
+      ...(resume || live?.moves.length
+        ? { resumed: { moves: live?.moves ?? resume?.moves ?? [], playedMs: before?.playedMs ?? 0 } } : {}),
+      live,
+      onLost: (why) => this.loseLine(why),
       // Every accepted move rewrites the suspension, which is what makes closing the app
       // mid-turn survivable.
       onProgress: keep,
@@ -2086,7 +2163,9 @@ export class App {
         // A FINISHED MATCH IS NOT A SUSPENDED ONE. Cleared before anything is paid: a
         // settlement that threw would otherwise leave a decided match on the home screen
         // offering to be played again, and it would pay twice.
-        this.suspended.clear();
+        shelf.clear();
+        const online = live?.id ?? resume?.live;
+        if (online) this.online.seen(online);
         // The settlement is its own subject and lives in its own file: the career, the
         // match record and the quest progress all move together and in an order that
         // matters (ui/settle.ts). What stays here is putting the card up.
@@ -2124,8 +2203,18 @@ export class App {
     keep();
     // AND THE AWAY CLOCK IS STOPPED. A resumed match carries the record it was resumed
     // from, leave stamp and all; the player is demonstrably here, so it goes.
-    this.suspended.arrive();
+    shelf.arrive();
+    this.presentInvite();
     this.match.start();
+  }
+
+  /** A match against a person that cannot go on. Neither kind of ending is a defeat. */
+  private loseLine(why: "offline" | "gone"): void {
+    if (why === "gone") this.heldLive.clear();
+    this.show("home");
+    toast(this.host, why === "gone"
+      ? "The match was cancelled. Nothing was lost."
+      : "Connection lost. The result will be settled when you are back online.", "bad");
   }
 
   private clearMatch(): void {
@@ -2134,6 +2223,7 @@ export class App {
     if (this.match) this.feedback.setMusic("menu");
     this.match?.destroy();
     this.match = null;
+    this.online.current = null;
   }
 
   /* --------------------------------------------------------------------- RESULT */
@@ -2188,7 +2278,14 @@ export class App {
  * wording is the only place the *reason* a match ended is ever stated.
  */
 
-/* ----------------------------------------------------------------------- THUMBS */
-
-/** Board thumbnail: a checkerboard with each colony's starting corner marked. */
+/** Why a challenge came to nothing, in a line. */
+function refusal(why: ChallengeFailure, name: string, host: boolean): string {
+  switch (why) {
+    case "declined": return `${name} said no this time`;
+    case "timeout": return host ? `${name} did not answer` : `${name} is no longer waiting`;
+    case "busy": return `${name} is in a match`;
+    case "offline": return `${name} is not online`;
+    case "away": return "No connection to the game server";
+  }
+}
 

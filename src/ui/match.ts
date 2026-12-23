@@ -7,7 +7,7 @@
  */
 import {
   MAPS, actionTargets, canActFrom, endTurn, incomeOf, armyOf, moveOrAttack,
-  rally, speciesOf, surrender, tileAt, travel, distance, isConnected,
+  rally, speciesOf, tileAt, travel, distance, isConnected,
   abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
   endByObjective, nestTile,
   tilesOwnedBy, allTiles, neighbours, tutorialAiMove, furthestTravel,
@@ -17,7 +17,8 @@ import type {
   Look, Player, PlayerMods, SpeciesId, Tile,
 } from "../engine";
 import { adopt } from "../ai/thinker";
-import { AiOpponent } from "./opponent";
+import type { LiveMatch, Verdict } from "../platform/online/live-match";
+import { AiOpponent, RemoteOpponent } from "./opponent";
 import type { OpponentSource } from "./opponent";
 import type { Thought } from "../ai/thinker";
 import type { Difficulty } from "../ai/search";
@@ -55,6 +56,14 @@ const CARD_WATCHDOG_MS = 6000;
 const AI_THINK_MIN_MS = 1000;
 const AI_THINK_MAX_MS = 4000;
 
+/**
+ * How long a match against a person holds on without a line to the server. Longer than the
+ * server waits for this phone, so by then the match is settled one way or the other.
+ */
+const LINE_GIVEUP_MS = 45_000;
+/** A nest that fell on the server's board and not on this one. It should never happen. */
+const VERDICT_WAIT_MS = 6000;
+
 type Mode = "go" | "rally" | "tunnel";
 
 /**
@@ -83,6 +92,15 @@ export interface MatchOptions {
    * are all the same either way.
    */
   opponent?: OpponentSource;
+  /**
+   * The match is against a person (platform/online/live-match.ts). `state` is its board.
+   *
+   * The server's word is final: this player's moves are sent as they land, the opponent's
+   * land as they arrive, and the match is over when the server says so.
+   */
+  live?: LiveMatch;
+  /** A match against a person that cannot be finished: no line, or no such match. */
+  onLost?: (why: "offline" | "gone") => void;
   map: MapId;
   /** `played` is the wall clock: how long the match was playable, in milliseconds. */
   onExit?: (winner: Player | null, reason: GameOverReason | null, played: number) => void;
@@ -246,8 +264,9 @@ export class MatchScreen {
    * suspension have to agree exactly, and six push sites is six chances for one of them to
    * be the move that is never saved.
    */
-  private remember(...moves: Move[]): void {
+  private remember(mine: boolean, ...moves: Move[]): void {
     this.moves.push(...moves);
+    for (const move of moves) this.opts.live?.land(move, this.state, mine);
     this.opts.onProgress?.();
   }
   /**
@@ -261,7 +280,12 @@ export class MatchScreen {
     // A resumed match keeps the moves that got the board here, so the record it hands back
     // at the end is the whole match rather than the part played after the phone rang.
     if (opts.resumed) this.moves = [...opts.resumed.moves];
+    const { live } = opts;
     this.opponent = opts.opponent
+      ?? (live && new RemoteOpponent("ai", async (signal) => {
+        const move = await live.next(signal);
+        return move ? [move] : [];
+      }, opts.mods, opts.ctx))
       ?? new AiOpponent("ai", opts.difficulty, opts.ctx, opts.aiControl);
     this.root = document.createElement("div");
     this.root.className = "match";
@@ -300,6 +324,11 @@ export class MatchScreen {
   }
 
   start(): void {
+    this.opts.live?.attach({
+      onBoard: (state, moves) => this.takeBoard(state, moves),
+      onOver: (verdict) => this.hearVerdict(verdict),
+      onStatus: () => this.checkLine(),
+    });
     this.renderer.start();
     this.canvas.addEventListener("pointerdown", this.onPointerDown);
     // THE FOOTER HAS TO BE ITS FINAL SIZE BEFORE THE FIRST FRAME. The ability button's
@@ -737,6 +766,9 @@ export class MatchScreen {
     if (this.castTimer) { clearTimeout(this.castTimer); this.castTimer = null; }
     this.afterCard = null;                   // a torn-down screen hands no turn over
     if (this.introTimer) { clearTimeout(this.introTimer); this.introTimer = null; }
+    if (this.lineTimer) { clearTimeout(this.lineTimer); this.lineTimer = null; }
+    if (this.verdictTimer) { clearTimeout(this.verdictTimer); this.verdictTimer = null; }
+    this.opts.live?.dispose();
     this.root.remove();
   }
 
@@ -803,7 +835,7 @@ export class MatchScreen {
     }
 
     const events = activateAbility(s, "you", this.opts.mods.you);
-    if (events.length) this.remember({ do: "ability" });
+    if (events.length) this.remember(true, { do: "ability" });
     if (!events.length) {
       return;
     }
@@ -936,10 +968,11 @@ export class MatchScreen {
   private handOver(): void {
     if (this.state.over) { this.finish(); return; }
     this.clearTimers();
+    const mine = this.state.current === "you";
+    const events = endTurn(this.state, this.opts.mods);
     // Recorded like any other move: a replay has no other way to know the turn changed
     // hands, and whose move each one is comes from the board it is replayed onto.
-    this.remember({ do: "end" });
-    const events = endTurn(this.state, this.opts.mods);
+    this.remember(mine, { do: "end" });
     this.consume(events);
     this.beginTurn();
   }
@@ -956,6 +989,12 @@ export class MatchScreen {
     // the searched board then would undo that, so the answer is simply dropped. A remote
     // opponent that never answered arrives here as a null, and is dropped the same way.
     if (!thought || gen !== this.generation || this.state.over) return;
+    if (this.opts.live) {
+      // A person has already done their thinking, and a move this board cannot take means
+      // it is not the board they are playing on.
+      if (thought.moves.length) this.playAI(thought, gen); else this.opts.live.sync();
+      return;
+    }
 
     // However fast the answer came back, the AI sits on the move for the rest of its think
     // time. The searched board is NOT adopted yet: it lands with the animation that shows
@@ -975,8 +1014,11 @@ export class MatchScreen {
   private playAI(thought: Thought, gen: number): void {
     this.aiTimer = null;
     if (gen !== this.generation) return;
+    // Whatever was left on their clock is not this player's: once the board says it is their
+    // turn, a tick from it would hand the new turn straight back.
+    this.stopTimer();
     adopt(this.state, thought.next);
-    this.remember(...thought.moves);
+    this.remember(false, ...thought.moves);
     const events = thought.events;
     this.consume(events);
     this.showOpponentCast(thought.moves);
@@ -1005,8 +1047,14 @@ export class MatchScreen {
    * that only shows up the day there is a second person on the other side.
    */
   private closeEnemyTurn = (): void => {
-    if (this.state.current === "ai") { this.handOver(); return; }
     if (this.state.over) { this.finish(); return; }
+    if (this.state.current === "ai") {
+      if (!this.opts.live) { this.handOver(); return; }
+      // A person sends their turn a move at a time and ends it themselves.
+      this.runClock(false);
+      void this.runAI();
+      return;
+    }
     this.beginTurn();
   };
 
@@ -1055,6 +1103,11 @@ export class MatchScreen {
 
   private finish(): void {
     if (this.finishing) return;
+    if (this.opts.live && !this.opts.live.verdict && !this.conceded) {
+      // This board says it is over; the server says so too in a moment, or puts it right.
+      this.clearTimers();
+      return;
+    }
     this.finishing = true;
     this.endedAt = performance.now();
     this.clearTimers();
@@ -1074,6 +1127,68 @@ export class MatchScreen {
       this.endTimer = null;
       this.opts.onExit?.(winner, this.endReason, this.playedMs);
     }, wait);
+  }
+
+  /* ------------------------------------------------------------- AGAINST A PERSON */
+
+  /** Given up on this phone, which needs nobody's agreement. */
+  private conceded = false;
+  private lineTimer: number | null = null;
+  private verdictTimer: number | null = null;
+
+  /** The server's board, because this one was not it. */
+  private takeBoard(state: GameState, moves: readonly Move[]): void {
+    if (this.finishing) return;
+    this.generation++;
+    this.thinking.abort();
+    this.thinking = new AbortController();
+    this.clearTimers();
+    this.afterCard = null;
+    adopt(this.state, state);
+    this.moves = [...moves];
+    this.opts.onProgress?.();
+    if (!this.introTimer) this.beginTurn();
+  }
+
+  private hearVerdict(verdict: Verdict): void {
+    if (this.finishing) return;
+    if (this.state.over) { this.settleBy(verdict); return; }
+    // The move that won it is still on its way to this board, and is worth seeing.
+    if (verdict.why === "nest" || verdict.why === "wipe") {
+      this.verdictTimer = window.setTimeout(() => this.settleBy(verdict), VERDICT_WAIT_MS);
+      return;
+    }
+    this.settleBy(verdict);
+  }
+
+  private settleBy({ won, why }: Verdict): void { this.conclude(won ? "you" : "ai", why); }
+
+  /** Either end of the line may have moved. */
+  private checkLine(): void {
+    const { live } = this.opts;
+    if (!live || this.finishing) return;
+    this.updateTimerUI();
+    if (live.gone) { this.opts.onLost?.("gone"); return; }
+    if (!live.reconnecting) {
+      if (this.lineTimer) clearTimeout(this.lineTimer);
+      this.lineTimer = null;
+    } else this.lineTimer ??= window.setTimeout(() => this.opts.onLost?.("offline"), LINE_GIVEUP_MS);
+  }
+
+  /**
+   * The match is decided by something other than the board: somebody left, gave up, or
+   * stopped playing. The board is told so everything downstream reads one answer.
+   */
+  conclude(winner: Player, reason: GameOverReason): void {
+    if (this.finishing) return;
+    this.conceded = true;
+    this.disarmSurrender();
+    if (this.introTimer) { clearTimeout(this.introTimer); this.introTimer = null; this.renderer.endIntro(); }
+    const settled = this.state.over && this.state.winner === winner;
+    this.state.over = true;
+    this.state.winner = winner;
+    if (!settled) this.consume([{ type: "gameOver", winner, reason }]);
+    this.finish();
   }
 
   /** Mark a moment, if there is anything to mark it with. */
@@ -1108,7 +1223,7 @@ export class MatchScreen {
         return;
       }
       this.opts.onAbilityCast?.("tunnel");
-      this.remember({ do: "ability", at });
+      this.remember(true, { do: "ability", at });
       this.consume(events);
       this.refreshHUD();
       // Tunnelling spends the turn — `abilitySpendsTurn` in the engine owns that rule, and
@@ -1123,7 +1238,7 @@ export class MatchScreen {
       if (t.owner === "you" && isConnected(this.state, t)) {
         const events = rally(this.state, at);
         if (events.length) {
-          this.remember({ do: "rally", to: at });
+          this.remember(true, { do: "rally", to: at });
           this.consume(events);
           // The walkthrough keeps the turn (see the move branch), so the mode has to come
           // back by itself — `handOver` is what normally resets it.
@@ -1156,7 +1271,7 @@ export class MatchScreen {
 
       this.clearSelection();
       if (events.length) {
-        this.remember({ do: adjacent ? "move" : "travel", from, to: at });
+        this.remember(true, { do: adjacent ? "move" : "travel", from, to: at });
         this.consume(events);
         this.refreshHUD();
         // The step waits for the deed to RESOLVE — `tourSignals`, from the events — so a
@@ -1228,9 +1343,8 @@ export class MatchScreen {
    */
   forfeit(): void {
     if (this.state.over) return;
-    this.disarmSurrender();
-    this.consume(surrender(this.state, "you"));
-    this.finish();
+    this.opts.live?.resign();
+    this.conclude("ai", "surrender");
   }
 
   private onSurrender(): void {
@@ -1243,14 +1357,7 @@ export class MatchScreen {
       this.surrenderTimer = window.setTimeout(() => this.disarmSurrender(), 3000);
       return;
     }
-    this.disarmSurrender();
-    // THROUGH THE SCREEN'S OWN SINK, never straight at the renderer. `consume` is the one
-    // place that reads the `gameOver` REASON off the batch, and it went to the renderer
-    // here — so a surrender left the reason null and the result card fell through to "the
-    // enemy reached your queen", which is a card lying about how the match ended. It is
-    // also what plays the cue and tells the app's listeners, both of which were skipped.
-    this.consume(surrender(this.state, "you"));
-    this.finish();
+    this.forfeit();
   }
 
   private disarmSurrender(): void {
@@ -1290,7 +1397,9 @@ export class MatchScreen {
       this.timeLeft--;
       this.updateTimerUI();
       if (this.timeLeft <= 0) {
-        this.stopTimer();
+        // The clock goes on ticking under a person's empty turn, because the line above the
+        // board counts down how long an absent one has left.
+        if (!this.opts.live || this.state.current === "you") this.stopTimer();
         if (!this.state.over && this.state.current === "you") {
           this.handOver();
         }
@@ -1325,7 +1434,17 @@ export class MatchScreen {
     }
     this.el.timeBand.classList.toggle("ai", isAI);
     this.el.timeBand.classList.toggle("low", !isAI && t <= 5);
-    this.el.timeLabel.textContent = `${isAI ? "Enemy turn" : "Your turn"} · Turn ${this.state.turn}`;
+    this.el.timeLabel.textContent = this.lineTrouble()
+      ?? `${isAI ? "Enemy turn" : "Your turn"} · Turn ${this.state.turn}`;
+  }
+
+  /** What is wrong with the connection, if anything is, in place of whose turn it is. */
+  private lineTrouble(): string | null {
+    const { live } = this.opts;
+    if (!live || this.state.over) return null;
+    if (live.reconnecting) return "Reconnecting…";
+    if (live.foeAwayUntil === null) return null;
+    return `Opponent left · ${Math.max(0, Math.ceil((live.foeAwayUntil - Date.now()) / 1000))}s`;
   }
 
   /* ------------------------------------------------------------------------- HUD */

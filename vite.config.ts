@@ -3,6 +3,7 @@ import { execSync } from "node:child_process";
 // config needs no `as any` cast to carry both halves.
 import { defineConfig } from "vitest/config";
 import type { PluginContext } from "rollup";
+import { rulesId } from "./src/engine";
 
 /**
  * A stamp of what is actually running, shown on the Settings screen.
@@ -130,7 +131,7 @@ self.addEventListener("fetch", (e) => {
 
 export default defineConfig({
   base: "./",                    // relative paths so the build works in a Capacitor shell
-  define: { __BUILD__: JSON.stringify(STAMP) },
+  define: { __BUILD__: JSON.stringify(STAMP), __RULES__: JSON.stringify(rulesId()) },
   plugins: [{
     name: "zombie-ants:version-and-worker",
     generateBundle(this: PluginContext, _options, bundle) {
@@ -187,7 +188,7 @@ export default defineConfig({
   build: { outDir: "dist", target: "es2020" },
   test: {
     globals: true,
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "server/**/*.test.ts"],
     // The engine is pure and runs fastest with no DOM at all; only the screens need one,
     // so jsdom is switched on per directory rather than globally.
     environment: "node",
@@ -199,6 +200,8 @@ export default defineConfig({
      */
     environmentMatchGlobs: [
       ["src/ui/**", "jsdom"],
+      // Two whole apps, playing each other through a real lobby.
+      ["server/__tests__/app.test.ts", "jsdom"],
       ["src/render/__tests__/renderer.test.ts", "jsdom"],
       // The board's size is read off the real viewport, so its test needs a window.
       ["src/render/__tests__/layout.test.ts", "jsdom"],

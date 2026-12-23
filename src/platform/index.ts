@@ -21,12 +21,14 @@ export {
   NEWS, agoOf, majorSince, newsFeed, newsLatestAt, unreadNews,
 } from "./news";
 export type { NewsArt, NewsPost, NewsTag } from "./news";
-export {
-  FRIEND_MAX, FRIEND_RESULTS, LocalFriendService, directory, personId,
-} from "./friends";
-export type { Friend, FriendService, Person } from "./friends";
-export { DUELS_MAX, DUEL_WAIT_MS, LocalDuels, inviteFrom, inviteId } from "./duels";
-export type { DuelInvite, DuelService } from "./duels";
+export { FRIEND_MAX } from "./friends";
+export type { Friend, Person } from "./friends";
+export { OnlineClient } from "./online/client";
+export { LiveMatch } from "./online/live-match";
+export { loadoutFrom } from "./online/loadout";
+export { Online } from "./online/service";
+export type { ChallengeFailure } from "./online/service";
+export type { Entry, Foe, Invite, MatchOver } from "./online/wire";
 export {
   FAQ, LocalSupportGateway, SUPPORT_EMAIL, TICKET_KINDS, TICKET_MAX, mailLink,
 } from "./support";
@@ -85,10 +87,8 @@ export {
 export type {
   LevelProgress, QuestDef, QuestEligibility, QuestFacts, QuestKind, QuestReward, QuestState,
 } from "./quests";
-export { DISCONNECT_MS, SuspendStore, suspendKey } from "./suspend";
+export { DISCONNECT_MS, SuspendStore, liveKey, suspendKey } from "./suspend";
 export type { Resumed, MatchStanding, SuspendDifficulty, SuspendFoe, Suspended } from "./suspend";
-export { LocalResults, verify } from "./results";
-export type { MatchOutcome, RecordedResult, ResultsService } from "./results";
 export { HISTORY_MAX, RECORD_MAX_MOVES, addToHistory, canReplay, fitRecord, outcomeOf } from "./history";
 export type { MatchLog } from "./history";
 export { BACKUP_TAG, BACKUP_VERSION, checksum, exportProfile, importProfile } from "./backup";

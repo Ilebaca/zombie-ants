@@ -1,33 +1,12 @@
-/**
- * NEWS, FRIENDS AND SUPPORT — the models behind the three screens.
- *
- * Nobody is really out there and nothing is really posted: there is no server. What is
- * tested is the part that will still be true when there is — that a request cannot end up
- * in two states at once, that the directory is stable, and that a message a player wrote
- * is never thrown away.
- */
+/** NEWS AND SUPPORT: the models behind the two screens. Friends are the server's (server/people.ts). */
 import { describe, expect, it } from "vitest";
 import {
-  FAQ, FRIEND_MAX, LocalFriendService, LocalSupportGateway, MemoryStore, NEWS, ProfileStore,
-  SUPPORT_EMAIL, agoOf, directory, mailLink, majorSince, newsFeed, newsLatestAt, personId,
-  unreadNews,
+  FAQ, LocalSupportGateway, MemoryStore, NEWS, ProfileStore, SUPPORT_EMAIL, agoOf, mailLink,
+  majorSince, newsFeed, newsLatestAt, unreadNews,
 } from "../index";
-import type { Person } from "../index";
-import { SPECIES } from "../../engine";
 
 const DAY = 86_400_000;
 const store = (): ProfileStore => new ProfileStore(new MemoryStore());
-const somebody = (n = 0): Person => directory()[n] as Person;
-/*
- * A STORE SOMEBODY HAS WRITTEN TO. A new colony arrives to nothing now — the two seeded
- * requests were the app reporting people who do not exist (friends.ts) — so a test that
- * needs a waiting request puts one there itself, which is also what the server will do.
- */
-const asked = (...who: number[]): ProfileStore => {
-  const s = store();
-  s.update((d) => { d.friendsIn = who.map(somebody); });
-  return s;
-};
 
 /* --------------------------------------------------------------------------- NEWS */
 
@@ -150,147 +129,6 @@ describe("the news feed", () => {
   });
 });
 
-/* ------------------------------------------------------------------------ FRIENDS */
-
-describe("the directory", () => {
-  it("is the same every time it is read", () => {
-    const a = directory(), b = directory();
-    expect(a.map((p) => p.id + p.colony)).toEqual(b.map((p) => p.id + p.colony));
-  });
-
-  it("gives everybody a unique id and a colony a player could actually meet", () => {
-    const all = directory();
-    expect(new Set(all.map((p) => p.id)).size).toBe(all.length);
-    for (const p of all) {
-      expect(p.id).toBe(personId(p.name));
-      expect(p.colony).toBeGreaterThan(0);
-      // A premium colony in the directory is a shop window, not a player.
-      expect(SPECIES[p.species]?.premium, p.name).toBeFalsy();
-    }
-  });
-
-  it("searches anywhere in a name, not only the start", async () => {
-    const hits = await new LocalFriendService().search("ndib");
-    expect(hits.length).toBeGreaterThan(0);
-    for (const h of hits) expect(h.name.toLowerCase()).toContain("ndib");
-  });
-
-  // Before anything is typed the screen still has to show something.
-  it("returns the biggest colonies for an empty query", async () => {
-    const hits = await new LocalFriendService().search("");
-    expect(hits.length).toBeGreaterThan(3);
-    for (let i = 1; i < hits.length; i++) {
-      expect(hits[i]!.colony).toBeLessThanOrEqual(hits[i - 1]!.colony);
-    }
-  });
-
-  it("finds nobody rather than everybody for nonsense", async () => {
-    expect(await new LocalFriendService().search("zzqqxx")).toEqual([]);
-  });
-});
-
-describe("requests", () => {
-  /*
-   * NOTHING IS WAITING ON A NEW COLONY. It used to arrive to two requests seeded from the
-   * generated directory, so that accept and decline had something to act on before there
-   * was a server to deliver anything — and the menu wore a badge counting them.
-   *
-   * "There's a fake friend request, we dont need that, nothing should be fake." A count of
-   * people who do not exist is the app reporting something that never happened.
-   */
-  it("arrives with nothing waiting, because nobody has written", () => {
-    expect(store().get().friendsIn).toEqual([]);
-  });
-
-  it("sends, and reports where a person stands", () => {
-    const s = store();
-    const p = somebody(3);
-    expect(s.friendship(p.id)).toBe("none");
-    expect(s.sendFriendRequest(p)).toBe(true);
-    expect(s.friendship(p.id)).toBe("sent");
-    expect(s.get().friendsOut.map((f) => f.id)).toEqual([p.id]);
-  });
-
-  it("refuses to ask the same colony twice", () => {
-    const s = store();
-    const p = somebody(3);
-    s.sendFriendRequest(p);
-    expect(s.sendFriendRequest(p)).toBe(false);
-    expect(s.get().friendsOut.length).toBe(1);
-  });
-
-  it("refuses to befriend yourself", () => {
-    const s = store();
-    const me = { id: s.get().playerId, name: "Me", colony: 40, species: "fire" as const };
-    expect(s.sendFriendRequest(me)).toBe(false);
-  });
-
-  // Two people tapping Add on each other should end up friends, not with a request each.
-  it("accepts instead of sending back when they already asked you", () => {
-    const s = asked(17);
-    const them = s.get().friendsIn[0] as Person;
-    expect(s.sendFriendRequest(them)).toBe(true);
-    expect(s.friendship(them.id)).toBe("friend");
-    expect(s.get().friendsIn.some((f) => f.id === them.id)).toBe(false);
-    expect(s.get().friendsOut.some((f) => f.id === them.id)).toBe(false);
-  });
-
-  it("accepts one and declines the other, and neither comes back", () => {
-    const s = asked(17, 54);
-    const [a, b] = s.get().friendsIn as [Person, Person];
-    expect(s.acceptFriend(a.id, 1000)).toBe(true);
-    expect(s.declineFriend(b.id)).toBe(true);
-    expect(s.get().friendsIn).toEqual([]);
-    expect(s.get().friends.map((f) => f.id)).toEqual([a.id]);
-    expect(s.get().friends[0]?.since).toBe(1000);
-    // Neither can be acted on twice.
-    expect(s.acceptFriend(a.id)).toBe(false);
-    expect(s.declineFriend(b.id)).toBe(false);
-  });
-
-  it("cancels a request it sent", () => {
-    const s = store();
-    const p = somebody(5);
-    s.sendFriendRequest(p);
-    expect(s.cancelFriendRequest(p.id)).toBe(true);
-    expect(s.friendship(p.id)).toBe("none");
-    expect(s.cancelFriendRequest(p.id)).toBe(false);
-  });
-
-  it("removes a friend, and only one that is there", () => {
-    const s = asked(17);
-    const p = s.get().friendsIn[0] as Person;
-    s.acceptFriend(p.id);
-    expect(s.removeFriend(p.id)).toBe(true);
-    expect(s.get().friends).toEqual([]);
-    expect(s.removeFriend(p.id)).toBe(false);
-  });
-
-  it("stops at the cap rather than growing forever", () => {
-    const s = store();
-    s.update((d) => {
-      d.friends = directory().slice(0, FRIEND_MAX).map((p) => ({ ...p, since: 0 }));
-    });
-    expect(s.sendFriendRequest(somebody(FRIEND_MAX + 1))).toBe(false);
-  });
-});
-
-describe("a save that has been tampered with", () => {
-  it("drops a malformed friend rather than putting undefined on the screen", () => {
-    const s = store();
-    s.update((d) => {
-      d.friends = [
-        { id: "p:ok", name: "Fine", colony: 900, species: "fire", since: 5 },
-        { id: "p:bad" } as never,
-        null as never,
-        { id: "p:ghost", name: "Nope", colony: 1, species: "notaspecies", since: 0 } as never,
-      ];
-    });
-    expect(s.get().friends.map((f) => f.id)).toEqual(["p:ok"]);
-  });
-});
-
-/* ------------------------------------------------------------------------ SUPPORT */
 
 describe("support", () => {
   it("asks the questions this game actually raises, and answers them", () => {
@@ -340,14 +178,4 @@ describe("support", () => {
     expect(decodeURIComponent(link)).toContain(t!.build);
     expect(decodeURIComponent(link)).toContain(t!.player);
   });
-});
-
-it("retains a friend's player avatar across saves and rejects invalid avatar IDs", () => {
-  const memory = new MemoryStore();
-  const s = new ProfileStore(memory);
-  const person = { ...somebody(), avatar: "av46" };
-  s.update((p) => { p.friends = [{ ...person, since: 0 }]; });
-  expect(new ProfileStore(memory).get().friends[0]?.avatar).toBe("av46");
-  s.update((p) => { p.friends[0]!.avatar = "not-an-avatar"; });
-  expect(new ProfileStore(memory).get().friends[0]?.avatar).toBeUndefined();
 });

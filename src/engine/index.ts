@@ -32,3 +32,5 @@ export * from "./power";
 
 export { CURRENT_RULES_VERSION } from "./record-rules";
 export { applyRecordRules } from "./protocol";
+export * from "./seats";
+export { rulesId } from "./rules-id";

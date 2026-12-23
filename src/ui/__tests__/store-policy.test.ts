@@ -14,8 +14,7 @@
  *  - Google Play requires in-app account deletion from any app that lets somebody create
  *    an account; Apple says the same in 5.1.1(v).
  *  - Apple 2.3.1: an app's "functionality should be clear to end users". This app simulates
- *    an opponent, a ladder and a friends list with no server behind any of them, and none
- *    of those may claim to be other people.
+ *    a ladder with no server behind it, which may not claim to be other people.
  */
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -28,8 +27,6 @@ import { buildShop } from "../shop";
 import { buildSettings } from "../settings";
 import { MatchmakingScreen } from "../matchmaking";
 import { buildLeaderboard } from "../leaderboard";
-import { buildFriends } from "../friends";
-import { LocalFriendService } from "../../platform";
 import type { Opponent } from "../../platform";
 import { trimPct } from "../odds";
 
@@ -183,11 +180,6 @@ describe("never claiming a simulation is other people", () => {
     expect(root.textContent).not.toMatch(/world ranking/i);
     expect(root.textContent, "the ladder does not say its rivals are generated")
       .toMatch(/generated on your device/i);
-  });
-
-  it("says the friends list is generated before anyone can send a request", () => {
-    const root = buildFriends(store(), new LocalFriendService(), () => {});
-    expect(root.textContent).toMatch(/generated on your device/i);
   });
 });
 

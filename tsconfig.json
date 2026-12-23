@@ -25,6 +25,7 @@
   "include": [
     "src",
     "tools",
+    "server",
     "vite.config.ts",
     "capacitor.config.ts",
     "eslint.config.js"

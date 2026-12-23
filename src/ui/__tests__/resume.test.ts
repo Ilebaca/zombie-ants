@@ -49,9 +49,7 @@ const mount = (): HTMLElement => {
 /** A save that has seen the tour, so the app opens on home rather than on the walkthrough. */
 function played(store: MemoryStore): ProfileStore {
   const profile = new ProfileStore(store);
-  // AND A COLONY OFF ITS FLOOR. A defeat never takes a colony below its starting 40
-  // (PROJECT_GUIDE.md §8a), so a forfeit measured at 40 costs nothing and every
-  // assertion about what it cost passes against code that charges nothing at all.
+  // A colony big enough that what a forfeit costs is plainly visible.
   profile.update((p) => { p.tourSeen = TOUR_VERSION; p.colony = 5000; });
   return profile;
 }
@@ -364,5 +362,28 @@ describe("leaving a match", () => {
       vi.advanceTimersByTime(500);
     }
     expect(store.get(suspendKey(PROFILE_KEY)), "the tutorial was suspended").toBeNull();
+  });
+});
+
+describe("losing a match", () => {
+  /** The whole way through the app: a real board, a real surrender, the real card. */
+  it("pays no larva and takes troops, on the save and on the card", async () => {
+    vi.useFakeTimers();
+    const host = mount();
+    const profile = played(new MemoryStore());
+    profile.update((p) => { p.colony = 100; });
+    const app = new App(host, profile);
+    app.start();
+    await openMatch(host);
+    host.querySelector("#cv")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(6000);
+    (app as unknown as { match: { forfeit(): void } }).match.forfeit();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(host.querySelector("#overRewards"), "the match never ended").toBeTruthy();
+    expect(host.querySelector("#overLarva"), "the loser's card shows a larva").toBeNull();
+    expect(profile.get().larva).toBe(0);
+    expect(profile.get().colony).toBeLessThan(100);
+    expect(host.querySelector(".pay-colony")?.className).toContain("down");
+    app.destroy();
   });
 });

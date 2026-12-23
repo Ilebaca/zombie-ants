@@ -1,4 +1,4 @@
-import { allTiles, isHiveTerrain, neighbours, nestTile, razeTile } from "./board";
+import { allTiles, isHiveTerrain, neighbours, nestTile, otherPlayer, razeTile } from "./board";
 import { key } from "./types";
 import type { EngineEvent, GameState, Player, Tile } from "./types";
 
@@ -134,7 +134,7 @@ function veinsHeld(state: GameState, owner: Player): Set<string> {
 }
 
 export function pruneAllVeins(state: GameState, events: EngineEvent[] = []): EngineEvent[] {
-  pruneVeins(state, "you", events);
-  pruneVeins(state, "ai", events);
+  pruneVeins(state, state.host, events);
+  pruneVeins(state, otherPlayer(state.host), events);
   return events;
 }

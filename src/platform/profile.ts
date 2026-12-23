@@ -11,7 +11,7 @@ import {
   DIFFICULTIES, opponentModifiers, CHAMBER_MAX, MAPS, RESEARCH_MAX, SPECIES_LEVEL_MAX, SPECIES, speciesLevel, basicLook, chamberCost, lookById,
   looksFor, researchCost, combatPower,
 } from "../engine";
-import { COLONY_START, grownColony } from "./colony";
+import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
 import {
@@ -33,8 +33,6 @@ import {
   granaryStored,
 } from "./granary";
 import type { GranaryLevel } from "./granary";
-import { FRIEND_MAX } from "./friends";
-import { DUELS_MAX } from "./duels";
 import { HISTORY_MAX, addToHistory } from "./history";
 import type { MatchLog } from "./history";
 import {
@@ -44,8 +42,6 @@ import {
 import type { TraitItem, TraitScope, TraitTier, TraitTotals } from "./traits";
 import { faceOf, isAvatar, isFreeAvatar, rollHatchAvatar } from "./avatars";
 import { LARVA_MYCEL, fuseDeal } from "./exchange";
-import type { DuelInvite } from "./duels";
-import type { Friend, Person } from "./friends";
 import type { SupportGateway, Ticket, TicketKind } from "./support";
 import type { Grant } from "./purchases";
 import { defaultStore, readJson, writeJson, type KeyValueStore } from "./storage";
@@ -158,18 +154,11 @@ export interface Profile {
    * mints one when it finds this empty, which is exactly once per save.
    */
   playerId: string;
-  /** Friends, and requests either way. No server yet, so all three live here. */
-  friends: Friend[];
-  friendsIn: Person[];
-  friendsOut: Person[];
   /**
-   * Match invitations waiting to be answered.
-   *
-   * Here rather than in `duels.ts` for the same reason the friend requests are: this is
-   * state, and `ProfileStore` is the only thing in the app that writes state. It also has
-   * to survive a reload — a badge that forgets what it was counting is worse than none.
+   * The secret that says who this is to the game server, which only ever keeps a hash of it.
+   * Never shown and never the player code: that one is read out to strangers.
    */
-  duelsIn: DuelInvite[];
+  onlineKey: string;
   /**
    * THE WEEKLY LEAGUE season in progress, or null before the first one opens.
    *
@@ -349,14 +338,7 @@ export function defaultProfile(): Profile {
     granary: 0,
     granaryAt: 0,
     playerId: "",
-    friends: [],
-    // NOBODY IS WAITING. A new colony used to arrive to two seeded requests so that
-    // accept and decline had something to act on; a badge counting a person who does not
-    // exist is the app reporting something that never happened (friends.ts).
-    friendsIn: [],
-    // Empty here, and seeded by the store's constructor instead: an invitation carries the
-    // time it arrived, and this function is a CONSTANT — it may not read a clock.
-    duelsIn: [],
+    onlineKey: "",
     // Opened by the store's constructor: a season is stamped with the week it belongs to,
     // and this function may not read a clock.
     season: null,
@@ -370,7 +352,6 @@ export function defaultProfile(): Profile {
     // one of the ten it already has (`platform/avatars.ts`).
     avatars: [],
     avatar: null,
-    friendsOut: [],
     newsSeen: 0,
     dailySeen: 0,
     newsRead: [],
@@ -410,6 +391,10 @@ export function defaultProfile(): Profile {
 function colonyOf(p: { colony?: unknown; trophies?: unknown }, fallback: number): number {
   const num = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(v, 1e15) : null;
+  // A colony beaten below the hundred it started at stays there; only a missing or empty
+  // one is given a start.
+  const held = Math.round(num(p.colony) ?? 0);
+  if (held >= COLONY_LEAST) return held;
   return Math.max(COLONY_START, Math.round(num(p.colony) ?? num(p.trophies) ?? fallback));
 }
 
@@ -444,7 +429,7 @@ function roadClaims(raw: unknown, colony: number): string[] {
 function normaliseHomeGain(raw: unknown): Profile["pendingHomeGain"] {
   if (!raw || typeof raw !== "object") return null;
   const gain = raw as { from?: unknown; amount?: unknown; source?: unknown };
-  if (typeof gain.from !== "number" || !Number.isFinite(gain.from) || gain.from < COLONY_START
+  if (typeof gain.from !== "number" || !Number.isFinite(gain.from) || gain.from < COLONY_LEAST
     || typeof gain.amount !== "number" || !Number.isFinite(gain.amount) || gain.amount < 1) return null;
   return {
     from: Math.min(1e15, Math.floor(gain.from)),
@@ -513,14 +498,7 @@ export function normalise(raw: unknown): Profile {
     granary: int(p.granary, 0, GRANARY_MAX, 0),
     granaryAt: int(p.granaryAt, 0, 1e15, 0),
     playerId: typeof p.playerId === "string" && ID_SHAPE.test(p.playerId) ? p.playerId : "",
-    // Every list is rebuilt entry by entry rather than trusted: these are the only arrays
-    // on the profile whose contents reach a screen as text and as a species lookup, and a
-    // malformed one would put `undefined` on the page or a colour lookup off the end.
-    friends: people(p.friends, base.friends).slice(0, FRIEND_MAX)
-      .map((f, i) => ({ ...f, since: int((p.friends as Friend[])?.[i]?.since, 0, 1e15, 0) })),
-    friendsIn: people(p.friendsIn, base.friendsIn),
-    friendsOut: people(p.friendsOut, base.friendsOut),
-    duelsIn: invites(p.duelsIn),
+    onlineKey: typeof p.onlineKey === "string" && KEY_SHAPE.test(p.onlineKey) ? p.onlineKey : "",
     season: season(p.season),
     history: matchLogs(p.history),
     ...bagAndBenches(p),
@@ -604,6 +582,7 @@ export function normalise(raw: unknown): Profile {
 }
 
 /** What a minted player code looks like, and what `normalise` will accept back. */
+const KEY_SHAPE = /^[0-9a-f]{32}$/;
 const ID_SHAPE = /^ZA-[0-9A-Z]{4}-[0-9A-Z]{4}$/;
 const ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -619,27 +598,12 @@ function mintPlayerId(rand: () => number = Math.random): string {
   return `ZA-${block()}-${block()}`;
 }
 
-/** A stored list of colonies, rebuilt entry by entry. Anything malformed is dropped. */
-function people<T extends Person>(raw: unknown, fallback: T[]): T[] {
-  if (!Array.isArray(raw)) return fallback;
-  return raw.filter((p): p is T => !!p && typeof p === "object"
-    && typeof (p as Person).id === "string"
-    && typeof (p as Person).name === "string"
-    && typeof (p as Person).colony === "number" && Number.isFinite((p as Person).colony)
-    && typeof (p as Person).species === "string" && (p as Person).species in SPECIES)
-    .map((p) => {
-      const person = { ...p, name: p.name.slice(0, 18), colony: Math.max(0, Math.round(p.colony)) };
-      if (person.avatar !== undefined
-        && (typeof person.avatar !== "string" || !isAvatar(person.avatar))) delete person.avatar;
-      return person;
-    });
+/** 128 bits nobody can guess, as text. */
+function mintOnlineKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Match invitations. Rebuilt entry by entry like the friend lists, and for the same reason:
- * every field here reaches a screen as text, as a map lookup or as a colour lookup, and a
- * malformed one would put `undefined` on the page or index off the end of a table.
- */
 /**
  * A season off the save, or null.
  *
@@ -661,27 +625,6 @@ function season(raw: unknown): Season | null {
     startColony: Math.min(1e15, Math.round(start)),
     league: Math.min(LEAGUES.length - 1, Math.max(0, Math.round(Number(s.league) || 0))),
   };
-}
-
-function invites(raw: unknown): DuelInvite[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((d): d is DuelInvite => !!d && typeof d === "object"
-    && typeof (d as DuelInvite).id === "string"
-    && typeof (d as DuelInvite).map === "string" && (d as DuelInvite).map in MAPS
-    && !!(d as DuelInvite).from && typeof (d as DuelInvite).from === "object"
-    && typeof (d as DuelInvite).from.name === "string"
-    && typeof (d as DuelInvite).from.species === "string" && (d as DuelInvite).from.species in SPECIES)
-    .slice(0, DUELS_MAX)
-    .map((d) => ({
-      ...d,
-      at: Math.max(0, Math.round(Number(d.at) || 0)),
-      from: {
-        ...d.from,
-        id: typeof d.from.id === "string" ? d.from.id : "",
-        name: d.from.name.slice(0, 18),
-        colony: Math.max(0, Math.round(Number(d.from.colony) || 0)),
-      },
-    }));
 }
 
 /** How many found traits a save may hold. Generous, and a ceiling all the same. */
@@ -911,10 +854,6 @@ export class ProfileStore {
     // Minted here rather than in `defaultProfile`, which is a constant, or in `normalise`,
     // which has to stay a pure function of its input. Exactly once per save.
     if (!this.profile.playerId) {
-      // NO CHALLENGE IS WAITING. A new colony used to be minted with one from the
-      // generated directory so that Accept had something to act on; an invitation from
-      // somebody who does not exist is the app reporting something that never happened
-      // (duels.ts). The receiving half is still here — it waits for a real sender.
       this.update((p) => {
         p.playerId = mintPlayerId();
         // A BRAND-NEW COLONY HAS MISSED NOTHING. Without this stamp `newsSeen` is 0, so
@@ -990,9 +929,9 @@ export class ProfileStore {
    * has a row that replays it on purpose.
    */
   reset(): Readonly<Profile> {
-    const seen = this.profile.tourSeen;
-    this.profile = defaultProfile();
-    this.profile.tourSeen = seen;
+    // Nor is who they ARE: their code, and the key their friends know them by.
+    const { tourSeen, playerId, onlineKey } = this.profile;
+    this.profile = { ...defaultProfile(), tourSeen, playerId, onlineKey };
     writeJson(this.store, this.key, this.profile);
     return this.profile;
   }
@@ -1330,7 +1269,7 @@ export class ProfileStore {
   acknowledgeHomeGain(gain: NonNullable<Profile["pendingHomeGain"]>, remaining = 0): boolean {
     const held = this.profile.pendingHomeGain;
     if (!held || held.from !== gain.from || held.amount !== gain.amount || held.source !== gain.source) return false;
-    const left = Math.max(0, Math.min(gain.amount, this.profile.colony - COLONY_START,
+    const left = Math.max(0, Math.min(gain.amount, this.profile.colony - COLONY_LEAST,
       Math.round(Number.isFinite(remaining) ? remaining : 0)));
     if (left === held.amount && this.profile.colony - left === held.from) return true;
     this.update((p) => {
@@ -1348,33 +1287,10 @@ export class ProfileStore {
     this.update((p) => { p.history = addToHistory(p.history, log); });
   }
 
-  /* ---------------------------------------------------------------- DUELS */
-
-  /** Invitations waiting to be answered — what the badge on the home screen counts. */
-  get duels(): readonly DuelInvite[] { return this.profile.duelsIn; }
-
-  /**
-   * Take an invitation off the list, and say whether it was there.
-   *
-   * The BOOLEAN is the point, exactly as it is for a challenge reward: accepting is what
-   * starts a match, and an invitation that could be accepted twice would start two. The
-   * caller acts only on a true.
-   */
-  answerDuel(id: string): DuelInvite | null {
-    const found = this.profile.duelsIn.find((d) => d.id === id) ?? null;
-    if (!found) return null;
-    this.update((p) => { p.duelsIn = p.duelsIn.filter((d) => d.id !== id); });
-    return found;
-  }
-
-  /**
-   * Put one on the list. Only a server will really call this; the local build uses it to
-   * put the first invitation there, so the receiving half of the feature is reachable.
-   */
-  addDuel(invite: DuelInvite): boolean {
-    if (this.profile.duelsIn.some((d) => d.id === invite.id)) return false;
-    this.update((p) => { p.duelsIn = [invite, ...p.duelsIn].slice(0, DUELS_MAX); });
-    return true;
+  /** Who this is to the game server, minted the first time anybody asks. */
+  onlineKey(): string {
+    if (!this.profile.onlineKey) this.update((p) => { p.onlineKey = mintOnlineKey(); });
+    return this.profile.onlineKey;
   }
 
   /* --------------------------------------------------------- THE WEEKLY LEAGUE */
@@ -1447,72 +1363,6 @@ export class ProfileStore {
    * opening a scenario. `challenges` and `dailyDay` went off the profile with it; a save
    * carrying them is simply read without them, which is what `normalise` is for (§12).
    */
-
-  /* -------------------------------------------------------------- FRIENDS */
-
-  /**
-   * Ask to be somebody's friend.
-   *
-   * Refused for yourself, for somebody already on the list, for a request already sent, and
-   * once the list is full — each returns false rather than throwing, so a screen can tap
-   * optimistically and re-render on the answer (the rule every purchase follows).
-   *
-   * A request that has already been sent TO you is accepted instead of sent back: two
-   * people tapping Add on each other should end up friends, not with a request each.
-   */
-  sendFriendRequest(person: Person): boolean {
-    const p = this.profile;
-    if (person.id === p.playerId) return false;
-    if (p.friends.some((f) => f.id === person.id)) return false;
-    if (p.friends.length >= FRIEND_MAX) return false;
-    if (p.friendsIn.some((f) => f.id === person.id)) return this.acceptFriend(person.id);
-    if (p.friendsOut.some((f) => f.id === person.id)) return false;
-    this.update((d) => { d.friendsOut = [...d.friendsOut, person]; });
-    return true;
-  }
-
-  /** Take back a request. The person is never told, because there is nobody to tell. */
-  cancelFriendRequest(id: string): boolean {
-    if (!this.profile.friendsOut.some((f) => f.id === id)) return false;
-    this.update((d) => { d.friendsOut = d.friendsOut.filter((f) => f.id !== id); });
-    return true;
-  }
-
-  /** Take somebody up on their request. `since` is when the friendship started. */
-  acceptFriend(id: string, now: number = Date.now()): boolean {
-    const person = this.profile.friendsIn.find((f) => f.id === id);
-    if (!person) return false;
-    if (this.profile.friends.length >= FRIEND_MAX) return false;
-    this.update((d) => {
-      d.friendsIn = d.friendsIn.filter((f) => f.id !== id);
-      d.friendsOut = d.friendsOut.filter((f) => f.id !== id);
-      d.friends = [...d.friends, { ...person, since: now }];
-    });
-    return true;
-  }
-
-  /** Turn a request down. It does not come back — there is nothing to send it again. */
-  declineFriend(id: string): boolean {
-    if (!this.profile.friendsIn.some((f) => f.id === id)) return false;
-    this.update((d) => { d.friendsIn = d.friendsIn.filter((f) => f.id !== id); });
-    return true;
-  }
-
-  removeFriend(id: string): boolean {
-    if (!this.profile.friends.some((f) => f.id === id)) return false;
-    this.update((d) => { d.friends = d.friends.filter((f) => f.id !== id); });
-    return true;
-  }
-
-  /** Where this person stands with you, which is what the button on their row says. */
-  friendship(id: string): "none" | "friend" | "sent" | "asked" | "you" {
-    const p = this.profile;
-    if (id === p.playerId) return "you";
-    if (p.friends.some((f) => f.id === id)) return "friend";
-    if (p.friendsOut.some((f) => f.id === id)) return "sent";
-    if (p.friendsIn.some((f) => f.id === id)) return "asked";
-    return "none";
-  }
 
   /* ----------------------------------------------------------- NEWS & SUPPORT */
 

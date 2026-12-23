@@ -63,6 +63,12 @@ export interface Suspended {
    * when the PLAYER's turn begins). Two answers to "which turn is it" is one too many.
    */
   turn: number;
+  /**
+   * The server's name for it, when it was against a person. Such a match is not resumed
+   * from here: the server says whether it is still on, and how it ended if it is not. What
+   * this holds is what that needs, for a result nobody was there to see.
+   */
+  live?: string;
   /** When it was put down. Rewritten after every move, so it is the last move's time. */
   at: number;
   /**
@@ -109,6 +115,9 @@ export interface Resumed extends Suspended {
 export function suspendKey(profileKey: string): string {
   return `${profileKey}.match`;
 }
+
+/** Where a match against a PERSON is held, beside the one against the AI. */
+export const liveKey = (profileKey: string): string => `${profileKey}.online`;
 
 export class SuspendStore {
   private readonly key: string;
@@ -264,6 +273,7 @@ export class SuspendStore {
           : "normal",
         ...(parsed.foe ? { foe: parsed.foe } : {}),
         ...(parsed.challenge ? { challenge: parsed.challenge } : {}),
+        ...(typeof parsed.live === "string" ? { live: parsed.live } : {}),
         turn: Number(parsed.turn) || 1,
         at: Number(parsed.at) || 0,
         ...(Number(parsed.leftAt) ? { leftAt: Number(parsed.leftAt) } : {}),

@@ -80,6 +80,12 @@ export const PERMANENT = 99999;
 export interface GameState {
   /** Version 1 exists only while reconstructing archived move records. */
   rulesVersion?: 1 | 2;
+  /**
+   * Which side holds the FIRST SEAT: the one whose turn starts a round, and whose view of
+   * the board is the canonical one (`allTiles`). "you" against a bot; "ai" on the phone of
+   * whoever sat down second in a match between two people.
+   */
+  host: Player;
   grid: Grid;
   size: number;
   turn: number;
@@ -253,7 +259,9 @@ export type EngineEvent =
  * limit: running the clock out used to hand the win to whoever held more ground, which
  * decided matches nobody had won.
  */
-export type GameOverReason = "nest" | "wipe" | "surrender" | "objective";
+export type GameOverReason = "nest" | "wipe" | "surrender" | "objective"
+  /** Between two people only: one of them went away, or stopped taking their turns. */
+  | "left" | "idle";
 
 export interface Coord { c: number; r: number }
 

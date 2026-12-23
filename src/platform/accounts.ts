@@ -24,6 +24,7 @@
  * lose a colony rather than a way to keep one.
  */
 import { defaultStore, readJson, writeJson, type KeyValueStore } from "./storage";
+import { liveKey, suspendKey } from "./suspend";
 import { PROFILE_KEY, ProfileStore } from "./profile";
 
 /** Where the roster lives. The saves themselves sit under `PROFILE_KEY:<id>`. */
@@ -146,6 +147,9 @@ export class LocalAccounts implements AccountService {
     if (!accounts.some((a) => a.id === id)) return false;
     this.write(accounts.filter((a) => a.id !== id));
     this.store.remove(keyFor(id));
+    // And whatever match it was in the middle of, against either kind of opponent.
+    this.store.remove(suspendKey(keyFor(id)));
+    this.store.remove(suspendKey(liveKey(keyFor(id))));
     if (this.store.get(CURRENT_KEY) === id) this.signOut();
     return true;
   }
