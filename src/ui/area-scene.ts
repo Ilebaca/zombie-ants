@@ -3,8 +3,8 @@
  *
  * The camera dives into the mouth of the fifth mound, where the crossed swords were
  * standing. It is a tunnel from there, cut through the old area's earth and then the new
- * one's, with ants running ahead towards the light. They and the tunnel are gone into the
- * light before it clears, so nothing is ever drawn over the new area but its name.
+ * one's, to the light at the end of it. The tunnel is gone into that light before it clears,
+ * so nothing is ever drawn over the new area but its name.
  *
  * All of it is drawn here, in the paintings' own manner: flat colour, a lit edge and a
  * heavy dark outline. `draw` is a pure function of the clock, so any frame can be asked for
@@ -29,7 +29,7 @@ export interface AreaScene {
 }
 
 /** When each part starts, in milliseconds. The controller cues its sounds off the same numbers. */
-export const DIVE = 250, TUNNEL = 950, BURST = 2600, CLEAR = 2800, LISTED = 3700, LEAVE = 8200, DONE = 8600;
+export const DIVE = 250, TUNNEL = 850, BURST = 1800, CLEAR = 1900, LISTED = 2800, LEAVE = 7300, DONE = 7700;
 /** How far down the box the title ends and what the area unlocks begins. */
 export const TITLE_FOOT = 0.45;
 
@@ -42,6 +42,21 @@ const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 const span = (t: number, from: number, to: number): number => clamp((t - from) / (to - from));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smooth = (t: number): number => t * t * (3 - 2 * t);
+/** The easing CSS calls `cubic-bezier(x1, y1, x2, y2)`. */
+function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
+  const at = (a: number, b: number, u: number): number =>
+    3 * a * u * (1 - u) ** 2 + 3 * b * u ** 2 * (1 - u) + u ** 3;
+  return (x) => {
+    let low = 0, high = 1;
+    for (let i = 0; i < 16; i++) {
+      const u = (low + high) / 2;
+      if (at(x1, x2, u) < x) low = u; else high = u;
+    }
+    return at(y1, y2, (low + high) / 2);
+  };
+}
+/** The run down the tunnel: a slow push off, a rush, and an easy arrival. */
+const RUSH = bezier(0.46, 0.1, 0.5, 0.94);
 /** Past the mark and back to it. */
 const spring = (t: number): number => (t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(9 * t));
 
@@ -87,9 +102,6 @@ const RING: Ring[] = Array.from({ length: RINGS }, () => ({
     a: ((i + rand() * 0.8) / 7) * Math.PI * 2, out: 1.16 + rand() * 0.22,
     size: 0.035 + rand() * 0.05, turn: rand() * 6, kind: Math.floor(rand() * 2),
   })),
-}));
-const ANTS = Array.from({ length: 11 }, (_, i) => ({
-  a: ((i + rand() * 0.7) / 11) * Math.PI * 2, z: 0.9 + rand() * 3.6, pace: 0.8 + rand() * 0.5, step: rand() * 6,
 }));
 const CLODS = Array.from({ length: 30 }, () => ({
   a: rand() * Math.PI * 2, speed: 0.55 + rand() * 0.9, size: 0.02 + rand() * 0.055,
@@ -154,8 +166,8 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
 /** The tunnel, with the new area at the end of it. */
 function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): void {
   const { width: w, height: h } = s;
-  const go = span(t, TUNNEL - 550, BURST + 150);
-  const camera = mix(-1.1, 1 + (RINGS - 1) * GAP, mix(go, go ** 2.4, 0.72));
+  // Aimed a little past the last wall, so the easing at the end is spent in the light.
+  const camera = mix(-1.1, 1.5 + (RINGS - 1) * GAP, RUSH(span(t, TUNNEL - 550, CLEAR + 250)));
   const ahead = (i: number): number => 1 + i * GAP - camera;
 
   // The far end is only light until everything in the tunnel has gone past, and then the
@@ -185,7 +197,6 @@ function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): v
     if (r > reach * 2.6) continue;
     wall(ctx, s, RING[i] as Ring, i, r, eye, clamp((z - 0.5) / 4.6), t);
   }
-  ants(ctx, s, t, camera, eye, reach);
 
   // The light falls down the walls, and what it does not reach is dark.
   const inside = 1 - span(t, BURST - 250, BURST + 100);
@@ -260,50 +271,6 @@ function chunk(
   ctx.lineWidth = Math.max(1, line);
   ctx.strokeStyle = INK;
   ctx.stroke();
-}
-
-/** The colony, running along the walls for the light. */
-function ants(ctx: Ctx, s: AreaScene, t: number, camera: number, eye: Point, reach: number): void {
-  const run = span(t, TUNNEL - 300, BURST), left = 1 - span(t, BURST - 300, BURST - 50);
-  if (left <= 0) return;
-  for (const ant of ANTS) {
-    const z = ant.z + run * 4.6 * ant.pace - camera;
-    if (z < 0.42 || z > 5) continue;
-    const r = ((reach * 0.62) / z) * 0.93, size = (reach * 0.075) / z;
-    ctx.save();
-    ctx.globalAlpha = left * clamp((5 - z) / 1.2) * clamp((z - 0.42) / 0.25);
-    ctx.translate(eye.x + Math.cos(ant.a) * r, eye.y + Math.sin(ant.a) * r);
-    ctx.rotate(ant.a + Math.PI / 2);
-    body(ctx, size, t * 0.028 * ant.pace + ant.step, blend("#c8472b", "#1d0f0c", clamp(z / 6)));
-    ctx.restore();
-  }
-}
-
-/** One ant from above, head up. */
-function body(ctx: Ctx, k: number, stride: number, colour: string): void {
-  ctx.lineCap = "round";
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = Math.max(1, k * 0.13);
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    for (let leg = 0; leg < 3; leg++) {
-      const swing = Math.sin(stride + leg * 2.1 + (side > 0 ? Math.PI : 0)) * 0.24;
-      ctx.moveTo(0, (leg - 1) * k * 0.16);
-      ctx.lineTo(side * k * 0.62, ((leg - 1) * 0.42 + swing) * k);
-      ctx.lineTo(side * k * 0.98, ((leg - 1) * 0.72 + swing * 1.5) * k);
-    }
-    ctx.moveTo(side * k * 0.14, -k * 0.86);
-    ctx.lineTo(side * k * 0.5, -k * 1.36);
-  }
-  ctx.stroke();
-  ctx.fillStyle = colour;
-  ctx.lineWidth = Math.max(1, k * 0.1);
-  for (const [y, rx, ry] of [[0.72, 0.42, 0.56], [0, 0.26, 0.36], [-0.62, 0.36, 0.34]] as const) {
-    ctx.beginPath();
-    ctx.ellipse(0, y * k, rx * k, ry * k, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
 }
 
 /** The last of the ground, thrown past the player and burnt out before the light clears. */

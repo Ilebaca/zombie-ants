@@ -148,7 +148,7 @@ describe("arriving in a new area", () => {
   });
 
   it("draws the area by itself once the light clears", () => {
-    // Only the painting is an image and only it may be drawn: no ants, no rocks, no walls.
+    // Only the painting is an image and only it may be drawn: no rocks, no walls.
     const shapes = (t: number): number => {
       let count = 0;
       const ctx = new Proxy({} as Record<string, unknown>, {
