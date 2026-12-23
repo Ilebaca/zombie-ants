@@ -147,7 +147,7 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
   }
   tunnel(ctx, s, t, eye, reach);
   if (t > BURST - 200) clods(ctx, s, t, reach);
-  if (t < BURST) streak(ctx, s, eye, (cameraAt(t) - cameraAt(t - SHUTTER)) * 0.6);
+  if (t < CLEAR) streak(ctx, s, eye, (cameraAt(t) - cameraAt(t - SHUTTER)) * 1.5, 0.5);
   // Through the light, and the tunnel is what was behind it.
   const veil = 1 - smooth(span(t, TUNNEL, TUNNEL + 320));
   if (veil > 0) light(ctx, s, eye.x, eye.y, reach * VEIL, veil);
@@ -185,14 +185,14 @@ const SHUTTER = 40;
 
 /**
  * Motion blur, outwards from `eye`: what is on the canvas laid over itself a little larger,
- * and again at half the distance. Each pass doubles the copies, so four are sixteen.
+ * and again at half the distance. Each pass doubles the copies, so five are thirty-two.
  */
-function streak(ctx: Ctx, s: AreaScene, eye: Point, speed: number): void {
-  const reach = Math.min(0.2, speed);
+function streak(ctx: Ctx, s: AreaScene, eye: Point, speed: number, most = 0.2): void {
+  const reach = Math.min(most, speed);
   if (reach < 0.01) return;
   ctx.save();
   ctx.globalAlpha = 0.5;
-  for (let pass = 0; pass < 4; pass++) {
+  for (let pass = 0; pass < 5; pass++) {
     const k = 1 + reach / 2 ** (pass + 1);
     ctx.drawImage(ctx.canvas, eye.x * (1 - k), eye.y * (1 - k), s.width * k, s.height * k);
   }
