@@ -118,7 +118,7 @@ describe("deleting the account", () => {
       profile: store(),
       onBack: () => {}, onHowToPlay: () => {},
       onFeedbackChanged: () => {}, onReplayTutorial: () => {}, onReset: () => {},
-      onDelete: () => { deleted++; }, onSignOut: () => {}, onKeepSafe: () => {},
+      onDelete: () => { deleted++; }, onSignOut: () => {}, onKeepSafe: () => {}, onUpdate: async () => "newest",
       onRestored: () => {}, playerCode: "ZA-TEST-TEST",
     });
     const btn = root.querySelector<HTMLButtonElement>("#setDelete");

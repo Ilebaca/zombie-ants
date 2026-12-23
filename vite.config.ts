@@ -33,9 +33,9 @@ const STAMP = buildStamp();
  *
  * THREE KINDS OF REQUEST, three answers, and the differences are the entire design:
  *
- *  - `version.json` is NETWORK ONLY. `platform/freshness.ts` reads it to notice a newer
+ *  - `version.json` is NETWORK ONLY. `platform/live.ts` reads it to notice a newer
  *    build; answering it from a cache would tell the app it is current for ever and pin the
- *    device to a stale bundle — the exact bug freshness exists to fix, made permanent.
+ *    device to a stale bundle — the exact bug that check exists to fix, made permanent.
  *  - a NAVIGATION is network-first, falling back to the cached page. The app reloads itself
  *    onto `?v=<commit>` after a deploy, so the query has to be ignored when matching, or
  *    that reload would miss the cache and fail offline.
@@ -98,7 +98,14 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     e.respondWith((async () => {
       try {
-        return await fetch(req);
+        // PAST EVERY CACHE ON THE WAY. Pages lets a phone, and its own edges, keep the page
+        // for ten minutes, which is ten minutes of opening the game before this one. A
+        // query nobody has asked for before is a page nobody has kept.
+        const page = new URL(req.url);
+        page.searchParams.set("t", String(Date.now()));
+        const res = await fetch(page.href, { cache: "no-store" });
+        if (!res.ok) return await fetch(req);
+        return res.redirected ? new Response(res.body, { headers: res.headers }) : res;
       } catch {
         const cache = await caches.open(CACHE);
         return (await cache.match(req, { ignoreSearch: true }))
@@ -134,10 +141,15 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(STAMP), __RULES__: JSON.stringify(rulesId()) },
   plugins: [{
     name: "zombie-ants:version-and-worker",
+    // The page says which build it is, so an update can be seen to have arrived before
+    // anybody is sent to it (platform/live.ts).
+    transformIndexHtml: () => [{
+      tag: "meta", attrs: { name: "build", content: STAMP }, injectTo: "head" as const,
+    }],
     generateBundle(this: PluginContext, _options, bundle) {
       // The same stamp, as a file the running app can ask for. Pages caches the HTML, so a
       // device can sit on the previous bundle for minutes after a deploy; this is what lets
-      // the app notice and take the new one (src/platform/freshness.ts).
+      // the app notice and take the new one (src/platform/live.ts).
       this.emitFile({
         type: "asset",
         fileName: "version.json",

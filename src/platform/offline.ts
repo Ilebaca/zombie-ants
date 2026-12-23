@@ -10,10 +10,10 @@
  * knows the hashed filenames it has just emitted. This file is the small half: asking the
  * browser for it, once, without ever letting that failure matter.
  *
- * IT MUST NOT FIGHT `freshness.ts`. That reads `version.json` with the cache bypassed and
+ * IT MUST NOT FIGHT `live.ts`. That reads `version.json` with the cache bypassed and
  * reloads onto `?v=<commit>` when a newer build is out. If the worker ever answered
  * `version.json` from its cache, the app would be told it is up to date for ever and stay
- * pinned to a stale build — the exact bug freshness exists to fix, made permanent and much
+ * pinned to a stale build — the exact bug that check exists to fix, made permanent and much
  * harder to see. So the worker is written to keep that one file on the network, always.
  */
 

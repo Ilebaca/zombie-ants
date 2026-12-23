@@ -64,7 +64,7 @@ export function onHardwareBack(handler: BackHandler): () => void {
  * asks rather than decides.
  *
  * The sentinel changes no URL. `pushState` with no url keeps the address bar, the
- * service worker's navigation match and the `?v=<commit>` freshness reload all exactly
+ * service worker's navigation match and the `?v=<commit>` update reload all exactly
  * as they were.
  */
 function historyBack(handler: BackHandler): () => void {

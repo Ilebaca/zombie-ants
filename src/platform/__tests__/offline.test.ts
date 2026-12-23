@@ -12,7 +12,7 @@
  * import, so the rules in it are asserted against its SOURCE — crude, and far better than
  * the alternative, which is the single most dangerous bug this feature can have: a worker
  * that answers `version.json` out of its cache tells the app it is up to date for ever and
- * pins the device to a stale build, which is the exact bug `freshness.ts` exists to fix,
+ * pins the device to a stale build, which is the exact bug `live.ts` exists to fix,
  * made permanent and much harder to see.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -108,7 +108,7 @@ describe("the generated worker", () => {
   });
 
   /**
-   * `freshness.ts` reloads onto "?v=<commit>". Matching with the query string included
+   * `live.ts` reloads onto "?v=<commit>". Matching with the query string included
    * would miss the cache on exactly that reload, so a post-deploy launch would need the
    * network — the one launch most likely not to have it.
    */

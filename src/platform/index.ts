@@ -2,7 +2,6 @@
 export { BUILD } from "./build";
 export { catchCrashes, resetCrash } from "./crash";
 export { dropSplash, hideSplash, resetSplash } from "./splash";
-export { takeNewerBuild } from "./freshness";
 export { goOffline, resetOffline } from "./offline";
 export { CapacitorStore, isNative, loadNative } from "./native";
 export { onHardwareBack } from "./back";

@@ -10,7 +10,7 @@ import type { MatchSetup, Player, SpeciesId } from "../engine";
 import type { ShapeId } from "../engine";
 import {
   DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
-  SEARCH_MS, SuspendStore, liveKey, loadoutFrom, TOUR_VERSION, botsForChapter, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  SEARCH_MS, SuspendStore, isNative, liveKey, loadoutFrom, TOUR_VERSION, botsForChapter, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
@@ -36,7 +36,7 @@ import { buildQuests } from "./quests";
 import { buildMenu } from "./screens-simple";
 import { buildHatch } from "./hatch";
 import { buildNews } from "./news";
-import { LiveService, Mailbox, watchLiveResume } from "../platform/live";
+import { LiveService, Mailbox, watchLiveResume, webUrl } from "../platform/live";
 import { buildInbox, buildUpdatePrompt } from "./live";
 import { buildWhatsNew } from "./whatsnew";
 import { buildFriends } from "./friends";
@@ -421,21 +421,23 @@ export class App {
     if (!offer || !this.mustUpdate || document.hidden || !(this.deckShowing || page)
       || this.match || this.replay || this.matchmaking || this.overlay
       || (this.menu && !this.menu.classList.contains("hidden"))) return;
-    const prompt = buildUpdatePrompt(offer, () => {
-      if (offer.kind === "web") {
-        location.replace(offer.url);
-      } else {
-        const link = document.createElement("a");
-        link.href = offer.url;
-        link.target = "_self";
-        link.rel = "noopener noreferrer";
-        this.host.appendChild(link);
-        link.click();
-        link.remove();
-      }
-    });
+    // The address is stamped as it is pressed, however long the prompt has been up.
+    const prompt = buildUpdatePrompt(offer, () => this.goToUpdate(
+      offer.kind === "web" ? webUrl(offer.build, Date.now()) : offer.url));
     this.host.appendChild(prompt);
     this.overlay = prompt;
+  }
+
+  /** A new page on the web; in the app, the download, which Android opens itself. */
+  private goToUpdate(url: string): void {
+    if (!isNative()) { location.replace(url); return; }
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_self";
+    link.rel = "noopener noreferrer";
+    this.host.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   constructor(
@@ -1472,6 +1474,7 @@ export class App {
           this.showSignIn();
         },
         onKeepSafe: () => this.show("keepsafe"),
+        onUpdate: async () => (await this.live?.forceUpdate((url) => this.goToUpdate(url))) ?? "offline",
         playerCode: this.profile.get().playerId,
         onRestored: () => {
           this.adoptProfile();

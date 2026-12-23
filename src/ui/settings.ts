@@ -3,6 +3,7 @@
  */
 import { groupSections } from "./groups";
 import { BUILD, importProfile } from "../platform";
+import type { ForcedUpdate } from "../platform/live";
 import type { ProfileStore } from "../platform";
 import { el, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
@@ -31,6 +32,8 @@ export interface SettingsOptions {
   onSignOut: () => void;
   /** Opens the screen about where the save lives and what can take it away. */
   onKeepSafe: () => void;
+  /** Get the newest version now. Resolves with what came of it. */
+  onUpdate: () => Promise<ForcedUpdate>;
   /** The sign-in code supplied by existing account routes. */
   playerCode: string;
 }
@@ -123,6 +126,9 @@ export function buildSettings(opts: SettingsOptions): HTMLElement {
     backupRow(opts.profile, root),
     restoreRow(opts.profile, root, opts.onRestored),
 
+    el("div", "secthead", "Game version"),
+    updateRow(opts.onUpdate, root),
+
     el("div", "secthead", "Start over"),
     resetRow(opts.onReset),
     deleteRow(opts.onDelete),
@@ -199,6 +205,30 @@ function switchRow(
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-checked", String(on));
     parts.onFlip(on);
+  };
+  row.appendChild(btn);
+  return row;
+}
+
+const UPDATE_SAID: Record<Exclude<ForcedUpdate, "going">, string> = {
+  newest: "You have the newest version",
+  soon: "The new version is almost here. Try again in a minute",
+  offline: "No connection",
+};
+
+/** Asks for the newest version outright, for a player who will not wait to be offered it. */
+function updateRow(onUpdate: () => Promise<ForcedUpdate>, root: HTMLElement): HTMLElement {
+  const row = shell({ mark: "arrow-up", title: "Update the game", id: "setUpdateRow" }, "div");
+  const btn = el("button", "setval", "Update") as HTMLButtonElement;
+  btn.id = "setUpdate";
+  btn.onclick = async (): Promise<void> => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    const came = await onUpdate();
+    btn.disabled = false;
+    btn.textContent = "Update";
+    if (came !== "going") toast(root, UPDATE_SAID[came], came === "newest" ? "good" : "bad");
   };
   row.appendChild(btn);
   return row;

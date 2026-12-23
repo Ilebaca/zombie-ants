@@ -91,7 +91,7 @@ describe("text a player types never becomes markup", () => {
       () => buildSettings({
         profile: named(), onBack: () => {}, onHowToPlay: () => {},
         onFeedbackChanged: () => {}, onReplayTutorial: () => {}, onReset: () => {},
-        onDelete: () => {}, onSignOut: () => {}, onKeepSafe: () => {}, onRestored: () => {},
+        onDelete: () => {}, onSignOut: () => {}, onKeepSafe: () => {}, onUpdate: async () => "newest", onRestored: () => {},
         playerCode: "ZA-TEST-TEST",
       }),
     ]) {

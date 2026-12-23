@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION } from "../../platform";
-import { LiveService, Mailbox, webUpdateDue } from "../../platform/live";
+import { LIVE_SITE, LiveService, Mailbox, webUpdateDue } from "../../platform/live";
 import { buildInbox, buildUpdatePrompt } from "../live";
 import { App } from "../app";
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -95,6 +95,44 @@ it("never locks a browser that has already taken the update", () => {
   expect(webUpdateDue(next, "1234567 · 2026-12-21", site)).toBe(true);
   expect(webUpdateDue(next, "1234567 · 2026-12-22", site)).toBe(true);
   expect(webUpdateDue(next, next, site)).toBe(false);
-  expect(webUpdateDue(next, "1234567 · 2026-12-21", site + "?v=abcdef1"), "a reload loop").toBe(false);
+  const tried = (ago: number): boolean =>
+    webUpdateDue(next, "1234567 · 2026-12-21", `${site}?v=abcdef1&t=${now - ago}`, now);
+  expect(tried(5000), "a reload loop").toBe(false);
+  expect(tried(61_000), "one stale page and it was never offered again").toBe(true);
   expect(webUpdateDue(next, "1234567 · 2026-12-23", site), "it would go backwards").toBe(false);
+});
+
+describe("getting a new web build", () => {
+  const next = "abcdef1 · 2099-01-01";
+  /** A site whose version file and page may not agree yet. */
+  const site = (page: string, version = next): LiveService => new LiveService({
+    store: () => new MemoryStore(), native: false, now: () => now,
+    fetch: async (url) => {
+      const at = String(url);
+      if (at.includes("mail.json")) return new Response('{"schema":1,"messages":[]}');
+      if (at.includes("version.json")) return new Response(JSON.stringify({ build: version }));
+      return new Response(`<head><meta name="build" content="${page}"></head>`);
+    },
+  });
+
+  it("is offered only once the page itself is the new one", async () => {
+    const early = site("1234567 · 2098-12-31");
+    await early.check();
+    expect(early.update, "the button would have brought the old build back").toBeNull();
+    const ready = site(next);
+    await ready.check();
+    expect(ready.update?.url).toBe(`${LIVE_SITE}?v=abcdef1&t=${now}`);
+  });
+
+  it("can be forced, and says so when it cannot", async () => {
+    const went: string[] = [];
+    const go = (url: string): void => { went.push(url); };
+    expect(await site("1234567 · 2098-12-31").forceUpdate(go)).toBe("soon");
+    expect(await site(next, "dev").forceUpdate(go)).toBe("offline");
+    expect(await new LiveService({ store: () => new MemoryStore(), native: false,
+      fetch: () => Promise.reject(new Error("tunnel")) }).forceUpdate(go)).toBe("offline");
+    expect(went, "the player was sent away for nothing").toEqual([]);
+    expect(await site(next).forceUpdate(go)).toBe("going");
+    expect(went).toEqual([`${LIVE_SITE}?v=abcdef1&t=${now}`]);
+  });
 });

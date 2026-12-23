@@ -53,7 +53,8 @@ describe("live refresh", () => {
     expect(live.messages).toEqual([message]);
     expect(live.update?.id).toBe("101");
     for (const [url, options] of get.mock.calls) {
-      expect(new URL(String(url)).search).toBe("");
+      // A time, so no cache can answer. Nothing about who is asking.
+      expect(new URL(String(url)).search).toMatch(/^(\?t=\d+)?$/);
       expect(options).toMatchObject({ cache: "no-store", credentials: "omit" });
     }
     await live.check();
@@ -81,8 +82,11 @@ describe("live refresh", () => {
     // Far enough ahead to be newer than whatever is running: an older stamp is no offer.
     let build = "abcdef1 · 2099-01-01";
     const live = new LiveService({ store: () => new MemoryStore(), native: false, now: () => NOW,
-      fetch: async (url) => response(String(url).includes("mail.json")
-        ? { schema: 1, messages: [] } : { build }) });
+      fetch: async (url) => {
+        if (String(url).includes("mail.json")) return response({ schema: 1, messages: [] });
+        if (String(url).includes("version.json")) return response({ build });
+        return new Response(`<meta name="build" content="${build}">`);
+      } });
     await live.check();
     expect(live.update).not.toBeNull();
     build = BUILD;

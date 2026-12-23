@@ -14,7 +14,7 @@ HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getC
 
 interface Spy {
   rules: number; tour: number; reset: number;
-  feedback: number; restored: number; signout: number; deleted: number;
+  feedback: number; update: number; restored: number; signout: number; deleted: number;
 }
 
 const build = (store = new ProfileStore(new MemoryStore())): {
@@ -22,7 +22,7 @@ const build = (store = new ProfileStore(new MemoryStore())): {
 } => {
   const spy: Spy = {
     rules: 0, tour: 0, reset: 0,
-    feedback: 0, restored: 0, signout: 0, deleted: 0,
+    update: 0, feedback: 0, restored: 0, signout: 0, deleted: 0,
   };
   const root = buildSettings({
     profile: store,
@@ -35,6 +35,7 @@ const build = (store = new ProfileStore(new MemoryStore())): {
     onRestored: () => { spy.restored++; },
     onSignOut: () => { spy.signout++; },
     onKeepSafe: () => {},
+    onUpdate: async () => { spy.update++; return "newest"; },
     playerCode: store.get().playerId,
   });
   document.body.replaceChildren(root);
@@ -50,12 +51,12 @@ const press = (root: HTMLElement, id: string): void => {
 describe("the settings screen", () => {
   it("combines settings sections and keeps backup controls inside the shared frame", () => {
     const { root } = build();
-    // FIVE, since "The next match" went with the Enemy AI row it held. The headings are
+    // SIX with the game version; it was five since "The next match" went with the Enemy AI row it held. The headings are
     // named as well as counted: a bare number is satisfied by any five groups, including
     // the wrong five, which is exactly what a section quietly going missing looks like.
-    expect(root.querySelectorAll(".panel-group")).toHaveLength(5);
+    expect(root.querySelectorAll(".panel-group")).toHaveLength(6);
     expect(Array.from(root.querySelectorAll(".secthead"), (h) => h.textContent)).toEqual(
-      ["Your colony", "Sound & feel", "Learning the game", "Your save", "Start over"],
+      ["Your colony", "Sound & feel", "Learning the game", "Your save", "Game version", "Start over"],
     );
     const sound = root.querySelector("#setSound")!;
     expect(sound.closest(".panel-group")).toBe(root.querySelector("#setMusic")!.closest(".panel-group"));
@@ -117,6 +118,17 @@ describe("the settings screen", () => {
     press(root, "setRules");
     press(root, "setTutorial");
     expect(spy).toMatchObject({ rules: 1, tour: 1 });
+  });
+
+  it("asks for the newest version, and says when this is it", async () => {
+    const { root, spy } = build();
+    press(root, "setUpdate");
+    expect(root.querySelector("#setUpdate")?.textContent).toBe("Checking…");
+    press(root, "setUpdate");
+    await Promise.resolve(); await Promise.resolve();
+    expect(spy.update, "a second press asked twice").toBe(1);
+    expect(root.querySelector("#setUpdate")?.textContent).toBe("Update");
+    expect(root.querySelector(".toast")?.textContent).toBe("You have the newest version");
   });
 
   /**
