@@ -266,7 +266,7 @@ function originalFreeReward(index: number): RoadReward | null {
 }
 
 /** Rarity advances through five equal stages of the road, without a rarity roll. */
-function roadTraitTier(chapter: number): TraitTier {
+export function roadTraitTier(chapter: number): TraitTier {
   const stage = Math.floor((chapter - 1) * TRAIT_TIERS.length / ROAD_CHAPTERS);
   return TRAIT_TIERS[stage] ?? "common";
 }

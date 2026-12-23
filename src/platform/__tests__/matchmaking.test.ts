@@ -8,7 +8,7 @@ import type { SpeciesId } from "../../engine";
 import { AVATAR_IDS } from "../avatars";
 import { tierOf } from "../catalogue";
 import { COLONY_START } from "../colony";
-import { LocalMatchmaker, SEARCH_MS, fieldOdds, makeRival, reelOf } from "../matchmaking";
+import { LocalMatchmaker, SEARCH_MS, REEL, fieldOdds, makeRival, reelOf } from "../matchmaking";
 import type { Opponent } from "../matchmaking";
 import { plainName } from "../online/loadout";
 import { ROAD_CHAPTER_STOPS, stopColony } from "../road";
@@ -95,7 +95,9 @@ describe("a computer opponent, as somebody to look at", () => {
 
   it("goes past in a crowd of different people while the search runs", () => {
     const reel = reelOf(colonyIn(9), seeded(4));
-    expect(new Set(reel.map((f) => f.name)).size).toBeGreaterThan(15);
+    for (let seed = 0; seed < 300; seed++) {
+      expect(new Set(reelOf(400, seeded(seed)).map((f) => f.name)).size, `seed ${seed}`).toBe(REEL);
+    }
     expect(new Set(reel.map((f) => f.species)).size).toBeGreaterThan(3);
   });
 });

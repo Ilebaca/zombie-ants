@@ -3,8 +3,8 @@
  *
  * The camera dives into the mouth of the fifth mound, where the crossed swords were
  * standing. It is a tunnel from there, cut through the old area's earth and then the new
- * one's, with ants running ahead towards the light. The light is the new area. The colony
- * breaks through into it, rock flies, and its name lands.
+ * one's, with ants running ahead towards the light. They and the tunnel are gone into the
+ * light before it clears, so nothing is ever drawn over the new area but its name.
  *
  * All of it is drawn here, in the paintings' own manner: flat colour, a lit edge and a
  * heavy dark outline. `draw` is a pure function of the clock, so any frame can be asked for
@@ -29,7 +29,9 @@ export interface AreaScene {
 }
 
 /** When each part starts, in milliseconds. The controller cues its sounds off the same numbers. */
-export const DIVE = 250, TUNNEL = 950, BURST = 2600, LEAVE = 4700, DONE = 5100;
+export const DIVE = 250, TUNNEL = 950, BURST = 2600, CLEAR = 2800, LISTED = 3700, LEAVE = 8200, DONE = 8600;
+/** How far down the box the title ends and what the area unlocks begins. */
+export const TITLE_FOOT = 0.45;
 
 /** The mouth of the fifth mound: the same place in all fifty paintings (of 842 across). */
 const MOUTH = { x: 467 / 842, y: 628 / 842, rx: 45 / 842, ry: 20 / 842 };
@@ -94,9 +96,6 @@ const CLODS = Array.from({ length: 30 }, () => ({
   spin: (rand() - 0.5) * 14, late: rand() * 160, kind: Math.floor(rand() * 5),
   shape: Array.from({ length: 6 }, () => 0.72 + rand() * 0.45),
 }));
-const MOTES = Array.from({ length: 34 }, () => ({
-  x: rand(), y: rand(), size: 0.6 + rand() * 0.9, pace: 0.5 + rand(), sway: rand() * 6, kind: Math.floor(rand() * 3),
-}));
 
 /* ------------------------------------------------------------------------------- THE FRAME */
 
@@ -149,7 +148,6 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
   tunnel(ctx, s, t, eye, reach);
   if (t < BURST - 200) return;
   clods(ctx, s, t, reach);
-  motes(ctx, s, t);
   title(ctx, s, t);
 }
 
@@ -160,19 +158,21 @@ function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): v
   const camera = mix(-1.1, 1 + (RINGS - 1) * GAP, mix(go, go ** 2.4, 0.72));
   const ahead = (i: number): number => 1 + i * GAP - camera;
 
-  // The far end is the area itself, and it comes up to its true size as the walls go by.
-  // Never smaller than that, even for a frame, or Home shows round the edges of it.
-  const zoom = 1 + 0.55 * Math.exp(-Math.max(0, t - BURST + 250) / 190);
-  const jolt = t > BURST - 60 ? Math.min(7, (zoom - 1) * w * 0.5) : 0;
-  ctx.save();
-  ctx.translate(eye.x + Math.sin(t * 0.09) * jolt, eye.y + Math.cos(t * 0.11) * jolt);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-w / 2, -h / 2);
-  ctx.drawImage(s.to, (w - s.art) / 2, h - (s.art * 1871) / 842 + s.drop, s.art, (s.art * 1871) / 842);
-  ctx.restore();
-  const glow = 1 - span(t, BURST - 350, BURST + 260);
+  // The far end is only light until everything in the tunnel has gone past, and then the
+  // area comes out of it, settling to its true size. Never smaller than that, even for a
+  // frame, or Home shows round the edges of it.
+  const glow = 1 - smooth(span(t, CLEAR, CLEAR + 550));
+  if (glow < 1) {
+    const zoom = 1 + 0.22 * Math.exp(-(t - CLEAR) / 260);
+    ctx.save();
+    ctx.translate(eye.x, eye.y);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-w / 2, -h / 2);
+    ctx.drawImage(s.to, (w - s.art) / 2, h - (s.art * 1871) / 842 + s.drop, s.art, (s.art * 1871) / 842);
+    ctx.restore();
+  }
   if (glow > 0) {
-    ctx.globalAlpha = 0.9 * glow;
+    ctx.globalAlpha = glow;
     ctx.fillStyle = s.next.light;
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
@@ -188,7 +188,7 @@ function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): v
   ants(ctx, s, t, camera, eye, reach);
 
   // The light falls down the walls, and what it does not reach is dark.
-  const inside = 1 - span(t, BURST - 250, BURST + 200);
+  const inside = 1 - span(t, BURST - 250, BURST + 100);
   if (inside <= 0) return;
   const beam = ctx.createRadialGradient(eye.x, eye.y, 0, eye.x, eye.y, reach * 1.05);
   beam.addColorStop(0, s.next.light + "4d");
@@ -264,7 +264,7 @@ function chunk(
 
 /** The colony, running along the walls for the light. */
 function ants(ctx: Ctx, s: AreaScene, t: number, camera: number, eye: Point, reach: number): void {
-  const run = span(t, TUNNEL - 300, BURST), left = 1 - span(t, BURST - 50, BURST + 300);
+  const run = span(t, TUNNEL - 300, BURST), left = 1 - span(t, BURST - 300, BURST - 50);
   if (left <= 0) return;
   for (const ant of ANTS) {
     const z = ant.z + run * 4.6 * ant.pace - camera;
@@ -306,82 +306,26 @@ function body(ctx: Ctx, k: number, stride: number, colour: string): void {
   }
 }
 
-/** The last of the ground, thrown past the player as they come out of it. */
+/** The last of the ground, thrown past the player and burnt out before the light clears. */
 function clods(ctx: Ctx, s: AreaScene, t: number, reach: number): void {
+  const left = 1 - span(t, CLEAR - 200, CLEAR);
+  if (left <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = left;
   for (const c of CLODS) {
     const age = (t - BURST + 200 - c.late) / 1000;
-    if (age <= 0 || age > 1.7) continue;
-    const out = reach * (0.3 + c.speed * 1.5 * (1 - Math.exp(-2.4 * age)));
+    if (age <= 0) continue;
+    const out = reach * (0.3 + c.speed * 2.4 * (1 - Math.exp(-3.4 * age)));
     const at = { x: s.width / 2 + Math.cos(c.a) * out, y: s.height / 2 + Math.sin(c.a) * out + reach * 1.5 * age * age };
     const colour = c.kind < 3 ? s.next.rock[c.kind % 2] : s.next.studs[c.kind - 3];
     chunk(ctx, at, reach * c.size * (0.7 + age * 0.6), c.spin * age, colour as string, c.shape, 2.5);
   }
-}
-
-/** The air of the new area. */
-function motes(ctx: Ctx, s: AreaScene, t: number): void {
-  const show = span(t, BURST + 100, BURST + 500);
-  if (show <= 0) return;
-  const age = (t - BURST) / 1000, { mote } = s.next, up = mote === "ember" || mote === "bubble" || mote === "spore";
-  const still = mote === "crystal" || mote === "amber";
-  for (const m of MOTES) {
-    const wind = mote === "sand" ? 0.55 : 0.03;
-    const x = ((m.x + age * wind * m.pace + Math.sin(age * 1.6 + m.sway) * 0.03) % 1.1) * s.width;
-    const fall = still ? 0 : (mote === "sand" ? 0.05 : 0.16) * age * m.pace * (up ? -1 : 1);
-    const y = ((((m.y + fall) % 1.1) + 1.1) % 1.1) * s.height;
-    const r = 8 * m.size * (s.width / 390);
-    ctx.save();
-    ctx.globalAlpha = show;
-    ctx.translate(x, y);
-    ctx.fillStyle = s.next.motes[m.kind] as string;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    if (mote === "leaf" || mote === "seed") {
-      const long = mote === "leaf" ? 2.1 : 1.5;
-      ctx.rotate(m.sway + age * 1.8 * m.pace);
-      ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(age * 2 + m.sway)));
-      ctx.moveTo(-r * long, 0);
-      ctx.quadraticCurveTo(0, -r * 1.5, r * long, 0);
-      ctx.quadraticCurveTo(0, r * 1.5, -r * long, 0);
-      ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-r * long * 0.7, 0); ctx.lineTo(r * long * 0.7, 0); ctx.stroke();
-    } else if (mote === "crystal" || mote === "amber") {
-      const twinkle = Math.max(0, Math.sin(age * 2.6 * m.pace + m.sway)) * 1.7;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2, k = r * twinkle * (i % 2 ? 0.42 : 1.5);
-        ctx.lineTo(Math.sin(a) * k, -Math.cos(a) * k);
-      }
-      ctx.closePath();
-      if (twinkle > 0.15) { ctx.stroke(); ctx.fill(); }
-    } else if (mote === "sand") {
-      ctx.ellipse(0, 0, r * 1.5, r * 0.42, -0.08, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Something round. What glows has a halo; snow and bubbles have an outline.
-      const glows = mote === "ember" || mote === "spore";
-      if (glows) {
-        ctx.globalAlpha = 0.28 * show;
-        ctx.arc(0, 0, r * 2, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = show;
-        ctx.beginPath();
-      }
-      ctx.arc(0, 0, r * (glows ? 0.75 : 0.95), 0, Math.PI * 2);
-      if (mote === "bubble") ctx.globalAlpha = 0.55 * show;
-      ctx.fill();
-      if (!glows) { ctx.globalAlpha = 0.5 * show; ctx.stroke(); }
-      if (mote === "bubble") {
-        ctx.globalAlpha = show; ctx.fillStyle = "#fff";
-        ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.35, r * 0.2, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
+  ctx.restore();
 }
 
 /** The name, landing a word at a time, on a ledge like every button in the game. */
 function title(ctx: Ctx, s: AreaScene, t: number): void {
-  const gone = span(t, LEAVE - 150, LEAVE + 200);
+  const gone = span(t, LEAVE, LEAVE + 250);
   const words = s.name.split(" ");
   ctx.save();
   ctx.textAlign = "center";
@@ -392,9 +336,9 @@ function title(ctx: Ctx, s: AreaScene, t: number): void {
   ctx.font = face(100);
   const widest = Math.max(...words.map((word) => ctx.measureText(word).width));
   const size = Math.min(s.width * 0.19, (s.width * 0.84 * 100) / widest, s.height * 0.11);
-  const line = size * 1.02, middle = s.height * 0.4;
+  const line = size * 1.02;
   const pop = (at: number, y: number, paint: () => void): void => {
-    const p = span(t, BURST + at, BURST + at + 620);
+    const p = span(t, CLEAR + at, CLEAR + at + 620);
     if (p <= 0) return;
     ctx.save();
     ctx.translate(s.width / 2, y);
@@ -413,7 +357,7 @@ function title(ctx: Ctx, s: AreaScene, t: number): void {
     ctx.fillStyle = fill;
     ctx.fillText(text, 0, 0);
   };
-  const first = middle - ((words.length - 1) * line) / 2;
+  const first = s.height * TITLE_FOOT - size * 1.2 - (words.length - 1) * line;
   pop(120, first - size * 0.98, () => slab("New area", size * 0.36, "#ffd45e", size * 0.13));
   words.forEach((word, i) => pop(200 + i * 130, first + i * line, () => slab(word, size, "#fff6e4", size * 0.2)));
   pop(330 + words.length * 130, first + (words.length - 1) * line + size * 0.92,

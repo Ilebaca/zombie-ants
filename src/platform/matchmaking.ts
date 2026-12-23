@@ -89,9 +89,15 @@ export function makeRival(colony: number, met: readonly Met[] = [], rand: () => 
   };
 }
 
-/** Everybody going past while the search runs. */
-export const reelOf = (colony: number, rand: () => number = Math.random): Opponent[] =>
-  Array.from({ length: REEL }, () => makeRival(colony, [], rand));
+/** Everybody going past while the search runs, and nobody going past twice. */
+export function reelOf(colony: number, rand: () => number = Math.random): Opponent[] {
+  const passing = new Map<string, Opponent>();
+  while (passing.size < REEL) {
+    const rival = makeRival(colony, [], rand);
+    passing.set(rival.name, rival);
+  }
+  return [...passing.values()];
+}
 
 /** Seats a computer opponent once the wait is over. `signal` is the player walking away from it. */
 export class LocalMatchmaker {

@@ -5854,13 +5854,16 @@ the same frame. Do not add an independent width transition to the Home progress 
 `ui/arrival.ts`, the first time Home is seen in a chapter (`Profile.chapterSeen`, the
 furthest one shown; an old save starts where it is). Troops land first, then the ground
 changes; until then Home keeps the old painting. A CHAPTER is one painting fading off the
-next, 1.4s. An AREA is a journey (`ui/area-scene.ts`, about 5s): into the mouth of the fifth
+next, 1.4s. An AREA is a journey (`ui/area-scene.ts`, about 8s): into the mouth of the fifth
 mound, down a tunnel of the old area's earth and then the new one's, out into the light.
+Tunnel, ants and rocks are all gone before the light clears (`CLEAR`): only the name and the
+unlock list are ever over the painting. The list (`ui/area-unlocks.ts`) is worked out from the
+real tables by `areaUnlocks` (`platform/unlocks.ts`), so it is never written by hand.
 
 Every fifth mound sits at the same place in all fifty paintings, and the dive is aimed at it
 (`MOUTH`), so a repainted chapter must keep it there. `ui/area-looks.ts` holds the colours,
-sampled from each area's painting. `draw` is a pure function of time. A tap skips to the end and counts as
-seen; leaving Home or the app does not, and it plays again. Reduced motion gets the fade.
+sampled from each area's painting. `draw` is a pure function of time. A tap skips to the list, a second one ends it, and
+both count as seen; leaving Home or the app does not, and it plays again. Reduced motion gets the fade.
 
 ## Home chapter artwork and collected troop counts
 `ui/home-art.ts` repaints the existing Home background in place. It warms the next chapter and the

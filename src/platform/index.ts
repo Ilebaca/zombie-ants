@@ -48,6 +48,8 @@ export {
   grownColony, losses, winnings,
 } from "./colony";
 export type { RoadReward, RoadStop, RoadTrack } from "./road";
+export { areaUnlocks } from "./unlocks";
+export type { AreaUnlocks } from "./unlocks";
 export {
   LocalMatchmaker, SEARCH_MS, reelOf,
 } from "./matchmaking";

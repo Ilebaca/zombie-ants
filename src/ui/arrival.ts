@@ -5,14 +5,15 @@
  * next. A new AREA is somewhere else, and is travelled to (`area-scene.ts`).
  *
  * It plays once per chapter, held on the save (`Profile.chapterSeen`). Until it has been
- * seen Home keeps the old painting up, so there is something to arrive from. A tap goes
- * straight to the end; being interrupted leaves it to be played next time.
+ * seen Home keeps the old painting up, so there is something to arrive from. A tap skips the
+ * journey and a second one what was found; being interrupted leaves it to be played next time.
  */
-import { REGION_CHAPTERS, chapterOf, regionName, regionOf } from "../platform";
+import { REGION_CHAPTERS, areaUnlocks, chapterOf, regionName, regionOf } from "../platform";
 import type { Cue, ProfileStore } from "../platform";
 import { AREA_LOOKS } from "./area-looks";
-import { BURST, DIVE, DONE, LEAVE, draw } from "./area-scene";
+import { BURST, CLEAR, DIVE, DONE, LEAVE, LISTED, TITLE_FOOT, draw } from "./area-scene";
 import type { AreaScene } from "./area-scene";
+import { unlockList } from "./area-unlocks";
 import { backdropFor } from "./backdrops";
 import { el } from "./chrome";
 import "./arrival.css";
@@ -66,7 +67,8 @@ export class Arrival {
     const [old, next] = pictures;
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (regionOf(from) === regionOf(to) || still || !old || !next) { this.fade(home, seen, turn); return; }
-    this.travel(host, home, old, next, from, to, hooks, seen, turn);
+    const unlocks = unlockList(areaUnlocks(from, to, store.get().granary), to);
+    this.travel(host, home, old, next, from, to, unlocks, hooks, seen, turn);
   }
 
   /** The old painting, laid over the new one exactly as Home lays it, and let go. */
@@ -83,7 +85,7 @@ export class Arrival {
 
   private travel(
     host: HTMLElement, home: HTMLElement, old: HTMLImageElement, next: HTMLImageElement,
-    from: number, to: number, hooks: ArrivalHooks, seen: () => void, turn: number,
+    from: number, to: number, unlocks: HTMLElement, hooks: ArrivalHooks, seen: () => void, turn: number,
   ): void {
     const box = home.getBoundingClientRect(), outer = host.getBoundingClientRect();
     const canvas = document.createElement("canvas");
@@ -102,32 +104,35 @@ export class Arrival {
 
     const cover = el("div", "area-travel");
     cover.setAttribute("role", "status");
-    cover.setAttribute("aria-label", `New area: ${scene.name}. ${scene.chapters}`);
+    const unlocked = Array.from(unlocks.children, (row) => row.textContent).join(", ");
+    cover.setAttribute("aria-label", `New area: ${scene.name}. ${scene.chapters}. Unlocked: ${unlocked}`);
+    unlocks.style.top = `${TITLE_FOOT * 100 + 2}%`;
     Object.assign(cover.style, {
       left: `${box.left - outer.left}px`, top: `${box.top - outer.top}px`,
       width: `${box.width}px`, height: `${box.height}px`,
     });
-    cover.appendChild(canvas);
+    cover.append(canvas, unlocks);
     host.appendChild(cover);
 
-    let began: number | null = null, frameId = 0, arrived = false, hurried = false;
+    let began: number | null = null, frameId = 0, arrived = false, skipTo = 0, t = 0;
     // Every sound once, on the frame its picture lands.
-    const cues: Array<[number, Cue]> = [[DIVE, "travel"], [BURST - 80, "destroy"], [BURST + 180, "prize"]];
+    const cues: Array<[number, Cue]> = [[DIVE, "travel"], [BURST - 80, "destroy"], [CLEAR + 180, "prize"]];
     const tick = (now: number): void => {
       if (!hooks.visible()) { this.cancel(); return; }
       began ??= now;
-      if (hurried && now - began < LEAVE) { cues.length = 0; began = now - LEAVE; }
-      const t = now - began;
+      if (now - began < skipTo) { cues.length = 0; began = now - skipTo; }
+      t = now - began;
       while (cues[0] && t >= cues[0][0]) hooks.play((cues.shift() as [number, Cue])[1]);
       // The real Home changes underneath, while there is nothing of it to be seen.
       if (!arrived && t >= BURST) { arrived = true; seen(); }
       if (t >= DONE) { this.cancel(); return; }
       cover.style.opacity = String(1 - Math.max(0, (t - LEAVE) / (DONE - LEAVE)));
+      unlocks.classList.toggle("in", t >= LISTED);
       draw(ctx, scene, t);
       frameId = requestAnimationFrame(tick);
     };
-    // A tap has seen enough: to the last of it, not to a bare cut.
-    cover.onclick = () => { hurried = true; };
+    // A tap has seen enough of the journey, and the next one of what is at the end of it.
+    cover.onclick = () => { skipTo = t < LISTED ? LISTED : LEAVE; };
     this.stop = () => { cancelAnimationFrame(frameId); cover.remove(); };
     frameId = requestAnimationFrame(tick);
   }
