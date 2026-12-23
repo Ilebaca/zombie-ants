@@ -336,11 +336,11 @@ table tbody tr:hover { background: #f5f1ea; }
     <h2>Worked example</h2>
     <p>A Fire Ant stable holding 21 soldiers attacks an adjacent Leafcutter stable holding 8.</p>
     <ul>
-      <li>Committed: 21 − 1 = <strong>20</strong>. Attack power = 20 × 0.86 = <strong>17.2</strong></li>
+      <li>Committed: 21 − 1 = <strong>20</strong>. Attack power = 20 × 1.02 = <strong>20.4</strong></li>
       <li>Defence power = 8 × 1.25 + 1 = <strong>11.0</strong></li>
-      <li>17.2 &gt; 11.0 → attacker wins with round(20 × (1 − 11.0/17.2)) = <strong>7 survivors</strong></li>
+      <li>20.4 &gt; 11.0 → attacker wins with round(20 × (1 − 11.0/20.4)) = <strong>9 survivors</strong></li>
     </ul>
-    <p>The same attack will always produce exactly 7. Players can — and do — count it out before committing.</p>
+    <p>The same attack will always produce exactly 9. Players can — and do — count it out before committing.</p>
   </div>
 </div>
 
@@ -349,7 +349,7 @@ table tbody tr:hover { background: #f5f1ea; }
   <div class="page">
     <div class="eyebrow">Abilities</div>
     <h1>One free cast, on cooldown</h1>
-    <p>Each species has exactly one ability. Casting is <strong>free</strong> — it does not consume your action, so a turn with an ability ready is a turn with two plays in it. Cooldowns run <strong>5–7 turns</strong> and are reduced by 1 at max Exocrine reservoir research. Wildfire is the one on 7: it is the only ability that keeps working after the turn it is cast on, so its cost is the wait rather than the cast. <strong>One ability spends the turn</strong> — Ghost Ant tunnelling lands five workers anywhere on the board, which <em>is</em> the move.</p>
+    <p>Each species has exactly one ability. Casting is <strong>free</strong> — it does not consume your action, so a turn with an ability ready is a turn with two plays in it. Cooldowns run <strong>5–8 turns</strong> and are reduced by 1 at max Exocrine reservoir research. Wildfire is the one on 8. <strong>One ability spends the turn</strong> — Ghost Ant tunnelling lands five workers anywhere on the board, which <em>is</em> the move.</p>
 
     <div class="tw"><table>
       <thead><tr><th>Species</th><th>Ability</th><th>CD</th><th>Effect (as built)</th></tr></thead>
@@ -357,7 +357,7 @@ table tbody tr:hover { background: #f5f1ea; }
         <tr><td>Ghost Ant · Tower</td><td><strong>Tunnelling</strong></td><td>5</td><td>Digs a gallery to a chosen empty tile anywhere on the field. The mouth is yours instantly with 5 workers, is <em>always connected</em> even if surrounded, and can be rallied to or expanded from. Costs the whole turn. Starts on cooldown.</td></tr>
         <tr><td>Pharaoh Ant</td><td><strong>Bud</strong></td><td>6</td><td>Every tile holding 40+ troops buds a new colony onto an adjacent empty tile, free.</td></tr>
         <tr><td>Leafcutter Ant</td><td><strong>Fungal Garden</strong></td><td>6</td><td>Grows leaf walls on your borders — impassable to the enemy for 4 turns, then leave +40% defence on the tile. Research Lv 2–4 makes <strong>one wall per cast permanent</strong>, accumulating to a total of 1/2/3.</td></tr>
-        <tr><td>Fire Ant</td><td><strong>Wildfire</strong></td><td>7</td><td>Your borders ignite for 3 turns. Enemy tiles burning lose <strong>20%</strong> of their garrison per turn; garrisons of 5 or fewer are wiped out entirely. Your own fire also burns wild garrisons and the Hive. Detached tiles don't ignite.</td></tr>
+        <tr><td>Fire Ant</td><td><strong>Wildfire</strong></td><td>8</td><td>Your borders ignite for one turn. Enemy tiles burning lose <strong>30%</strong> of their garrison; garrisons of 5 or fewer are wiped out entirely. Your own fire also burns wild garrisons and the Hive. Detached tiles don't ignite.</td></tr>
         <tr><td>Army Ant</td><td><strong>Feeding Swarm</strong></td><td>6</td><td>Enemy tiles bordering your colony <em>at cast time</em> lose <strong>25%</strong> of their troops, devoured into your adjacent tile. Snapshot-based: newly captured tiles do not chain into new targets. Bases immune.</td></tr>
                 <tr><td>Carpenter Ant</td><td><strong>Fortify</strong></td><td>6</td><td>Every frontline <em>active</em> tile gains +12% garrison (veins excluded), and the whole colony defends at +70% for 3 turns.</td></tr>
         <tr><td>Bullet Ant</td><td><strong>Venom Rain</strong></td><td>6</td><td>Venom scatters across the board. Enemy tiles caught lose <strong>7 troops flat</strong> each turn for 3 turns. Your tiles and both nests are immune.</td></tr>
@@ -369,7 +369,7 @@ table tbody tr:hover { background: #f5f1ea; }
     <div class="tw"><table>
       <thead><tr><th>Effect</th><th>Duration</th><th>Behaviour</th></tr></thead>
       <tbody>
-        <tr><td><strong>Fire</strong></td><td>3 turns</td><td>20% of the garrison per turn; ≤5 soldiers are executed outright and the tile goes neutral.</td></tr>
+        <tr><td><strong>Fire</strong></td><td>1 turn</td><td>30% of the garrison; ≤5 soldiers are executed outright and the tile goes neutral.</td></tr>
         <tr><td><strong>Venom</strong></td><td>3 turns</td><td>7 troops per turn, flat; a tile drained to zero goes neutral. Can sever a colony — connectivity updates immediately.</td></tr>
         <tr><td><strong>Leaf wall</strong></td><td>4 turns (or permanent)</td><td>Impassable to the enemy, blocks Travel pathing. On withering, leaves +40% defence armour on the tile.</td></tr>
         <tr><td><strong>Cloak</strong> (Ghost trait)</td><td>while active</td><td>Your soldier counts are hidden from the enemy until contact.</td></tr>
@@ -430,7 +430,7 @@ table tbody tr:hover { background: #f5f1ea; }
         <tr><td><strong>Ghost Ant</strong></td><td>1.21</td><td>1.09</td><td>Stealth over strength — soldier counts hidden until contact</td><td>Tunnelling</td></tr>
         <tr><td><strong>Pharaoh Ant</strong></td><td>0.99</td><td>1.12</td><td>The supercolony — budding, costless expansion</td><td>Bud</td></tr>
         <tr><td><strong>Leafcutter Ant</strong></td><td>1.13</td><td><strong>1.25</strong></td><td>Living walls reshape the battlefield</td><td>Fungal Garden</td></tr>
-        <tr><td><strong>Fire Ant</strong></td><td>0.86</td><td>0.87</td><td>Balanced territorial scorched-earth defender</td><td>Wildfire</td></tr>
+        <tr><td><strong>Fire Ant</strong></td><td>1.02</td><td>1.03</td><td>Balanced territorial scorched-earth defender</td><td>Wildfire</td></tr>
         <tr><td><strong>Army Ant</strong></td><td>1.10</td><td>0.79</td><td>Nomadic raider — a devouring column</td><td>Feeding Swarm</td></tr>
                 <tr><td><strong>Carpenter Ant</strong></td><td>0.91</td><td>1.06</td><td>The fortress — a nightmare to dislodge</td><td>Fortify</td></tr>
         <tr><td><strong>Bullet Ant</strong></td><td><strong>1.22</strong></td><td>0.84</td><td>High attack with a fragile defence</td><td>Venom Rain</td></tr>
@@ -728,7 +728,7 @@ table tbody tr:hover { background: #f5f1ea; }
         <tr><td>5,000,000</td><td>~1%</td></tr>
       </tbody>
     </table></div>
-    <p>A loss costs <strong>36% of what a win there pays</strong>, so an even record still gains about a third of a win every match. The colony never falls below its starting 40.</p>
+    <p>A loss costs <strong>36% of what a win there pays</strong>, so an even record still gains about a third of a win every match. A defeat always takes troops, even below the starting size.</p>
 
     <h2>A career is two hundred-odd wins long</h2>
     <p>From forty: a thousand troops in about thirty wins, ten thousand in sixty, a hundred thousand in a hundred, and the road's last rung — five million — in a little over two hundred. There is still no ceiling; past the road the colony walks rather than sprints.</p>

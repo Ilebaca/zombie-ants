@@ -108,16 +108,14 @@ export function sparePool(state: GameState, p: Player): number {
 function payWorkers(state: GameState, p: Player, n: number): boolean {
   if (sparePool(state, p) < n) return false;
   const tiles = allTiles(state).filter((t) => t.owner === p && isConnected(state, t));
-  let need = n;
-  let guard = 0;
-  while (need > 0 && guard++ < 9999) {
-    tiles.sort((a, b) => b.soldiers - a.soldiers);
-    const t = tiles[0];
-    if (!t || t.soldiers <= keepOn(t)) break;
-    t.soldiers--;
-    need--;
+  for (let need = n; need > 0; need--) {
+    // The fullest tile that can SPARE one. A gallery holds five back, so the fullest tile
+    // of all may have none to give; stopping there took some workers and dug nothing.
+    const spare = tiles.filter((t) => t.soldiers > keepOn(t));
+    if (!spare.length) return false;
+    spare.reduce((most, t) => (t.soldiers > most.soldiers ? t : most)).soldiers--;
   }
-  return need === 0;
+  return true;
 }
 
 /** Empty, unguarded ground a gallery may be dug to. */
@@ -169,7 +167,7 @@ export function activateAbility(
   switch (ability.kind) {
     case "bud":     fired = castBud(state, p, mods, events); break;
     case "leaf":    fired = castLeaf(state, p, mods, events); break;
-    case "fire":    fired = castFire(state, p, mods, events); break;
+    case "fire":    fired = castFire(state, p, events); break;
     case "swarm":   fired = castSwarm(state, p, mods, events); break;
     case "fortify": fired = castFortify(state, p, mods, events); break;
     case "venom":   fired = castVenom(state, p, mods, events); break;
@@ -276,8 +274,8 @@ function castLeaf(state: GameState, p: Player, mods: PlayerMods, events: EngineE
 }
 
 /** Fire Ant — the border ignites. Burns enemies, wild garrisons and the hive alike. */
-function castFire(state: GameState, p: Player, mods: PlayerMods, events: EngineEvent[]): boolean {
-  const turns = FIRE_TURNS + bonus(mods);
+function castFire(state: GameState, p: Player, events: EngineEvent[]): boolean {
+  const turns = FIRE_TURNS;
   const seen = new Set<string>();
   for (const t of allTiles(state)) {
     if (t.owner !== p || !isConnected(state, t)) continue;

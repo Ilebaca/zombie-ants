@@ -14,10 +14,16 @@ import {
 import { ROAD_LAST } from "../road";
 
 describe("colony growth", () => {
-  it("never falls below the starting size", () => {
-    expect(grownColony(0, false)).toBe(COLONY_START);
-    expect(grownColony(-1e9, false)).toBe(COLONY_START);
-    expect(grownColony(COLONY_START, false)).toBe(COLONY_START);
+  /** "Make sure that the loser loses troops always" — a brand-new colony included. */
+  it("takes troops off the loser at every size, and never the last one", () => {
+    for (const size of [6, 50, 95, COLONY_START, 104, 1000, 5e6]) {
+      expect(grownColony(size, false), `a defeat cost a colony of ${size} nothing`).toBeLessThan(size);
+      expect(grownColony(size, true)).toBeGreaterThan(size);
+    }
+    expect(grownColony(1, false)).toBe(1);
+    expect(grownColony(-1e9, false)).toBe(1);
+    // Down there one win still covers two defeats, so nobody is stuck.
+    expect(grownColony(grownColony(grownColony(60, false), false), true)).toBeGreaterThan(60);
   });
 
   /*
@@ -71,8 +77,8 @@ describe("colony growth", () => {
       expect(pct(colony), `a win at ${colony} pays ${pct(colony).toFixed(1)}%, not ${said}%`)
         .toBeCloseTo(said, 0);
     }
-    // ...and a colony can never be smaller than the start, so nothing below it is priced.
-    expect(winnings(40), "a colony smaller than the start was priced")
+    // ...and a colony beaten below the start is priced as one standing at it.
+    expect(winnings(40), "a beaten colony earns less on its way back")
       .toBe(winnings(COLONY_START));
   });
 

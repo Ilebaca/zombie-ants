@@ -113,7 +113,26 @@ describe("settling a match", () => {
     expect(store.get().stats.wins).toBe(0);
     expect(store.get().stats.games).toBe(1);
     // A defeat costs troops, and the card says so in the losing colour.
-    expect(recap.colonyDelta).toBeLessThanOrEqual(0);
+    expect(recap.colonyDelta).toBeLessThan(0);
+  });
+
+  /*
+   * "Player that lost a match doesn't get larva, only winning player does. Also make sure
+   * that the loser loses troops always." Every way a match can be lost, from a new colony
+   * up, with a queen taken along the way and a larva already banked from an earlier win.
+   */
+  it("pays a loser no larva and always takes troops", () => {
+    for (const reason of ["nest", "wipe", "surrender", "objective"] as const) {
+      for (const colony of [40, 100, 420, 2_000_000]) {
+        const s = new ProfileStore(new MemoryStore());
+        s.update((p) => { p.colony = colony; p.larva = 1; });
+        const { recap } = settle({ store: s, winner: "ai" as Player, reason, queens: 3 });
+        expect(s.get().larva, `a ${reason} defeat paid a larva`).toBe(1);
+        expect(recap.larva, "the card promised one").toBe(0);
+        expect(s.get().colony, `a ${reason} defeat cost ${colony} troops nothing`).toBeLessThan(colony);
+        expect(recap.colonyDelta).toBeLessThan(0);
+      }
+    }
   });
 
   it("remembers the match, with its moves", () => {

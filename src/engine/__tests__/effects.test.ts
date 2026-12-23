@@ -49,9 +49,9 @@ describe("effects", () => {
     // The figure is written out on purpose. Deriving it from FIRE_BITE tests the shape of
     // the rule and nothing about the balance — it passes at any value, which is exactly
     // what a guard on a tuned number must not do.
-    expect(FIRE_BITE, "the burn was retuned; is that deliberate?").toBe(0.20);
-    expect(make(0)).toBe(80);
-    expect(make(5), "the gland did not soften the burn").toBeGreaterThan(80);
+    expect(FIRE_BITE, "the burn was retuned; is that deliberate?").toBe(0.30);
+    expect(make(0)).toBe(70);
+    expect(make(5), "the gland did not soften the burn").toBeGreaterThan(70);
   });
 
   it("expires a leaf wall into defensive armour, but never a permanent one", () => {

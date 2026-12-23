@@ -1038,7 +1038,7 @@ describe("species page", () => {
     expect(root.querySelectorAll(".spgdone .rb-pip")).toHaveLength(10);
     expect(root.querySelector(".spgdone-v")?.textContent).toBe("0 / 10");
     expect(Array.from(root.querySelectorAll(".spgstat-v")).map((n) => n.textContent))
-      .toEqual(["0.86", "0.87", "0%"]);
+      .toEqual(["1.02", "1.03", "0%"]);
   });
 
   it("buys all three gains together and rerenders the price, balance and squares", () => {
@@ -1051,7 +1051,7 @@ describe("species page", () => {
     expect(root.querySelectorAll(".spgdone .rb-pip.on")).toHaveLength(1);
     expect(root.querySelector(".spgdone-v")?.textContent).toBe("1 / 10");
     expect(Array.from(root.querySelectorAll(".spgstat-v")).map((n) => n.textContent))
-      .toEqual(["0.88", "0.89", "1%"]);
+      .toEqual(["1.05", "1.06", "1%"]);
     expect(root.querySelector<HTMLButtonElement>("#spgUpgrade")?.disabled).toBe(true);
     expect(root.querySelector("#spgUpgrade")?.textContent).toContain(String(researchCost(1)));
   });

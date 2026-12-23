@@ -200,6 +200,19 @@
   background: none !important;
 }
 #app #inventory .inventory-slot .trtile-v { font-size: var(--fs-label); }
+/* EQUIPPED: a small green tick in the corner of the tile. */
+#app #inventory .inventory-worn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--hud-go);
+  color: var(--hud-ink);
+}
 #app .inventory-picker { overflow-y: auto; }
 #app .inventory-picker .trait-picker-head { color: var(--tier); }
 #app .inventory-destinations { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }

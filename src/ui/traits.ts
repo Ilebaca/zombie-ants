@@ -371,6 +371,17 @@ export function buildInventory(store: ProfileStore, opts: InventoryOptions): HTM
       if (item) {
         const cell = readOnlyTile(item, () => openItem(item, cell, grid));
         cell.classList.add("inventory-slot");
+        // A small tick on the ones in use, so the spares can be told from them at a glance.
+        const owner = Object.entries(store.get().wearing)
+          .find(([, slots]) => slots.includes(item.uid))?.[0] as TraitScope | undefined;
+        if (owner) {
+          const mark = el("span", "inventory-worn");
+          mark.appendChild(icon("check", 11));
+          mark.setAttribute("aria-hidden", "true");
+          cell.appendChild(mark);
+          cell.setAttribute("aria-label",
+            `${cell.getAttribute("aria-label") ?? itemDef(item)?.name ?? "Trait"}, equipped on ${scopeName(owner)}`);
+        }
         grid.appendChild(cell);
       } else {
         const empty = el("div", "inventory-slot inventory-slot--empty");

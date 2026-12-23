@@ -1859,9 +1859,8 @@ provisional and say so if asked.
 - Production/turn: nest 2, stable 1, resource stable 3 (up to 6 with Fungal Cultivation)
 - Flat defence: nest +6, stable +1, resource stable +2, wild guard +1, vein 0, hive 0
 - Species multipliers span 0.70–1.25 — deliberately narrow. Species change *how* you win.
-- Ability cooldowns are 5–7 turns. Wildfire is the one on 7: it is the only ability that
-  keeps working after the turn it is cast on, so its cost is the wait rather than the cast.
-  Per-turn damage: fire takes a fifth of a garrison (`FIRE_BITE`), venom seven soldiers flat
+- Ability cooldowns are 5–8 turns. Wildfire is the one on 8. It burns ONCE, whatever the
+  research, for `FIRE_BITE` of each bordering garrison; venom takes seven soldiers flat a turn
   (`VENOM_BITE`). The Army Ant's bite is a quarter of each bordering garrison (`SWARM_BITE`).
   A garrison of five or fewer is wiped by fire outright — that is a separate rule from the
   percentage, and not a rounding of it.
@@ -1873,7 +1872,7 @@ provisional and say so if asked.
 - The colony: a win pays **a share of itself that tapers as it grows** — 20% of a young
   colony, 7% of a thousand, about 1% of five million (at least +8) — and a loss costs
   **36% of what a win there pays**, so an even record still gains about a third of a win
-  every match. Never below its starting 40 (§8a). Not comparable to the flat +30/−15
+  every match. A defeat ALWAYS takes troops, below the starting 100 too (§8a). Not comparable to the flat +30/−15
   trophy count it replaced.
 
 **8c. THE ECONOMY IS MODELLED AGAINST A REAL PLAYER** (`platform/__tests__/economy.test.ts`).

@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { SPECIES } from "../species";
 import type { SpeciesId } from "../types";
 import {
-  ARMOUR_DEF, BUD_MIN, FIRE_BITE, FIRE_TURNS, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
+  ARMOUR_DEF, BUD_MIN, FIRE_BITE, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
   FORTIFY_TURNS, KEEP_TUNNEL, LEAF_TURNS, SWARM_BITE, VENOM_BITE, VENOM_TURNS, asPct, sharePct,
 } from "../config";
 
@@ -33,8 +33,8 @@ describe("what an ability says it does", () => {
     expect(descOf("pharaoh")).toContain(`${BUD_MIN}+ troops`);
     expect(descOf("leafcutter")).toContain(`${LEAF_TURNS} turns`);
     expect(descOf("leafcutter")).toContain(`+${asPct(ARMOUR_DEF)}% defense`);
-    expect(descOf("fire")).toContain(`${FIRE_TURNS} turns`);
-    expect(descOf("fire")).toContain(`${sharePct(FIRE_BITE)}% each turn`);
+    expect(descOf("fire")).toContain("one turn");
+    expect(descOf("fire")).toContain(`${sharePct(FIRE_BITE)}% of their troops`);
     expect(descOf("army")).toContain(`${sharePct(SWARM_BITE)}% of their troops`);
     expect(descOf("carpenter")).toContain(`+${sharePct(FORTIFY_GAIN)}% garrison`);
     expect(descOf("carpenter")).toContain(`+${asPct(FORTIFY_DEF)}% for ${FORTIFY_TURNS} turns`);

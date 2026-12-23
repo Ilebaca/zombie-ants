@@ -1,5 +1,5 @@
 import {
-  ARMOUR_DEF, BUD_MIN, FIRE_BITE, FIRE_TURNS, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
+  ARMOUR_DEF, BUD_MIN, FIRE_BITE, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
   FORTIFY_TURNS, KEEP_TUNNEL, LEAF_TURNS, SWARM_BITE, VENOM_BITE, VENOM_TURNS, asPct, sharePct,
 } from "./config";
 import type { Species, SpeciesId } from "./types";
@@ -38,11 +38,11 @@ export const SPECIES: Record<SpeciesId, Species> = {
       desc: `Grows a leaf wall on your borders — impassable to the enemy for ${LEAF_TURNS} turns; +${asPct(ARMOUR_DEF)}% defense after it withers. Exocrine reservoir research (Lv 2–4) makes one wall permanent per cast, up to 1/2/3 total.` },
   },
   fire: {
-    id: "fire", name: "Fire Ant", atk: 0.86, def: 0.87,
+    id: "fire", name: "Fire Ant", atk: 1.02, def: 1.03,
     blurb: "Balanced & territorial.",
     trait: "Swarm response — scorched-earth defender.",
-    ability: { name: "Wildfire", kind: "fire", cooldown: 7,
-      desc: `Your colony's borders ignite for ${FIRE_TURNS} turns; enemies on fire lose ${sharePct(FIRE_BITE)}% each turn and any vein caught in it burns away. Detached tiles don't ignite.` },
+    ability: { name: "Wildfire", kind: "fire", cooldown: 8,
+      desc: `Your colony's borders ignite for one turn; enemies on fire lose ${sharePct(FIRE_BITE)}% of their troops and any vein caught in it burns away. Detached tiles don't ignite.` },
   },
   army: {
     id: "army", name: "Army Ant", atk: 1.10, def: 0.79,

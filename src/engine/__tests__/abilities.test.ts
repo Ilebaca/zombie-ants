@@ -3,7 +3,7 @@ import { blankGame, put } from "./helpers";
 import {
   NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, createGame,
   moveOrAttack, defaultContext, recomputeConnectivity, snapshot, restore, startTurn, tile,
-  addEffect, tunnelTargets, hiveCells, setHiveDefence, abilitySpendsTurn,
+  addEffect, tunnelTargets, hiveCells, setHiveDefence, abilitySpendsTurn, endTurn, FIRE_BITE,
 } from "../index";
 import type { GameState, PlayerMods, SpeciesId } from "../index";
 
@@ -590,6 +590,36 @@ describe("wildfire", () => {
     s.current = "you";
     startTurn(s, { you: mods(), ai: mods() });
     expect(wild.guard).toBeLessThan(10);
+  });
+
+  /*
+   * "Fire ant should only have fire ability one turn only but increase the damage a bit.
+   * Also add one more turn on cooldown." Played through real turns: the enemy burns once,
+   * the wild ground burns once, and research cannot stretch it to a second.
+   */
+  it("burns once, whatever the research, and then waits eight turns", () => {
+    for (const reservoir of [0, 3]) {
+      const s = withSpecies("fire");
+      put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
+      put(s, 8, 8, { owner: "ai", struct: "nest", soldiers: 10 });
+      const wild = put(s, 1, 2, { owner: null, guard: 50 });
+      const foe = put(s, 2, 1, { owner: "ai", struct: "stable", soldiers: 100 });
+      recomputeConnectivity(s);
+      const m = mods({ reservoir });
+      activateAbility(s, "you", m);
+      if (reservoir === 0) expect(s.cooldown.you).toBe(8);
+
+      const burnt: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const events = endTurn(s, { you: m, ai: mods() });
+        for (const e of events) if (e.type === "effectDamage") burnt.push(`${e.at.c},${e.at.r}:${e.lost}`);
+      }
+      expect(burnt, "it burned more than once, or not at all").toEqual(
+        [`2,1:${Math.round(100 * FIRE_BITE)}`, `1,2:${Math.round(50 * FIRE_BITE)}`]);
+      expect(s.effects.some((e) => e.kind === "fire")).toBe(false);
+      expect(foe.owner).toBe("ai");
+      expect(wild.guard).toBe(50 - Math.round(50 * FIRE_BITE));
+    }
   });
 
   it("never ignites a nest", () => {

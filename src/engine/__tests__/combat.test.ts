@@ -9,7 +9,7 @@ describe("fight() is deterministic", () => {
   });
 
   it("matches the worked example in the GDD", () => {
-    // 20 Fire Ants (0.86) vs 8 Leafcutters (1.25) on a stable (+1)
+    // 20 attackers at 0.86 vs 8 Leafcutters (1.25) on a stable (+1)
     const res = fight(20, 0.86, 8, 1.25, 1);
     expect(res.winner).toBe("atk");
     expect(res.survivors).toBe(7);

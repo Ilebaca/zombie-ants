@@ -22,7 +22,8 @@
  */
 
 /**
- * A colony that has never won anything. Small, and never smaller than this.
+ * A colony that has never played. Where one STARTS, not the least it can be: a defeat
+ * takes troops off a new colony too (`grownColony`).
  *
  * ONE HUNDRED — "every colony should start with 100 units." It was forty, which read as a
  * scrap rather than a colony, and it put the road's first checkpoint two and a half times
@@ -80,10 +81,20 @@ export function winnings(colony: number): number {
 export const losses = (colony: number): number =>
   Math.round(winnings(colony) * COLONY_LOSS_SHARE);
 
-/** The colony after a match. Never below the starting size — you always have a colony. */
+/** The least a colony can be: the queen herself. */
+export const COLONY_LEAST = 1;
+
+/**
+ * The colony after a match.
+ *
+ * A DEFEAT ALWAYS COSTS: "make sure that the loser loses troops always." It used to stop
+ * at the starting hundred, so a new colony lost nothing however many matches it lost.
+ * Below a hundred a win still pays, and a defeat still costs, what they do at a hundred,
+ * so one win more than covers two defeats and nobody is stuck down there.
+ */
 export function grownColony(colony: number, won: boolean): number {
-  const from = Math.max(COLONY_START, Math.round(colony));
-  return won ? from + winnings(from) : Math.max(COLONY_START, from - losses(from));
+  const from = Math.max(COLONY_LEAST, Math.round(colony));
+  return won ? from + winnings(from) : Math.max(COLONY_LEAST, from - losses(from));
 }
 
 const UNITS = [

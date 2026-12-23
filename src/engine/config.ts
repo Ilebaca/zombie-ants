@@ -159,14 +159,15 @@ export const researchCost = (level: number): number =>
 
 /** Troops a venomed tile loses per turn — flat, not a share. */
 export const VENOM_BITE = 7;
-/** Share of a burning garrison lost per turn. A garrison of five or fewer is wiped. */
-export const FIRE_BITE = 0.20;
+/** Share of a burning garrison lost to a wildfire. A garrison of five or fewer is wiped. */
+export const FIRE_BITE = 0.30;
 /** Share of each bordering garrison the Army Ant devours. */
 export const SWARM_BITE = 0.25;
-/** Turns a fresh venom cloud, a wildfire and a leaf wall last, before research. */
+/** Turns a fresh venom cloud and a leaf wall last, before research. */
 export const VENOM_TURNS = 3;
-export const FIRE_TURNS = 3;
 export const LEAF_TURNS = 4;
+/** ONE BURN, AND RESEARCH DOES NOT LENGTHEN IT: "fire ability one turn only". */
+export const FIRE_TURNS = 1;
 /** Troops a tile needs before it can bud, and the share that leaves for the new one. */
 export const BUD_MIN = 40;
 export const BUD_SHARE = 0.30;

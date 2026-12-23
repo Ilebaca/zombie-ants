@@ -387,6 +387,19 @@ describe("the inventory", () => {
     expect(root.querySelectorAll(".inventory-slot--empty")).toHaveLength(23);
   });
   // A bench with nothing in it is not a heading over an empty grid.
+  /** "We need a small symbol of sorts for the traits that are equipped." */
+  it("ticks the traits in use, on any bench, and only those", () => {
+    const s = new ProfileStore(new MemoryStore());
+    s.update((p) => {
+      p.colony = 2_000_000;
+      p.bag = ["a", "b", "c"].map((uid) => ({ uid, def: "u.mandible", tier: "rare" as const }));
+      p.wearing = { hill: ["b"], fire: ["c"] };
+    });
+    const ticked = Array.from(inventory(s).querySelectorAll(".inventory-slot:not(.inventory-slot--empty)"))
+      .map((cell) => !!cell.querySelector(".inventory-worn"));
+    expect(ticked).toEqual([false, true, true]);
+  });
+
   it("grows by complete rows while keeping spare inventory spaces", () => {
     const s = store();
     for (let i=0;i<27;i++) s.findTrait("u.mandible","common");
@@ -718,7 +731,7 @@ it("refreshes loadout power immediately after equipping and removing a species t
   const host=document.createElement("div");host.id="app";
   const page=buildSpeciesPage(s,{species:"fire",onBack:()=>{}});
   host.appendChild(page);document.body.replaceChildren(host);
-  const read=():number=>Number(page.querySelector("#speciesPower")!.textContent!.match(/\d+/)?.[0]);
+  const read=():number=>Number(page.querySelector("#speciesPower")!.textContent!.replace(/\D/g,""));
   const base=read();
   page.querySelector<HTMLButtonElement>('#spgTraits [data-slot="0"]')!.click();
   host.querySelector<HTMLButtonElement>(`.trait-picker-grid [data-uid="${one.uid}"]`)!.click();
