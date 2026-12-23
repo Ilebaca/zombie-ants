@@ -91,11 +91,12 @@ describe("Home match reward presentation", () => {
     expect(root.querySelector<HTMLElement>(".col-n")!.style.transform).toBe("");
   });
 
-  it("changes chapter artwork immediately on collection without replacing Home", () => {
+  it("counts a collection in before the chapter it wins changes the artwork", () => {
     const store = new ProfileStore(new MemoryStore());
     const edge = stopColony(10 * ROAD_CHAPTER_STOPS);
     store.update((p) => {
       p.colony = edge - 1;
+      p.chapterSeen = chapterOf(edge - 1);
       p.tourSeen = TOUR_VERSION;
       // DUG, AND DUG DEEP: the granary starts at zero now and a hole forages nothing,
       // and a level-one store left for seven hours carries a single troop — too small
@@ -118,8 +119,7 @@ describe("Home match reward presentation", () => {
     const nextChapter = chapterOf(store.get().colony);
     expect(nextChapter).toBeGreaterThan(chapter);
     expect(host.querySelector("#home")).toBe(root);
-    expect(root.dataset.chapter).toBe(String(nextChapter));
-    expect(root.style.backgroundImage).toContain(backdropFor(nextChapter));
+    expect(root.style.backgroundImage, "the chapter changed before its troops were in").toContain(backdropFor(chapter));
     expect(Number(root.querySelector<HTMLElement>("#colonyHero")!.dataset.colony)).toBe(before);
     expect(host.querySelector(".reward-reveal")).toBeNull();
     step(0); step(100);

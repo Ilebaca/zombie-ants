@@ -51,13 +51,15 @@ export class HomeGainAnimation {
     this.flight = null;
   }
 
-  start(root: HTMLElement, store: ProfileStore, visible: () => boolean): void {
+  /** `landed` once every troop is in the count, at once if there were none to fly. */
+  start(root: HTMLElement, store: ProfileStore, visible: () => boolean, landed: () => void = () => {}): void {
     if (this.flight?.root === root && this.flight.store === store) return;
     this.cancel();
     const receipt = store.get().pendingHomeGain;
-    if (!receipt || !visible()) return;
+    if (!visible()) return;
+    if (!receipt) { landed(); return; }
     const amount = available(store);
-    if (amount < 1) { store.acknowledgeHomeGain(receipt); return; }
+    if (amount < 1) { store.acknowledgeHomeGain(receipt); landed(); return; }
     const f: Flight = {
       root, store, gain: { ...receipt }, amount, shown: 0, frame: 0, layer: null, number: null,
     };
@@ -118,6 +120,7 @@ export class HomeGainAnimation {
           updateColonyBanner(banner, store.get().colony, store.get().colony, store.get().roadClaimed, store.roadWaiting());
           store.acknowledgeHomeGain(f.gain);
           this.flight = null;
+          landed();
           return;
         }
         launched = now;
@@ -214,6 +217,7 @@ export class HomeGainAnimation {
         f.layer?.remove();
         number.style.transform = "";
         this.flight = null;
+        landed();
         return;
       }
       f.frame = requestAnimationFrame(tick);

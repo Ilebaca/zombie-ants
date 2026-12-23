@@ -43,6 +43,7 @@ import { buildFriends } from "./friends";
 import { buildSupport } from "./support";
 import { buildSettings } from "./settings";
 import { updateHomeArtwork } from "./home-art";
+import { Arrival, chapterShown } from "./arrival";
 import { groundFor } from "./regions";
 import { buildRules } from "./rules";
 import { buildSetup, rollAISpecies, rollShape } from "./setup";
@@ -123,6 +124,7 @@ const GUARD_AFTER_GAMES = 3;
 export class App {
   private screens = new Map<ScreenId, HTMLElement>();
   private readonly homeGain = new HomeGainAnimation();
+  private readonly arrival = new Arrival();
   private destroyed = false;
   private match: MatchScreen | null = null;
   private overlay: HTMLElement | null = null;
@@ -367,7 +369,24 @@ export class App {
       && !this.overlay && !this.host.querySelector(".reward-reveal") && !this.tour.running && !document.hidden
       && (!this.menu || this.menu.classList.contains("hidden"));
     const root = this.host.querySelector<HTMLElement>("#home");
-    if (root && visible()) this.homeGain.start(root, this.profile, visible);
+    // The troops land first, and then the ground they have won changes under them.
+    if (root && visible()) {
+      this.homeGain.start(root, this.profile, visible, () => {
+        void this.arrival.start(this.host, root, this.profile, {
+          visible, play: (cue) => this.feedback.play(cue), repaint: () => this.paintHome(root),
+        });
+      });
+    }
+  }
+
+  private paintHome(root: HTMLElement): void {
+    updateHomeArtwork(root, chapterShown(this.profile), this.profile.get().colony, this.profile.granary().full);
+  }
+
+  /** Home is no longer what is on screen: put down whatever it was in the middle of showing. */
+  private leaveHome(): void {
+    this.homeGain.cancel();
+    this.arrival.cancel();
   }
 
   private syncMailBadge(): void {
@@ -493,7 +512,7 @@ export class App {
     // back mid-bar rather than restarting (platform/awake.ts, platform/feedback.ts).
     this.dropAwake = onAwake((awake) => {
       this.feedback.setAwake(awake);
-      if (awake) this.presentHomeGain(); else this.homeGain.cancel();
+      if (awake) this.presentHomeGain(); else this.leaveHome();
       // AND A LIVE MATCH STARTS ITS DISCONNECT CLOCK (platform/suspend.ts). Going off
       // screen is the ONE event that means "the player has left this match" — it is what
       // a backgrounded WebView and a switched-away tab both report, and it is the last
@@ -561,7 +580,7 @@ export class App {
     this.dropCrystalSound();
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
-    this.homeGain.cancel();
+    this.leaveHome();
     this.dropLive();
     this.deck?.destroy();
     this.tour.stop();
@@ -590,7 +609,7 @@ export class App {
     // by re-showing it: `show("home")` while home is already the slide on screen only
     // slides the rail, which does not rebuild anything. `refresh` is the one path a deck
     // screen is ever rebuilt by, which is what keeps this from becoming a second one.
-    this.homeGain.cancel();
+    this.leaveHome();
     this.deck?.refresh("home");
     this.presentHomeGain();
   }
@@ -644,7 +663,7 @@ export class App {
   private clearAccountView(): void {
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
-    this.homeGain.cancel();
+    this.leaveHome();
     this.tour.stop();
     this.clearMatch();
     this.clearReplay();
@@ -979,7 +998,7 @@ export class App {
     this.seeDaily(id);
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
-    if (id !== "home") this.homeGain.cancel();
+    if (id !== "home") this.leaveHome();
     this.activeScreen = id;
     queueMicrotask(() => {
       this.syncMailBadge();
@@ -1060,7 +1079,7 @@ export class App {
       this.activeScreen = id;
       this.syncMailBadge();
       this.presentUpdate();
-      if (id === "home") this.presentHomeGain(); else this.homeGain.cancel();
+      if (id === "home") this.presentHomeGain(); else this.leaveHome();
     });
     this.host.appendChild(deck.el);
     this.deck = deck;
@@ -1233,7 +1252,7 @@ export class App {
 
   /** The slide-in drawer behind the hamburger. One element, reused. */
   private openMenu(): void {
-    this.homeGain.cancel();
+    this.leaveHome();
     // REBUILT every time, not reused: the News entry carries how many posts are unread,
     // and a drawer built once would still be advertising them after they had been read.
     this.menu?.remove();
@@ -1285,7 +1304,7 @@ export class App {
    */
 
   private onNav(tab: NavId): void {
-    if (tab !== "home") this.homeGain.cancel();
+    if (tab !== "home") this.leaveHome();
     this.activeScreen = tab as ScreenId;
     // Tapping a tab is the same movement as swiping to it, so it animates.
     if (isDeck(tab)) {
@@ -1492,7 +1511,7 @@ export class App {
   private buildHome(): HTMLElement {
     const root = screenEl("home");
 
-    updateHomeArtwork(root, this.profile.get().colony, this.profile.granary().full);
+    this.paintHome(root);
 
     /*
      * The bar, and the granary emptied directly under the figure it pays into.
@@ -1503,7 +1522,7 @@ export class App {
     let bar = this.homeBar();
     root.appendChild(bar);
     this.rebuildHomeBar = (): void => {
-      updateHomeArtwork(root, this.profile.get().colony, this.profile.granary().full);
+      this.paintHome(root);
       const fresh = this.homeBar();
       bar.replaceWith(fresh);
       bar = fresh;
@@ -1662,7 +1681,7 @@ export class App {
       this.rebuildHomeBar();
       this.presentHomeGain();
       this.feedback.play("claim");
-    }, () => this.homeGain.cancel(), () => this.show("anthill")));
+    }, () => this.leaveHome(), () => this.show("anthill")));
 
     // A column of three marks down the right edge: the drawer, the daily, the hatch.
     // Each is NAMED and none is labelled on the glass — the same rule the tab bar below

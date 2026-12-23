@@ -17,17 +17,18 @@ function warmBackdrop(chapter: number): void {
   image.src = url;
 }
 
-export function updateHomeArtwork(root: HTMLElement, colony: number, incoming = 0): void {
-  const chapter = chapterOf(colony);
+/** `chapter` is the one to paint, which waits for the player to have arrived in it (arrival.ts). */
+export function updateHomeArtwork(root: HTMLElement, chapter: number, colony: number, incoming = 0): void {
   if (root.dataset.chapter !== String(chapter)) {
     root.dataset.chapter = String(chapter);
     root.style.backgroundImage =
       `linear-gradient(180deg, rgba(0,0,0,0) 74.5%, rgba(0,0,0,.4) 82.3%), ` +
       `url("${backdropFor(chapter)}")`;
-    void groundReady(groundFor(chapter));
   }
+  // A match is fought where the colony IS, whether or not Home has got there yet.
+  void groundReady(groundFor(chapterOf(colony)));
   // Warm both the next chapter and the one a full developing-unit store can reach.
   // URLs are remembered, not decoded image objects, so old chapters can leave memory.
-  warmBackdrop(chapter + 1);
+  warmBackdrop(chapterOf(colony) + 1);
   warmBackdrop(chapterOf(colony + Math.max(0, Math.floor(incoming))));
 }

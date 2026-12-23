@@ -21,7 +21,7 @@ import {
 } from "./quests";
 import { NEWS, newsLatestAt, unreadNews } from "./news";
 import {
-  ROAD_STOPS, chapterOf, freeReward, isPassKey, passReward, rewardFor, roadColony, roadKey,
+  ROAD_CHAPTERS, ROAD_STOPS, chapterOf, freeReward, isPassKey, passReward, rewardFor, roadColony, roadKey,
   stopReached,
 } from "./road";
 import {
@@ -104,6 +104,8 @@ export interface Profile {
    * a few dozen to billions and makes "biggest colony" worth competing over.
    */
   colony: number;
+  /** The furthest chapter Home has shown the player arriving in (ui/arrival.ts). */
+  chapterSeen: number;
   /** Already-credited troop gains whose Home presentation has not finished. */
   pendingHomeGain: { from: number; amount: number; source?: "granary" } | null;
   /** Soft currency (mycelium) and research currency (pheromone). */
@@ -302,6 +304,7 @@ export function defaultProfile(): Profile {
     v: VERSION,
     name: "Commander",
     colony: COLONY_START,
+    chapterSeen: 1,
     pendingHomeGain: null,
     // A new colony starts with nothing. The legacy build handed out 120 mycelium so the
     // Anthill had something to do on the first visit; earning the first chamber from a
@@ -444,6 +447,8 @@ export function normalise(raw: unknown): Profile {
     // colony's starting size rather than being thrown away — the player earned it, and the
     // two ladders start at roughly the same place (`roadClaims` handles the road).
     colony: colonyOf(p, base.colony),
+    // A save from before this was kept has seen where it is. Nothing is replayed at it.
+    chapterSeen: int(p.chapterSeen, 1, ROAD_CHAPTERS, chapterOf(colonyOf(p, base.colony))),
     pendingHomeGain: normaliseHomeGain(p.pendingHomeGain),
     mycel: int(p.mycel, 0, 1e9, base.mycel),
     pheromone: int(p.pheromone, 0, 1e9, base.pheromone),

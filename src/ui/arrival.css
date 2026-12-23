@@ -1,0 +1,23 @@
+/* A new chapter: the painting that was, laid over the one that is, and let go. It takes the
+   whole background layout from Home, so the two sit on each other to the pixel. */
+#home > .home-was {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  pointer-events: none;
+  background-size: inherit;
+  background-position: inherit;
+  background-repeat: inherit;
+  animation: home-was linear both;
+}
+@keyframes home-was { from { opacity: 1; } to { opacity: 0; } }
+
+/* A new area is drawn, on one canvas over everything (`area-scene.ts`). */
+.area-travel {
+  position: absolute;
+  z-index: 200;               /* over the tray as well: it is not a place to press yet */
+  overflow: hidden;
+  touch-action: none;
+}
+.area-travel > canvas { display: block; width: 100%; height: 100%; }

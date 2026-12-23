@@ -5850,9 +5850,20 @@ Home's reward count and progress fill share the reward RAF. The count displays w
 units while the fill uses the same fractional gain; both reach the final balance on
 the same frame. Do not add an independent width transition to the Home progress bar.
 
-## Immediate Home chapter changes and collected troop counts
-`ui/home-art.ts` updates the existing Home background from the credited balance after
-collection, independently of the displayed counter. It warms the next chapter and the
+## Arriving in a new chapter or area
+`ui/arrival.ts`, the first time Home is seen in a chapter (`Profile.chapterSeen`, the
+furthest one shown; an old save starts where it is). Troops land first, then the ground
+changes; until then Home keeps the old painting. A CHAPTER is one painting fading off the
+next, 1.4s. An AREA is a journey (`ui/area-scene.ts`, about 5s): into the mouth of the fifth
+mound, down a tunnel of the old area's earth and then the new one's, out into the light.
+
+Every fifth mound sits at the same place in all fifty paintings, and the dive is aimed at it
+(`MOUTH`), so a repainted chapter must keep it there. `ui/area-looks.ts` holds the colours,
+sampled from each area's painting. `draw` is a pure function of time. A tap skips to the end and counts as
+seen; leaving Home or the app does not, and it plays again. Reduced motion gets the fade.
+
+## Home chapter artwork and collected troop counts
+`ui/home-art.ts` repaints the existing Home background in place. It warms the next chapter and the
 chapter a full granary can reach, keeping no decoded image objects after loading.
 Collected troops use the same persisted Home receipt as match winnings, with optional
 `source: "granary"` for count-only presentation. Legacy/match receipts omit it and keep
