@@ -18,9 +18,10 @@ function picture(url: string): HTMLElement {
 }
 
 export function unlockList(unlocks: AreaUnlocks, chapter: number): HTMLElement {
-  const list = el("ul", "area-unlocks");
+  const list = el("ul", "area-unlocks panel-group");
   const add = (mark: Element, text: string): void => {
     const row = el("li");
+    row.dataset.groupRow = "";
     row.style.setProperty("--i", String(list.children.length));
     mark.setAttribute("aria-hidden", "true");
     row.append(mark, el("span", undefined, text));
@@ -30,7 +31,6 @@ export function unlockList(unlocks: AreaUnlocks, chapter: number): HTMLElement {
   add(picture(groundFor(chapter)), "New battle map");
   const face = roadAvatar(chapter), art = face && avatarArt(face);
   if (art) add(picture(art), `${unlocks.avatars} new avatars to win`);
-  if (unlocks.rivals > 0) add(hudMark("antarium", MARK), "New ants to fight");
   if (unlocks.slots > 0) add(traitSocket(), unlocks.slots > 1 ? `${unlocks.slots} new trait slots` : "New trait slot");
   if (unlocks.granary) add(hudMark("anthill", MARK), `Granary up to level ${unlocks.granary}`);
   if (unlocks.passTraits) {

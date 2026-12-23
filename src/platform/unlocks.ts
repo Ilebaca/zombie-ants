@@ -3,7 +3,6 @@
  * the game does not really open, and retuning one of them retunes this with it.
  */
 import { GRANARY_LEVELS } from "./granary";
-import { fieldOdds } from "./matchmaking";
 import { REGION_CHAPTERS, regionOf, roadTraitTier } from "./road";
 import { slotsOpen } from "./traits";
 import type { TraitTier } from "./traits";
@@ -15,8 +14,6 @@ export interface AreaUnlocks {
   slots: number;
   /** The level the granary can be dug to now, or null if that has not moved. */
   granary: number | null;
-  /** Colonies that start turning up as opponents. */
-  rivals: number;
   /** The rarity the Colony Pass pays its traits in now, or null if that has not moved. */
   passTraits: TraitTier | null;
 }
@@ -28,12 +25,10 @@ const granaryCeiling = (chapter: number): number =>
 export function areaUnlocks(from: number, to: number, granary: number): AreaUnlocks {
   const before = (regionOf(from) - 1) * REGION_CHAPTERS + 1;
   const ceiling = granaryCeiling(to);
-  const fielded = (chapter: number): number => Object.keys(fieldOdds(chapter)).length;
   return {
     avatars: REGION_CHAPTERS,
     slots: slotsOpen(to) - slotsOpen(before),
     granary: ceiling > granaryCeiling(before) && ceiling > granary ? ceiling : null,
-    rivals: fielded(to) - fielded(before),
     passTraits: roadTraitTier(to) === roadTraitTier(before) ? null : roadTraitTier(to),
   };
 }

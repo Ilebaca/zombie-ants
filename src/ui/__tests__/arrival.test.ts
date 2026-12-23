@@ -97,7 +97,7 @@ describe("arriving in a new area", () => {
     await settle();
     const cover = host.querySelector(".area-travel")!;
     expect(cover.getAttribute("aria-label")).toBe("New area: Desert. Chapters 6–10. Unlocked: "
-      + "New home screen, New battle map, 5 new avatars to win, New ants to fight, New trait slot, Granary up to level 2");
+      + "New home screen, New battle map, 5 new avatars to win, New trait slot, Granary up to level 2");
     expect(painted()).toContain(backdropFor(5));
     const list = cover.querySelector(".area-unlocks")!;
     await vi.advanceTimersByTimeAsync(CLEAR - 300);
@@ -167,10 +167,10 @@ describe("arriving in a new area", () => {
   });
 
   it("lists only what the game really opens there", () => {
-    expect(areaUnlocks(5, 6, 0)).toEqual({ avatars: 5, slots: 1, granary: 2, rivals: 4, passTraits: null });
+    expect(areaUnlocks(5, 6, 0)).toEqual({ avatars: 5, slots: 1, granary: 2, passTraits: null });
     expect(areaUnlocks(5, 6, 2).granary, "a level already dug").toBeNull();
-    expect(areaUnlocks(10, 11, 0)).toEqual({ avatars: 5, slots: 1, granary: 3, rivals: 0, passTraits: "uncommon" });
-    expect(areaUnlocks(30, 31, 0)).toEqual({ avatars: 5, slots: 0, granary: null, rivals: 0, passTraits: "exceptional" });
+    expect(areaUnlocks(10, 11, 0)).toEqual({ avatars: 5, slots: 1, granary: 3, passTraits: "uncommon" });
+    expect(areaUnlocks(30, 31, 0)).toEqual({ avatars: 5, slots: 0, granary: null, passTraits: "exceptional" });
     expect(areaUnlocks(4, 11, 0).slots, "two areas at once").toBe(2);
   });
 

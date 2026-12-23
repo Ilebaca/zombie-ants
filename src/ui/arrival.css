@@ -22,45 +22,42 @@
 }
 .area-travel > canvas { display: block; width: 100%; height: 100%; }
 
-/* What the area unlocks, under its name: solid tiles that land one after another. */
+/* What the area unlocks, under its name: the app's own framed block (groups.css), its rows
+   arriving one after another. */
 .area-unlocks {
   position: absolute;
   left: 0;
   right: 0;
   margin: 0 auto;
-  padding: 0;
   width: max-content;
   max-width: calc(100% - 32px);
-  display: grid;
-  gap: clamp(5px, 1vh, 9px);
   list-style: none;
+  opacity: 0;
 }
 .area-unlocks > li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: clamp(34px, 5.4vh, 46px);
-  padding: 0 18px 0 7px;
-  border: 2.5px solid #1c110b;
-  border-radius: 14px;
-  background: #fff6e4;
-  box-shadow: 0 4px 0 #1c110b;
-  color: #3a2116;
+  gap: 12px;
+  height: clamp(38px, 6vh, 52px);
+  padding: 0 20px 0 12px;
+  color: var(--hud-ink);
   font: 400 clamp(14px, 2.1vh, 18px)/1 var(--font-display);
   white-space: nowrap;
-  opacity: 0;
 }
-.area-unlocks.in > li { animation: area-unlock .42s calc(var(--i) * 130ms) cubic-bezier(.3, 1.6, .5, 1) both; }
+.area-unlocks.in { animation: area-unlocks .42s cubic-bezier(.3, 1.5, .5, 1) both; }
+.area-unlocks.in > li > * { animation: area-unlock .3s calc(160ms + var(--i) * 110ms) ease-out both; }
 #app .area-unlocks > li > :first-child {
   flex: none;
-  width: clamp(24px, 3.8vh, 32px);
-  height: clamp(24px, 3.8vh, 32px);
+  width: clamp(26px, 4vh, 34px);
+  height: clamp(26px, 4vh, 34px);
   object-fit: contain;
 }
 #app .area-unlocks img.framed {
-  border: 2px solid #1c110b;
+  border: var(--action-stroke) solid var(--action-frame);
   border-radius: 8px;
   object-fit: cover;
 }
-#app .area-unlocks .trait-socket .trait-emblem__outline { fill: #d9c3a3; stroke: #1c110b; stroke-width: 7; }
-@keyframes area-unlock { from { opacity: 0; transform: translateY(18px) scale(.8); } to { opacity: 1; transform: none; } }
+/* An empty socket is as dark as the block it is on. */
+#app .area-unlocks .trait-socket .trait-emblem__outline { fill: var(--hud-well); stroke: var(--hud-mute); stroke-width: 7; }
+@keyframes area-unlocks { from { opacity: 0; transform: translateY(20px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes area-unlock { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
