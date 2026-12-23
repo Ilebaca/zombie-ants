@@ -9697,6 +9697,10 @@ body,
   top: min(0px, calc(env(safe-area-inset-top, 0px) - var(--safe-top)));
 }
 
+/* Older iPhones start every button's contents at `flex-start`, which other browsers do not:
+   a tile that is a button loses the width of everything stretched across it. */
+:where(button) { align-items: normal; }
+
 /* Typography roles: display face for headings and game figures; body face for
    reading and form controls. Display has one real weight, so never synthesize bold. */
 :where(button, input, select, textarea) { font-family: inherit; }

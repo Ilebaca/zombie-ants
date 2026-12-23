@@ -16,6 +16,10 @@ export function stabilizeInstalledViewport(): () => void {
   const mobile = /Android|iPad|iPhone|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (!installed || !mobile) return watchDisplay();
+  // An iPhone can open on a window short by its status bar with no inset at the top, and
+  // only correct itself later. Nothing covers and uncovers that window the way Android's
+  // bars do, so there the surface goes on growing into whatever the phone reports.
+  const grows = !/Android/i.test(navigator.userAgent);
 
   const probe = document.createElement("div");
   probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;"
@@ -29,7 +33,7 @@ export function stabilizeInstalledViewport(): () => void {
   let poll = 0, deadline = 0;
 
   const calibrate = (): void => {
-    if (disposed || sealed || document.hidden || !document.hasFocus()
+    if (disposed || document.hidden || (!grows && (sealed || !document.hasFocus()))
       || window.innerWidth > window.innerHeight) return;
     const safe = getComputedStyle(probe);
     // The actual launch window bounds the surface: a hypothetical 100lvh can
@@ -61,25 +65,28 @@ export function stabilizeInstalledViewport(): () => void {
     // restarts it or requests DOM fullscreen.
     calibrate();
     poll = window.setInterval(() => {
-      if (document.hasFocus()) calibrate();
+      if (grows || document.hasFocus()) calibrate();
     }, 100);
     deadline = window.setTimeout(seal, 1000);
   };
   const resize = (): void => {
-    if (document.hidden || !document.hasFocus()) return;
+    if (document.hidden || (!grows && !document.hasFocus())) return;
     const nextKey = geometry();
     if (!width || nextKey !== screenKey) {
       seal();
       screenKey = nextKey;
       width = height = top = bottom = 0;
       begin();
-    } else if (!sealed) calibrate();
+    } else if (grows || !sealed) calibrate();
   };
   const visibility = (): void => {
     if (document.hidden) seal();
-    else if (!width) resize();
+    else if (grows || !width) resize();
   };
   begin();
+  // An inset arriving on its own resizes the probe and nothing else.
+  const insets = grows && "ResizeObserver" in window ? new ResizeObserver(calibrate) : null;
+  insets?.observe(probe, { box: "border-box" });
   const stopReport = watchDisplay(probe);
   window.addEventListener("resize", resize);
   window.addEventListener("blur", seal);
@@ -90,6 +97,7 @@ export function stabilizeInstalledViewport(): () => void {
   return () => {
     disposed = true;
     seal();
+    insets?.disconnect();
     stopReport();
     window.removeEventListener("resize", resize);
     window.removeEventListener("blur", seal);

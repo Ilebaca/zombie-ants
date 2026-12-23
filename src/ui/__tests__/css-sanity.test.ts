@@ -2302,3 +2302,9 @@ describe("the shop's backdrop", () => {
       .toMatch(/overflow-y:\s*auto/);
   });
 });
+
+describe("buttons on an older iPhone", () => {
+  it("stretch what is inside them, like every other browser", () => {
+    expect(rulesFor(code(read("skin.css")), ":where(button)")).toMatch(/align-items:\s*normal/);
+  });
+});

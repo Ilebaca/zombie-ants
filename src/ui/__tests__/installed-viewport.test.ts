@@ -63,6 +63,21 @@ describe("installed mobile layout surface", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("lets an iPhone correct a launch that was short by its status bar", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    focused = false;                          // a home-screen launch does not always have it
+    safe = { paddingTop: "0px", paddingBottom: "34px" };
+    viewport(390, 797);
+    stop = stabilizeInstalledViewport();
+    vi.advanceTimersByTime(5000);
+    expect(snapshot().slice(1, 2)).toEqual(["797px"]);
+    safe = { paddingTop: "47px", paddingBottom: "34px" };
+    viewport(390, 844);
+    expect([value("--installed-height"), value("--safe-top"), value("--safe-bottom")]).toEqual(["844px", "47px", "34px"]);
+    viewport(390, 500);                       // the keyboard
+    expect(value("--installed-height")).toBe("844px");
+  });
+
   it("never sizes the frame beyond the actual launch window", () => {
     largeWidth = 390;
     largeHeight = 844;

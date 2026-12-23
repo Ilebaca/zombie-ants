@@ -334,7 +334,8 @@ describe("leaving a match", () => {
     expect(now, "the new match was not written down").not.toBeNull();
     expect(now?.setup.seed, "the match before this one was still on offer")
       .not.toBe(before?.setup.seed);
-    expect(now?.moves.length, "more than the opponent's own opening was carried over")
+    // An opening is one turn, however many moves were made in it.
+    expect(now?.moves.filter((m) => m.do === "end").length, "more than the opponent's own opening was carried over")
       .toBeLessThanOrEqual(1);
   });
 
