@@ -1,8 +1,8 @@
 /**
  * THE WAY INTO A NEW AREA: down the last mound, through the ground, and out the other side.
  *
- * The camera dives into the mouth of the fifth mound, where the crossed swords were
- * standing. It is a tunnel from there, cut through the old area's earth and then the new
+ * The camera dives into the light in the mouth of the fifth mound, where the crossed swords
+ * were standing. The light fills the screen, and it is a tunnel on the other side of it, cut through the old area's earth and then the new
  * one's, to the light at the end of it. The tunnel is gone into that light before it clears,
  * so nothing is ever drawn over the new area but its name.
  *
@@ -29,7 +29,7 @@ export interface AreaScene {
 }
 
 /** When each part starts, in milliseconds. The controller cues its sounds off the same numbers. */
-export const DIVE = 250, TUNNEL = 850, BURST = 1800, CLEAR = 1900, LISTED = 2800, LEAVE = 7300, DONE = 7700;
+export const DIVE = 250, TUNNEL = 1000, BURST = 2100, CLEAR = 2200, LISTED = 3100, LEAVE = 7600, DONE = 8000;
 /** How far down the box the title ends and what the area unlocks begins. */
 export const TITLE_FOOT = 0.45;
 
@@ -121,14 +121,11 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
   const top = h - (s.art * 1871) / 842 + s.drop, left = (w - s.art) / 2;
   const mouth = { x: left + MOUTH.x * s.art, y: top + MOUTH.y * s.art };
 
-  const dive = span(t, DIVE, TUNNEL + 150);
-  const zoom = Math.exp(3.1 * dive ** 2.2);
-  const eye = {
-    x: mix(mouth.x, w / 2, smooth(span(t, DIVE + 250, TUNNEL + 350))),
-    y: mix(mouth.y, h / 2, smooth(span(t, DIVE + 250, TUNNEL + 350))),
-  };
-
+  const swing = smooth(span(t, DIVE + 250, TUNNEL + 200));
+  const eye = { x: mix(mouth.x, w / 2, swing), y: mix(mouth.y, h / 2, swing) };
+  const dive = span(t, DIVE, TUNNEL);
   if (dive < 1) {
+    const zoom = zoomAt(t);
     ctx.save();
     ctx.translate(eye.x, eye.y);
     ctx.rotate(-0.12 * dive ** 2);
@@ -136,38 +133,76 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
     ctx.translate(-mouth.x, -mouth.y);
     ctx.drawImage(s.from, left, top, s.art, (s.art * 1871) / 842);
     ctx.restore();
-    // The mouth of the mound, opening faster than the ground around it.
-    const open = smooth(span(t, DIVE + 60, DIVE + 260)) * Math.exp(2.4 * span(t, DIVE + 350, TUNNEL + 150) ** 1.5);
-    if (open <= 0) return;
-    const rx = MOUTH.rx * s.art * zoom * open, ry = mix(MOUTH.ry, MOUTH.rx * 1.5, dive ** 1.5) * s.art * zoom * open;
-    const edge = (RING[0] as Ring).edge.map((k, i, all) => {
-      const a = (i / all.length) * Math.PI * 2, rough = mix(1, k, dive);
-      return { x: eye.x + Math.cos(a) * rx * rough, y: eye.y + Math.sin(a) * ry * rough };
-    });
+    streak(ctx, s, eye, Math.log(zoom / zoomAt(t - SHUTTER)));
+    // The light in the mound, welling up over the swords and then over everything.
+    const well = smooth(span(t, DIVE, DIVE + 250)), open = Math.exp(2.4 * span(t, DIVE + 200, TUNNEL) ** 1.6);
+    const size = (k: number): number => Math.min(reach * VEIL, k * s.art * zoom * open);
+    const rx = size(MOUTH.rx), ry = size(mix(MOUTH.ry, MOUTH.rx, dive ** 1.3));
     ctx.save();
-    ctx.beginPath();
-    closed(ctx, edge);
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 3 + 9 * dive;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.clip();
-    // As deep as the mouth is wide, so it is a dark hole before it is a tunnel.
-    tunnel(ctx, s, t, eye, reach * mix(0.05, 1, dive ** 1.6));
+    ctx.translate(eye.x, eye.y);
+    ctx.scale(1, ry / rx);
+    light(ctx, s, 0, 0, rx, well);
     ctx.restore();
     return;
   }
   tunnel(ctx, s, t, eye, reach);
-  if (t < BURST - 200) return;
-  clods(ctx, s, t, reach);
+  if (t > BURST - 200) clods(ctx, s, t, reach);
+  if (t < BURST) streak(ctx, s, eye, (cameraAt(t) - cameraAt(t - SHUTTER)) * 0.6);
+  // Through the light, and the tunnel is what was behind it.
+  const veil = 1 - smooth(span(t, TUNNEL, TUNNEL + 320));
+  if (veil > 0) light(ctx, s, eye.x, eye.y, reach * VEIL, veil);
   title(ctx, s, t);
+}
+
+/** How big the light is once it is all there is to see, against half the diagonal. */
+const VEIL = 1.6;
+
+/** How near the painting is, on the way down into it. */
+const zoomAt = (t: number): number => Math.exp(3.1 * span(t, DIVE, TUNNEL) ** 2.2);
+
+/** How far along the tunnel. Aimed past the last wall, so the end of the easing is spent in the light. */
+const cameraAt = (t: number): number =>
+  mix(-0.4, 1.5 + (RINGS - 1) * GAP, RUSH(span(t, TUNNEL - 60, CLEAR + 250)));
+
+/** The old area's light: its own flat colour, hotter in the middle, spilling over its edge. */
+function light(ctx: Ctx, s: AreaScene, x: number, y: number, r: number, strength: number): void {
+  const { hole } = s.old, glow = ctx.createRadialGradient(x, y, 0, x, y, r * 1.35);
+  glow.addColorStop(0, blend(hole, "#ffffff", 0.6));
+  glow.addColorStop(0.4, blend(hole, "#ffffff", 0.18));
+  glow.addColorStop(0.72, hole);
+  glow.addColorStop(0.76, hole + "73");
+  glow.addColorStop(1, hole + "00");
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/** How long the picture is held open for, in milliseconds. */
+const SHUTTER = 40;
+
+/**
+ * Motion blur, outwards from `eye`: what is on the canvas laid over itself a little larger,
+ * and again at half the distance. Each pass doubles the copies, so four are sixteen.
+ */
+function streak(ctx: Ctx, s: AreaScene, eye: Point, speed: number): void {
+  const reach = Math.min(0.2, speed);
+  if (reach < 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  for (let pass = 0; pass < 4; pass++) {
+    const k = 1 + reach / 2 ** (pass + 1);
+    ctx.drawImage(ctx.canvas, eye.x * (1 - k), eye.y * (1 - k), s.width * k, s.height * k);
+  }
+  ctx.restore();
 }
 
 /** The tunnel, with the new area at the end of it. */
 function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): void {
   const { width: w, height: h } = s;
-  // Aimed a little past the last wall, so the easing at the end is spent in the light.
-  const camera = mix(-1.1, 1.5 + (RINGS - 1) * GAP, RUSH(span(t, TUNNEL - 550, CLEAR + 250)));
+  const camera = cameraAt(t);
   const ahead = (i: number): number => 1 + i * GAP - camera;
 
   // The far end is only light until everything in the tunnel has gone past, and then the

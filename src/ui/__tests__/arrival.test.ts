@@ -178,7 +178,7 @@ describe("arriving in a new area", () => {
     expect(AREA_LOOKS).toHaveLength(REGIONS.length);
     expect(blend(blend("#000000", "#ffffff", 0.5), "#ffffff", 1)).toBe("#ffffff");
     AREA_LOOKS.forEach((next, i) => {
-      for (const hex of [...next.rock, ...next.studs, next.light]) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+      for (const hex of [...next.rock, ...next.studs, next.hole, next.light]) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
       const scene: AreaScene = {
         from: new Image(), to: new Image(), old: AREA_LOOKS[Math.max(0, i - 1)]!, next,
         name: REGIONS[i]!, chapters: "Chapters 1–5", width: 390, height: 844, art: 400, drop: 20,

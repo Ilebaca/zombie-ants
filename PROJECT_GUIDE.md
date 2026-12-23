@@ -5854,8 +5854,8 @@ the same frame. Do not add an independent width transition to the Home progress 
 `ui/arrival.ts`, the first time Home is seen in a chapter (`Profile.chapterSeen`, the
 furthest one shown; an old save starts where it is). Troops land first, then the ground
 changes; until then Home keeps the old painting. A CHAPTER is one painting fading off the
-next, 1.4s. An AREA is a journey (`ui/area-scene.ts`, about 8s, two of them travelling): into the mouth of the fifth
-mound, down a tunnel of the old area's earth and then the new one's, out into the light.
+next, 1.4s. An AREA is a journey (`ui/area-scene.ts`, about 8s, two of them travelling): into the light in
+the fifth mound (`hole`, per area) until it fills the screen, then with motion blur (`streak`) down a tunnel of the old area's earth and then the new one's, out into the light.
 Tunnel and rocks are gone before the light clears (`CLEAR`): only the name and the
 unlock list are ever over the painting. The list (`ui/area-unlocks.ts`) is worked out from the
 real tables by `areaUnlocks` (`platform/unlocks.ts`), so it is never written by hand.
