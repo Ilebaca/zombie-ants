@@ -1345,7 +1345,7 @@ export class ProfileStore {
       rate: granaryRate(p.colony, level),
       stored: granaryStored(p.colony, level, elapsed),
       full: granaryFull(p.colony, level),
-      fillsIn: granaryFillsIn(elapsed, level),
+      fillsIn: granaryFillsIn(p.colony, level, elapsed),
       // What the NEXT level needs, so one call answers everything the room has to show.
       chapter: chapterOf(p.colony),
     };

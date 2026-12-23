@@ -1930,21 +1930,10 @@ war, and the store is emptied into the colony from the home screen.
   **But that is OUR reference, and it never reaches the screen.** The player is told troops
   per hour and what a full store carries in. Pricing one thing the game gives them in
   another is not an explanation, and a test greps the whole room for the word.
-- **A LEVEL BUYS TWO NUMBERS, AND MOSTLY IT BUYS THE LID.** The rate ladder has almost no
-  room in it: nobody forages more than twenty-four hours a day, so a level worth one win
-  per 24h is already level with playing and there is nothing above it. Squeezed into that
-  span, seven levels were 8 hours apart out of 96 — a 9% step, which at the colony sizes it
-  is bought at vanished into the one decimal the screen prints. It was reported exactly
-  that way: "it produces 0.6 and on chapter 12 I can upgrade to again 0.6". The LID has all
-  the room the rate does not, and it is what the once-a-day player actually collects. So
-  the rate comes down 56 → 31 hours per win (0.9 → 1.6 troops an hour at chapter 10) and
-  the store goes 6h → 24h (5 → 37 troops a visit at the same chapter). Two tests hold it:
-  every level's full store is a quarter bigger than the one below, and **no two levels may
-  print the same rate** at any colony size — the one decimal place is the whole bug.
-- **The store still has a lid**, per level (`GranaryLevel.lid`, 6–24h). Without one a
-  fortnight away pays a fortnight's foraging, which makes not playing the fastest way up
-  the ladder. What it cannot do is bound the diligent player — only the clock does that —
-  which is why the rate is tuned so a 24-hour day tops out at 97% of what playing yields.
+- **The store holds a TENTH OF THE COLONY at every level** (`GRANARY_STORE`), asked for
+  directly: "should be 10% of total units count". That is days of foraging, so a level buys
+  speed and nothing else, and no two levels may print the same rate. The rate alone keeps
+  waiting below playing: a whole day at the top level is 0.8 of a win.
 - **Levels are unlocked by CHAPTER as well as bought.** Mycelium alone can be saved up on
   day one; the chapter gate is what stops the passive rate running ahead of the colony that
   is meant to be earning it. The seven chapters are spread across the whole road (1, 6, 12,
@@ -6324,14 +6313,8 @@ different upgrade type we have."
       because the units are not the same shape: a count, a count per turn, two
       percentages, and one of those counts DOWNWARD (less damage taken is the thing
       bought, so its green figure reads "−5%" and means better by five).
-    - **THE GRANARY'S IS A PERCENTAGE**: what a FULL STORE is worth as a share of one
-      win. "Granary should be percentage based. Therefore it meaningfully impacts at
-      every stage of the game." The rate has always been `winnings(colony) / hours`, so
-      a store has always been the same fraction of a victory whatever the colony — it
-      just did not SAY so while it read "+15/h", and a flat figure that quietly re-scales
-      is a flat figure as far as anybody looking at it is concerned. `granaryShare` needs
-      no colony at all: 0 → 11% → 17% → 29% → 47% → 77%, the same on the first chapter
-      and the fiftieth, which is the whole claim and what the test asserts.
+    - **THE GRANARY'S IS A PERCENTAGE**: the share of one win it forages an hour
+      (`granaryHourPct`), so it reads the same on the first chapter and the fiftieth.
     - **THE SQUARES AND THE STRIP SHARE ONE CARD**, the app's standard block, at the same
       width — "that one and level should be wrapped in our standard block template", then
       "value box is lenger then levels for some reason, should be the same width". The

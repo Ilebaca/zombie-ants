@@ -4,11 +4,11 @@
  * What matters here is not the numbers themselves — those are tuning — but the two
  * promises they make. A level is worth a fixed number of HOURS PER WIN at any colony
  * size, so the sentence the player reads stays true from forty troops to five million;
- * and the store has a lid, so staying away can never out-earn playing.
+ * and the store holds a tenth of the colony, so staying away stops paying.
  */
 import { describe, expect, it } from "vitest";
 import {
-  GRANARY_LEVELS, GRANARY_MAX, GRANARY_MAX_LID, granaryFull, granaryLevel, granaryNext,
+  GRANARY_LEVELS, GRANARY_MAX, GRANARY_STORE, granaryFillsIn, granaryFull, granaryLevel, granaryNext,
   granaryRate, granaryStored,
 } from "../granary";
 import { COLONY_START, winnings } from "../colony";
@@ -45,7 +45,6 @@ describe("the granary rate", () => {
     // starts at nothing like every other one in the nest. It forages nothing and holds
     // nothing, which is what the rest of the model reads off it.
     expect(granaryLevel(0).level).toBe(0);
-    expect(granaryLevel(0).lid).toBe(0);
     expect(granaryRate(10_000, 0)).toBe(0);
     expect(granaryFull(10_000, 0)).toBe(0);
     expect(granaryLevel(-3)).toBe(granaryLevel(0));
@@ -73,13 +72,20 @@ describe("the store", () => {
     expect(granaryStored(10_000, 1, 3 * HOUR)).toBe(Math.floor(rate * 3));
   });
 
-  // Without a lid, a fortnight away would pay fourteen wins — not playing would be the
-  // fastest way up the ladder.
+  // "Limit on passive unit production is too low. Should be 10% of total units count."
   it("stops at the cap however long you stay away", () => {
-    const full = granaryFull(10_000, 1);
-    expect(granaryStored(10_000, 1, GRANARY_LEVELS[0]!.lid * HOUR)).toBe(full);
-    expect(granaryStored(10_000, 1, 400 * HOUR)).toBe(full);
-    expect(full).toBeLessThan(winnings(10_000));
+    expect(GRANARY_STORE).toBe(0.1);
+    for (const [colony, full] of [[366, 36], [10_000, 1000], [5e6, 500_000]] as const) {
+      for (const { level } of GRANARY_LEVELS) {
+        expect(granaryFull(colony, level)).toBe(full);
+        const fills = granaryFillsIn(colony, level, 0);
+        expect(granaryStored(colony, level, fills / 2), "it was full half way").toBeLessThan(full);
+        expect(granaryStored(colony, level, fills + HOUR)).toBe(full);
+        expect(granaryStored(colony, level, 9000 * HOUR)).toBe(full);
+        expect(granaryFillsIn(colony, level, fills)).toBe(0);
+      }
+    }
+    expect(granaryFillsIn(10_000, 0, 0), "an undug store has nothing to wait for").toBe(0);
   });
 
   it("holds nothing at all for negative time", () => {
@@ -197,8 +203,9 @@ describe("digging it deeper", () => {
   it("empties the store at the OLD rate before it digs", () => {
     const colony = stopColony((GRANARY_LEVELS[1]!.chapter - 1) * ROAD_CHAPTER_STOPS + 1);
     const store = rich(colony);
-    store.update((p) => { p.granaryAt = T0 - GRANARY_MAX_LID * HOUR; });
-    const owedAtOldRate = granaryFull(colony, 1);
+    store.update((p) => { p.granaryAt = T0 - 10 * HOUR; });
+    const owedAtOldRate = granaryStored(colony, 1, 10 * HOUR);
+    expect(owedAtOldRate).toBeGreaterThan(0);
     expect(store.buyGranary(T0)).toBe(true);
     expect(store.get().colony).toBe(colony + owedAtOldRate);
     expect(store.granary(T0).stored).toBe(0);

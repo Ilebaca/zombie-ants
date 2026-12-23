@@ -416,7 +416,7 @@ describe("anthill screen", () => {
     s.update((p) => { p.granary = 2; });
     const gain = buildAnthill(s).querySelector('[data-chamber="granary"] .hz-gain');
     // PER HOUR, NOT PER STORE — "granary is not of a win per store. Should be small flat
-    // percentage of what it generates per hour." The lid is still there underneath; it is
+    // percentage of what it generates per hour." The limit is the same at every level; it is
     // simply not the thing the upgrade button is selling.
     //
     // ...AND NAMED FOR WHERE IT LANDS: "it's just per hour, it's collected here where it
@@ -1999,7 +1999,7 @@ describe("the granary pill", () => {
 
   it("pays the store into the colony and tells the screen what came in", () => {
     const s = dug(10_000);
-    s.update((p) => { p.granaryAt = Date.now() - 40 * HOUR; });
+    s.update((p) => { p.granaryAt = Date.now() - 400 * HOUR; });
     const before = s.get().colony;
     let paid = 0;
     const pill = granaryPill(s, (got) => { paid = got; });

@@ -223,8 +223,8 @@ function granaryBand(
    *
    * A store is a thing that happens to a player who stays away; the RATE is the thing
    * the upgrade buys. So the strip reads the share of one win this room forages every
-   * hour — a hundredth at level one, a twenty-fifth at level ten — and the lid stays
-   * underneath, deciding how much is still waiting when they come back.
+   * hour — a hundredth at level one, a twenty-fifth at level ten — and the limit
+   * is a tenth of the colony whatever the level.
    *
    * And it is named for WHERE IT LANDS, not for what it is a fraction of: "granary is
    * not of a win, it's just per hour, it's collected here where it says foraging." The

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { CHAMBER_MAX, SPECIES_LEVEL_MAX, chamberCost, researchCost } from "../../engine";
 import { losses, winnings } from "../colony";
-import { GRANARY_LEVELS, granaryFull, granaryRate, granaryHourPct, granaryShare } from "../granary";
+import { GRANARY_LEVELS, granaryFull, granaryRate, granaryHourPct } from "../granary";
 import { ROAD_CHAPTER_STOPS, chapterOf, stopColony } from "../road";
 import { DAILY_GIFT, MATCH_MYCEL, ProfileStore } from "../profile";
 import { levelProgress } from "../quests";
@@ -148,11 +148,8 @@ describe("the granary is a top-up, not a rival", () => {
   /**
    * NOT PLAYING MUST NEVER BE THE FASTEST WAY UP.
    *
-   * And the thing that bounds it is not the lid — it is the CLOCK. A player who empties
-   * the store every single time it fills forages twenty-four hours a day whatever the lid
-   * says, so that, not two collections, is the ceiling to measure at. It is also why the
-   * rate ladder is narrow and the LID ladder is wide (granary.ts): the lid can pay the
-   * once-a-day player sevenfold without moving this number at all.
+   * What bounds it is the CLOCK: a store that never fills forages twenty-four hours a day,
+   * so that is the ceiling to measure at.
    */
   it("carries less than playing does, at every level", () => {
     const colony = 10_000;
@@ -179,25 +176,13 @@ describe("the granary is a top-up, not a rival", () => {
    * colony sizes where it was bought, 9% disappeared into the one decimal place the screen
    * prints: "0.6 an hour" before, "0.6 an hour" after, for 800 mycelium.
    *
-   * A full store is what a visit actually carries in, so that is the figure held here, and
-   * it has to move by a QUARTER. The rate is checked more gently — it has the clock above
-   * it and cannot move far — but it may never stand still.
+   * The store is a tenth of the colony at every level, so the rate is the whole of what a
+   * level buys and it may never stand still.
    */
   it("makes every level a step a player can see", () => {
     const colony = 640; // about chapter 10, where this was reported from.
     for (let i = 1; i < GRANARY_LEVELS.length; i++) {
       const lower = GRANARY_LEVELS[i - 1]!, upper = GRANARY_LEVELS[i]!;
-      /*
-       * MEASURED AS THE SHARE, not as the floored troop count. A full store is
-       * `lid / hours` of one win whatever the colony is (granary.ts), while the TROOPS
-       * that works out to are floored — at a young colony the first few levels hold one
-       * and two troops, and a floor there measures how small the colony is rather than
-       * how much bigger the store got.
-       */
-      expect(granaryShare(upper.level), `granary level ${upper.level} holds no more`)
-        .toBeGreaterThan(granaryShare(lower.level) * 1.25);
-      expect(granaryFull(colony, upper.level), `granary level ${upper.level} carries less`)
-        .toBeGreaterThanOrEqual(granaryFull(colony, lower.level));
       expect(granaryRate(colony, upper.level), `granary level ${upper.level} is no faster`)
         .toBeGreaterThan(granaryRate(colony, lower.level) * 1.03);
     }
@@ -247,11 +232,7 @@ describe("the granary is a top-up, not a rival", () => {
     // by then.
     const colony = stopColony((10 - 1) * ROAD_CHAPTER_STOPS + 1);
     expect(chapterOf(colony)).toBe(10);
-    // Held as the SHARE, not the floored troop count: at chapter 10 a win is 53 troops,
-    // so a store worth a twentieth of one is two troops and a floor divides what is
-    // being measured by how small the colony happens to be that week.
     expect(granaryFull(colony, 2), "a full store at chapter 10 carries nothing").toBeGreaterThan(0);
-    expect(granaryShare(2), "a full store is barely worth collecting").toBeGreaterThan(0.04);
   });
 });
 

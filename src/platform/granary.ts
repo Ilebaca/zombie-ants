@@ -10,19 +10,12 @@
  * THE RATE IS PRICED IN WINS, NEVER IN TROOPS. A flat "+40 an hour" is generous at forty
  * troops and invisible at five million, and any fixed figure has to be retuned every time
  * the win curve moves. So a level says how many HOURS of foraging add up to one victory at
- * the same colony size: level 1 is a win a day, and the last level is a win every twelve
- * hours. `winnings()` already tapers with the colony (colony.ts), so the granary tapers
- * with it for free and the sentence a player reads — "about one win a day" — stays true
- * from the first match to the last chapter.
+ * the same colony size, and tapers with `winnings()` (colony.ts) for free.
  *
- * THE STORE HAS A LID, AND THE LID IS WHAT A LEVEL MOSTLY BUYS. Without one, a fortnight
- * away pays a fortnight's foraging and not playing becomes the fastest way up the ladder.
- * But the lid is also the only dial with any room in it: real time bounds the RATE at
- * twenty-four hours a day whatever the level says, so a rate ladder wide enough to feel
- * like a ladder has to end somewhere the granary out-earns playing. A LID ladder does not
- * — it pays the player who checks in once a day, which is who this is for, and it cannot
- * pay anybody more than the clock allows. So the rate steps gently and the store steps
- * hard: six hours at level one, a whole day at level seven.
+ * THE STORE HOLDS A TENTH OF THE COLONY, whatever the level, asked for directly: "limit on
+ * passive unit production is too low. Should be 10% of total units count." That is days of
+ * foraging, not hours, so a level buys SPEED and nothing else. There is still a limit: a
+ * colony left alone for a month grows by a tenth and stops.
  *
  * LEVELS ARE UNLOCKED BY THE ROAD, not just bought. Chapter is the game's own measure of
  * how far a player has come, so gating on it means the passive rate can never run ahead of
@@ -38,8 +31,6 @@ export interface GranaryLevel {
   level: number;
   /** Hours of foraging worth one win at the same colony size. Lower is faster. */
   hours: number;
-  /** Hours the store holds before it stops filling. Higher is a bigger payout per visit. */
-  lid: number;
   /** The road chapter that opens it. */
   chapter: number;
   /** Mycelium to dig it. */
@@ -48,63 +39,38 @@ export interface GranaryLevel {
 
 /**
  * TEN LEVELS, AND THE GRANARY STARTS UNDUG — asked for directly: "make em all have 10
- * levels and adjust the ratio", after five: "granary should also have 5 levels, starting
- * from 0."
+ * levels and adjust the ratio", after "granary should also have 5 levels, starting from 0."
+ * The rate steps from 100 hours a win down to 30.
  *
- * Every room in the nest holds ten squares now, so the granary holds ten, and the ENDS of
- * the ladder did not move: a new store is worth a twentieth of a win and the last one
- * four fifths of one, exactly where five levels left them. Ten steps cover that span
- * instead of four, so each one is smaller — the ladder got longer, not richer, which is
- * the whole of "adjust the ratio".
+ * LEVELS ARE UNLOCKED BY THE ROAD, not just bought, so the passive rate can never run ahead
+ * of the colony that is meant to be earning it. The first is chapter 1 and the last is the
+ * road's last chapter.
  *
- * TWO NUMBERS PER LEVEL, because one of them cannot carry the ladder on its own. The rate
- * is priced in hours-per-win, and what bounds it is not the tuning but the CLOCK: nobody
- * can forage more than twenty-four hours in a day, so a level worth one win per 24h is
- * already level with playing and there is nowhere above it to go. That leaves the whole
- * rate ladder squeezed into a span of about two, which after rounding is what a player
- * actually reported — one level reading "0.6 an hour" and the level bought two chapters
- * later reading "0.6" as well. So the rate steps gently, 100 hours a win down to 30, and
- * the STORE does the work.
- *
- * THE LID HAS ALL THE ROOM THE RATE DOES NOT, and ten levels needed more of it than five
- * did: a level has to hold a quarter more than the one below it (economy.test.ts), and
- * nine such steps is a store seven and a half times the first. Twenty-four hours is the
- * ceiling — real time, not tuning — so the ladder had to start LOWER rather than end
- * higher: three hours at level one, a full day at level ten. A level-one store is a small
- * thing to come back to, which is right for the first room a player digs.
- *
- * LEVELS ARE UNLOCKED BY THE ROAD, not just bought. Chapter is the game's own measure of
- * how far a player has come, so gating on it means the passive rate can never run ahead
- * of the colony that is meant to be earning it — mycelium alone could be saved up on day
- * one. The FIRST level is chapter 1, so the only thing between a new player and a granary
- * is its price, and the LAST is the road's last chapter.
- *
- * WAITING STILL NEVER BEATS PLAYING. At the extreme — collecting every single time the
- * store fills — the top level pays 0.8 of a win a day against the 1.4 an even record at
- * two and a half matches a day pays. Under playing at every level, and it is the top
- * level that comes closest, which is the right end for it to be close at.
+ * WAITING STILL NEVER BEATS PLAYING, and it is the rate that sees to it: the top level
+ * forages 0.8 of a win in a whole day against the 1.4 an even record at two and a half
+ * matches a day pays.
  */
 export const GRANARY_LEVELS: readonly GranaryLevel[] = [
-  { level:  1, hours: 100, lid:  3, chapter:  1, cost:   300 },
-  { level:  2, hours:  85, lid:  4, chapter:  5, cost:   600 },
-  { level:  3, hours:  73, lid:  5, chapter: 10, cost:  1000 },
-  { level:  4, hours:  63, lid:  6, chapter: 15, cost:  1600 },
-  { level:  5, hours:  55, lid:  8, chapter: 20, cost:  2400 },
-  { level:  6, hours:  48, lid: 10, chapter: 26, cost:  3400 },
-  { level:  7, hours:  42, lid: 12, chapter: 32, cost:  4800 },
-  { level:  8, hours:  37, lid: 15, chapter: 38, cost:  6600 },
-  { level:  9, hours:  33, lid: 19, chapter: 44, cost:  9000 },
-  { level: 10, hours:  30, lid: 24, chapter: 50, cost: 12000 },
+  { level:  1, hours: 100, chapter:  1, cost:   300 },
+  { level:  2, hours:  85, chapter:  5, cost:   600 },
+  { level:  3, hours:  73, chapter: 10, cost:  1000 },
+  { level:  4, hours:  63, chapter: 15, cost:  1600 },
+  { level:  5, hours:  55, chapter: 20, cost:  2400 },
+  { level:  6, hours:  48, chapter: 26, cost:  3400 },
+  { level:  7, hours:  42, chapter: 32, cost:  4800 },
+  { level:  8, hours:  37, chapter: 38, cost:  6600 },
+  { level:  9, hours:  33, chapter: 44, cost:  9000 },
+  { level: 10, hours:  30, chapter: 50, cost: 12000 },
 ];
 
 /** The undug granary. Not in the table: nothing can be bought AT it, only out of it. */
 const GRANARY_ZERO: GranaryLevel =
-  { level: 0, hours: Number.POSITIVE_INFINITY, lid: 0, chapter: 0, cost: 0 };
+  { level: 0, hours: Number.POSITIVE_INFINITY, chapter: 0, cost: 0 };
 
 export const GRANARY_MAX = GRANARY_LEVELS.length;
 
-/** The longest any level's store can hold — real time is the only thing above it. */
-export const GRANARY_MAX_LID = 24;
+/** The share of the colony a full store holds. */
+export const GRANARY_STORE = 0.1;
 
 const HOUR_MS = 3_600_000;
 
@@ -130,21 +96,10 @@ export function granaryRate(colony: number, level: number): number {
 }
 
 /**
- * A FULL STORE, AS A SHARE OF ONE WIN. Internal: it is what `economy.test.ts` measures a
- * level against, and what the lid ladder is tuned on. It needs no colony at all — both
- * halves of it are the level's own numbers — so a store worth a tenth of a win is worth a
- * tenth of a win on the first chapter and the fiftieth.
- */
-export const granaryShare = (level: number): number => {
-  const def = granaryLevel(level);
-  return def.lid > 0 ? def.lid / def.hours : 0;
-};
-
-/**
  * WHAT THE ANTHILL PRINTS: the share of a win this room forages EVERY HOUR.
  *
  * Asked for directly: "granary is not of a win per store. Should be small flat percentage
- * of what it generates per hour." The store was the wrong half to show. A lid is a thing
+ * of what it generates per hour." The store is the wrong half to show. Its limit is a thing
  * that happens to a player who stays away — it says how much is waiting, not how fast the
  * room works — and a figure that only means something if you put the phone down for a day
  * is not the figure to put on the upgrade button.
@@ -161,17 +116,18 @@ export const granaryShare = (level: number): number => {
 export const granaryHourPct = (level: number): number =>
   Math.round(1000 / granaryLevel(level).hours) / 10;
 
-/** Troops the store holds when it is full. */
+/** Troops the store holds when it is full. An undug granary holds none. */
 export const granaryFull = (colony: number, level: number): number =>
-  Math.floor(granaryRate(colony, level) * granaryLevel(level).lid);
+  granaryLevel(level).level > 0 ? Math.floor(Math.max(0, colony) * GRANARY_STORE) : 0;
 
 /** Troops carried back over this much time, and never more than the store holds. */
-export function granaryStored(colony: number, level: number, elapsedMs: number): number {
-  const hours = Math.min(granaryLevel(level).lid, Math.max(0, elapsedMs) / HOUR_MS);
-  return Math.floor(granaryRate(colony, level) * hours);
-}
+export const granaryStored = (colony: number, level: number, elapsedMs: number): number =>
+  Math.min(granaryFull(colony, level),
+    Math.floor(granaryRate(colony, level) * (Math.max(0, elapsedMs) / HOUR_MS)));
 
-/** How long until the store is full, in ms. Zero once it is. */
-export function granaryFillsIn(elapsedMs: number, level: number): number {
-  return Math.max(0, granaryLevel(level).lid * HOUR_MS - Math.max(0, elapsedMs));
+/** How long until the store is full, in ms. Zero once it is, or while there is no store. */
+export function granaryFillsIn(colony: number, level: number, elapsedMs: number): number {
+  const full = granaryFull(colony, level);
+  if (full <= 0) return 0;
+  return Math.max(0, (full / granaryRate(colony, level)) * HOUR_MS - Math.max(0, elapsedMs));
 }
