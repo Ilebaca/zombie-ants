@@ -81,10 +81,10 @@ describe("the AI's turn", () => {
 
     // Step forward in small slices, noting when the board first moves and when the events
     // are handed over. They have to be the same slice.
-    // The AI sits on its move for a second to four before playing, so the sampling has to
+    // The AI sits on its move for up to seven and a half seconds, so the sampling has to
     // run past the longest of those.
     let boardMovedAt = -1, eventsAt = -1;
-    for (let t = 0; t < 240; t++) {
+    for (let t = 0; t < 360; t++) {
       await vi.advanceTimersByTimeAsync(25);
       if (boardMovedAt < 0 && sig(w.state) !== before) boardMovedAt = t;
       if (eventsAt < 0 && w.log.length) eventsAt = t;
@@ -133,7 +133,7 @@ describe("the AI's turn", () => {
     const before = sig(w.state);
     w.screen.start();
     opened(w);
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     w.screen.destroy();
     expect(sig(w.state), "the AI stood still").not.toBe(before);
   });
@@ -193,7 +193,7 @@ describe("how long the match took", () => {
 
     quit(w);
     now.mockReturnValue(60_000);                      // the card sits on screen a while
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     expect(reported, "the clock was still running with the match over").toBeLessThan(20_000);
     expect(reported, "nothing was reported at all").toBeGreaterThan(0);
     w.screen.destroy();
@@ -223,7 +223,7 @@ describe("giving up", () => {
     opened(w);
 
     quit(w);
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     expect(said, "the card was told nothing about how the match ended").not.toBe("untouched");
     expect(said, "a surrender was reported as something else").toBe("surrender");
     w.screen.destroy();
@@ -240,7 +240,7 @@ describe("giving up", () => {
 
     quit(w);
     expect(w.log.length, "the surrender never reached onEvents").toBeGreaterThan(before);
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     w.screen.destroy();
   });
 });
@@ -338,13 +338,14 @@ describe("the opening", () => {
 
   it("is cut short by a tap", async () => {
     vi.useFakeTimers();
+    promptly();
     const w = watch();
     const before = sig(w.state);
     w.screen.start();
     opened(w);
-    // The AI sits on its move for one to four seconds. Without the skip the opening would
-    // put another two and a bit on top of that, and this would still be the board it was.
-    await vi.advanceTimersByTimeAsync(5000);
+    // The AI thinks for a second here. Without the skip the opening would put another two
+    // and a bit on top of that, and this would still be the board it was.
+    await vi.advanceTimersByTimeAsync(2000);
     expect(sig(w.state), "the tap did not get the match going").not.toBe(before);
     w.screen.destroy();
   });

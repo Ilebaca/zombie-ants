@@ -76,7 +76,7 @@ async function playSome(host: HTMLElement): Promise<void> {
   host.querySelector("#cv")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
   for (let i = 0; i < 2; i++) {
     host.querySelector<HTMLButtonElement>("#bEnd")?.click();
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
   }
 }
 
@@ -314,6 +314,7 @@ describe("leaving a match", () => {
     expect(before).not.toBeNull();
     expect(before?.moves.length, "nothing was played in the first match")
       .toBeGreaterThan(1);
+    first.destroy();
 
     // Another match, closed before the player has played a thing.
     document.body.replaceChildren();
@@ -377,7 +378,7 @@ describe("losing a match", () => {
     app.start();
     await openMatch(host);
     host.querySelector("#cv")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(9000);
     (app as unknown as { match: { forfeit(): void } }).match.forfeit();
     await vi.advanceTimersByTimeAsync(9000);
     expect(host.querySelector("#overRewards"), "the match never ended").toBeTruthy();
