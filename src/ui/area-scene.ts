@@ -29,14 +29,16 @@ export interface AreaScene {
 }
 
 /** When each part starts, in milliseconds. The controller cues its sounds off the same numbers. */
-export const DIVE = 250, TUNNEL = 1000, BURST = 2100, CLEAR = 2200, LISTED = 3100, LEAVE = 7600, DONE = 8000;
+export const DIVE = 250, TUNNEL = 1000, BURST = 2900, CLEAR = 3000, LISTED = 3900, LEAVE = 8400, DONE = 8800;
 /** How far down the box the title ends and what the area unlocks begins. */
 export const TITLE_FOOT = 0.45;
 
 /** The mouth of the fifth mound: the same place in all fifty paintings (of 842 across). */
 const MOUTH = { x: 467 / 842, y: 628 / 842, rx: 45 / 842, ry: 20 / 842 };
 const INK = "#1c110b";
-const RINGS = 10, GAP = 0.62;
+const RINGS = 17, GAP = 0.62;
+/** Where the last wall stands. */
+const END = 1 + (RINGS - 1) * GAP;
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 const span = (t: number, from: number, to: number): number => clamp((t - from) / (to - from));
@@ -162,7 +164,13 @@ const zoomAt = (t: number): number => Math.exp(3.1 * span(t, DIVE, TUNNEL) ** 2.
 
 /** How far along the tunnel. Aimed past the last wall, so the end of the easing is spent in the light. */
 const cameraAt = (t: number): number =>
-  mix(-0.4, 1.5 + (RINGS - 1) * GAP, RUSH(span(t, TUNNEL - 60, CLEAR + 250)));
+  mix(-0.4, END + 0.5, RUSH(span(t, TUNNEL - 60, CLEAR + 250)));
+
+/** Which way the tunnel wanders at this depth, in tunnel widths. It runs straight for the way out. */
+function bend(depth: number): Point {
+  const loose = 1 - smooth(span(depth, END - 7.5, END));
+  return { x: 2.2 * Math.sin(depth * 0.5 - 0.2) * loose, y: 1.1 * Math.sin(depth * 0.42 + 1) * loose };
+}
 
 /** The old area's light: its own flat colour, hotter in the middle, spilling over its edge. */
 function light(ctx: Ctx, s: AreaScene, x: number, y: number, r: number, strength: number): void {
@@ -203,6 +211,14 @@ function streak(ctx: Ctx, s: AreaScene, eye: Point, speed: number, most = 0.2): 
 function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): void {
   const { width: w, height: h } = s;
   const camera = cameraAt(t);
+  // The camera looks the way it is going, so a wall sits off centre by what the tunnel has
+  // turned since: nothing beside you, and out of sight round the corner further on.
+  const here = bend(camera), next = bend(camera + 0.1);
+  const centre = (z: number): Point => {
+    const there = bend(camera + z);
+    const off = (k: "x" | "y"): number => ((there[k] - here[k]) / z - (next[k] - here[k]) / 0.1) * reach * 0.62;
+    return { x: eye.x + off("x"), y: eye.y + off("y") };
+  };
   const ahead = (i: number): number => 1 + i * GAP - camera;
 
   // The far end is only light until everything in the tunnel has gone past, and then the
@@ -230,13 +246,14 @@ function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): v
     if (z <= 0.06) continue;
     const r = (reach * 0.62) / z;
     if (r > reach * 2.6) continue;
-    wall(ctx, s, RING[i] as Ring, i, r, eye, clamp((z - 0.5) / 4.6), t);
+    wall(ctx, s, RING[i] as Ring, i, r, centre(z), clamp((z - 0.5) / 4.6), t);
   }
 
   // The light falls down the walls, and what it does not reach is dark.
   const inside = 1 - span(t, BURST - 250, BURST + 100);
   if (inside <= 0) return;
-  const beam = ctx.createRadialGradient(eye.x, eye.y, 0, eye.x, eye.y, reach * 1.05);
+  const lit = centre(Math.min(2, Math.max(0.1, ahead(RINGS - 1))));
+  const beam = ctx.createRadialGradient(lit.x, lit.y, 0, eye.x, eye.y, reach * 1.05);
   beam.addColorStop(0, s.next.light + "4d");
   beam.addColorStop(0.3, s.next.light + "1f");
   beam.addColorStop(0.55, "#0d060300");
@@ -250,7 +267,7 @@ function tunnel(ctx: Ctx, s: AreaScene, t: number, eye: Point, reach: number): v
 /** One slab of ground with a ragged hole through it. */
 function wall(ctx: Ctx, s: AreaScene, ring: Ring, i: number, r: number, eye: Point, far: number, t: number): void {
   // The old area's earth gives way to the new one's half way along.
-  const across = smooth(clamp((i - 2.5) / 3.5));
+  const across = smooth(clamp((i - RINGS * 0.3) / (RINGS * 0.35)));
   const last = i >= RINGS - 2 ? 1 : 0;
   const dark = (hex: string): string => blend(hex, "#150b08", far * 0.82 * (last ? 0.35 : 1));
   const [lip, face, shade] = [0, 1, 2].map((k) =>
