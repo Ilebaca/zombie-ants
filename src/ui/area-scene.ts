@@ -30,6 +30,8 @@ export interface AreaScene {
 
 /** When each part starts, in milliseconds. The controller cues its sounds off the same numbers. */
 export const DIVE = 250, TUNNEL = 1000, BURST = 2900, CLEAR = 3000, LISTED = 3900, LEAVE = 8400, DONE = 8800;
+/** The light has filled the screen, and what is behind it starts to show: the dive never quite ends. */
+const FULL = TUNNEL - 130;
 /** How far down the box the title ends and what the area unlocks begins. */
 export const TITLE_FOOT = 0.45;
 
@@ -57,8 +59,8 @@ function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => 
     return at(y1, y2, (low + high) / 2);
   };
 }
-/** The run down the tunnel: a slow push off, a rush, and an easy arrival. */
-const RUSH = bezier(0.46, 0.1, 0.5, 0.94);
+/** The run down the tunnel: at the speed the dive came in at from the first frame, and an easy arrival. */
+const RUSH = bezier(0.2, 0.32, 0.55, 0.92);
 /** Past the mark and back to it. */
 const spring = (t: number): number => (t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(9 * t));
 
@@ -126,7 +128,7 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
   const swing = smooth(span(t, DIVE + 250, TUNNEL + 200));
   const eye = { x: mix(mouth.x, w / 2, swing), y: mix(mouth.y, h / 2, swing) };
   const dive = span(t, DIVE, TUNNEL);
-  if (dive < 1) {
+  if (t < FULL) {
     const zoom = zoomAt(t);
     ctx.save();
     ctx.translate(eye.x, eye.y);
@@ -151,8 +153,8 @@ export function draw(ctx: Ctx, s: AreaScene, t: number): void {
   if (t > BURST - 200) clods(ctx, s, t, reach);
   if (t < CLEAR) streak(ctx, s, eye, (cameraAt(t) - cameraAt(t - SHUTTER)) * 1.5, 0.5);
   // Through the light, and the tunnel is what was behind it.
-  const veil = 1 - smooth(span(t, TUNNEL, TUNNEL + 320));
-  if (veil > 0) light(ctx, s, eye.x, eye.y, reach * VEIL, veil);
+  const veil = 1 - smooth(span(t, FULL, FULL + 260));
+  if (veil > 0) light(ctx, s, eye.x, eye.y, reach * VEIL * zoomAt(TUNNEL) ** ((t - FULL) / 400), veil);
   title(ctx, s, t);
 }
 
@@ -164,7 +166,7 @@ const zoomAt = (t: number): number => Math.exp(3.1 * span(t, DIVE, TUNNEL) ** 2.
 
 /** How far along the tunnel. Aimed past the last wall, so the end of the easing is spent in the light. */
 const cameraAt = (t: number): number =>
-  mix(-0.4, END + 0.5, RUSH(span(t, TUNNEL - 60, CLEAR + 250)));
+  mix(-0.4, END + 0.5, RUSH(span(t, FULL - SHUTTER, CLEAR + 200)));
 
 /** Which way the tunnel wanders at this depth, in tunnel widths. It runs straight for the way out. */
 function bend(depth: number): Point {
