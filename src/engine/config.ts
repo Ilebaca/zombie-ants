@@ -162,7 +162,7 @@ export const VENOM_BITE = 7;
 /** Share of a burning garrison lost to a wildfire. A garrison of five or fewer is wiped. */
 export const FIRE_BITE = 0.30;
 /** Share of each bordering garrison the Army Ant devours. */
-export const SWARM_BITE = 0.25;
+export const SWARM_BITE = 0.15;
 /** Turns a fresh venom cloud and a leaf wall last, before research. */
 export const VENOM_TURNS = 3;
 export const LEAF_TURNS = 4;

@@ -204,15 +204,15 @@ describe("swarm (Army Ant)", () => {
    * The bite is a balance number, so it gets a test rather than living only in a `desc`
    * string: a quarter of the garrison, before the caster's research scales it.
    */
-  it("devours a quarter of a bordering garrison", () => {
+  it("devours 15% of a bordering garrison", () => {
     const s = withSpecies("army");
     put(s, 1, 1, { owner: "you", struct: "stable", soldiers: 20 });
     const prey = put(s, 2, 1, { owner: "ai", struct: "stable", soldiers: 20 });
     recomputeConnectivity(s);
 
     activateAbility(s, "you", mods());
-    expect(prey.soldiers).toBe(15);
-    expect(tile(s, 1, 1).soldiers, "what it took did not arrive").toBe(25);
+    expect(prey.soldiers).toBe(17);
+    expect(tile(s, 1, 1).soldiers, "what it took did not arrive").toBe(23);
   });
 
   it("never bites a nest", () => {

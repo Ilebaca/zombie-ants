@@ -1750,7 +1750,7 @@ provisional and say so if asked.
 - Species multipliers span 0.70–1.25 — deliberately narrow. Species change *how* you win.
 - Ability cooldowns are 5–8 turns. Wildfire is the one on 8. It burns ONCE, whatever the
   research, for `FIRE_BITE` of each bordering garrison; venom takes seven soldiers flat a turn
-  (`VENOM_BITE`). The Army Ant's bite is a quarter of each bordering garrison (`SWARM_BITE`).
+  (`VENOM_BITE`). The Army Ant's bite is 15% of each bordering garrison (`SWARM_BITE`).
   A garrison of five or fewer is wiped by fire outright — that is a separate rule from the
   percentage, and not a rounding of it.
 - **Moving first is worth roughly two to one.** Same difficulty, same species, both sides:

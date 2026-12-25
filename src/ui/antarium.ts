@@ -6,6 +6,7 @@ import {
 } from "../platform";
 import type { ProfileStore } from "../platform";
 import { cardArt } from "./cards";
+import { showColonyInfo } from "./colony-info";
 import { researchPips } from "./research";
 import { powerTag } from "./power-tag";
 import { showRewardReveal } from "./reward-reveal";
@@ -82,7 +83,12 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
       el("div", "rb-tag", species.blurb),
       researchPips(levelOf(store, id)),
     );
-    box.appendChild(info);
+    const about = el("button", "ant-info", "!");
+    about.type = "button";
+    about.setAttribute("aria-label", `About ${species.name}`);
+    about.setAttribute("aria-haspopup", "dialog");
+    about.onclick = () => showColonyInfo(root, id, levelOf(store, id), about);
+    box.append(info, about);
     return box;
   };
 

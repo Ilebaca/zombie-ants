@@ -1,0 +1,85 @@
+/* The mark in the corner of the Antarium's banner. Neutral on purpose: the red `!` elsewhere
+   means something is waiting to be taken, and this one only explains. */
+#app #antBanner { position: relative; }
+#app #antBanner .ant-info {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: 50%;
+  background: var(--hud-face) !important;
+  color: var(--hud-ink);
+  font: 400 17px/1 var(--font-display);
+  cursor: pointer;
+}
+/* A finger needs more than the mark. */
+#app #antBanner .ant-info::after { content: ""; position: absolute; inset: -9px; }
+#app #antBanner .ant-info:active { transform: translateY(1px); }
+
+#app .trait-detail.colony-info {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 12px;
+  padding: 16px;
+  text-align: left;
+}
+#app .colony-info .ci-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+#app .colony-info .ci-who { display: grid; gap: 5px; min-width: 0; }
+#app .colony-info > .ci-row { padding-right: 34px; }
+#app .colony-info .trait-detail-tier { padding: 0; font-size: 13px; }
+#app .colony-info .trait-detail-name { font-size: 25px; }
+#app .colony-info :is(.ci-face, .ci-art) {
+  flex: none;
+  width: clamp(72px, 24vw, 92px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: var(--action-radius);
+  background: var(--fill, var(--hud-well)) !important;
+}
+#app .colony-info :is(.ci-face, .ci-art) img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#app .colony-info .ci-text {
+  margin: 0;
+  color: var(--hud-dim);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+#app .colony-info .ci-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#app .colony-info .ci-stat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 10px;
+  border-radius: var(--action-radius);
+  background: var(--hud-well) !important;
+  color: var(--hud-dim);
+  font-size: 13px;
+  font-weight: 800;
+}
+#app .colony-info .ci-stat .combat-stat-icon { flex: none; width: 22px; height: 24px; }
+#app .colony-info .ci-stat b {
+  margin-left: auto;
+  color: var(--hud-go);
+  font: 400 18px/1 var(--font-display);
+}
+#app .colony-info .ci-ability {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--action-radius);
+  background: var(--hud-well) !important;
+}
+#app .colony-info .ci-ability-name { margin: 0; color: var(--hud-ink); font: 400 20px/1.15 var(--font-display); }
+#app .colony-info .ci-cooldown { color: var(--hud-mute); font-size: 13px; font-weight: 800; }
+@media (max-width: 350px) {
+  #app .colony-info .ci-stat { gap: 4px; padding: 0 7px; font-size: 12px; }
+  #app .colony-info .ci-stat .combat-stat-icon { width: 17px; height: 19px; }
+  #app .colony-info .ci-stat b { font-size: 15px; }
+}
