@@ -59,22 +59,23 @@ export function isConnected(state: GameState, t: Tile): boolean {
 /**
  * DANGLING VEINS COLLAPSE (PROJECT_GUIDE.md §4.5)
  *
- * Two rules, and it took a real match to learn that one of them was not enough.
+ * Two rules, and it took real matches to learn that one of them was not enough.
  *
  * A vein needs at least two same-owner colony neighbours: it is a connector, and a
  * connector with one end joined to nothing is a stub. When it loses an anchor the trail
  * unwinds back to the nearest captured tile, junctions surviving because they keep two or
  * more neighbours.
  *
- * But that rule is LOCAL, and a closed ring satisfies it forever: every vein in a loop has
- * two vein neighbours, so a loop cut off from the colony by a barrage stood there
- * permanently — ground that produced nothing, defended nothing, and had to be cleared one
- * tile at a time. So a vein must also be able to REACH a captured tile of its own colony
- * through same-owner tiles. A trail always can, because a trail ends at one; a free
- * floating loop never can, and goes.
+ * But that rule is LOCAL, and veins can satisfy it by holding on to each other: a loop has
+ * two neighbours at every vein whether it leads anywhere or not. First it was a loop cut off
+ * from the colony; then, from a real match, one still hanging off it, left behind when the
+ * tile it had led to was taken. The attacker had won that ground and it was still spoken for.
+ * So a vein must also be ON THE WAY from one captured tile to another (`leads`), and not
+ * part of a bulge in the way there (`bulge`).
  *
- * Both run to a fixed point together: destroying a stub can strand a loop, and destroying
- * a loop can leave a stub.
+ * All of it runs to a fixed point, because losing one vein can be what strands the next.
+ * A trail a send has just laid is the shortest way between two captured tiles, so none of
+ * it can take one of those away.
  *
  * NOTE: never call this from Flee — Flee relocates garrisons and must not break structure.
  */
@@ -84,53 +85,76 @@ export function pruneVeins(state: GameState, owner: Player, events: EngineEvent[
     razeTile(t);
   };
 
-  let changed = true;
+  const veins = allTiles(state).filter((t) => t.owner === owner && t.struct === "vein");
+  const near = (t: Tile): Tile[] => neighbours(state, t).filter((n) => n.owner === owner && (n.struct === "vein" || isCaptured(n)));
+
+  let changed = veins.length > 0;
   while (changed) {
     changed = false;
-
-    for (const t of allTiles(state)) {
-      if (t.owner !== owner || t.struct !== "vein") continue;
-      let anchors = 0;
-      for (const n of neighbours(state, t)) {
-        if (n.owner === owner && (n.struct === "vein" || n.struct === "stable" || n.struct === "nest")) anchors++;
-      }
-      if (anchors < 2) { destroy(t); changed = true; }
+    // The cheap rule to the end of what it can do, before the ones that have to look further.
+    for (const t of veins) {
+      if (t.struct === "vein" && near(t).length < 2) { destroy(t); changed = true; }
     }
-
-    const held = veinsHeld(state, owner);
-    for (const t of allTiles(state)) {
-      if (t.owner !== owner || t.struct !== "vein") continue;
-      if (held.has(key(t.c, t.r))) continue;
-      destroy(t);
-      changed = true;
+    if (changed) continue;
+    for (const t of veins) {
+      if (t.struct !== "vein") continue;
+      const gone = leads(t, near) ? bulge(t, near) : [t];
+      for (const g of gone) { destroy(g); changed = true; }
     }
   }
   return events;
 }
 
-/**
- * Every vein of `owner` that can be walked to from one of their captured tiles.
- *
- * Captured tiles only — a stable or a nest. Starting from veins as well would make any
- * group of veins hold itself up, which is the loop this exists to catch.
- */
-function veinsHeld(state: GameState, owner: Player): Set<string> {
-  const held = new Set<string>();
-  const queue: Tile[] = [];
-  for (const t of allTiles(state)) {
-    if (t.owner === owner && (t.struct === "stable" || t.struct === "nest")) queue.push(t);
-  }
-  while (queue.length) {
-    const cur = queue.pop() as Tile;
-    for (const n of neighbours(state, cur)) {
-      if (n.owner !== owner || n.struct !== "vein") continue;
-      const k = key(n.c, n.r);
-      if (held.has(k)) continue;
-      held.add(k);
-      queue.push(n);
+type Near = (t: Tile) => Tile[];
+const isCaptured = (t: Tile): boolean => t.struct === "stable" || t.struct === "nest";
+
+/** The shortest way along veins to a captured tile, that tile last, without setting foot on `not`. */
+function wayOut(from: Tile, near: Near, not: Tile | null): Tile[] | null {
+  const back = new Map<Tile, Tile | null>([[from, null]]);
+  for (const cur of back.keys()) {                 // a Map is walked in the order it is filled
+    for (const n of near(cur)) {
+      if (n === not || back.has(n)) continue;
+      back.set(n, cur);
+      if (!isCaptured(n)) continue;
+      const way: Tile[] = [];
+      for (let t: Tile | null = n; t && t !== from; t = back.get(t) ?? null) way.unshift(t);
+      return way;
     }
   }
-  return held;
+  return null;
+}
+
+/**
+ * Whether a vein has two ways out that share nothing, to two different captured tiles. If it
+ * does not, some one tile is on every way out of it, and what is past that tile leads nowhere.
+ */
+function leads(vein: Tile, near: Near): boolean {
+  if (near(vein).filter(isCaptured).length > 1) return true;
+  const way = wayOut(vein, near, null);
+  return !!way && way.every((t) => wayOut(vein, near, t) !== null);
+}
+
+/**
+ * The bulge this vein is part of, if it is in one: a stretch of plain trail that comes back
+ * to a vein beside the one it left. Whoever is walking it could have taken that one step.
+ */
+function bulge(vein: Tile, near: Near): Tile[] {
+  const plain = (t: Tile): boolean => { const n = near(t); return n.length === 2 && !n.some(isCaptured); };
+  if (!plain(vein)) return [];
+  const stretch = [vein], ends: Tile[] = [];
+  for (const first of near(vein)) {
+    let last = vein, at = first;
+    while (plain(at) && !stretch.includes(at)) {
+      stretch.push(at);
+      const on = near(at).find((n) => n !== last);
+      if (!on) break;
+      last = at;
+      at = on;
+    }
+    ends.push(at);
+  }
+  const [a, b] = ends;
+  return a && b && (a === b || near(a).includes(b)) ? stretch : [];
 }
 
 export function pruneAllVeins(state: GameState, events: EngineEvent[] = []): EngineEvent[] {

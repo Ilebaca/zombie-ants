@@ -268,7 +268,7 @@ const SECTIONS: Section[] = [
       ] },
       { p: [
         { b: "A vein needs two anchors." }, " Lose one end of a trail and the whole trail is ",
-        "destroyed back to the nearest real tile. Long thin roads are cheap and fragile.",
+        "destroyed back to the nearest real tile, and so is a loop that no longer leads anywhere.",
       ] },
       { figure: {
         build: (s) => {

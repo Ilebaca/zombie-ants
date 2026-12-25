@@ -187,29 +187,53 @@ describe("veins cut off from the colony", () => {
     expect(tile(s, 1, 1).owner, "the colony is never touched by this").toBe("you");
   });
 
-  it("keeps a ring that is still joined to the colony", () => {
+  it("destroys a ring hanging off one tile, which leads nowhere", () => {
     const s = looseRing();
-    // A stable beside the ring: redundant infrastructure is legal, and useful.
     put(s, 4, 5, { owner: "you", struct: "stable", soldiers: 4 });
     recomputeConnectivity(s);
     pruneAllVeins(s);
     for (const [c, r] of [[5, 5], [6, 5], [5, 6], [6, 6]] as const) {
-      expect(tile(s, c, r).struct, `the ring lost ${c},${r}`).toBe("vein");
+      expect(tile(s, c, r).owner, `the ring kept ${c},${r}`).toBeNull();
     }
   });
 
-  it("takes the whole thing when the tile holding it up is lost", () => {
-    const s = looseRing();
-    put(s, 4, 5, { owner: "you", struct: "stable", soldiers: 4 });
-    recomputeConnectivity(s);
-    pruneAllVeins(s);
+  /**
+   * THE BOARD IT WAS REPORTED FROM. Two trails came down the right-hand side to the two
+   * tiles at the bottom of it, with rungs between them. Lose both tiles, and the last rung
+   * was still a loop: it stood in ground the attacker had won and could not be used.
+   */
+  it("takes the end of a ladder with the tiles it led to, and no more than that", () => {
+    const s = blankGame();
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: 20 });
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers: 20 });
+    put(s, 7, 1, { owner: "ai", struct: "stable", soldiers: 21 });
+    put(s, 6, 2, { owner: "ai", struct: "stable", soldiers: 13 });
+    const rungs = [[8, 1], [7, 2], [8, 2], [7, 3], [8, 3]] as const;
+    for (const [c, r] of rungs) put(s, c, r, { owner: "ai", struct: "vein", soldiers: 0 });
+    for (const c of [7, 8]) put(s, c, 4, { owner: "ai", struct: "stable", soldiers: 5 });
+    const standing = (): string => rungs.filter(([c, r]) => tile(s, c, r).struct === "vein").join(" ");
+    const all = rungs.join(" ");
 
-    // The enemy takes the one captured tile the ring hung from.
-    put(s, 4, 5, { owner: "ai", struct: "stable", soldiers: 4 });
     pruneAllVeins(s);
-    for (const [c, r] of [[5, 5], [6, 5], [5, 6], [6, 6]] as const) {
-      expect(tile(s, c, r).owner, `${c},${r} outlived its anchor`).toBeNull();
-    }
+    expect(standing(), "well connected, and it lost something").toBe(all);
+    put(s, 8, 4, { owner: "you", struct: "stable", soldiers: 400 });
+    pruneAllVeins(s);
+    expect(standing(), "one of the two still holds it").toBe(all);
+    put(s, 7, 4, { owner: "you", struct: "stable", soldiers: 1 });
+    pruneAllVeins(s);
+    expect(standing()).toBe("8,1 7,2 8,2");
+  });
+
+  it("keeps the long way round between two tiles, and both of two trails side by side", () => {
+    const s = blankGame();
+    put(s, 0, 0, { owner: "you", struct: "nest", soldiers: 20 });
+    put(s, 4, 0, { owner: "you", struct: "stable", soldiers: 4 });
+    const round = [[0, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [4, 1]] as const;
+    const beside = [[5, 0], [5, 1], [5, 2], [5, 3]] as const;
+    for (const [c, r] of [...round, ...beside]) put(s, c, r, { owner: "you", struct: "vein", soldiers: 0 });
+    put(s, 5, 4, { owner: "you", struct: "stable", soldiers: 4 });
+    pruneAllVeins(s);
+    for (const [c, r] of [...round, ...beside]) expect(tile(s, c, r).struct, `${c},${r}`).toBe("vein");
   });
 
   it("leaves a trail that still ends on a captured tile", () => {

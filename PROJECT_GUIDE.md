@@ -119,16 +119,16 @@ These were each decided deliberately, several after bugs. Changing one silently 
    - Emptying the queen does not hand her over: the surge is a contest that has to be walked
      into (§4.7), so an ability may soften her and never claim her.
 
-5. **Dangling veins prune, and so do stranded ones.** Two rules, because one was not
-   enough. A vein needs ≥2 same-owner colony neighbours: when it loses an anchor the trail
-   is destroyed back to the nearest captured tile, junctions surviving because they keep
-   two or more. But that rule is LOCAL, and a closed ring satisfies it for ever — every
-   vein in a loop has two vein neighbours. A barrage that severed the trail holding one
-   left it standing permanently: ground that produced nothing, defended nothing, and had to
-   be cleared a tile at a time. So a vein must also be able to REACH a captured tile of its
-   own colony through same-owner tiles. A trail always can, because a trail ends at one; a
-   floating loop never can. Only a stable or a nest counts as ground — start the walk from
-   veins as well and a loop holds itself up again.
+5. **Veins that lead nowhere prune.** A vein needs ≥2 same-owner colony neighbours: when it
+   loses an anchor the trail is destroyed back to the nearest captured tile, junctions
+   surviving because they keep two or more. That rule is LOCAL, and veins can satisfy it by
+   holding on to each other, so there are two more (`engine/connectivity.ts`). A vein must
+   have two separate ways out to two DIFFERENT captured tiles (`leads`), and must not be a
+   bulge: a stretch of plain trail that comes back to a vein beside the one it left
+   (`bulge`). Both came from real matches: a loop cut off by a barrage, then the last rung
+   of a ladder, still standing after the attacker took the two tiles it had led to. A trail
+   a send has just laid is the shortest way there, so it can never be taken by either.
+   Searching for whole trails instead says the same thing and is exponential on a full board.
 
 6. **Veins are infrastructure, not tiles.** They produce nothing, cannot be a Rally target,
    and are skipped by Fortify. Troops landing on a vein promote it to a stable.
