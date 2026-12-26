@@ -41,7 +41,7 @@
   height: clamp(38px, 6vh, 52px);
   padding: 0 20px 0 12px;
   color: var(--hud-ink);
-  font: 400 clamp(14px, 2.1vh, 18px)/1 var(--font-display);
+  font: 400 var(--fs-title)/1 var(--font-display);
   white-space: nowrap;
 }
 .area-unlocks.in { animation: area-unlocks .42s cubic-bezier(.3, 1.5, .5, 1) both; }

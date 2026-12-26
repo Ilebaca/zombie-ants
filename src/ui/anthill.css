@@ -238,7 +238,7 @@
 }
 #app #anthill .hz-nm {
   min-width: 0;
-  font-size: max(10px, calc((17px) * var(--ui-type-scale, .92)));
+  font-size: var(--fs-title);
   line-height: 1.15;
 }
 
@@ -297,7 +297,7 @@
 }
 #app #anthill .hz-gain-v {
   font-family: var(--font-display);
-  font-size: clamp(13px, calc(17 * var(--u)), 20px);
+  font-size: var(--fs-title);
   line-height: 1.05;
   color: var(--hud-ink);
 }
@@ -314,7 +314,7 @@
    must stay still. */
 #app #anthill .hz-gain-up {
   font-family: var(--font-display);
-  font-size: clamp(13px, calc(17 * var(--u)), 20px);
+  font-size: var(--fs-title);
   line-height: 1.05;
   color: var(--hud-go);
   animation: hz-gain-pulse 2.6s ease-in-out infinite;
@@ -343,7 +343,7 @@
   text-overflow: ellipsis;
   color: rgba(252, 247, 230, .78);
   font-family: var(--font-display);
-  font-size: clamp(8px, calc(11 * var(--u)), 12px);
+  font-size: var(--fs-small);
   line-height: 1.15;
 }
 

@@ -45,7 +45,7 @@
   -webkit-text-stroke: 0;
   text-shadow: none !important;
 }
-.reward-name { font-size: max(8px, calc((clamp(24px, 7vw, 38px)) * var(--ui-type-scale, .92))); }
+.reward-name { font-size: var(--fs-hero); }
 .reward-art {
   position: relative;
   display: grid;
@@ -66,7 +66,7 @@
   box-shadow: 0 4px 0 var(--reward-colour, #434b51) !important;
 }
 .reward-actions { display: flex; gap: 10px; width: min(100%, 320px); pointer-events: auto; }
-#app .reward-actions button { flex: 1 1 0; min-height: 52px; padding: 0 10px; font-size: 18px; white-space: nowrap; }
+#app .reward-actions button { flex: 1 1 0; min-height: 52px; padding: 0 10px; font-size: var(--fs-title); white-space: nowrap; }
 .reward-emblem {
   display: grid;
   place-items: center;
@@ -86,9 +86,9 @@
 }
 .reward-content.multiple:not(.haul) > .reward-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .multiple .reward-item { --reward-size: min(36vw, calc(24 * var(--game-vh, 1vh)), 200px); gap: 12px; }
-.multiple .reward-name { font-size: max(8px, calc((clamp(18px, 4.5vw, 26px)) * var(--ui-type-scale, .92))); }
+.multiple .reward-name { font-size: var(--fs-title); }
 .haul .reward-item { --reward-size: min(20vw, calc(10 * var(--game-vh, 1vh)), 86px); gap: 6px; }
-.haul .reward-name { font-size: max(8px, calc((clamp(12px, 3.5vw, 18px)) * var(--ui-type-scale, .92))); }
+.haul .reward-name { font-size: var(--fs-body); }
 .reward-content.haul { gap: min(calc(2 * var(--game-vh, 1vh)), 16px) 12px; }
 @media (orientation: landscape) and (max-height: 600px) {
   .reward-item { --reward-size: min(42vw, calc(45 * var(--game-vh, 1vh)), 260px); gap: 12px; }

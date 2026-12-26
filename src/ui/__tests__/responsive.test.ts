@@ -163,7 +163,7 @@ describe("nothing is cut off", () => {
     for (const selector of ["#app #anthill .hz-gain-ic", "#app #anthill .hz-gain-v",
       "#app #anthill .hz-gain-up", "#app #anthill .hz-gain-k", "#app #anthill .hz-gain"]) {
       expect(rule(anthill, selector), `${selector} does not answer the frame`)
-        .toMatch(/clamp\([^)]*var\(--u\)/);
+        .toMatch(/clamp\([^)]*var\(--u\)|var\(--fs-/);
     }
   });
 
@@ -187,6 +187,6 @@ describe("nothing is cut off", () => {
    */
   it("fits a five-figure purse in the top bar's chip", () => {
     expect(rule(skin, "#home .tn-coin .tn-num"))
-      .toMatch(/font-size:[^;]*calc\(15 \* var\(--u\)\)/);
+      .toMatch(/font-size:\s*var\(--fs-title\)/);
   });
 });

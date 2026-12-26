@@ -15,10 +15,11 @@
   align-self: center;
   justify-self: stretch;
   min-width: 0;
-  font-size: clamp(18px, calc(6.25vw - 2px), var(--fs-hero));
+  font-size: var(--fs-head);
   margin: 0;
   padding: 0;
   text-align: center;
+  white-space: nowrap;
 }
 #app .screentop > .backbtn {
   grid-area: back;

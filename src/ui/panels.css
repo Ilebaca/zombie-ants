@@ -152,7 +152,7 @@
 }
 #app .rd-passpattern > span {
   font-family: var(--font-display);
-  font-size: max(8px, calc((calc(25 * var(--rd-u))) * var(--ui-type-scale, .92)));
+  font-size: var(--fs-hero);
   font-weight: 400;
   line-height: 1;
   letter-spacing: calc(2 * var(--rd-u));
@@ -193,7 +193,7 @@
 #antup .spgcooldown-note {
   margin: 0;
   color: var(--hud-dim);
-  font-size: var(--fs-small);
+  font-size: var(--fs-label);
   line-height: 1.4;
 }
 #antup .spgupgrade {

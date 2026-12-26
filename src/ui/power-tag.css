@@ -33,7 +33,7 @@
   right: 26%;
   transform: translateY(-50%);
   text-align: center;
-  font-size: max(8px, calc((14px) * var(--power-type-scale, .92)));
+  font-size: var(--fs-small);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -54,7 +54,7 @@
   right: 4px;
   --power-size: 52px;
 }
-#app .power-tag--compact .power-tag__value { font-size: max(8px, calc((11px) * var(--power-type-scale, .92))); }
+#app .power-tag--compact .power-tag__value { font-size: var(--fs-label); }
 #app #antarium .ccard.power-host { overflow: visible; }
 #app #antBanner.power-host { margin-top: 0; overflow: visible; }
 #app #antBanner.power-host { padding: 8px; gap: 8px; }
@@ -92,7 +92,7 @@
   width: var(--power-size);
 }
 #app .mmk-stats .power-tag__value {
-  font-size: max(8px, calc((clamp(10px, 2.7vw, 13px)) * var(--power-type-scale, .92)));
+  font-size: var(--fs-label);
 }
 
 

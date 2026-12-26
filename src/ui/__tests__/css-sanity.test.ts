@@ -10,7 +10,7 @@
  * Nothing here is about taste. Each check is for a value the browser THROWS AWAY.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const read = (name: string): string =>
@@ -293,7 +293,7 @@ describe("the design scales", () => {
     expect(ruleFor(css, ".room-pocket")).toMatch(/width:\s*clamp\([^)]*44px\)/);
 
     const nm = ruleFor(css, ".room-nm");
-    expect(nm).toMatch(/font-size:[^;]*clamp\([^)]*13px\)/);
+    expect(nm).toMatch(/font-size:\s*var\(--fs-small\)/);
     expect(nm, "a name longer than the catalogue's would spill rather than break")
       .toMatch(/overflow-wrap:\s*break-word/);
   });
@@ -311,7 +311,7 @@ describe("the design scales", () => {
    * one line at 320.
    *
    * The TYPE did not come down with them, and that is the part worth holding: this
-   * block allows exactly four sizes and a fifth typed in here would render perfectly.
+   * app has seven sizes and an eighth typed in here would render perfectly.
    */
   it("fits all five tier names in the odds panel on the narrowest phone", () => {
     const css = code(read("skin.css"));
@@ -322,7 +322,7 @@ describe("the design scales", () => {
     const row = ruleFor(css, "#shop .hatchodds .ho-row,\n#luckyhatch .hatchodds .ho-row");
     expect(row).toMatch(/padding:\s*5px 1px/);
     const nm = ruleFor(css, "#shop .hatchodds .ho-n,\n#luckyhatch .hatchodds .ho-n");
-    expect(nm, "the label is no longer on one of the block's four sizes")
+    expect(nm, "the label is no longer on one of the app's sizes")
       .toMatch(/font-size:\s*var\(--fs-label\)/);
     expect(nm, "a sixth rung's name would be clipped in half rather than wrapped")
       .toMatch(/overflow-wrap:\s*anywhere/);
@@ -553,9 +553,7 @@ describe("the drawer is drawn to the design", () => {
     // left exactly where the touch floor had it (§ it scales, full stop).
     expect(row).toMatch(/height:\s*calc\(37 \* var\(--u\)\)/);
     expect(row).toMatch(/background:\s*rgba\(255, 255, 255, \.05\)/);
-    expect(row).toMatch(/font-size:\s*calc\(13 \* var\(--u\)\)/);
-    expect(row, "the narrow-phone type scale shrinks the label a second time")
-      .not.toContain("var(--ui-type-scale");
+    expect(row).toMatch(/font-size:\s*var\(--fs-body\)/);
     expect(row).toMatch(/color:\s*var\(--hud-ink\)/);
   });
 
@@ -978,12 +976,11 @@ describe("the colony bar and the tab tray", () => {
    */
   it("gives the mark and the bar the figure's ink height", () => {
     const root = rulesFor(css, "#home");
-    expect(root, "the row has no font-size of its own").toMatch(dp("--colline", 30));
+    expect(root, "the row has no font-size of its own").toMatch(/--colline:\s*var\(--fs-giant\)/);
     expect(root, "the ink height is not derived from the font-size")
       .toMatch(/--colink:\s*calc\(var\(--colline\) \* 0?\.\d+\)/);
     // The FIGURE is set in the font-size; the two things matched to it take the INK.
-    expect(ruleFor(css, "#home .col-n")).toContain("var(--colline)");
-    expect(ruleFor(css, "#home .col-n")).toContain("var(--ui-type-scale");
+    expect(ruleFor(css, "#home .col-n")).toContain("font-size: var(--fs-giant)");
     expect(ruleFor(css, "#home .col-mark svg,\n#home .col-mark .hudmark"))
       .toMatch(/height:\s*var\(--colink\)/);
     expect(ruleFor(css, "#home .col-rail .tr-bar"))
@@ -1147,11 +1144,11 @@ describe("the shop is written in the shared language", () => {
     expect(shop).toMatch(/#shop \.stile\s*\{/);
   });
 
-  /** FOUR SIZES, AND ONLY FOUR. A fifth typed in as a number is the thing this holds. */
+  /** Sizes are named, never typed. */
   it("sets no type size of its own", () => {
     const bad = [...shop.matchAll(/font-size:\s*([^;]+);/g)]
       .map((m) => (m[1] ?? "").trim())
-      .filter((v) => !/^var\(--fs-(label|small|body|title)\)$/.test(v));
+      .filter((v) => !/^var\(--fs-(label|small|body|title|head)\)$/.test(v));
     expect(bad, "the shop types a size instead of naming one").toEqual([]);
   });
 
@@ -1179,15 +1176,40 @@ describe("the shop is written in the shared language", () => {
     for (const [name, value] of [
       ["--hud-card", "#282930"], ["--hud-well", "#12151c"], ["--hud-dim", "#d5d5d5"],
       ["--r-card", "7px"], ["--r-btn", "5px"],
-      ["--fs-label", "8px"], ["--ui-type-scale", "1"], ["--power-type-scale", ".92"],
       ["--block", "12px"], ["--inrow", "8px"],
     ]) {
       expect(root, `${name} is not the design's value`)
         .toMatch(new RegExp(`${name}:\\s*${value}`, "i"));
     }
-    for (const name of ["--fs-small", "--fs-body", "--fs-title", "--fs-hero"]) {
-      expect(root).toMatch(new RegExp(`${name}:[^;]*var\\(--ui-type-scale\\)`));
+  });
+
+  /**
+   * "Try to make some type of hierarchy that works for us and works on all screen size…
+   * a limited amount of font sizes and not different size for every text on the app."
+   */
+  it("has seven sizes of type, each a clear step up, and nothing sets one of its own", () => {
+    const sizes = ["label", "small", "body", "title", "head", "hero", "giant"];
+    const root = rulesFor(code(whole), ":root");
+    // In the design's own unit, so they grow and shrink with the screen, all together.
+    const units = sizes.map((name) => Number(new RegExp(`--fs-${name}:[^;]*calc\\((\\d+) \\* var\\(--u\\)\\)`).exec(root)?.[1]));
+    for (const [i, n] of units.entries()) if (i) expect(n / (units[i - 1] as number), sizes[i]).toBeGreaterThan(1.17);
+    expect([...root.matchAll(/--fs-[\w-]+:/g)]).toHaveLength(sizes.length);
+
+    const token = new RegExp(`^var\\(--fs-(${sizes.join("|")})\\)( !important)?$`);
+    const sheets = readdirSync(resolve(__dirname, "..")).filter((f) => f.endsWith(".css") && f !== "game.css");
+    expect(sheets).toContain("type.css");
+    for (const file of sheets) {
+      const css = code(read(file));
+      const typed = [...css.matchAll(/(?<![\w-])font-size:\s*([^;}]+)/g)].map((m) => (m[1] ?? "").trim())
+        .concat([...css.matchAll(/(?<![\w-])font:\s*([^;}]+)/g)].map((m) => (m[1] ?? "").trim())
+          .filter((v) => v !== "inherit").map((v) => /var\(--fs-\w+\)/.exec(v)?.[0] ?? v))
+        // Nothing drawn, what is round it, and the question mark on a trait nobody has seen.
+        .filter((v) => !token.test(v) && !["0", "inherit", "calc(64 * var(--rd-u))"].includes(v));
+      expect(typed, `${file} types a size instead of naming one`).toEqual([]);
     }
+    // What the first stylesheet typed is moved across after it, and before anything else speaks.
+    const app = read("app.ts");
+    expect(app).toMatch(/import "\.\/game\.css";\nimport "\.\/type\.css";[^\n]*\nimport "\.\/skin\.css";/);
   });
 
   /**
@@ -1255,7 +1277,7 @@ describe("the antarium is written in the shared language", () => {
   it("sets no type size of its own", () => {
     const bad = [...ant.matchAll(/font-size:\s*([^;]+);/g)]
       .map((m) => (m[1] ?? "").trim())
-      .filter((v) => !/^var\(--fs-(label|small|body|title|hero)\)$/.test(v));
+      .filter((v) => !/^var\(--fs-(label|small|body|title|head|hero)\)$/.test(v));
     expect(bad, "the antarium types a size instead of naming one").toEqual([]);
   });
 
@@ -1618,11 +1640,11 @@ describe("the profile is written in the shared language", () => {
     expect(prof).toMatch(/#profile \.pf-hero\s*\{/);
   });
 
-  /** The four sizes, and the fifth that is a NAME rather than a label (§ --fs-hero). */
+  /** Sizes are named, never typed. */
   it("sets no type size of its own", () => {
     const bad = [...prof.matchAll(/font-size:\s*([^;]+);/g)]
       .map((m) => (m[1] ?? "").trim())
-      .filter((v) => !/^var\(--fs-(label|small|body|title|hero)\)$/.test(v));
+      .filter((v) => !/^var\(--fs-(label|small|body|title|head|hero)\)$/.test(v));
     expect(bad, "the profile types a size instead of naming one").toEqual([]);
   });
 
@@ -1731,11 +1753,11 @@ describe("every other screen is written in the shared language", () => {
     }
   });
 
-  /** FOUR SIZES AND THE HERO, AND NOTHING ELSE TYPED AS A NUMBER. */
+  /** Sizes are named, never typed. */
   it("sets no type size of its own", () => {
     const bad = [...rest.matchAll(/font-size:\s*([^;]+);/g)]
       .map((m) => (m[1] ?? "").trim())
-      .filter((v) => !/^var\(--fs-(label|small|body|title|hero)\)$/.test(v));
+      .filter((v) => !/^var\(--fs-(label|small|body|title|head|hero)\)$/.test(v));
     expect(bad, "a remapped screen types a size instead of naming one").toEqual([]);
   });
 
@@ -1813,7 +1835,7 @@ describe("every other screen is written in the shared language", () => {
       all of them — unscoped — rather than for the nineteen. */
   it("dresses the header for every screen, not only the remapped ones", () => {
     const head = ruleFor(rest, ".screentop .screenh");
-    expect(head).toMatch(/font-size:\s*var\(--fs-hero\)/);
+    expect(head).toMatch(/font-size:\s*var\(--fs-head\)/);
     expect(head).toMatch(/font-family:\s*var\(--font-display\)/);
   });
 

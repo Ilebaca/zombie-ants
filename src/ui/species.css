@@ -58,7 +58,7 @@
   box-shadow: 0 2px 0 var(--action-frame);
   color: var(--tc);
   font-family: var(--font-display);
-  font-size: var(--fs-small);
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: .4px;
 }
@@ -89,7 +89,7 @@
   justify-self: center;
   color: var(--hud-go);
   font-family: var(--font-display);
-  font-size: max(8px, calc(19px * var(--ui-type-scale, 1)));
+  font-size: var(--fs-title);
 }
 #app #antup .spgstat > .combat-stat-icon { flex: none; width: 26px; height: 28px; filter: none; }
 #app #antup .spgupgrade { margin-top: var(--action-depth); }

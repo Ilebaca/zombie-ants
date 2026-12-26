@@ -11,9 +11,9 @@
   color: #ffd23f;
 }
 #weekend .wk-words { min-width: 0; }
-#weekend .wk-name { margin: 0; color: var(--hud-ink); font: 400 25px/1.1 var(--font-display); }
-#weekend .wk-says { margin: 5px 0 8px; color: var(--hud-dim); font-size: 14px; font-weight: 700; line-height: 1.4; }
-#weekend .wk-clock { color: var(--grass-glow); font-size: 13px; font-weight: 900; }
+#weekend .wk-name { margin: 0; color: var(--hud-ink); font: 400 var(--fs-hero)/1.1 var(--font-display); }
+#weekend .wk-says { margin: 5px 0 8px; color: var(--hud-dim); font-size: var(--fs-body); font-weight: 700; line-height: 1.4; }
+#weekend .wk-clock { color: var(--grass-glow); font-size: var(--fs-body); font-weight: 900; }
 
 #app #weekend .wk-step {
   display: flex;
@@ -36,10 +36,10 @@
   border-radius: 50%;
   background: var(--hud-well);
   color: var(--hud-mute);
-  font: 400 15px/1 var(--font-display);
+  font: 400 var(--fs-body)/1 var(--font-display);
 }
 #weekend :is(.ready, .done) .wk-n { background: var(--hud-go); color: #fff; }
-#weekend .wk-what { flex: 1; min-width: 0; font: 400 15px/1.2 var(--font-display); }
+#weekend .wk-what { flex: 1; min-width: 0; font: 400 var(--fs-body)/1.2 var(--font-display); }
 #weekend .wk-pay { display: flex; align-items: center; gap: 10px; }
 #weekend .done :is(.wk-what, .dqc-chip) { color: var(--hud-mute); }
 #weekend .wk-crown { color: #ffd23f; }
@@ -51,7 +51,7 @@
   border-radius: 3px;
   background: #fff;
   color: #000;
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-weight: 900;
   letter-spacing: .06em;
   transform: rotate(-2.5deg);
@@ -72,7 +72,7 @@
   border-radius: 999px;
   background: #000;
   color: #fff;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   font-weight: 900;
   line-height: 1.2;
   white-space: nowrap;
@@ -87,6 +87,6 @@
   gap: 4px;
   margin-left: 9px;
   color: #ffd23f;
-  font-size: .8em;
+  font-size: var(--fs-label);
   vertical-align: middle;
 }

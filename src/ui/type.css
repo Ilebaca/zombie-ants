@@ -1,0 +1,33 @@
+/* THE SAME SEVEN SIZES FOR WHAT THE FIRST STYLESHEET TYPED BY HAND.
+   game.css is a copy that is never edited, and it set some two hundred sizes of its own.
+   This is read straight after it and before skin.css, so a rule there still has the last
+   word, and each of the old ones is moved to the nearest size there is (`--fs-*`, skin.css). */
+#app { font-size: var(--fs-body); }
+button, input, textarea, select { font-size: var(--fs-body); }
+.stat .k, .hivechip .k, .btn .lb, .brow4 .btn .lb, .btn.ability .lb b, .navitem, .dailyfab small,
+.mycelchip small, .ribbon, .qhero .qbadge small {
+  font-size: var(--fs-label);
+}
+.timelabel, .stat .v, .secthead, .rb-tag, .rb-meta span, .tierhead .tl, .tierhead .tc,
+.ccard .cname, .buybtn, .secsub, .buybar.off, .stile .sub, .passnote, .qhero .qti .s,
+.qhero .qxp, .claimchip, .qstreak, .tn-coin .ophio-pts, .tn-coin .pher-pts {
+  font-size: var(--fs-small);
+}
+.hivechip .v, .toast, .btn, .card .tag, .sp .mods, .rules, .mycelchip span, .mycelchip b,
+.tn-coin .tn-ic, .tn-plus, .menuitem {
+  font-size: var(--fs-body);
+}
+.btn .ic, .cta, .pname, .playbtn, .navitem .ni, .dailyfab, .sechead h3, .buybar, .stile .amt,
+.qhero .qti .n, .roadt {
+  font-size: var(--fs-title);
+}
+.brow4 .btn .ic, .card h2, .navitem.active .ni, .screenh, .rb-name, .qhero .qbadge b,
+.menuitem .mi, .backbtn {
+  font-size: var(--fs-head);
+}
+.card h1 {
+  font-size: var(--fs-hero);
+}
+.stile .art .ic {
+  font-size: var(--fs-giant);
+}

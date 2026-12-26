@@ -31,7 +31,7 @@
   justify-content: space-between;
   gap: 12px;
   font-family: var(--font-display);
-  font-size: max(8px, calc((20px) * var(--ui-type-scale, .92)));
+  font-size: var(--fs-head);
 }
 #app .trait-picker-count { color: var(--hud-dim); }
 #app .trait-picker-grid {
@@ -101,7 +101,7 @@
 #app .trait-detail-tier {
   color: var(--tier);
   font-family: var(--font-display);
-  font-size: max(8px, calc((16px) * var(--ui-type-scale, .92)));
+  font-size: var(--fs-title);
   padding: 0 32px;
   text-transform: uppercase;
 }
@@ -116,26 +116,26 @@
 }
 #app .trait-detail-name {
   margin: 0;
-  font: max(8px, calc(28px * var(--ui-type-scale, .92))) / 1.15 var(--font-display);
+  font: var(--fs-hero)/1.15 var(--font-display);
   overflow-wrap: anywhere;
 }
 #app .trait-detail-effect {
   margin: 0;
   color: var(--tier);
-  font: max(8px, calc(20px * var(--ui-type-scale, .92))) / 1.3 var(--font-display);
+  font: var(--fs-head)/1.3 var(--font-display);
 }
 #app .trait-detail-note {
   margin: 0;
-  font-size: max(8px, calc((15px) * var(--ui-type-scale, .92)));
+  font-size: var(--fs-body);
   line-height: 1.45;
 }
 #app .trait-detail-scope {
   margin: 0;
   color: var(--hud-dim);
-  font-size: max(8px, calc((13px) * var(--ui-type-scale, .92)));
+  font-size: var(--fs-body);
   line-height: 1.4;
 }
-#app .trait-detail-equip { width: 100%; min-height: 48px; font-size: max(8px, calc((20px) * var(--ui-type-scale, .92))); }
+#app .trait-detail-equip { width: 100%; min-height: 48px; font-size: var(--fs-head); }
 
 #app .trait-slots { display: grid; gap: 12px; min-width: 0; }
 #app #antup .spghero > .trait-slots {
@@ -154,9 +154,9 @@
   border-radius: 0 !important; background: none; padding: 0; gap: 8px;
 }
 #app .trait-slots .trtotal { padding: 4px 0; background: transparent; }
-#app .trait-slots .trtotal-k { font-size: max(8px, calc((9px) * var(--ui-type-scale, .92))); }
-#app .trait-slots .trtotal-v { font-size: max(8px, calc((16px) * var(--ui-type-scale, .92))); }
-#app .trait-slots .trtotal-c { font-size: max(8px, calc((10px) * var(--ui-type-scale, .92))); }
+#app .trait-slots .trtotal-k { font-size: var(--fs-label); }
+#app .trait-slots .trtotal-v { font-size: var(--fs-title); }
+#app .trait-slots .trtotal-c { font-size: var(--fs-label); }
 
 /* Shared storage slots are square; badge artwork keeps its own silhouette. */
 #app #inventory .inventory-grid {
@@ -216,4 +216,4 @@
 #app .inventory-picker { overflow-y: auto; }
 #app .inventory-picker .trait-picker-head { color: var(--tier); }
 #app .inventory-destinations { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
-#app .inventory-destinations button { min-width: 0; min-height: 40px; font-size: var(--fs-body); }
+#app .inventory-destinations button { min-width: 0; min-height: 40px; font-size: var(--fs-small); }

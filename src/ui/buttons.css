@@ -148,3 +148,15 @@
 #app :is(.buybtn, .antcta, .hatchbtn, .hatchtrade) :is(.hudmark, .hb-c) {
   opacity: 1 !important;
 }
+
+/* ONE SIZE FOR EACH KIND OF BUTTON, wherever it is: the main one across a screen or a card,
+   and the ones that stand beside something. */
+#app button:is(.cta, .antcta, .spgupgrade, .hatchbtn),
+#app button:is(.spgupgrade, .hatchbtn) > :is(.hb-t, .spgupgrade-label, .resource-price),
+#app #shop button.buybar.free {
+  font-size: var(--fs-title);
+}
+#app button:is(.buybtn, .buybar, .ghostbtn, .restorebtn, .tournext):not(.spgupgrade, .free),
+#app button.buybtn:not(.spgupgrade) > .resource-price {
+  font-size: var(--fs-body);
+}

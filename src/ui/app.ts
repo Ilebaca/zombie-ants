@@ -73,6 +73,7 @@ import { Tour } from "./tour";
 import { lockPortrait } from "../platform/orientation";
 import type { SpotRect, TourStep } from "./tour";
 import "./game.css";
+import "./type.css";   // its sizes of type, moved onto the app's seven
 import "./skin.css";   // the look, layered over the structure
 import "./buttons.css"; // shared action faces, frames and interaction states
 import "./panels.css";  // matching frames for filled panels; component fills stay intact

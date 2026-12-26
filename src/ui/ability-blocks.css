@@ -69,7 +69,7 @@
 }
 #app .says-art > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #app .says-art > .hudmark { width: 72px; height: 72px; object-fit: contain; }
-#app .says-over { color: var(--says); font-size: 12px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+#app .says-over { color: var(--says); font-size: var(--fs-small); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
 #app .says .trait-detail-note { color: var(--hud-dim); font-weight: 700; }
 @keyframes says-dim { from { opacity: 0; } }
 @keyframes says-up { from { opacity: 0; transform: scale(.86); } }

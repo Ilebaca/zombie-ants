@@ -2398,7 +2398,7 @@ twelve said nothing.
 shop and the Antarium — and the FIRST that was not handed over as a mock-up, asked for
 as "recreate here how we did blocks in the home, shop, and antarium".
 - **NOTHING NEW WAS NEEDED, which is the point of there being a language at all.** Every
-  block is `--hud-card` on `--r-card` wearing the ledge and the gloss, with the four type
+  block is `--hud-card` on `--r-card` wearing the ledge and the gloss, with the shared type
   sizes, `--fs-hero` on the one line that is a NAME, and the two gaps. Like the shop and
   the Antarium and unlike home, it does not ride `--u`: a column of cards grows its
   COLUMN and keeps its TYPE.
@@ -2428,14 +2428,14 @@ which is the one thing a player cannot not see.
   look is decided. The sweep that holds it is a different shape from the other four's:
   what it checks is that each remapped token points at a SHARED one.
 - **WHAT A REMAP CANNOT REACH IS THE TYPE**, because a size written as `13px` reads no
-  token. So the four sizes reach the furniture every screen SHARES — the header, the
+  token. So the shared sizes reach the furniture every screen SHARES — the header, the
   section labels — and a screen's own copy keeps its own measure until that screen is
   drawn to a frame of its own. A deliberate stopping point: shrinking body copy to a
   token with no mock-up to check it against is how a readable list becomes a small one.
 - **THE HEADER IS DRESSED FOR EVERY SCREEN, not for the nineteen.** None of the four
   dressed blocks had ever touched `.screentop`, so the shop's title was the first
   language's 21px bold while the Antarium's banner a swipe away was the display face at
-  22 — the same line, two faces, two screens. It is `--fs-hero` now, which is what that
+  22 — the same line, two faces, two screens. It is `--fs-head` now, which is what that
   size is for, and the back arrow is a card with the ledge like everything else raised.
 - **AND THERE IS ONE GROUND FOR THE WHOLE APP.** The dressed four sat on the first
   language's green-black `--bg0` while the remapped nineteen sat on the design's chrome,
@@ -3559,7 +3559,7 @@ scroller is its `.screenbody` rather than the screen. What survived:
   clipped away behind the label — on the one panel in the app that exists because a
   store requires it (§ LOOT BOX ODDS GO BEFORE THE PURCHASE), and on both screens that
   show it. The panel's side padding, the grid's gap and the cell's padding came down;
-  the TYPE did not, because this block allows exactly four sizes and that is the whole
+  the TYPE did not, because the app has seven sizes and that is the whole
   point of it. Flat, not clamped — five tiles two pixels apart rather than three is not
   something a wide screen needs to look different about. **And the first attempt made it
   worse**: `overflow-wrap` alone, with only 0.4px of slack, broke "Exceptional" across
@@ -4060,11 +4060,17 @@ all tokens.
 - **AND BOTH HALVES OF A TIER HEADING TAKE ONE INK.** The legacy sheet colours the name and
   the count separately — cream and green — so a line that is two short words read as two
   different kinds of fact. Another cascade-only rule, held by a test for that reason.
-- **`--fs-hero` (22) IS A FIFTH TYPE SIZE and it is not a label.** It is the one line on a
-  screen that is a NAME, set in the display face and read first; the banner is the only
-  thing wearing it. `--hud-lock` (#696b72) is beside it: a locked tile is that grey
-  whatever rung it sits on, which is why it is a token rather than a sixth entry in a
-  ladder it is not part of.
+- **SEVEN SIZES OF TYPE, AND NOTHING ELSE** (`--fs-label/small/body/title/head/hero/giant`,
+  skin.css). Asked for directly: "make some type of hierarchy that works for us and works on all
+  screen size… a limited amount of font sizes and not different size for every text on the app."
+  A 390 phone was showing 42. They are 9, 11, 13, 16, 20, 25 and 33 of `--u`, the design's unit,
+  so they scale with the screen and with everything round them; there is no type scale besides.
+  - A stylesheet NAMES a size and never types one; `css-sanity.test.ts` reads every file. The
+    two that are not text are the question mark on an unseen trait and board numbers (canvas).
+  - `ui/type.css` moves what the first stylesheet typed by hand onto the same seven. It is
+    read between game.css, which is never edited, and skin.css, which has the last word.
+  - The same kind of thing is the same size everywhere: a screen's name is `head`, the main
+    button on a screen or a card is `title`, a button beside something is `body` (buttons.css).
 - **The design-block sweeps are BOUNDED AT BOTH ENDS now.** They run from a block's marker
   onwards, so the shop's unbounded slice swallowed this block the day it landed and failed
   it for the shop's rules. A design block runs from its own marker to the next one.
