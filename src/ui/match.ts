@@ -1573,8 +1573,8 @@ export function loudestOf(events: readonly EngineEvent[]): Cue | null {
 
 const MARKUP = `
   <header>
-    <div class="stat you"><span class="k">You</span><span class="v" id="youArmy">0 / +0</span></div>
-    <div class="stat ai"><span class="k">Enemy</span><span class="v" id="aiArmy">0 / +0</span></div>
+    <div class="stat you" role="group" aria-label="Your army"><span class="v" id="youArmy">0 / +0</span></div>
+    <div class="stat ai" role="group" aria-label="Enemy army"><span class="v" id="aiArmy">0 / +0</span></div>
     <div class="hivechip" id="hiveChip"><span class="k" id="hiveK">Hive</span><span class="v" id="hiveV">—</span></div>
   </header>
   <div class="timeband" id="timeBand">

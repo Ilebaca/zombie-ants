@@ -211,6 +211,16 @@ describe("how long the match took", () => {
  * skipped the cue and the app's own listeners, which is how a surrender fed nothing to the
  * quest counters either.
  */
+describe("the armies at the top", () => {
+  it("are only their numbers, and still named to somebody listening", () => {
+    const { host, screen } = watch();
+    const said = Array.from(host.querySelectorAll("header .stat"), (s) => [s.textContent?.trim(), s.getAttribute("aria-label")]);
+    screen.destroy();
+    expect(said.map(([, name]) => name)).toEqual(["Your army", "Enemy army"]);
+    for (const [text] of said) expect(text).toMatch(/^\d+ \/ \+\d+$/);
+  });
+});
+
 describe("the blow that ends it", () => {
   /** The cues from the end of a match, and whether its card had come up yet at each. */
   const ending = async (end: (w: Watch) => void): Promise<string[]> => {
