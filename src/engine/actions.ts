@@ -6,7 +6,7 @@ import {
   attackMultiplier, defenceMultiplier, fight, flatDefence, guardDefence,
 } from "./combat";
 import { isConnected, pruneAllVeins, recomputeConnectivity } from "./connectivity";
-import { stripArmour } from "./effects";
+import { pushWall, stripArmour } from "./effects";
 import { captureQueen, queenIsTakeable } from "./hive";
 import { key } from "./types";
 import type {
@@ -326,6 +326,7 @@ export function travel(state: GameState, from: Coord, to: Coord): EngineEvent[] 
   src.soldiers = keep;
 
   // Lay vein over empty ground we pass through. Trail veins are NOT promoted.
+  const laid: Tile[] = [];
   for (let i = 1; i < path.length; i++) {
     const step = path[i];
     if (!step) continue;
@@ -336,6 +337,7 @@ export function travel(state: GameState, from: Coord, to: Coord): EngineEvent[] 
       // behind — so without this a trail laid over ground that was armoured before it
       // was lost inherits a shield nobody cast on it.
       stripArmour(state, t.c, t.r);
+      laid.push(t);
       events.push({ type: "veinLaid", at: { c: t.c, r: t.r }, owner });
     }
   }
@@ -343,6 +345,8 @@ export function travel(state: GameState, from: Coord, to: Coord): EngineEvent[] 
   if (dst.owner === owner) dst.soldiers += commit;
   else { dst.owner = owner; dst.soldiers = commit; }
   promote(dst);
+  // `dst` is laid as a vein too, and is a garrison by now: only the trail pushes its wall out.
+  for (const t of laid) if (t !== dst) pushWall(state, t, owner, events);
 
   events.push({ type: "travel", path, owner, count: commit });
   return finish(state, events);

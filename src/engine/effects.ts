@@ -1,4 +1,4 @@
-import { isHiveTerrain, otherPlayer, razeTile, tileAt } from "./board";
+import { isHiveTerrain, neighbours, otherPlayer, razeTile, tileAt } from "./board";
 import { FIRE_BITE, LEAF_TURNS, VENOM_BITE } from "./config";
 import { recomputeConnectivity } from "./connectivity";
 import { PERMANENT } from "./types";
@@ -41,6 +41,34 @@ export function stripArmour(state: GameState, c: number, r: number): void {
   state.effects = state.effects.filter(
     (e) => !(e.c === c && e.r === r && e.kind === "armor"),
   );
+}
+
+/**
+ * Leaf walls stand AROUND a colony, never on it. A trail laid across one's own wall pushes
+ * it out onto the open ground beside the trail, which is where a cast would have grown it
+ * with the trail already there. Call it once the whole trail is down, or the wall is pushed
+ * onto ground the trail is about to take.
+ *
+ * A permanent wall stays the one wall it was: the first piece takes it over and the rest are
+ * ordinary, or crossing it would be a way past the cap (PROJECT_GUIDE.md §5).
+ */
+export function pushWall(state: GameState, under: Tile, owner: Player, events: EngineEvent[]): void {
+  const wall = effectAt(state, under.c, under.r, "leaf");
+  if (!wall || wall.owner !== owner) return;
+  state.effects = state.effects.filter((e) => e !== wall);
+  events.push({ type: "effectExpired", at: { c: under.c, r: under.r }, kind: "leaf" });
+
+  const permanent = (t: Tile): boolean => (effectAt(state, t.c, t.r, "leaf")?.left ?? 0) >= PERMANENT;
+  let left = wall.left;
+  for (const n of neighbours(state, under)) {
+    if (n.owner !== null || n.terrain !== "ground" || effectAt(state, n.c, n.r, "leaf")) continue;
+    // They may pair and never cluster.
+    const holds = left < PERMANENT || neighbours(state, n).filter(permanent).length < 2;
+    const turns = holds ? left : LEAF_TURNS;
+    addEffect(state, n.c, n.r, "leaf", owner, turns);
+    events.push({ type: "effectApplied", at: { c: n.c, r: n.r }, kind: "leaf", owner, turns });
+    if (turns >= PERMANENT) left = LEAF_TURNS;
+  }
 }
 
 export function addEffect(

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   abilityReady, activateAbility, addEffect, allTiles, captureQueen, createGame, defaultContext,
-  endTurn, hiveCells, isConnected, moveOrAttack, neighbours, NEUTRAL_MODS, pruneAllVeins,
+  endTurn, hiveCells, isConnected, PERMANENT, moveOrAttack, neighbours, NEUTRAL_MODS, pruneAllVeins,
   rally, rallyTargets, recomputeConnectivity, startTurn, tile, travel, travelTargets,
 } from "../index";
 import { aiTurn } from "../../ai/search";
@@ -507,5 +507,57 @@ describe("armour never lands on a trail", () => {
 
     expect(s.effects.some((e) => e.kind === "leaf"), "the wall never withered").toBe(false);
     expect(armoured(s, vein), "a withered wall armoured the trail under it").toBe(false);
+  });
+});
+
+/** Fungal Garden walls the ground around a colony, trails included. It never stands on one. */
+describe("a trail laid across the colony's own leaf wall", () => {
+  const leaves = (s: GameState): string => s.effects.filter((e) => e.kind === "leaf")
+    .map((e) => `${e.c},${e.r}`).sort().join(" ");
+  /** A nest with a wall two tiles off, on the way to where the troops are sent. */
+  const across = (left: number): GameState => {
+    const s = blankGame("small", { you: "leafcutter", ai: "fire" });
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 30 });
+    put(s, 8, 8, { owner: "ai", struct: "nest", soldiers: 10 });
+    addEffect(s, 3, 1, "leaf", "you", left);
+    s.current = "you";
+    recomputeConnectivity(s);
+    travel(s, { c: 1, r: 1 }, { c: 4, r: 1 });
+    expect(tile(s, 3, 1).struct, "the trail went another way").toBe("vein");
+    return s;
+  };
+
+  it("moves the wall out to either side of it, for as long as it had left", () => {
+    const s = across(3);
+    expect(leaves(s)).toBe("3,0 3,2");
+    expect(s.effects.filter((e) => e.kind === "leaf").every((e) => e.left === 3 && e.owner === "you")).toBe(true);
+  });
+
+  it("is what keeps an enemy off the trail", () => {
+    const s = across(3);
+    put(s, 3, 3, { owner: "ai", struct: "stable", soldiers: 20 });
+    recomputeConnectivity(s);
+    s.current = "ai";
+    moveOrAttack(s, { c: 3, r: 3 }, { c: 3, r: 2 }, defaultContext());
+    expect(tile(s, 3, 2).owner).toBeNull();
+  });
+
+  it("does not turn one permanent wall into two", () => {
+    const s = across(PERMANENT);
+    expect(leaves(s)).toBe("3,0 3,2");
+    expect(s.effects.filter((e) => e.left >= PERMANENT)).toHaveLength(1);
+  });
+
+  it("casts around a trail and not on it", () => {
+    const s = blankGame("small", { you: "leafcutter", ai: "fire" });
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
+    put(s, 2, 1, { owner: "you", struct: "vein", soldiers: 0 });
+    put(s, 3, 1, { owner: "you", struct: "vein", soldiers: 0 });
+    put(s, 4, 1, { owner: "you", struct: "stable", soldiers: 5 });
+    put(s, 8, 8, { owner: "ai", struct: "nest", soldiers: 10 });
+    recomputeConnectivity(s);
+    activateAbility(s, "you", { ...NEUTRAL_MODS });
+    for (const at of ["2,0", "3,0", "2,2", "3,2"]) expect(leaves(s)).toContain(at);
+    for (const at of ["2,1", "3,1"]) expect(leaves(s)).not.toContain(at);
   });
 });

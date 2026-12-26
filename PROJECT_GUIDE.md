@@ -620,6 +620,10 @@ Each of these cost a debugging round. Do not repeat them.
     there. `travel` strips it where it lays the vein, which is the only place in the game
     a tile becomes one. Guarding the two places armour is ADDED was not enough, and
     nothing but a sweep would have said so.
+  - **A LEAF WALL STANDS AROUND A TRAIL, NEVER ON IT.** A cast always grew it that way; a
+    travel across one's own wall laid the vein underneath it. `travel` pushes the wall out to
+    the open ground beside the trail (`pushWall`), with the turns it had left, and a
+    permanent wall stays one permanent wall.
   - Clean at hard over the sweep after the fixes; `npm run veins [games] [turns]`.
 - **Scenery is baked once, not drawn per frame.** The undergrowth around the playfield
   (`render/terrain.ts`) is a still life — rocks, logs, ferns — and redrawing it sixty times
