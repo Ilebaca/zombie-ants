@@ -8,7 +8,7 @@ import { CRUMBLE_MS, FxLayer } from "../fx";
 import { actGapOf, animate, sourceOf } from "../animate";
 import { basicLook } from "../art";
 import {
-  drawFillets, drawSelection, drawSurge, drawTile, drawTileEffects, drawTrails, type Scene,
+  drawFillets, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTileEffects, drawTrails, type Scene,
 } from "../board";
 import { COL, MAP, hexA, ownerCol } from "../palette";
 import { innerCorners } from "../shapes";
@@ -914,12 +914,26 @@ describe("the leaf after-armour marker", () => {
   });
 });
 
+describe("a leaf wall under troops", () => {
+  it("is drawn on the ground, and never over the colony standing on it", () => {
+    const s = blankGame("small", { you: "leafcutter", ai: "fire" });
+    put(s, 3, 3, { owner: "you", struct: "stable", soldiers: 9 });
+    recomputeConnectivity(s);
+    const bare = draw(s, tile(s, 3, 3)).calls.length;
+    addEffect(s, 3, 3, "leaf", "you", 3);
+    expect(draw(s, tile(s, 3, 3)).calls).toHaveLength(bare);
+    const { s: sc, rec } = scene(s);
+    drawLeafWalls(sc);
+    expect(rec.fills()).toHaveLength(1);
+  });
+});
+
 describe("whose ability it is", () => {
   const ground = (ai: "leafcutter" | "fire", owner: "you" | "ai", kind: "leaf" | "fire" | "venom"): string => {
     const s = blankGame("small", { you: "leafcutter", ai });
     addEffect(s, 3, 3, kind, owner, 3);
     const { s: sc, rec } = scene(s);
-    drawTileEffects(sc, tile(s, 3, 3));
+    if (kind === "leaf") drawLeafWalls(sc); else drawTileEffects(sc, tile(s, 3, 3));
     return rec.fills()[0] ?? "";
   };
   const light = (rgba: string): number =>

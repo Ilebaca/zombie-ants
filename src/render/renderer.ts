@@ -17,7 +17,7 @@ import { basicLook, type Look } from "./art";
 import { loadColors, setFactionColor, sharePalette } from "./palette";
 import { drawPlates, drawSockets, rowsOf, seamsHeld, type Plate } from "./plates";
 import {
-  drawBackground, drawFillets, drawFlood, drawSelection, drawSurge, drawTile, drawTileBevels,
+  drawBackground, drawFillets, drawFlood, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTileBevels,
   drawTrails, seedMotes,
   type Mote, type Scene,
 } from "./board";
@@ -331,6 +331,7 @@ export class BoardRenderer {
 
       // Two passes: every tile's solid under-band first, then every tile face on top, so a
       // colony reads as one slab instead of a grid of separately-shadowed squares.
+      drawLeafWalls(scene);
       drawTileBevels(scene);
       for (const row of this.state.grid) for (const t of row) drawTile(scene, t);
       drawFillets(scene);

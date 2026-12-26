@@ -14,7 +14,7 @@
 import type { Coord, GameState, Player } from "../engine";
 import { Layout } from "./layout";
 import {
-  drawFillets, drawSelection, drawSurge, drawTile, drawTileBevels, drawTrails,
+  drawFillets, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTileBevels, drawTrails,
 } from "./board";
 import type { Scene } from "./board";
 import { RevealTracker } from "./reveal";
@@ -196,6 +196,7 @@ export function drawSnapshot(
 
   // The same two passes the live board uses: every under-band first, then every face, so a
   // colony reads as one slab rather than a grid of separately-shadowed squares.
+  drawLeafWalls(scene);
   drawTileBevels(scene);
   for (const row of state.grid) for (const t of row) drawTile(scene, t);
   drawFillets(scene);

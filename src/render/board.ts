@@ -504,6 +504,43 @@ export function drawTile(scene: Scene, t: Tile): void {
   }
 }
 
+/**
+ * WHOSE IT IS, when both sides field the same colony. Both cast the same ability, so the
+ * enemy's goes down a shade the way its ground does (`mirrorPal`). By species rather than by
+ * palette: a skin changes a colony's colours and not what its ability looks like.
+ */
+function tones(state: GameState, owner: Player): {
+  twin: boolean; tone: (r: number, g: number, b: number, a: number) => string;
+} {
+  const twin = owner === "ai" && state.species.you === state.species.ai;
+  const k = twin ? 0.5 : 1;
+  return { twin, tone: (r, g, b, a) => `rgba(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)},${a})` };
+}
+
+/** Leaf walls grow on the ground, so they are under everything that stands on it. Drawn first. */
+export function drawLeafWalls(scene: Scene): void {
+  const { ctx, layout, state } = scene;
+  const s = layout.ts;
+  for (const e of state.effects) {
+    if (e.kind !== "leaf") continue;
+    const { twin, tone } = tones(state, e.owner);
+    const x = layout.x0(e.c), y = layout.y0(e.r);
+    ctx.save();
+    ctx.fillStyle = tone(70, 150, 55, twin ? 0.85 : 0.62);
+    rrect(ctx, x + 1, y + 1, s - 2, s - 2, 8); ctx.fill();
+    ctx.strokeStyle = twin ? "rgba(110,175,95,0.8)" : "rgba(30,80,25,0.8)";
+    ctx.lineWidth = Math.max(1, s * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(x + s * 0.5, y + s * 0.22); ctx.lineTo(x + s * 0.5, y + s * 0.78);
+    ctx.moveTo(x + s * 0.5, y + s * 0.4); ctx.lineTo(x + s * 0.3, y + s * 0.3);
+    ctx.moveTo(x + s * 0.5, y + s * 0.4); ctx.lineTo(x + s * 0.7, y + s * 0.3);
+    ctx.moveTo(x + s * 0.5, y + s * 0.6); ctx.lineTo(x + s * 0.32, y + s * 0.52);
+    ctx.moveTo(x + s * 0.5, y + s * 0.6); ctx.lineTo(x + s * 0.68, y + s * 0.52);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 export function drawTileEffects(scene: Scene, t: Tile): void {
   const { ctx, layout, state } = scene;
   const ts = layout.ts;
@@ -539,20 +576,10 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
       continue;
     }
 
-    /*
-     * WHOSE IT IS, when both sides field the same colony. Both cast the same ability, so the
-     * enemy's goes down a shade the way its ground does (`mirrorPal`). By species rather
-     * than by palette: a skin changes a colony's colours and not what its ability looks like.
-     */
-    const twin = e.owner === "ai" && state.species.you === state.species.ai;
-    const tone = (r: number, g: number, b: number, a: number): string => {
-      const k = twin ? 0.5 : 1;
-      return `rgba(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)},${a})`;
-    };
+    const { twin, tone } = tones(state, e.owner);
     let fill: string;
     if (e.kind === "fire") fill = tone(200, 60, 20, twin ? 0.8 : 0.55);
     else if (e.kind === "venom") fill = tone(120, 40, 190, twin ? 0.8 : 0.5);
-    else if (e.kind === "leaf") fill = tone(70, 150, 55, twin ? 0.85 : 0.62);
     else continue;
 
     ctx.save();
@@ -580,16 +607,6 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
         ctx.arc(x + s * (0.3 + 0.2 * i), y + s * 0.2 + dy * s * 0.6, s * 0.05, 0, TAU);
         ctx.fill();
       }
-    }
-    if (e.kind === "leaf") {
-      ctx.strokeStyle = twin ? "rgba(110,175,95,0.8)" : "rgba(30,80,25,0.8)"; ctx.lineWidth = Math.max(1, ts * 0.035);
-      ctx.beginPath(); ctx.moveTo(x + s * 0.5, y + s * 0.22); ctx.lineTo(x + s * 0.5, y + s * 0.78); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x + s * 0.5, y + s * 0.4); ctx.lineTo(x + s * 0.3, y + s * 0.3);
-      ctx.moveTo(x + s * 0.5, y + s * 0.4); ctx.lineTo(x + s * 0.7, y + s * 0.3);
-      ctx.moveTo(x + s * 0.5, y + s * 0.6); ctx.lineTo(x + s * 0.32, y + s * 0.52);
-      ctx.moveTo(x + s * 0.5, y + s * 0.6); ctx.lineTo(x + s * 0.68, y + s * 0.52);
-      ctx.stroke();
     }
     ctx.restore();
   }
