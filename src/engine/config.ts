@@ -24,14 +24,14 @@ export const TRAVEL_RANGE = 4;
 export const KEEP_NORMAL = 1;
 export const KEEP_TUNNEL = 5;
 
-/** Hive defenders grow one step every N turns since the hive first woke. */
-export const HIVE_GROW_EVERY = 4;
+/** Hive defenders grow one step every N turns, from the first. */
+export const HIVE_GROW_EVERY = 5;
 
-/** Neutral garrison a level-1 queen and each of her guards wake with, and their growth step. */
-export const HIVE_QUEEN_BASE = 16;
-export const HIVE_QUEEN_STEP = 6;
-export const HIVE_GUARD_BASE = 9;
-export const HIVE_GUARD_STEP = 3;
+/** Neutral garrison a level-1 queen and each of her guards open with, and their growth step. */
+export const HIVE_QUEEN_BASE = 14;
+export const HIVE_QUEEN_STEP = 2;
+export const HIVE_GUARD_BASE = 7;
+export const HIVE_GUARD_STEP = 1;
 
 /**
  * What one hive level is worth, as a multiplier on the whole garrison.
@@ -75,7 +75,7 @@ export interface MapDef extends MapLimits {
 }
 
 export const MAPS: Record<MapId, MapDef> = {
-  small: { id: "small", name: "Corridor (9×9)", size: 9, awakenTurn: 14, turnLimit: 45, buffTurns: 4 },
+  small: { id: "small", name: "Corridor (9×9)", size: 9, turnLimit: 45, buffTurns: 4 },
 };
 
 /** Legacy research-track cap, used only when replaying pre-unification matches. */

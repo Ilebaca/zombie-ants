@@ -10,7 +10,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  chamberGain, CHAMBER_MAX, DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, MAPS, PROD, SPECIES_LEVEL_MAX,
+  chamberGain, CHAMBER_MAX, DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, PROD, SPECIES_LEVEL_MAX,
   SPECIES, TIERS as RARITY, TRAVEL_RANGE, chamberCost, researchCost,
 } from "../../engine";
 import type { SpeciesId } from "../../engine";
@@ -1811,7 +1811,7 @@ describe("the manual", () => {
     expect(said).toContain(`${PROD.stable} a turn, +${DEF.stable} defence`);
     expect(said).toContain(`${PROD.resourceStable} a turn, +${DEF.resourceOwned} defence`);
     expect(said).toContain(`${TRAVEL_RANGE} tiles`);
-    expect(said).toContain(`turn ${MAPS.small.awakenTurn}`);
+    expect(said).toContain("awake from the first turn");
     expect(said).toContain(`every ${HIVE_GROW_EVERY} turns`);
     expect(said).toContain(`gone for ${HIVE_COOLDOWN} turns`);
     expect(said).toContain(`${KEEP_NORMAL} soldier`);

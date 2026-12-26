@@ -34,6 +34,9 @@ player is never told; it is there to make opponents feel like different people.
 Named Easy/Normal/Hard/Impossible policies remain compatibility and benchmark controls,
 and the tutorial plays Easy.
 
+From chapter to chapter it also learns that the Hive's ground swallows whoever is still on
+it when the surge ends, and walks off in time. A hunter sets out for her two turns away.
+
 ## Legal equipment
 
 `chapterLoadout` builds the maximum scheduled equipment for the chapter:

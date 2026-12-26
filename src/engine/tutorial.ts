@@ -20,7 +20,6 @@
  */
 import { allTiles, isHiveTerrain, nestTile, neighbours, tileAt } from "./board";
 import { recomputeConnectivity } from "./connectivity";
-import { setHiveDefence } from "./hive";
 import { actionTargets, canActFrom, moveOrAttack } from "./actions";
 import { distance } from "./board";
 import type { ActionContext } from "./actions";
@@ -48,14 +47,6 @@ export function arrangeTutorial(state: GameState): void {
   // instruction is "move into that tile"; handed a board where the enemy goes first, the
   // tour would ask for a move on somebody else's turn and stand there for ever.
   state.current = "you";
-  // She is up from the first turn: the walkthrough ends on taking her, and a tutorial that
-  // asked the player to wait ten turns for its last step would not be one.
-  state.limits.awakenTurn = 1;
-  if (state.hive.phase === "dormant") {
-    state.hive.phase = "awake";
-    state.hive.awokeTurn = 1;
-    setHiveDefence(state);
-  }
 
   const nest = nestTile(state, "you");
   if (!nest) return;

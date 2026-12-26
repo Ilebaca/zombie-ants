@@ -1,14 +1,15 @@
 /** An opponent learns as the player does, and has a style of its own (ai/policy.ts). */
 import { describe, expect, it } from "vitest";
 import {
-  NEUTRAL_MODS, STYLES, defaultContext, recomputeConnectivity, snapshot,
+  NEUTRAL_MODS, STYLES, clearBoard, createGame, defaultContext, hiveCells, recomputeConnectivity, snapshot,
 } from "../../engine";
 import type { GameState } from "../../engine";
 import { blankGame, put } from "../../engine/__tests__/helpers";
 import { applyAction } from "../moves";
+import { evaluate } from "../evaluate";
 import { LEARNS, SEASONED } from "../policy";
 import { PROFILES, chooseMove, profileFor } from "../search";
-import { danger, siege } from "../siege";
+import { danger, hunt, siege } from "../siege";
 
 const ctx = { ...defaultContext(), mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } } };
 const at = (chapter: number) => profileFor({ version: 1, chapter, skill: 0 });
@@ -81,6 +82,40 @@ describe("an army coming for the nest", () => {
     put(s, 4, 5, { owner: null, struct: null, soldiers: 0 });
     recomputeConnectivity(s);
     expect(danger(s, "you", ctx)).toBe(Infinity);
+  });
+});
+
+describe("the Hive", () => {
+  const near = (soldiers: number): GameState => {
+    const s = createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 3, first: "ai" });
+    clearBoard(s, true);
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers: 10 });
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: 10 });
+    for (let r = 1; r < 3; r++) put(s, 8, r, { owner: "ai", struct: "stable", soldiers: 2 });
+    for (let c = 4; c < 8; c++) put(s, c, 2, { owner: "ai", struct: "stable", soldiers: c === 4 ? soldiers : 2 });
+    recomputeConnectivity(s);
+    return s;
+  };
+
+  it("is gone for by an army that can beat her and a guard on the way", () => {
+    expect(hunt(near(60), "ai", ctx, 2)).toMatchObject({ kind: "move", from: { c: 4, r: 2 }, to: { c: 4, r: 3 } });
+    expect(hunt(near(12), "ai", ctx, 2)).toBeNull();
+  });
+
+  it("is only a hunter's idea", () => {
+    expect(STYLES.filter((style) => profileFor({ version: 1, chapter: 30, skill: 0, style }).hunts)).toEqual(["hunter"]);
+  });
+
+  it("is left before the surge ends and she swallows what is standing on her", () => {
+    const s = near(2), queen = hiveCells(s).find((t) => t.terrain === "hiveQ")!;
+    for (const t of hiveCells(s)) { t.owner = "ai"; t.struct = "stable"; t.soldiers = 1; }
+    queen.soldiers = 60;
+    s.hive = { ...s.hive, phase: "buff", owner: "ai", buffLeft: 4 };
+    recomputeConnectivity(s);
+    const settled = evaluate(s, "ai", ctx.mods, SEASONED);
+    s.hive.buffLeft = 2;
+    const leaving = settled - evaluate(s, "ai", ctx.mods, SEASONED);
+    expect(leaving).toBeGreaterThan(60);
   });
 });
 

@@ -122,7 +122,6 @@ export interface GameState {
 }
 
 export interface MapLimits {
-  awakenTurn: number;
   turnLimit: number;
   buffTurns: number;
 }

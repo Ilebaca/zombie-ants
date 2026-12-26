@@ -178,9 +178,12 @@ export function evaluate(
   // ONE pass over the grid. This function runs at every leaf of the search, so the
   // difference between one walk and four (allTiles + armyOf + the advance scan) is the
   // difference between a search that reaches five plies and one that reaches three.
+  const sinking = state.hive.phase === "buff" && state.hive.buffLeft <= 2;
   for (const row of state.grid) for (const t of row) {
     if (!t.owner) continue;
-    const soldiers = isConnected(state, t) ? t.soldiers : t.soldiers * w.stranded;
+    // The Hive's ground swallows whoever is still on it when the surge ends.
+    const lost = !isConnected(state, t) || (sinking && isHiveTerrain(t));
+    const soldiers = lost ? t.soldiers * w.stranded : t.soldiers;
     if (t.owner === me) {
       myArmy += soldiers;
       if (t.soldiers >= 3) {

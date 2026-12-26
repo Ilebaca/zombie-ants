@@ -6,7 +6,7 @@
  * decides what to show, what to say, and when to hand the turn over.
  */
 import {
-  MAPS, actionTargets, canActFrom, endTurn, incomeOf, armyOf, moveOrAttack,
+  actionTargets, canActFrom, endTurn, incomeOf, armyOf, moveOrAttack,
   rally, speciesOf, tileAt, travel, distance, isConnected,
   abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
   nestTile,
@@ -1461,11 +1461,7 @@ export class MatchScreen {
     this.el.aiArmy.textContent = `${armyOf(s, "ai")} / +${incomeOf(s, "ai", this.opts.mods.ai)}`;
 
     const chip = this.el.hiveChip;
-    if (s.hive.phase === "dormant") {
-      chip.className = "hivechip";
-      this.el.hiveK.textContent = "Hive";
-      this.el.hiveV.textContent = "T" + MAPS[this.opts.map].awakenTurn;
-    } else if (s.hive.phase === "buff") {
+    if (s.hive.phase === "buff") {
       chip.className = "hivechip awake";
       this.el.hiveK.textContent = s.hive.owner === "you" ? "Surge" : "Enemy";
       this.el.hiveV.textContent = `×${s.hive.level + 1} (${s.hive.buffLeft})`;

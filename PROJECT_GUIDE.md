@@ -1027,7 +1027,7 @@ Ten numbered sections now, with a picture beside the rules that need one.
   the manual on the same commit, and no figure can illustrate a rule the engine no longer
   has. There is no image file to keep in step.
 - **The numbers are read from `engine/config.ts`**, never typed out — production, flat
-  defence, the one-soldier floor, travel range, when the Hive wakes. A balance change cannot
+  defence, the one-soldier floor, travel range, how fast the Hive hardens. A balance change cannot
   leave the manual quietly lying about the game, and a test holds the phrasing against the
   constants.
 - **The Hive figure is TICKED, not drawn.** `hiveTick` sets her garrison, so the picture
@@ -1805,7 +1805,8 @@ winning about half.**
 - Measured pacing, whole road: 2 games/day at an even record **521 days**, 2.5 **431**,
   3 **368**; at 60% it is 385/316/268. That is the spread to check against after any
   balance change.
-- The board: Corridor 9×9, the Hive waking on turn 14, a match expected to run about 45
+- The board: Corridor 9×9, the Hive awake from the first turn (it slept until 14; matches wanted a reason to meet early) and hardening every
+  five turns, which the manual had always promised and the engine never did, a match expected to run about 45
   turns. The turn figure is an expectation, not a limit — nothing happens when it passes
   (§4.8). There were two others and they are gone (§ ONE BOARD).
 

@@ -94,7 +94,7 @@ export function createGame(opts: NewGameOptions): GameState {
     current: opts.first ?? startsFirst(opts.seed ?? 0x9e3779b9),
     over: false,
     winner: null,
-    hive: { phase: "dormant", level: 1, owner: null, buffLeft: 0, coolLeft: 0, banked: 0, awokeTurn: null },
+    hive: { phase: "awake", level: 1, owner: null, buffLeft: 0, coolLeft: 0, banked: 0, awokeTurn: 1 },
     effects: [],
     species: { ...opts.species },
     cooldown: {
@@ -104,7 +104,7 @@ export function createGame(opts: NewGameOptions): GameState {
     shield: { you: 0, ai: 0 },
     cloak: { you: 0, ai: 0 },
     conn: { you: new Set(), ai: new Set() },
-    limits: { awakenTurn: def.awakenTurn, turnLimit: def.turnLimit, buffTurns: def.buffTurns },
+    limits: { turnLimit: def.turnLimit, buffTurns: def.buffTurns },
     rng: (opts.seed ?? 0x9e3779b9) | 0,
     boon: { you: 0, ai: 0 },
   };
@@ -418,6 +418,7 @@ export function clearBoard(state: GameState, keepHive = false): GameState {
     }
   }
   state.effects = [];
+  if (keepHive) setHiveDefence(state);              // she is still standing on her ground
   recomputeConnectivity(state);
   return state;
 }

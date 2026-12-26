@@ -49,6 +49,7 @@ export function campaignProfile(base: Profile, level: AdaptiveControl): Profile 
   if (chapter >= LEARNS.march) {
     const march: March = { turns: chapter >= LEARNS.farMarch ? 3 : 2, caution: lean?.caution ?? 1 };
     profile.march = march;
+    if (level.style === "hunter") profile.hunts = 2;
   }
   if (chapter >= LEARNS.ahead) {
     profile.depth = chapter >= LEARNS.further ? 4 : 3;

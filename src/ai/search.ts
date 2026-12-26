@@ -33,7 +33,7 @@ export type AiLevel = Difficulty | AdaptiveControl;
 export type { Difficulty } from "../engine";
 import { IMPOSSIBLE_WEIGHTS, executePlannedTurn, planImpossibleTurn } from "./impossible";
 import { campaignProfile } from "./policy";
-import { danger, siege } from "./siege";
+import { danger, hunt, siege } from "./siege";
 import type { March } from "./siege";
 import { shouldLastStand } from "./laststand";
 
@@ -51,6 +51,8 @@ export interface Profile {
 
   /** Whether it plans attacks on the nest (ai/siege.ts), and how boldly. */
   march?: March;
+  /** How many turns ahead it will set out for the Hive, if it is one that does. */
+  hunts?: number;
   /** Sees an army coming for its nest a turn before it arrives, not once it is next door. */
   lookout?: boolean;
 
@@ -315,7 +317,8 @@ export function chooseMove(
       value: decision.value, depth: decision.depth, nodes: decision.nodes,
     };
   }
-  const march = profile.march ? siege(state, me, ctx, profile.march) : null;
+  const march = (profile.march && siege(state, me, ctx, profile.march))
+    || (profile.hunts && hunt(state, me, ctx, profile.hunts));
   if (march) return { move: { action: march, score: WIN }, value: WIN, depth: 0, nodes: 0 };
   const s: Ctx = {
     ctx, me, profile, nodes: 0, killers: [],

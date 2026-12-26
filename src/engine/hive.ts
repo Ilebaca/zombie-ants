@@ -50,8 +50,7 @@ export function hiveCells(state: GameState): Tile[] {
 export const hiveBuffMultiplier = (state: GameState): number => state.hive.level + 1;
 
 /**
- * Set the neutral hive garrison. Dormant is 1.5× tougher than awake — hard, but never
- * impossible for an early all-in.
+ * Set the neutral hive garrison.
  *
  * The level MULTIPLIES the whole garrison, growth step included, and `awokeTurn` survives a
  * respawn. Both are needed for the one property that matters: a queen must never come back
@@ -82,20 +81,32 @@ function garrisonAt(state: GameState, queen: boolean, level: number): number {
     ? HIVE_QUEEN_BASE + step * HIVE_QUEEN_STEP
     : HIVE_GUARD_BASE + step * HIVE_GUARD_STEP;
   const grown = Math.pow(HIVE_LEVEL_GROWTH, level - 1);
-  const dormant = state.hive.phase === "dormant" ? 1.5 : 1;
-  return Math.round(base * grown * dormant);
+  return Math.round(base * grown);
+}
+
+/** One step tougher, on top of whatever fire and venom have left standing there. */
+function harden(state: GameState): void {
+  const elapsed = state.turn - (state.hive.awokeTurn ?? state.turn);
+  if (elapsed <= 0 || elapsed % HIVE_GROW_EVERY !== 0) return;
+  const grown = Math.pow(HIVE_LEVEL_GROWTH, state.hive.level - 1);
+  for (const t of hiveCells(state)) {
+    if (t.owner !== null) continue;
+    t.soldiers += Math.round((t.terrain === "hiveQ" ? HIVE_QUEEN_STEP : HIVE_GUARD_STEP) * grown);
+  }
 }
 
 /** Advance hive state at the start of `p`'s turn. */
 export function hiveTick(
   state: GameState, p: Player, events: EngineEvent[] = [], mods?: Record<Player, PlayerMods>,
 ): EngineEvent[] {
-  if (state.turn >= state.limits.awakenTurn && state.hive.phase === "dormant") {
+  // Only a match saved while she still slept through the opening has one to wake.
+  if (state.hive.phase === "dormant") {
     state.hive.phase = "awake";
     state.hive.awokeTurn = state.turn;
     setHiveDefence(state);
     events.push({ type: "hiveAwake" });
   }
+  if (state.hive.phase === "awake" && p === state.host) harden(state);
   if (state.hive.phase === "buff" && state.hive.owner === p) {
     state.hive.buffLeft--;
     if (state.hive.buffLeft <= 0) endSurge(state, events);

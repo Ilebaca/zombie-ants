@@ -9,8 +9,8 @@
  */
 import {
   allTiles, attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, endTurn, flatDefence,
-  incomeOf, isConnected, isHiveTerrain, keepOn, key, moveTargets, neighbours, nestTile,
-  otherPlayer, rallyTargets, restore, snapshot, tileAt, travelTargets, TRAVEL_RANGE,
+  hiveCells, incomeOf, isConnected, isHiveTerrain, keepOn, key, moveTargets, neighbours, nestTile,
+  otherPlayer, queenIsTakeable, rallyTargets, restore, snapshot, tileAt, travelTargets, TRAVEL_RANGE,
 } from "../engine";
 import type { ActionContext, Coord, GameState, Player, Tile } from "../engine";
 import { applyAction } from "./moves";
@@ -19,6 +19,7 @@ import type { Action } from "./moves";
 /** Room for the troops they raise and the tiles they win back on the way. */
 const MARGIN = 1.1;
 
+const xy = (t: Coord): Coord => ({ c: t.c, r: t.r });
 const spareOn = (t: Tile): number => Math.max(0, t.soldiers - keepOn(t));
 
 export interface March {
@@ -115,6 +116,41 @@ function survives(state: GameState, p: Player, a: Action, at: Coord, ctx: Action
   return safe;
 }
 
+/** The next step of an army already big enough, by the shortest way that cannot be cut. */
+function walkIn(
+  state: GameState, p: Player, ctx: ActionContext, goal: Tile, steps: Steps, most: number,
+  enough: (soldiers: number, turns: number) => boolean,
+): Action | null {
+  const foe = otherPlayer(p);
+  const armies = allTiles(state).filter((t) => t.owner === p && isConnected(state, t))
+    .sort((a, b) => b.soldiers - a.soldiers).slice(0, 3);
+  for (const t of armies) {
+    const far = stepsFrom(steps, t), turns = strikeTurns(far);
+    if (far === undefined || turns > most || !enough(spareOn(t), turns)) continue;
+    if (danger(state, foe, ctx) < turns) continue;
+    if (far === 1) return { kind: "move", from: xy(t), to: xy(goal) };
+    const ways: Action[] = [
+      ...moveTargets(state, t).map((to): Action => ({ kind: "move", from: xy(t), to: xy(to) })),
+      ...travelTargets(state, t).map((to): Action => ({ kind: "travel", from: xy(t), to: xy(to) })),
+    ];
+    const left = (a: Action): number => stepsFrom(steps, a.to) ?? Infinity;
+    const nearer = ways.filter((a) => strikeTurns(left(a)) < turns).sort((a, b) => left(a) - left(b));
+    const way = nearer.slice(0, 6).find((a) => survives(state, p, a, a.to, ctx));
+    if (way) return way;
+  }
+  return null;
+}
+
+/** The same for the Hive's queen, while she stands: her, a guard on the way, and room to spare. */
+export function hunt(state: GameState, p: Player, ctx: ActionContext, most: number): Action | null {
+  const queen = queenIsTakeable(state) ? hiveCells(state).find((t) => t.terrain === "hiveQ" && !t.owner) : null;
+  if (!queen) return null;
+  const guard = Math.max(0, ...hiveCells(state).filter((t) => t !== queen && !t.owner).map((t) => t.soldiers));
+  const atk = attackMultiplier(state, p, ctx.mods[p]);
+  return walkIn(state, p, ctx, queen, marchTo(state, p, queen), most,
+    (soldiers, turns) => soldiers * atk > MARGIN * (queen.soldiers + (turns > 1 ? guard : 0)));
+}
+
 /** The next step of a march that ends in their nest, or null if there is no such march. */
 export function siege(state: GameState, p: Player, ctx: ActionContext, { caution, turns: most }: March): Action | null {
   const foe = otherPlayer(p), nest = nestTile(state, foe), home = nestTile(state, p);
@@ -125,23 +161,9 @@ export function siege(state: GameState, p: Player, ctx: ActionContext, { caution
     soldiers * atk > MARGIN * (holds.now + holds.growth * caution * (turns - 1));
   const steps = marchTo(state, p, nest);
   const mine = allTiles(state).filter((t) => t.owner === p && isConnected(state, t));
-  const xy = (t: Coord): Coord => ({ c: t.c, r: t.r });
 
-  // An army already big enough: walk it in, by the shortest way that cannot be cut.
-  for (const t of mine.sort((a, b) => b.soldiers - a.soldiers).slice(0, 3)) {
-    const far = stepsFrom(steps, t), turns = strikeTurns(far);
-    if (far === undefined || turns > most || !enough(spareOn(t), turns)) continue;
-    if (danger(state, foe, ctx) < turns) continue;
-    if (far === 1) return { kind: "move", from: xy(t), to: xy(nest) };
-    const ways: Action[] = [
-      ...moveTargets(state, t).map((to): Action => ({ kind: "move", from: xy(t), to: xy(to) })),
-      ...travelTargets(state, t).map((to): Action => ({ kind: "travel", from: xy(t), to: xy(to) })),
-    ];
-    const left = (a: Action): number => stepsFrom(steps, a.to) ?? Infinity;
-    const nearer = ways.filter((a) => strikeTurns(left(a)) < turns).sort((a, b) => left(a) - left(b));
-    const way = nearer.slice(0, 6).find((a) => survives(state, p, a, a.to, ctx));
-    if (way) return way;
-  }
+  const walk = walkIn(state, p, ctx, nest, steps, most, enough);
+  if (walk) return walk;
 
   // Not yet, but it would be if everybody came: gather as close to them as we hold ground.
   let spare = 0;

@@ -1,19 +1,45 @@
 import { describe, it, expect } from "vitest";
 import {
   captureQueen, defaultContext, endSurge, hiveCells, moveOrAttack, recomputeConnectivity,
-  respawnHive, setHiveDefence, tile, isConnected, hiveTick, HIVE_COOLDOWN,
+  respawnHive, setHiveDefence, tile, isConnected, hiveTick, clearBoard, createGame, HIVE_COOLDOWN,
+  HIVE_GROW_EVERY, HIVE_GUARD_BASE, HIVE_GUARD_STEP, HIVE_QUEEN_BASE, HIVE_QUEEN_STEP,
 } from "../index";
 import type { GameState } from "../index";
 import { blankGame, put } from "./helpers";
 
 describe("hive", () => {
-  it("is tougher while dormant than awake", () => {
+  const queenOf = (s: GameState): number => hiveCells(s).find((t) => t.terrain === "hiveQ")!.soldiers;
+
+  it("is awake from the first turn", () => {
+    const s = createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 3 });
+    expect(s.hive).toMatchObject({ phase: "awake", level: 1, awokeTurn: 1 });
+    expect(queenOf(s)).toBe(HIVE_QUEEN_BASE);
+  });
+
+  it("stands on a board cleared around her", () => {
+    const s = clearBoard(createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 3 }), true);
+    expect(queenOf(s)).toBe(HIVE_QUEEN_BASE);
+  });
+
+  it("wakes at once in a match saved while she still slept", () => {
     const s = blankGame();
-    s.hive.phase = "dormant"; setHiveDefence(s);
-    const dormant = hiveCells(s).find(t => t.terrain === "hiveQ")!.soldiers;
-    s.hive.phase = "awake"; s.hive.awokeTurn = s.turn; setHiveDefence(s);
-    const awake = hiveCells(s).find(t => t.terrain === "hiveQ")!.soldiers;
-    expect(dormant).toBeGreaterThan(awake);
+    s.hive.phase = "dormant"; s.hive.awokeTurn = null; s.turn = 6;
+    expect(hiveTick(s, "you")).toContainEqual({ type: "hiveAwake" });
+    expect(s.hive).toMatchObject({ phase: "awake", awokeTurn: 6 });
+    expect(queenOf(s)).toBe(HIVE_QUEEN_BASE);
+  });
+
+  it("hardens every few turns, on top of what is left of her", () => {
+    const s = createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 3 });
+    const queen = hiveCells(s).find((t) => t.terrain === "hiveQ")!;
+    queen.soldiers = 5;                                   // somebody has been burning her
+    for (s.turn = 2; s.turn <= 1 + 2 * HIVE_GROW_EVERY; s.turn++) { hiveTick(s, "you"); hiveTick(s, "ai"); }
+    expect(queenOf(s)).toBe(5 + 2 * HIVE_QUEEN_STEP);
+    const guard = hiveCells(s).find((t) => t.terrain === "hiveG")!;
+    expect(guard.soldiers).toBe(HIVE_GUARD_BASE + 2 * HIVE_GUARD_STEP);
+    guard.owner = "you";
+    s.turn = 1 + 3 * HIVE_GROW_EVERY; hiveTick(s, "you");
+    expect(guard.soldiers, "a captured guard grew").toBe(HIVE_GUARD_BASE + 2 * HIVE_GUARD_STEP);
   });
 
   it("grows stronger the longer it is left alone", () => {
@@ -61,6 +87,7 @@ describe("hive", () => {
   it("respawns neutral and one level stronger", () => {
     const s = blankGame();
     captureQueen(s, "you");
+    for (const t of hiveCells(s)) t.soldiers = 1;
     const before = s.hive.level;
     respawnHive(s);
     expect(s.hive.level).toBe(before + 1);
@@ -237,7 +264,7 @@ describe("the queen's strength across levels", () => {
   };
 
   it("takes a camp she can beat, and keeps only what the fight left her", () => {
-    const s = campOnQueen(60);
+    const s = campOnQueen(30);
     expect(s.hive.phase).toBe("awake");
     for (const t of hiveCells(s)) expect(t.owner, "a camp she beat kept the ground").toBeNull();
 
@@ -246,7 +273,7 @@ describe("the queen's strength across levels", () => {
     for (const t of hiveCells(clean)) t.soldiers = 1;
     cycle(clean);
     // The camp is a COST now rather than a meal: she arrives weaker than she would have on
-    // empty ground, where the old rule had her arrive 60 stronger.
+    // empty ground, where the old rule had her arrive 30 stronger.
     expect(garrison(s)).toBeLessThan(garrison(clean));
     expect(queenOf(s), "she was wiped out by the camp she beat").toBeGreaterThan(0);
   });

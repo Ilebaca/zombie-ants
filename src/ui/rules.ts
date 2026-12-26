@@ -12,13 +12,13 @@
  * figure can never illustrate a rule the engine no longer has.
  *
  * THE NUMBERS COME FROM THE ENGINE for the same reason. Production, flat defence, the
- * one-soldier floor, travel range, when the Hive wakes — every figure on this screen is
+ * one-soldier floor, travel range, how fast the Hive hardens — every figure on this screen is
  * read from `engine/config.ts` rather than typed out, so a balance change cannot leave the
  * manual quietly lying about the game.
  */
 import {
-  DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, KEEP_TUNNEL, MAPS, PROD, SPECIES,
-  TRAVEL_RANGE, clearBoard, createGame, hiveTick, recomputeConnectivity, tile,
+  DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, KEEP_TUNNEL, PROD, SPECIES,
+  TRAVEL_RANGE, clearBoard, createGame, recomputeConnectivity, tile,
 } from "../engine";
 import type { GameState, Player, Structure, Terrain } from "../engine";
 import { drawSnapshot } from "../render";
@@ -136,8 +136,6 @@ const put = (s: GameState, c: number, r: number, o: Put): void => {
   if (o.soldiers !== undefined) t.soldiers = o.soldiers;
   if (o.guard !== undefined) t.guard = o.guard;
 };
-
-const BOARD = MAPS.small;
 
 const SECTIONS: Section[] = [
   {
@@ -328,10 +326,10 @@ const SECTIONS: Section[] = [
     title: "The Hive",
     blocks: [
       { p: [
-        "In the middle sleeps a wild queen infected with ", { hv: "Ophiocordyceps" },
-        " — the real fungus that hollows out an ant and drives the husk. She wakes on turn ",
-        { b: String(BOARD.awakenTurn) }, ", and her garrison hardens every ",
-        { b: `${HIVE_GROW_EVERY} turns` }, " after that. Leave her too long and she is a wall.",
+        "In the middle stands a wild queen infected with ", { hv: "Ophiocordyceps" },
+        " — the real fungus that hollows out an ant and drives the husk. She is awake from the ",
+        "first turn, and her garrison hardens every ",
+        { b: `${HIVE_GROW_EVERY} turns` }, ". Leave her too long and she is a wall.",
       ] },
       { p: [
         "Four guards surround her. Taking a guard just takes a tile — ", { b: "only the queen" },
@@ -346,13 +344,10 @@ const SECTIONS: Section[] = [
       { figure: {
         hive: true,
         build: (s) => {
-          // Awake, on the turn she wakes: the engine sets her garrison, not this screen.
-          s.turn = BOARD.awakenTurn;
-          hiveTick(s, "you");
           recomputeConnectivity(s);
         },
         view: { c: 1, r: 2, cols: 5, rows: 3 },
-        caption: "The queen and her four guards, freshly woken.",
+        caption: "The queen and her four guards, on the first turn.",
       } },
     ],
   },
