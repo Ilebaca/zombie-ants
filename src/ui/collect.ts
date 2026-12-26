@@ -4,6 +4,10 @@
  * They are already the player's: this only shows where they went. The figure they belong to
  * is on Home and nowhere else, so it is brought up in its own place over whatever screen is
  * open, counts them in, and goes again.
+ *
+ * Nothing taken interrupts anything else. Each kind has one figure, however many times it is
+ * won while it is up, and every handful flies to the end: "each animation should finish. If
+ * the new same resources are collected they should smoothly merge."
  */
 import { compact } from "../platform";
 import type { Profile, ProfileStore } from "../platform";
@@ -26,9 +30,33 @@ const PURSES = Object.keys(HOME) as Purse[];
 /** How long the figures stay to be read once the last has landed, and take to come and go. */
 const HOLD_MS = 420, FADE_MS = 160;
 
-let stop: (() => void) | null = null;
+interface Handful { amount: number; flyers: HTMLElement[]; start: { x: number; y: number }; began: number | null }
+/** One kind of thing in the air: Home's field for it, and every handful on its way there. */
+interface Field {
+  purse: Purse;
+  el: HTMLElement;
+  number: HTMLElement | null;
+  end: { x: number; y: number };
+  /** What it said before the first of them. */
+  from: number;
+  handfuls: Handful[];
+  shown: number;
+  hopped: number;
+  /** When the last of them is counted, and how far it has faded in. */
+  busy: number;
+  seen: number;
+}
+
+let layer: HTMLElement | null = null, frame = 0, last = 0;
+const fields = new Map<Purse, Field>();
+
 /** Put away whatever is in the air. Nothing is lost by it: it was banked before it flew. */
-export function cancelCollect(): void { stop?.(); }
+export function cancelCollect(): void {
+  cancelAnimationFrame(frame);
+  layer?.remove();
+  layer = null;
+  fields.clear();
+}
 
 const balances = (p: Readonly<Profile>): Record<Purse, number> =>
   ({ pheromone: p.pheromone, mycel: p.mycel, larva: p.larva, colony: p.colony });
@@ -71,75 +99,96 @@ function lift(real: HTMLElement): HTMLElement {
   return copy;
 }
 
+const inAir = (f: Field): number => f.handfuls.reduce((sum, h) => sum + h.amount, 0);
+
+/** Home's field for this, standing where Home has it. */
+function raise(purse: Purse, home: HTMLElement, from: number): Field | null {
+  const { at, figure } = HOME[purse];
+  const ground = home.getBoundingClientRect();
+  const real = home.querySelector<HTMLElement>(at), box = real?.getBoundingClientRect();
+  if (!real || !box || box.width <= 0) return null;
+  const el = lift(real), number = figure ? el.querySelector<HTMLElement>(figure) : null;
+  Object.assign(el.style, {
+    position: "absolute", margin: "0", inset: "auto", opacity: "0",
+    left: `${box.left - ground.left}px`, top: `${box.top - ground.top}px`,
+    width: `${box.width}px`, height: `${box.height}px`,
+  });
+  giveRoom(number, el);
+  // They land on the mark, which is the same thing they are.
+  const spot = (real.querySelector<HTMLElement>("img, svg") ?? real).getBoundingClientRect();
+  const end = { x: spot.left + spot.width / 2 - ground.left, y: spot.top + spot.height / 2 - ground.top };
+  return { purse, el, number, end, from, handfuls: [], shown: -1, hopped: -Infinity, busy: -Infinity, seen: 0 };
+}
+
 function fly(host: HTMLElement, before: Record<Purse, number>, after: Record<Purse, number>, from: Origin): void {
-  cancelCollect();
-  const won = PURSES.filter((purse) => after[purse] > before[purse]);
   const home = host.querySelector<HTMLElement>("#home");
-  if (!home || !won.length || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (!home || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (layer?.parentElement !== host) cancelCollect();
 
   // A page over the deck hides Home, and what is not laid out has no place to be measured.
   const deck = home.closest<HTMLElement>(".deck.hidden");
   deck?.classList.remove("hidden");
-  const glass = host.getBoundingClientRect(), ground = home.getBoundingClientRect();
-  const layer = document.createElement("div");
-  layer.className = "collect";
-  layer.setAttribute("aria-hidden", "true");
-  const flights = won.flatMap((purse) => {
-    const { at, figure, mark } = HOME[purse];
-    const real = home.querySelector<HTMLElement>(at), box = real?.getBoundingClientRect();
-    if (!real || !box || box.width <= 0) return [];
-    const field = lift(real);
-    Object.assign(field.style, {
-      position: "absolute", margin: "0", inset: "auto",
-      left: `${box.left - ground.left}px`, top: `${box.top - ground.top}px`,
-      width: `${box.width}px`, height: `${box.height}px`,
-    });
-    layer.appendChild(field);
-    const number = figure ? field.querySelector<HTMLElement>(figure) : null;
-    giveRoom(number, field);
-    // They land on the mark, which is the same thing they are.
-    const spot = (real.querySelector<HTMLElement>("img, svg") ?? real).getBoundingClientRect();
-    const start = from(purse), amount = after[purse] - before[purse];
+  const glass = host.getBoundingClientRect();
+  for (const purse of PURSES) {
+    const known = fields.get(purse);
+    // Two claims can be settled in one go; neither may count what the other already did.
+    const amount = Math.min(after[purse] - before[purse], known ? after[purse] - known.from - inAir(known) : Infinity);
+    if (amount <= 0) continue;
+    const field = known ?? raise(purse, home, before[purse]);
+    if (!field) continue;
+    layer ??= host.appendChild(Object.assign(document.createElement("div"), { className: "collect" }));
+    layer.setAttribute("aria-hidden", "true");
+    if (!known) { fields.set(purse, field); layer.insertBefore(field.el, layer.querySelector(".home-gain-unit")); }
+    const start = from(purse);
     const flyers = Array.from({ length: Math.min(MOST, amount) }, () => {
       const flyer = document.createElement("span");
       flyer.className = "home-gain-unit";
-      flyer.appendChild(hudMark(mark, 32));
+      flyer.appendChild(hudMark(HOME[purse].mark, 32));
       return flyer;
     });
-    return [{
-      purse, field, amount, flyers, number,
+    layer.append(...flyers);
+    field.handfuls.push({
+      amount, flyers, began: null,
       start: start && start.width > 0
         ? { x: start.left + start.width / 2 - glass.left, y: start.top + start.height / 2 - glass.top }
         : { x: glass.width / 2, y: glass.height / 2 },
-      end: { x: spot.left + spot.width / 2 - ground.left, y: spot.top + spot.height / 2 - ground.top },
-      shown: -1, hopped: -Infinity,
-    }];
-  });
+    });
+  }
   deck?.classList.add("hidden");
-  if (!flights.length) return;
-  for (const { flyers } of flights) layer.append(...flyers);
-  host.appendChild(layer);
+  if (!fields.size) return;
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(tick);
+}
 
-  const landed = Math.max(...flights.map((f) => settledMs(f.flyers.length)));
-  let began: number | null = null, frame = 0;
-  const tick = (now: number): void => {
-    began ??= now;
-    const t = now - began, out = landed + HOLD_MS;
-    if (!layer.isConnected || t >= out + FADE_MS) { cancelCollect(); return; }
-    layer.style.opacity = String(Math.min(1, t / FADE_MS, (out + FADE_MS - t) / FADE_MS));
-    for (const f of flights) {
-      f.flyers.forEach((flyer, i) => placeFlyer(flyer, i, t, f.start, f.end));
-      const shown = Math.floor(counted(f.amount, f.flyers.length, t));
-      if (shown !== f.shown) {
-        if (f.shown >= 0) f.hopped = now;
-        f.shown = shown;
-        if (f.number) f.number.textContent = HOME[f.purse].text(before[f.purse] + shown);
-      }
-      const hop = Math.sin(Math.PI * Math.min(1, (now - f.hopped) / 110));
-      f.field.style.transform = hop > 0.001 ? `scale(${1 + 0.05 * hop})` : "none";
+function tick(now: number): void {
+  if (!layer?.isConnected) { cancelCollect(); return; }
+  const passed = Math.min(50, Math.max(0, now - last));
+  last = now;
+  for (const f of fields.values()) {
+    let sum = 0;
+    for (const h of f.handfuls) {
+      h.began ??= now;
+      const t = now - h.began;
+      h.flyers.forEach((flyer, i) => placeFlyer(flyer, i, t, h.start, f.end));
+      sum += counted(h.amount, h.flyers.length, t);
+      const done = settledMs(h.flyers.length);
+      f.busy = Math.max(f.busy, h.began + done);
+      if (t >= done) h.flyers.forEach((flyer) => flyer.remove());
     }
-    frame = requestAnimationFrame(tick);
-  };
-  stop = () => { cancelAnimationFrame(frame); layer.remove(); stop = null; };
+    const shown = Math.floor(sum + 1e-6);
+    if (shown !== f.shown) {
+      if (f.shown >= 0) f.hopped = now;
+      f.shown = shown;
+      if (f.number) f.number.textContent = HOME[f.purse].text(f.from + shown);
+    }
+    const hop = Math.sin(Math.PI * Math.min(1, (now - f.hopped) / 110));
+    f.el.style.transform = hop > 0.001 ? `scale(${1 + 0.05 * hop})` : "none";
+    // It comes and goes from wherever it had got to, so another handful just keeps it up.
+    const leaving = now - f.busy > HOLD_MS;
+    f.seen = Math.max(0, Math.min(1, f.seen + (leaving ? -passed : passed) / FADE_MS));
+    f.el.style.opacity = String(f.seen);
+    if (leaving && f.seen <= 0) { f.el.remove(); fields.delete(f.purse); }
+  }
+  if (!fields.size) { cancelCollect(); return; }
   frame = requestAnimationFrame(tick);
 }

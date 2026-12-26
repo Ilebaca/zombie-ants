@@ -5870,12 +5870,13 @@ sampled from each area's painting. `draw` is a pure function of time. A tap skip
 both count as seen; leaving Home or the app does not, and it plays again. Reduced motion gets the fade.
 
 ## Resources in flight
-Everything won flies the same way: `ui/flight.ts` holds the one motion (a burst, a pause, then
+Everything won flies the same way: `ui/flight.ts` holds the one motion (they well up around it, hang, then
 drawn in faster and faster) and the count that goes with it. `home-gain.ts` uses it for match
 troops on Home. `ui/collect.ts` uses it for claims made on any other screen: `collecting()` is
 called before the claim and what it returns after, with where the reward stood. It lifts a
 copy of the figure off Home, puts it in the same place on the glass, counts in, and goes. It
-is a picture only; the claim is saved before anything moves.
+is a picture only; the claim is saved before anything moves. Every handful finishes: each kind
+has one figure on the glass, and more of the same joins its count.
 
 ## Home chapter artwork and collected troop counts
 `ui/home-art.ts` repaints the existing Home background in place. It warms the next chapter and the

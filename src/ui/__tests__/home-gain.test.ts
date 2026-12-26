@@ -256,7 +256,7 @@ describe("Home match reward presentation", () => {
     expect(root.querySelectorAll(".home-gain-unit .hudmark").length).toBeGreaterThan(1);
     step(900);
     expect(number()).toBe(128);
-    step(1030);
+    step(1330);
     expect(number()).toBeGreaterThan(128);
     expect(number()).toBeLessThan(136);
     step(2200);
@@ -272,7 +272,7 @@ describe("Home match reward presentation", () => {
     const { store, animation, root, number } = fixture();
     let visible = true;
     animation.start(root, store, () => visible);
-    step(0); step(200); step(1100);
+    step(0); step(200); step(1330);
     const partial = number();
     expect(partial).toBeGreaterThan(128);
     expect(partial).toBeLessThan(136);
