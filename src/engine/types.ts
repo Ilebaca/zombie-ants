@@ -265,4 +265,6 @@ export type GameOverReason = "nest" | "wipe" | "surrender"
 
 export interface Coord { c: number; r: number }
 
-export const key = (c: number, r: number): string => `${c},${r}`;
+/** Written once per place: the computer asks for these hundreds of thousands of times a turn. */
+const KEYS = Array.from({ length: 16 }, (_, c) => Array.from({ length: 16 }, (_, r) => `${c},${r}`));
+export const key = (c: number, r: number): string => KEYS[c]?.[r] ?? `${c},${r}`;

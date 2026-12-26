@@ -153,6 +153,7 @@ export const garrisonOf = (t: Tile): number => (t.owner ? t.soldiers : t.guard >
 export function tickEffects(
   state: GameState, p: Player, mods: PlayerMods, events: EngineEvent[] = [],
 ): EngineEvent[] {
+  if (!state.effects.length) return events;
   for (const e of [...state.effects]) {
     const t = tileAt(state, e.c, e.r);
     if (!t) continue;

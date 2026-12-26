@@ -1,45 +1,38 @@
 # Campaign AI and loadout power
 
-Regular matchmaking scales the opponent's EQUIPMENT with the chapter and nothing
-else. Chapter 1 has zero research, zero chambers and zero traits. Chapter 50 is the
+Regular matchmaking scales the opponent's equipment and its judgement with the chapter. Chapter 1 has zero research, zero chambers and zero traits. Chapter 50 is the
 upper bound; chapters outside 1–50 are clamped. Tutorials retain their script.
 Existing matches keep their saved equipment.
 
-## The play style does not scale
+## It learns as the player does
 
-**The opponent plays the Normal policy on every chapter of the road.** This is a
-reversal, asked for directly: *"I like the scaling for levels and traits and other
-stuff but not for play style. It's too dumb on chapter 1, it should be as our
-previous normal mode — just levels, traits and additions scale with chapters."*
+Asked for directly: *"AI opponent needs to gradually be better, should mimic player
+progression rather than always being great at the game. It would crash new players and
+they would leave."* `ai/policy.ts` is all of it.
 
-What was here before interpolated the whole search policy off
-`progress = (chapter - 1) / 49`, so chapter 1 got `skill = 0`. Zero is not Easy, it
-is well below it: one ply, four candidates, the novice evaluation that cannot see
-what is hanging, no quiescence, none of reinforce / travel / rally / vein defence,
-and a 300-node budget — and on top of that the root discarded its own best move with
-probability `0.72 * (1 - progress)^2`, which is **seven times in ten** on chapter 1
-and still one in four at the half-way point of the road. A new player's first real
-opponent was the weakest search the file can express.
+- **Chapter 1 is the Normal player**, exactly. An earlier version interpolated the whole
+  search from nothing and threw its best move away on purpose; it was "too dumb on
+  chapter 1", and neither is coming back.
+- **The values of ground, troops and the nest** move from Normal's to the measured best
+  ones by chapter 20.
+- **Chapter 6: it looks out for its nest** (`answers`, search.ts): an army that could
+  break in within two turns is taken, cut off, blocked or outnumbered while there is
+  time. It used to notice one only next door. Against somebody who only rushes the nest
+  that took it from 39% to 55%.
+- **Chapter 9: it plans an attack** two turns ahead, three from chapter 15 (`siege.ts`),
+  and only one that everything they could bring home would not stop.
+- **Chapters 22 and 32: it thinks further ahead**, three moves and then four.
 
-Both are gone. `profileFor` returns the Normal profile for any campaign control, and
-the intentional-mistake roll is deleted outright — a search that finds the move and
-then plays a worse one is not a weaker player, it is the same player making a mistake
-it had already seen. The chapter buys the opponent equipment, never worse judgement,
-which is the same split the game makes for the player: progression buys numbers and
-never decisions.
+Measured with `tools/styles.ts` (same colony and equipment on both sides): chapter 20
+beats chapter 1 about 55 to 60% of the time, chapter 25 beats 18 about 64%.
 
-`AdaptiveControl.skill` stays on the record — a saved match describes the opponent it
-was played against — and is simply no longer read when deciding how that opponent
-thinks. Two tests hold this: every chapter's profile deep-equals Normal, and the same
-position produces the same move at chapter 1 as at chapter 50 (which is what catches
-the mistake roll returning, since it was the only thing that made the two differ).
+**Four styles** (`PlayStyle`), drawn from the match's seed: a raider that goes for the
+nest, a keeper that guards its own, a hunter that wants the Hive and a grower that wants
+ground. A leaning, not a strength: each scored 45 to 50% against no style at all. The
+player is never told; it is there to make opponents feel like different people.
 
-Named Easy/Normal/Hard/Impossible policies remain compatibility and benchmark
-controls. **Settings no longer shows an Enemy AI row at all** — it read "Automatic"
-over a disabled button, which is a label for something the player was not choosing,
-so the row and its "The next match" section were removed. Challenges, which used to
-take their AI from that row's saved value, now play Normal with everything else; the
-tutorial still plays Easy.
+Named Easy/Normal/Hard/Impossible policies remain compatibility and benchmark controls,
+and the tutorial plays Easy.
 
 ## Legal equipment
 

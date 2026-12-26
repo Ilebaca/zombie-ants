@@ -1520,9 +1520,9 @@ them and the halves part onto the board.
   `LocalMatchmaker`. With no line to the server the whole wait is `SEARCH_MS` (5s).
 - **When nobody answers it seats a BOT.** A bot stands in for a person, and a person who
   folds is worse than no opponent: the player would see it was not real. What it plays is
-  the campaign opponent — NORMAL, on every chapter (§ THE PLAY STYLE DOES NOT SCALE in
-  `docs/ai-progression.md`), with equipment scaled to the chapter. A challenge plays the
-  same policy; only the tutorial's scripted opponent is Easy.
+  the campaign opponent: Normal in chapter one, learning as the player does from there
+  (`ai/policy.ts`, `docs/ai-progression.md`), in one of four styles, with equipment scaled to
+  the chapter. Only the tutorial's scripted opponent is Easy.
 - **A computer opponent has to be as hard to predict as a person** (`makeRival`). There was a
   fixed list of twenty per chapter, all Fire in chapter 1 and thirteen of twenty in chapter 5,
   so "most of the time I play versus fire ant". Everybody is made up on the spot now: a random
@@ -1936,8 +1936,8 @@ war, and the store is emptied into the colony from the home screen.
   **But that is OUR reference, and it never reaches the screen.** The player is told troops
   per hour and what a full store carries in. Pricing one thing the game gives them in
   another is not an explanation, and a test greps the whole room for the word.
-- **The store holds a TENTH OF THE COLONY at every level** (`GRANARY_STORE`), asked for
-  directly: "should be 10% of total units count". That is days of foraging, so a level buys
+- **The store holds 5% OF THE COLONY at every level** (`GRANARY_STORE`), asked for
+  directly: "correct limit of collection passive troops production to 5%". That is days of foraging, so a level buys
   speed and nothing else, and no two levels may print the same rate. The rate alone keeps
   waiting below playing: a whole day at the top level is 0.8 of a win.
 - **Levels are unlocked by CHAPTER as well as bought.** Mycelium alone can be saved up on

@@ -1,4 +1,4 @@
-import { allTiles, isHiveTerrain, neighbours, nestTile, otherPlayer, razeTile } from "./board";
+import { allTiles, isHiveTerrain, neighbours, otherPlayer, razeTile } from "./board";
 import { key } from "./types";
 import type { EngineEvent, GameState, Player, Tile } from "./types";
 
@@ -12,30 +12,22 @@ import type { EngineEvent, GameState, Player, Tile } from "./types";
  * Tunnel galleries are their own roots: they link back underground and can never be cut off.
  */
 export function connectedSet(state: GameState, p: Player): Set<string> {
+  const { grid } = state;
   const found = new Set<string>();
-  const nest = nestTile(state, p);
   const stack: Tile[] = [];
+  const reach = (t: Tile | undefined): void => {
+    if (t?.owner !== p) return;
+    const before = found.size;
+    if (found.add(key(t.c, t.r)).size > before) stack.push(t);
+  };
 
-  if (nest) {
-    found.add(key(nest.c, nest.r));
-    stack.push(nest);
-  }
-
-  // Every gallery mouth is an independent root.
-  for (const t of allTiles(state)) {
-    if (t.owner === p && t.tunnel) {
-      const k = key(t.c, t.r);
-      if (!found.has(k)) { found.add(k); stack.push(t); }
-    }
-  }
-
-  while (stack.length) {
-    const t = stack.pop() as Tile;
-    for (const n of neighbours(state, t)) {
-      if (n.owner !== p) continue;
-      const k = key(n.c, n.r);
-      if (!found.has(k)) { found.add(k); stack.push(n); }
-    }
+  // The nest is the root, and so is every gallery mouth.
+  for (const row of grid) for (const t of row) if (t.struct === "nest" || t.tunnel) reach(t);
+  for (let t = stack.pop(); t; t = stack.pop()) {
+    reach(grid[t.r]?.[t.c + 1]);
+    reach(grid[t.r]?.[t.c - 1]);
+    reach(grid[t.r + 1]?.[t.c]);
+    reach(grid[t.r - 1]?.[t.c]);
   }
   return found;
 }
@@ -85,10 +77,11 @@ export function pruneVeins(state: GameState, owner: Player, events: EngineEvent[
     razeTile(t);
   };
 
-  const veins = allTiles(state).filter((t) => t.owner === owner && t.struct === "vein");
+  const veins = allTiles(state).filter((t) => t.struct === "vein" && t.owner === owner);
+  if (!veins.length) return events;
   const near = (t: Tile): Tile[] => neighbours(state, t).filter((n) => n.owner === owner && (n.struct === "vein" || isCaptured(n)));
 
-  let changed = veins.length > 0;
+  let changed = true;
   while (changed) {
     changed = false;
     // The cheap rule to the end of what it can do, before the ones that have to look further.

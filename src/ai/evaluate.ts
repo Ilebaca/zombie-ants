@@ -27,6 +27,8 @@ export interface EvalWeights {
   incomeFloor: number;
   resource: number;
   army: number;
+  /** How much of its worth an army keeps once it is cut off from its nest and cannot move. */
+  stranded: number;
   /** Largest single stack, capped. Same army spread thin loses to the same army in one fist. */
   concentration: number;
   /** Ability to assemble and deliver a force large enough to break a growing nest. */
@@ -67,6 +69,7 @@ export const FULL: EvalWeights = {
   incomeFloor: 0,
   resource: 10,
   army: 1.2,
+  stranded: 1,
   concentration: 1.6,
   assault: 0,
   hanging: 0.7,
@@ -177,13 +180,14 @@ export function evaluate(
   // difference between a search that reaches five plies and one that reaches three.
   for (const row of state.grid) for (const t of row) {
     if (!t.owner) continue;
+    const soldiers = isConnected(state, t) ? t.soldiers : t.soldiers * w.stranded;
     if (t.owner === me) {
-      myArmy += t.soldiers;
+      myArmy += soldiers;
       if (t.soldiers >= 3) {
         const d = distance(t, oppNest);
         if (d < nearest) nearest = d;
       }
-    } else oppArmy += t.soldiers;
+    } else oppArmy += soldiers;
 
     if (!isConnected(state, t)) continue;
     if (w.assault > 0 && t.soldiers > keepOn(t)) {

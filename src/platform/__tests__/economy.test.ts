@@ -177,7 +177,7 @@ describe("the granary is a top-up, not a rival", () => {
    * colony sizes where it was bought, 9% disappeared into the one decimal place the screen
    * prints: "0.6 an hour" before, "0.6 an hour" after, for 800 mycelium.
    *
-   * The store is a tenth of the colony at every level, so the rate is the whole of what a
+   * The store is 5% of the colony at every level, so the rate is the whole of what a
    * level buys and it may never stand still.
    */
   it("makes every level a step a player can see", () => {

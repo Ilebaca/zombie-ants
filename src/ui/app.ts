@@ -5,7 +5,7 @@
  * match — a match is created from the choices, handed to MatchScreen, and reported back
  * through `onExit`.
  */
-import { START_SHAPES, arrangeTutorial, createGame, lookById, startsFirst } from "../engine";
+import { START_SHAPES, STYLES, arrangeTutorial, createGame, lookById, startsFirst } from "../engine";
 import type { MatchSetup, Player, SpeciesId } from "../engine";
 import type { ShapeId } from "../engine";
 import {
@@ -2051,7 +2051,7 @@ export class App {
       aiShape: enemyShape,
       mods,
       first,
-      ...(campaign ? {aiControl:campaign.control} : {}),
+      ...(campaign ? { aiControl: { ...campaign.control, style: STYLES[(seed >>> 0) % STYLES.length] } } : {}),
     };
     const state = live?.board ?? resume?.state ?? createGame({
       map,

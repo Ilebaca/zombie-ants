@@ -267,8 +267,10 @@ export function startTurn(state: GameState, mods: Record<Player, PlayerMods>): E
   // be re-examined before anything else in the turn reads it. Trails that lost an anchor
   // prune, then supply lines are rebuilt, so a colony severed by the barrage goes inactive
   // in the same tick it was cut rather than on the next action (PROJECT_GUIDE.md §4.2).
-  pruneAllVeins(state, events);
-  recomputeConnectivity(state);
+  if (events.length) {
+    pruneAllVeins(state, events);
+    recomputeConnectivity(state);
+  }
   if (state.cooldown[p] > 0) {
     state.cooldown[p]--;
     const chance = cooldownChance(mods[p].researchLevel ?? 0);
@@ -280,6 +282,7 @@ export function startTurn(state: GameState, mods: Record<Player, PlayerMods>): E
   }
   if (state.shield[p] > 0) state.shield[p]--;
   if (state.cloak[p] > 0) state.cloak[p]--;
+  const settled = events.length;
   hiveTick(state, p, events, mods);
   // The hive hands five tiles over and takes them back again — a surge lapsing, a queen
   // growing back, a camp losing a tile she stormed — so the colony has to be re-examined
@@ -291,8 +294,10 @@ export function startTurn(state: GameState, mods: Record<Player, PlayerMods>): E
   // colony holds them, so a trail running up to the hive loses its end the moment she
   // takes them back — a stub left standing on the board for the rest of the turn, with
   // nothing to explain it. Same reason the tick above prunes after effects (§4.2).
-  pruneAllVeins(state, events);
-  recomputeConnectivity(state);
+  if (events.length > settled) {
+    pruneAllVeins(state, events);
+    recomputeConnectivity(state);
+  }
   runProduction(state, p, mods[p], events);
   return events;
 }
@@ -361,7 +366,7 @@ export function snapshot(state: GameState): Snapshot {
     cooldown: { ...state.cooldown },
     shield: { ...state.shield },
     cloak: { ...state.cloak },
-    conn: { you: new Set(state.conn.you), ai: new Set(state.conn.ai) },
+    conn: { ...state.conn },          // the sets are replaced, never written to
     rng: state.rng,
     boon: { ...state.boon },
   };
@@ -385,7 +390,7 @@ export function restore(state: GameState, snap: Snapshot): void {
   state.cooldown = { ...snap.cooldown };
   state.shield = { ...snap.shield };
   state.cloak = { ...snap.cloak };
-  state.conn = { you: new Set(snap.conn.you), ai: new Set(snap.conn.ai) };
+  state.conn = { ...snap.conn };
   state.rng = snap.rng;
   state.boon = { ...snap.boon };
 }

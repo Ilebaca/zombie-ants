@@ -12,10 +12,10 @@
  * the win curve moves. So a level says how many HOURS of foraging add up to one victory at
  * the same colony size, and tapers with `winnings()` (colony.ts) for free.
  *
- * THE STORE HOLDS A TENTH OF THE COLONY, whatever the level, asked for directly: "limit on
- * passive unit production is too low. Should be 10% of total units count." That is days of
+ * THE STORE HOLDS 5% OF THE COLONY, whatever the level, asked for directly: "correct limit of
+ * collection passive troops production to 5%" (it was 10% for a day). That is days of
  * foraging, not hours, so a level buys SPEED and nothing else. There is still a limit: a
- * colony left alone for a month grows by a tenth and stops.
+ * colony left alone for a month grows by a twentieth and stops.
  *
  * LEVELS ARE UNLOCKED BY THE ROAD, not just bought. Chapter is the game's own measure of
  * how far a player has come, so gating on it means the passive rate can never run ahead of
@@ -70,7 +70,7 @@ const GRANARY_ZERO: GranaryLevel =
 export const GRANARY_MAX = GRANARY_LEVELS.length;
 
 /** The share of the colony a full store holds. */
-export const GRANARY_STORE = 0.1;
+export const GRANARY_STORE = 0.05;
 
 const HOUR_MS = 3_600_000;
 

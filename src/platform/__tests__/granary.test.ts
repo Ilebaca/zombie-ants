@@ -4,7 +4,7 @@
  * What matters here is not the numbers themselves — those are tuning — but the two
  * promises they make. A level is worth a fixed number of HOURS PER WIN at any colony
  * size, so the sentence the player reads stays true from forty troops to five million;
- * and the store holds a tenth of the colony, so staying away stops paying.
+ * and the store holds 5% of the colony, so staying away stops paying.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -72,10 +72,10 @@ describe("the store", () => {
     expect(granaryStored(10_000, 1, 3 * HOUR)).toBe(Math.floor(rate * 3));
   });
 
-  // "Limit on passive unit production is too low. Should be 10% of total units count."
+  // "Correct limit of collection passive troops production to 5%."
   it("stops at the cap however long you stay away", () => {
-    expect(GRANARY_STORE).toBe(0.1);
-    for (const [colony, full] of [[366, 36], [10_000, 1000], [5e6, 500_000]] as const) {
+    expect(GRANARY_STORE).toBe(0.05);
+    for (const [colony, full] of [[366, 18], [10_000, 500], [5e6, 250_000]] as const) {
       for (const { level } of GRANARY_LEVELS) {
         expect(granaryFull(colony, level)).toBe(full);
         const fills = granaryFillsIn(colony, level, 0);

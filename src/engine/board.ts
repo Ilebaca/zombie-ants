@@ -101,7 +101,8 @@ export function armyOf(state: GameState, p: Player): number {
 
 /** The player's queen tile, or null if it has fallen. */
 export function nestTile(state: GameState, p: Player): Tile | null {
-  return allTiles(state).find((t) => t.owner === p && t.struct === "nest") ?? null;
+  for (const row of state.grid) for (const t of row) if (t.struct === "nest" && t.owner === p) return t;
+  return null;
 }
 
 export function isHiveTerrain(t: Tile): boolean {

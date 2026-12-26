@@ -24,8 +24,7 @@ export type { Action, Candidate } from "./moves";
  * a move, see the opponent's best reply, and undo it perfectly. The engine returns events
  * and never animates, so search needs no "am I simulating?" flag (PROJECT_GUIDE.md §3).
  *
- * Campaign opponents share one search policy. Chapter gradually increases evaluation
- * awareness, action repertoire, lookahead and search budget while reducing mistakes.
+ * Campaign opponents get better chapter by chapter (ai/policy.ts).
  * Named profiles remain available for saved matches, fixed scenarios and benchmark controls.
  */
 
@@ -33,6 +32,9 @@ import type { AdaptiveControl, Difficulty } from "../engine";
 export type AiLevel = Difficulty | AdaptiveControl;
 export type { Difficulty } from "../engine";
 import { IMPOSSIBLE_WEIGHTS, executePlannedTurn, planImpossibleTurn } from "./impossible";
+import { campaignProfile } from "./policy";
+import { danger, siege } from "./siege";
+import type { March } from "./siege";
 import { shouldLastStand } from "./laststand";
 
 export interface Profile {
@@ -46,6 +48,11 @@ export interface Profile {
   weights: EvalWeights;
   /** Compare casting against not casting instead of using the cheap trigger. */
   searchAbility: boolean;
+
+  /** Whether it plans attacks on the nest (ai/siege.ts), and how boldly. */
+  march?: March;
+  /** Sees an army coming for its nest a turn before it arrives, not once it is next door. */
+  lookout?: boolean;
 
   /** Hard stop so a big board can never freeze the turn. */
   nodeBudget: number;
@@ -113,34 +120,9 @@ export const PROFILES: Record<Difficulty, Profile> = {
   },
 };
 
-/**
- * A CAMPAIGN OPPONENT PLAYS NORMAL, ON EVERY CHAPTER OF THE ROAD.
- *
- * THE PLAY STYLE NO LONGER SCALES, asked for directly: "I like the scaling for levels and
- * traits and other stuff but not for play style. It's too dumb on chapter 1, it should be
- * as our previous normal mode." This used to interpolate the whole policy off
- * `control.skill`, which is `(chapter - 1) / 49` — so at chapter 1 it was ZERO, and zero
- * is not Easy, it is well below it: one ply, four moves looked at, the NAIVE weights that
- * cannot see what is hanging, no quiescence, and every one of `reinforce`, `travel`,
- * `rally` and `veinGuard` switched off, on a budget of 300 nodes. On top of that the root
- * threw the best move away 72% of the time (see `search`). A new player's first real
- * opponent was the weakest search this file can express.
- *
- * WHAT STILL SCALES IS THE GEAR, and that is the whole of the feature's point:
- * `platform/campaign-ai.ts` builds the opponent's chambers, research and traits from the
- * chapter and holds them under a ceiling derived from the player's own power. A chapter-50
- * opponent is better EQUIPPED, not better advised — which is the same split the game
- * already makes for the player, where progression buys numbers and never decisions.
- *
- * It returns `PROFILES.normal` rather than a `skill` that approximates it, because "our
- * previous normal mode" is a thing that exists in this file: a tuned, measured policy
- * (94% behind Hard, 100% ahead of Easy) rather than a point on a curve that happens to
- * land near it. `control.skill` is left ON the record — a saved match describes the
- * opponent it was played against (engine/protocol.ts) — and is simply no longer what
- * decides how that opponent thinks.
- */
+/** A named level is itself; a campaign opponent is as good as its chapter (ai/policy.ts). */
 export function profileFor(level: AiLevel): Profile {
-  return PROFILES[typeof level === "string" ? level : "normal"];
+  return typeof level === "string" ? PROFILES[level] : campaignProfile(PROFILES.normal, level);
 }
 
 /* ------------------------------------------------------------------ EVALUATION */
@@ -333,23 +315,16 @@ export function chooseMove(
       value: decision.value, depth: decision.depth, nodes: decision.nodes,
     };
   }
+  const march = profile.march ? siege(state, me, ctx, profile.march) : null;
+  if (march) return { move: { action: march, score: WIN }, value: WIN, depth: 0, nodes: 0 };
   const s: Ctx = {
     ctx, me, profile, nodes: 0, killers: [],
     deadline: Date.now() + profile.timeBudgetMs, checkAt: 512, out: false,
   };
-  let candidates = genRoot(state, me, s);
+  let candidates = (profile.lookout && answers(state, me, s)) || genRoot(state, me, s);
   if (!candidates.length) {
     return { move: null, value: evaluateWith(state, me, ctx.mods, profile.weights), depth: 0, nodes: 0 };
   }
-
-  // NO BLUNDER ROLL. A campaign opponent used to throw its best move away with a chance
-  // of `.72 * (1 - skill) ** 2` — seven times in ten on chapter 1, and still one in four
-  // at the half-way point of the road. A search that has found the move and then plays
-  // the second or fourth one instead is not a weaker player, it is the same player making
-  // a mistake it had already seen; against a board this capture-dense that reads as the
-  // opponent not noticing a tile hanging in front of it. It went with the play-style
-  // scaling above (§ A CAMPAIGN OPPONENT PLAYS NORMAL) — the chapter buys the opponent
-  // equipment, never worse judgement.
 
   // Saved Easy matches retain the original heuristic. A one-ply campaign policy
   // evaluates the result of its own action, so early chapter awareness still matters.
@@ -412,6 +387,20 @@ export function chooseMove(
   }
 
   return { move: best, value: bestValue, depth: reached, nodes: s.nodes };
+}
+
+/**
+ * Every move that stops an army which could otherwise break the nest within two turns: by
+ * taking it, cutting it off, standing in its way or bringing enough home. Null if nothing
+ * is coming, or if nothing can be done about it.
+ */
+function answers(state: GameState, me: Player, s: Ctx): Candidate[] | null {
+  const foe = otherPlayer(me);
+  if (danger(state, foe, s.ctx) > 2) return null;
+  const all = generate(state, me, s.ctx, { ...s.profile.gen, limit: 80, complete: true });
+  const good = all.filter((m) => withAction(state, me, m.action, s,
+    () => state.winner === me || (!state.over && danger(state, foe, s.ctx) > 2)));
+  return good.length ? good.slice(0, s.profile.branching) : null;
 }
 
 /** Back-compat shim for callers that only want the ranked list. */
