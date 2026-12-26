@@ -59,7 +59,8 @@ describe("getting to it", () => {
 describe("playing it", () => {
   /** From the event's Play to the board, the way a player goes. */
   const play = async (): Promise<{ rule?: string }> => {
-    $("#goPlay")?.click();
+    // Home's own Play is a tap away only while Home is up.
+    if (!$("#formation:not(.hidden)")) { $("#goPlay")?.click(); $("#modeBoard")?.click(); }
     const next = (): HTMLElement | undefined => Array.from(host.querySelectorAll<HTMLElement>(".cta"))
       .find((b) => !b.closest(".hidden") && !b.closest(".deck") && b.id !== "weekendPlay");
     for (let i = 0; i < 3; i++) next()?.click();

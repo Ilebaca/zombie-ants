@@ -96,6 +96,8 @@ export interface MatchFacts {
   byNest?: boolean;
 }
 
+export interface ClimbBest { best: number; rows: number }
+
 export interface Profile {
   v: number;
   name: string;
@@ -258,6 +260,8 @@ export interface Profile {
   questStreak: number;
   /** The weekend event last played, and how many of them have been won right through. */
   weekend: WeekendState;
+  /** Infinite: the best score there has been, and the highest row. It pays nothing. */
+  climb: ClimbBest;
   crowns: number;
   /** Colony level: total XP earned, and which level rewards have been taken. */
   xp: number;
@@ -355,6 +359,7 @@ export function defaultProfile(): Profile {
     questDay: 0,
     questStreak: 0,
     weekend: { ...NO_WEEKEND, claimed: [] },
+    climb: { best: 0, rows: 0 },
     crowns: 0,
     xp: 0,
     claimedLevels: [],
@@ -530,6 +535,7 @@ export function normalise(raw: unknown): Profile {
     questDay: int(p.questDay, 0, 1e9, 0),
     questStreak: int(p.questStreak, 0, 1e9, 0),
     weekend: weekendOf(p.weekend),
+    climb: { best: int(p.climb?.best, 0, 1e9, 0), rows: int(p.climb?.rows, 0, 1e9, 0) },
     crowns: int(p.crowns, 0, 1e6, 0),
     xp: int(p.xp, 0, 1e9, 0),
     claimedLevels: Array.isArray(p.claimedLevels)
@@ -1196,6 +1202,13 @@ export class ProfileStore {
       species, mods: modsFrom(this.profile, species),
       traits: { hill: wornItems(this.profile, "hill"), species: wornItems(this.profile, species) },
     };
+  }
+
+  /** Keep a run of Infinite, if any of it was a best. */
+  recordClimb(score: number, rows: number): void {
+    const { climb } = this.profile;
+    if (score <= climb.best && rows <= climb.rows) return;
+    this.update((p) => { p.climb = { best: Math.max(climb.best, score), rows: Math.max(climb.rows, rows) }; });
   }
 
   isUnlocked(id: SpeciesId): boolean { return this.profile.unlocked.includes(id); }

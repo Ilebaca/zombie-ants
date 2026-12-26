@@ -1,0 +1,194 @@
+/* INFINITE: the way in, the board, and what is written over it. The board is the screen. */
+
+/* ----------------------------------------------------------- CHOOSING A MODE */
+#app #modes { padding-bottom: 0; }
+#modes .modelist {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--block);
+  width: var(--setup-width);
+  margin-inline: auto;
+  padding-bottom: calc(16px + var(--safe-bottom, 0px));
+}
+#app #modes .mode-card {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 400px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: var(--action-radius);
+  background: var(--hud-card);
+  box-shadow: 0 var(--action-depth) 0 var(--action-frame) !important;
+  color: var(--hud-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#app #modes .mode-card:active { transform: translateY(2px); }
+#app #modes .mode-card:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
+#modes .mode-art { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--hud-well); }
+#modes .mode-art canvas {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100% !important;
+  height: auto !important;
+  transform: translateY(-50%);
+}
+#modes #modeInfinite .mode-art canvas { top: auto; bottom: 0; transform: none; }
+#modes .mode-words { display: grid; gap: 2px; padding: 10px 14px 12px; }
+#modes .mode-name { font: 400 var(--fs-hero)/1.1 var(--font-display); }
+#modes .mode-says { color: var(--hud-dim); font-size: var(--fs-body); font-weight: 700; line-height: 1.3; }
+#modes .mode-best { display: flex; align-items: center; gap: 6px; color: #ffd23f; font-size: var(--fs-body); font-weight: 900; }
+
+/* What the ant's ability does up there, under its name. */
+#app .setupclimb {
+  width: var(--setup-width);
+  margin: 0;
+  color: var(--hud-dim);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+#app .setupclimb[hidden] { display: none; }
+#climbers .setupfoot { flex-basis: auto; }
+#climbers .setupfoot .cta { margin-top: 10px; }
+
+/* ----------------------------------------------------------------- THE BOARD */
+#app .inf { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #120d0c; color: var(--hud-ink); }
+#app .inf-board { position: absolute; inset: 0; display: block; touch-action: none; }
+#app .inf-top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  gap: 6px;
+  padding: calc(8px + var(--safe-top, 0px)) 10px 0;
+  pointer-events: none;
+}
+#app .inf-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+#app .inf :is(.inf-leave, .inf-count, .inf-best) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: var(--action-radius);
+  background: var(--hud-card);
+  color: var(--hud-ink);
+}
+#app .inf .inf-leave { justify-self: start; width: 44px; height: 44px; padding: 0; cursor: pointer; pointer-events: auto; }
+#app .inf .inf-count { min-width: 96px; padding: 0 16px; }
+#app .inf-score { font: 400 var(--fs-hero)/1 var(--font-display); }
+#app .inf .inf-best { justify-self: end; padding: 0 10px; color: #ffd23f; font: 400 var(--fs-body)/1 var(--font-display); }
+#app .inf-time {
+  height: 12px;
+  overflow: hidden;
+  border: 2px solid var(--action-frame);
+  border-radius: 6px;
+  background: var(--hud-card);
+}
+#app .inf-time i { display: block; height: 100%; background: var(--hud-go); transform-origin: left; }
+#app .inf-time.low i { background: var(--danger); }
+#app .inf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#app .inf-chip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--action-radius);
+  background: var(--hud-card);
+  font-size: var(--fs-small);
+  font-weight: 900;
+}
+#app .inf-chip.good { color: #8fe3ff; }
+#app .inf-chip.bad { color: #ff9d84; }
+
+/* One thing said across the board, and gone. */
+#app .inf-say {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  width: max-content;
+  max-width: 86%;
+  padding: 9px 16px;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: var(--action-radius);
+  background: var(--hud-card);
+  color: var(--hud-ink);
+  font: 400 var(--fs-title)/1.2 var(--font-display);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+}
+#app .inf-say.on { animation: inf-say 1900ms ease-out both; }
+#app .inf-say.good { background: #246b12; }
+#app .inf-say.bad { background: #8c2417; }
+@keyframes inf-say {
+  0% { opacity: 0; transform: translate(-50%, 12px) scale(.8); }
+  10%, 78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -14px) scale(1); }
+}
+
+/* The ability, standing in the lava at the foot of the screen. */
+#app .inf-foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 10px calc(14px + var(--safe-bottom, 0px));
+  pointer-events: none;
+}
+#app .inf-lesson {
+  padding: 8px 14px;
+  border-radius: var(--action-radius);
+  background: #fff;
+  color: #14181a;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  text-align: center;
+}
+#app .inf-lesson[hidden] { display: none; }
+#app .inf .inf-ability {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 210px;
+  height: 58px;
+  padding: 0 16px 0 0;
+  overflow: hidden;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: var(--action-radius);
+  background: var(--hud-card);
+  box-shadow: 0 var(--action-depth) 0 var(--action-frame) !important;
+  color: var(--hud-ink);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#app .inf-art { flex: none; display: grid; place-items: center; align-self: stretch; width: 66px; overflow: hidden; background: var(--hud-well); }
+#app .inf-art img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(.7); }
+#app .inf-name { display: grid; gap: 3px; }
+#app .inf-name b { font: 400 var(--fs-title)/1 var(--font-display); }
+#app .inf-name small { color: var(--hud-dim); font-size: var(--fs-small); font-weight: 900; }
+#app .inf .inf-ability.ready { background: var(--hud-go); }
+#app .inf .inf-ability:is(.ready, .on) img { filter: none; }
+#app .inf .inf-ability.ready small { color: #fff; }
+#app .inf .inf-ability.on { background: #8a5a00; }
+#app .inf .inf-ability:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+#app .inf-result .inf-record { color: #ffd23f; font-weight: 900; }
+#app .inf-result .facts { grid-template-columns: 1fr 1fr; }
+
+@media (prefers-reduced-motion: reduce) {
+  #app .inf-say.on { animation-timing-function: step-end; }
+}

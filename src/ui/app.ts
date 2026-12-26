@@ -5,7 +5,7 @@
  * match — a match is created from the choices, handed to MatchScreen, and reported back
  * through `onExit`.
  */
-import { START_SHAPES, STYLES, arrangeTutorial, createGame, lookById, startsFirst } from "../engine";
+import { START_SHAPES, STYLES, arrangeTutorial, climbScore, createGame, lookById, startsFirst } from "../engine";
 import type { MatchSetup, Player, SpeciesId, WeekendRule } from "../engine";
 import type { ShapeId } from "../engine";
 import {
@@ -47,6 +47,8 @@ import { Arrival, chapterShown } from "./arrival";
 import { groundFor } from "./regions";
 import { buildRules } from "./rules";
 import { buildSetup, rollAISpecies, rollShape } from "./setup";
+import { InfiniteScreen, buildClimbResult, climbAbilityOf } from "./infinite";
+import { buildModes } from "./modes";
 import { inviteBar } from "./duel";
 import { ReplayScreen, buildHistory } from "./history";
 import { canReplay } from "../platform";
@@ -93,7 +95,7 @@ type ScreenId =
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "shop" | "inventory" | "keepsafe"
-  | "avatars" | "inbox" | "weekend";
+  | "avatars" | "inbox" | "weekend" | "modes" | "climbers";
 
 /**
  * Is this press on something that ACTS?
@@ -131,6 +133,8 @@ export class App {
   private readonly arrival = new Arrival();
   private destroyed = false;
   private match: MatchScreen | null = null;
+  /** A run of Infinite. Never up at the same time as a match. */
+  private climb: InfiniteScreen | null = null;
   /** The weekend rule the next match is for, from pressing Play on the event until leaving it. */
   private weekendRule: WeekendRule | null = null;
   private overlay: HTMLElement | null = null;
@@ -338,7 +342,7 @@ export class App {
   private settleAway(over: MatchOver): void {
     const held = this.heldLive.peek();
     if (held?.live !== over.id) { this.online.seen(over.id); return; }
-    if (this.match || this.matchmaking) { this.late = over; return; }
+    if (this.match || this.climb || this.matchmaking) { this.late = over; return; }
     this.late = null;
     const match = this.heldLive.resume();
     if (!match) { this.online.seen(over.id); return; }
@@ -353,7 +357,7 @@ export class App {
   /** A friend is waiting on an answer. Shown over any screen but a match or a search. */
   private presentInvite(): void {
     const invite = this.online.circle.invites[0];
-    const free = !this.match && !this.matchmaking && !this.replay && !this.duel && !this.overlay
+    const free = !this.match && !this.climb && !this.matchmaking && !this.replay && !this.duel && !this.overlay
       && !this.tour.running;
     if (this.inviteCard && (!free || this.inviteCard.dataset.invite !== invite?.id)) {
       this.inviteCard.remove();
@@ -371,7 +375,7 @@ export class App {
   /** Home alone presents winnings, even when the result was left via another screen. */
   private presentHomeGain(): void {
     const visible = (): boolean => !this.destroyed && this.activeScreen === "home" && this.deckShowing
-      && this.deck?.at === "home" && !this.match && !this.replay && !this.matchmaking
+      && this.deck?.at === "home" && !this.match && !this.climb && !this.replay && !this.matchmaking
       && !this.overlay && !this.host.querySelector(".reward-reveal") && !this.tour.running && !document.hidden
       && (!this.menu || this.menu.classList.contains("hidden"));
     const root = this.host.querySelector<HTMLElement>("#home");
@@ -425,7 +429,7 @@ export class App {
     const offer = this.live?.update;
     const page = [...this.screens.values()].some((el) => !el.classList.contains("hidden"));
     if (!offer || !this.mustUpdate || document.hidden || !(this.deckShowing || page)
-      || this.match || this.replay || this.matchmaking || this.overlay
+      || this.match || this.climb || this.replay || this.matchmaking || this.overlay
       || (this.menu && !this.menu.classList.contains("hidden"))) return;
     // The address is stamped as it is pressed, however long the prompt has been up.
     const prompt = buildUpdatePrompt(offer, () => this.goToUpdate(
@@ -529,6 +533,8 @@ export class App {
       // thirty seconds are settled; the process surviving the wait changes nothing about
       // the answer, which is why both ways in ask the same function.
       this.online.awake(awake);
+      // The phone may never bring the app back, so a run is written down as it is put away.
+      if (this.climb && !awake) this.profile.recordClimb(climbScore(this.climb.state), this.climb.state.best);
       // A match against a person is timed by the server, which has just been told.
       if (!this.match || this.online.current) return;
       if (!awake) { this.suspended.leave(); return; }
@@ -965,6 +971,7 @@ export class App {
      * nothing to lose by leaving it.
      */
     if (this.match) return true;
+    if (this.climb) { this.climb.askToLeave(); return true; }
     if (this.replay) { this.show("home"); return true; }
 
     // A PAGE OVER THE DECK GOES WHERE ITS OWN BACK BUTTON GOES. Pressing the one the
@@ -1335,6 +1342,22 @@ export class App {
     if (id === "home") return this.buildHome();
     if (id === "formation") {
       return buildSetup(this.setup(() => this.leaveSetup()));
+    }
+    if (id === "modes") {
+      return buildModes({
+        choices: this.choices, profile: this.profile,
+        onBack: () => this.show("home"),
+        onBoard: () => this.show("formation"),
+        onInfinite: () => this.show("climbers"),
+      });
+    }
+    if (id === "climbers") {
+      return buildSetup({
+        choices: this.choices, profile: this.profile, climb: climbAbilityOf,
+        onBack: () => this.show("modes"),
+        onShop: () => this.showShop("shopUnlocks"),
+        onBegin: () => this.startClimb(),
+      });
     }
     if (id === "anthill") {
       return buildAnthill(this.profile);
@@ -1963,13 +1986,43 @@ export class App {
    */
   private playOrdinary(): void {
     this.duel = null;
-    this.show("formation");
+    // The guided tour and the first match are about the board, and there is nothing to choose.
+    this.show(this.tour.running || this.walkthrough ? "formation" : "modes");
   }
 
   /** Leaving the setup screen abandons whatever flow it was opened for. */
   private leaveSetup(): void {
     this.duel = null;
     this.show(this.weekendRule ? "weekend" : "home");
+  }
+
+  /* ------------------------------------------------------------------- INFINITE */
+
+  /** A run of Infinite. It asks nobody for an opponent and pays nothing but a best score. */
+  private startClimb(): void {
+    if (this.mustUpdate) { this.show("home"); return; }
+    this.clearMatch();
+    this.hideOverlayScreens();
+    this.syncNav(null);
+    this.feedback.setMusic("match");
+    const { species } = this.choices, look = this.profile.lookFor(species);
+    setFactionColor("you", species, look);
+    this.profile.update((p) => { p.lastSpecies = species; });
+    const { best } = this.profile.get().climb;
+    this.climb = new InfiniteScreen(this.host, {
+      species, look, mods: this.profile.modsFor(species).you,
+      seed: (Date.now() ^ (Math.random() * 0xffffffff)) | 0,
+      best,
+      play: (cue) => this.feedback.play(cue),
+      onOver: (end) => {
+        this.profile.recordClimb(climbScore(end), end.best);
+        this.overlay = this.host.appendChild(buildClimbResult(end, best, {
+          onAgain: () => { this.clearOverlay(); this.startClimb(); },
+          onChange: () => { this.clearOverlay(); this.show("climbers"); },
+          onHome: () => { this.clearOverlay(); this.show("home"); },
+        }));
+      },
+    });
   }
 
   private clearMatchmaking(): void {
@@ -2277,9 +2330,11 @@ export class App {
   private clearMatch(): void {
     // Back to the menu bed the moment the board goes away — a surrender, the result card's
     // Home, or the router being sent anywhere else mid-match.
-    if (this.match) this.feedback.setMusic("menu");
+    if (this.match || this.climb) this.feedback.setMusic("menu");
     this.match?.destroy();
     this.match = null;
+    this.climb?.destroy();
+    this.climb = null;
     this.online.current = null;
   }
 

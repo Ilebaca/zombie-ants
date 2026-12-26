@@ -220,7 +220,7 @@ export function shade(hex: string, amount: number): string {
 }
 
 /** Clip to the revealed portion of a cell — a directional "progress bar" wipe. */
-interface BadgeOptions {
+export interface BadgeOptions {
   text: string;
   /**
    * Draw a shield in front of the number.
@@ -259,7 +259,7 @@ const counted = (scene: Scene, t: Tile, count: number): { text: string; hurt: nu
  * shape stretched, not as three different badges. Sizes are in tile units so it holds up on
  * a small colony and a board-wide one alike.
  */
-function countBadge(scene: Scene, o: BadgeOptions): void {
+export function countBadge(scene: { ctx: CanvasRenderingContext2D; layout: Pick<Layout, "ts"> }, o: BadgeOptions): void {
   const { ctx, layout } = scene;
   const ts = layout.ts;
   const hurt = o.hurt ?? 0, scale = (o.scale ?? 1) * (1 + 0.24 * hurt);

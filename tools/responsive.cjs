@@ -307,15 +307,19 @@ const SCREENS = [
       await p.click(".settingsfab"); await settle(p, 250);
       await p.click(`.menuitem[data-go="${id}"]`);
     }]),
-  ["setup-formation", async (p) => { await p.click("#goPlay"); }],
+  ["modes", async (p) => { await p.click("#goPlay"); }],
+  ["setup-climber", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); }],
+  ["infinite", async (p) => {
+    await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); await settle(p); await p.click("#setupGo"); }],
+  ["setup-formation", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); }],
   ["setup-colony", async (p) => {
-    await p.click("#goPlay"); await settle(p); await p.click("#setupGo"); }],
+    await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); await settle(p); await p.click("#setupGo"); }],
   ["matchmaking", async (p) => {
-    await p.click("#goPlay"); await settle(p);
+    await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); await settle(p);
     await p.click("#setupGo"); await settle(p);
     await p.click("#setupGo"); }],
   ["match", async (p) => {
-    await p.click("#goPlay"); await settle(p);
+    await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); await settle(p);
     await p.click("#setupGo"); await settle(p);
     await p.click("#setupGo"); await settle(p, 6500); }],
 ];

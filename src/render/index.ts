@@ -1,6 +1,8 @@
 /** Public render surface. UI code should import from here, not from the internals. */
 export { BoardRenderer } from "./renderer";
 export type { RendererOptions } from "./renderer";
+export { ClimbView, LAND_ROWS, brief } from "./climb";
+export type { Aim, ClimbViewOptions } from "./climb";
 export { Layout } from "./layout";
 export { actGapOf, animate, sourceOf, watchMs } from "./animate";
 export {

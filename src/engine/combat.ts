@@ -92,7 +92,7 @@ export function surgeMultiplier(state: GameState, p: Player): number {
  * too generous, must not be able to double a colony's punch (platform/traits.ts caps it
  * too, and this is the floor under that).
  */
-const traitBoost = (pct: number): number => 1 + Math.max(0, Math.min(TRAIT_PCT_CAP, pct)) / 100;
+export const traitBoost = (pct: number): number => 1 + Math.max(0, Math.min(TRAIT_PCT_CAP, pct)) / 100;
 
 export function attackMultiplier(state: GameState, p: Player, mods: PlayerMods): number {
   return speciesOf(state.species[p]).atk * surgeMultiplier(state, p)

@@ -6470,3 +6470,48 @@ The supplied splash artwork has no gradient/scrim and no ZOMBIE ANTS title overl
 Only the existing loading bar sits over the unmodified image. The solid soil colour
 is a fallback beneath the artwork. Keep the preload, original-quality PNG preservation,
 offline precache, existing cover fit, timing, fade and failure watchdog.
+
+
+## Infinite (26 December 2026)
+
+A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`) and the 9×9 is
+exactly as it was. During the guided tour Play still goes straight to the formation.
+
+**What it is.** One group of ants on a board seven tiles across that never ends. Each turn
+they go up, left or right, one to four tiles, fighting and collecting on every tile they
+cross; then the lava climbs a row. Ten seconds a turn, and nothing pauses the clock. It ends
+when the lava reaches them.
+
+**Two things are spent, and every choice trades one for the other**: TROOPS (fights, and 6%
+for each tile of a march after the first) and the LEAD over the lava (every turn that does
+not climb). The lead is capped at five rows, so a march buys safety and never a head start
+the screen cannot show.
+
+- `engine/infinite.ts` is all of the rules, seeded and pure like the rest of the engine. Its
+  figures are NOT in `config.ts`, because that file is hashed into `rulesId` and changing it
+  would part phones that are playing the same 9×9.
+- Each row has a cheap way through that drifts sideways and, off it, a prize to fight for.
+  Bad surprises are only laid across the cheap way and in plain sight. `passable` guarantees
+  a way up from every tile; a test walks 12,500 rows of it.
+- Everything grows 1.2% a row and enemies pull ahead of food a little faster, gently at
+  first and then not, so there is no row that stops everybody and nobody climbs for ever.
+- A move that would finish them is refused while any other would not (`climb`), and a red
+  number says so beforehand. Holding a finger on a tile shows what would be left.
+- Every upgrade is read (`climber`): Royal Chamber starts with more, Brood hatches each turn,
+  Cultivation makes finds bigger, Soldier Caste softens guards, the Gland makes marching
+  cheaper; level and traits are attack, defence and cooldown as on the 9×9.
+- Each ability has a version for here (`CLIMB_ABILITY`), written under the ant as it is
+  picked. All come back after eight turns.
+- **It pays nothing.** `profile.climb` keeps the best score and row and that is all it writes.
+
+**Where they have been is a trail**, drawn like a vein along the way they went (`leaveTrail`),
+not ground they hold: the tile under it stays as it was.
+
+`render/climb.ts` draws it from the ten regions' own paintings, cell by cell (`ART_GRID`),
+changing region every forty rows. It plays a turn back from its events and shows nothing
+before its moment, like the board.
+
+**Balance is measured** with `npx tsx tools/infinite.ts [runs] [skill|upgrades|colony|score]`.
+Change a figure and run it. Rows climbed, the middle run of many: random taps about 8, one
+move at a time about 28, three moves ahead about 68; that last player with half the upgrades
+about 123 and with all of them about 187; and the eight ants between about 103 and 142.

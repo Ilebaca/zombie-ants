@@ -3144,7 +3144,7 @@ button:not(.playbtn):active,
    recolour, and the button becomes Play. The picture never moves, so the player
    is watching the thing they are deciding about.
    ============================================================================ */
-#formation {
+:is(#formation, #climbers, #modes) {
   --setup-width: min(calc(100% - var(--sp8)), var(--page), 520px);
   display: flex;
   flex-direction: column;
@@ -9011,7 +9011,7 @@ button:not(.playbtn):active,
    pill button — over a screen that has been charcoal for weeks. */
 #anthill, #challenges, #daily, #quests, #settings, #news,
 #friends, #support, #antup, #traits, #inventory, #history, #replay,
-#keepsafe, #rules, #formation, #luckyhatch, #avatars,
+#keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #avatars,
 .overlay, .tourwrap {
   /* SURFACES. A card is lighter than the chrome it sits on, a well darker
      than both — which is the rule the shared language already states. */
@@ -9058,7 +9058,7 @@ button:not(.playbtn):active,
    writes `13px` as a LITERAL — a token remap reads nothing. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
     .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
     .setrow, .setrow2, .setpanel, .room, .room-open, .chalcard, .chalmore, .chalsum, .newscard, .frrow,
@@ -9101,7 +9101,7 @@ button:not(.playbtn):active,
    of the two radii and the only other one these screens may have. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch)
 :is(.cta, .buybtn, .qbtn, .passbuy, .buybar, .setbtn, .claimchip, .antcta,
     .hbuy, .setval, .frbtn, .hp-go, .ht-go, .replaybtn, .chalplay, .challplay,
     .spsend, .hatchbtn, .ghostbtn, .btn) {
@@ -9139,7 +9139,7 @@ button:not(.playbtn):active,
    named here because the Traits screen uses the same class. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch)
 :is(.sechead h3, .secthead, .tierhead .tname) {
   font-family: var(--font-display);
   font-weight: 400;
@@ -9158,7 +9158,7 @@ button:not(.playbtn):active,
    brought together rather than left to disagree by two pixels. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch) {
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch) {
   --stack: var(--block);
   --gap: var(--block);
   --pad: var(--block);
@@ -9274,7 +9274,7 @@ body,
    round it as well made every question a 146px slab of mostly nothing. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
     .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
     .setrow, .setrow2, .setpanel, .room-open, .chalcard, .chalmore, .chalsum,
@@ -9292,7 +9292,7 @@ body,
    it is not set (§ ONE VERTICAL RHYTHM). */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.sechead, .tierhead, .secthead) {
   margin: var(--block) 0 0;
 }
@@ -9361,14 +9361,14 @@ body,
    space between two things, never to the thing itself. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 .screenbody {
   padding-top: var(--block);
   padding-bottom: var(--block);
 }
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopwrap, .setwrap, .antscroll, .hillwrap, .challist, .chalwrap, .newswrap,
     .frbody, .spwrap, .spgwrap, .trwrap, .histlist, .kswrap,
     .hatchwrap, .quests) {
@@ -9382,7 +9382,7 @@ body,
    everywhere else in the list. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.screenbody, .shopwrap, .setwrap, .antscroll, .hillwrap, .challist,
     .chalwrap, .newswrap, .frbody, .spwrap, .spgwrap, .trwrap, .histlist,
     .kswrap, .hatchwrap, .quests) > :first-child {
@@ -9396,7 +9396,7 @@ body,
    already says a disclosure is. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopnote, .testnote, .demo-note, .passnote, .hatchnote) {
   padding: var(--block);
   border: none;
@@ -9426,7 +9426,7 @@ body,
    here, and it only says it while nothing else is wearing one. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #shop, #antarium, #profile)
 *:not(.on):not(.armed):not(.worn):not(.sel):not(.active):not(:focus-visible) {
   border-color: transparent;
 }

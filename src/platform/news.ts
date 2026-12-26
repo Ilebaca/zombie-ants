@@ -52,6 +52,20 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "infinite",
+    tag: "update",
+    title: "Infinite",
+    lead: "A board that never ends, with lava behind you.",
+    at: Date.UTC(2026, 11, 26, 18),
+    art: { kind: "mark", icon: "arrow-up", col: "#ff7a1c" },
+    major: true,
+    body: [
+      "Press Play and choose Infinite. Pick your ant and climb: up, left or right, one tile or as many as four. Every turn the lava takes the bottom row, and you have ten seconds to move.",
+      "Troops are your health and your strength. Fights cost them, crystals and nests give them back, and a queen gives the most of all.",
+      "Your ant's level, your Anthill and your traits all count, and every ability has its own version up there. It is just for fun: nothing is won or lost but your best score.",
+    ],
+  },
+  {
     id: "abilities",
     tag: "update",
     title: "Abilities you can feel",

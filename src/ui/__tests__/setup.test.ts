@@ -492,6 +492,7 @@ describe("the last pick", () => {
     document.body.replaceChildren(host);
     new App(host, store).start();
     host.querySelector<HTMLButtonElement>(".playbtn")?.click();
+    host.querySelector<HTMLButtonElement>("#modeBoard")?.click();
 
     const setup = host.querySelector<HTMLElement>("#formation");
     expect(setup, "the setup screen did not open").toBeTruthy();

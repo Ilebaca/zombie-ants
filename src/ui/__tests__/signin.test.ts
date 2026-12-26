@@ -142,6 +142,7 @@ it("loads the selected account's saved formation on entry", () => {
   app.start();
   host.querySelector<HTMLButtonElement>(".sirow")?.click();
   host.querySelector<HTMLButtonElement>("#home .playbtn")?.click();
+  host.querySelector<HTMLButtonElement>("#modeBoard")?.click();
   expect(host.querySelector("#formation .picktext")?.textContent).toBe("Column");
   app.destroy();
 });

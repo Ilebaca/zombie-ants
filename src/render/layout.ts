@@ -71,6 +71,9 @@ export class Layout {
   cx(c: number): number { return this.ox + c * this.ts + this.ts / 2; }
   cy(r: number): number { return this.oy + r * this.ts + this.ts / 2; }
 
+  /** The middle of the board, down the screen. */
+  get midY(): number { return this.cy((this.size - 1) / 2); }
+
   /** Top-left of a cell. */
   x0(c: number): number { return this.ox + c * this.ts; }
   y0(r: number): number { return this.oy + r * this.ts; }

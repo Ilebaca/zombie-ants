@@ -30,6 +30,7 @@ export * from "./research";
 export { WEEKEND_RULES, turned } from "./weekend-rules";
 
 export * from "./power";
+export * from "./infinite";
 
 export { CURRENT_RULES_VERSION } from "./record-rules";
 export { applyRecordRules } from "./protocol";

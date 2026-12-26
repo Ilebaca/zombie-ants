@@ -52,6 +52,12 @@ export interface SetupOptions {
   onShop?: () => void;
   /** The router's cue that a step was completed, for the guided tour. */
   onStep?: (step: Step) => void;
+  /**
+   * INFINITE ASKS FOR THE ANT AND NOTHING ELSE: there is no formation up there. What the
+   * ant's ability does in that mode is written under its name, because it is not quite what
+   * it does on the 9x9 and this is where the ant is being chosen for it.
+   */
+  climb?: (id: SpeciesId) => string;
 }
 
 /** The two things this screen asks, in the order it asks them. */
@@ -81,8 +87,8 @@ const CHROME_PX = 330;
 const MAX_BOARD_PX = 520;
 
 export function buildSetup(o: SetupOptions): HTMLElement {
-  const root = screenEl("formation");
-  let step: Step = "shape";
+  const root = screenEl(o.climb ? "climbers" : "formation");
+  let step: Step = o.climb ? "species" : "shape";
 
   /*
    * EVERY COLONY IS ON THE RAIL, owned or not — "when choosing species should see others
@@ -158,7 +164,9 @@ export function buildSetup(o: SetupOptions): HTMLElement {
 
   const go = el("button", "cta");
   go.id = "setupGo";
-  foot.append(picker, go);
+  const climbs = el("p", "setupclimb");
+  climbs.hidden = !o.climb;
+  foot.append(picker, climbs, go);
   root.appendChild(foot);
 
   const draw = (): void => {
@@ -203,10 +211,11 @@ export function buildSetup(o: SetupOptions): HTMLElement {
     head.replaceChildren();
     screenHeader(head, {
       title: step === "shape" ? "Formation" : "Colony",
-      onBack: () => (step === "shape" ? o.onBack() : back()),
+      onBack: () => (step === "shape" || o.climb ? o.onBack() : back()),
       backId: "setupBack",
     });
-    head.appendChild(setupSteps(step === "shape" ? 0 : 1));
+    if (!o.climb) head.appendChild(setupSteps(step === "shape" ? 0 : 1));
+    climbs.textContent = o.climb?.(o.choices.species) ?? "";
 
     label.replaceChildren();
     // NO HEAD BESIDE THE NAME. It was there because a colony is a face everywhere else it
@@ -401,7 +410,7 @@ export const shapeName = (id: ShapeId): string => id.charAt(0).toUpperCase() + i
  * nest is drawn reaches this screen on the same commit. The ENEMY is razed off it: their
  * corner is the one thing in the picture that is not the choice being made.
  */
-function drawBoard(
+export function drawBoard(
   canvas: HTMLCanvasElement, shape: ShapeId, species: SpeciesId, art: string,
 ): void {
   const state = createGame({

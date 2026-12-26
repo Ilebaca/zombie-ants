@@ -102,7 +102,7 @@ class Phone {
   }
   /** Formation, then colony, then off. */
   async setUp(): Promise<void> { await this.press("#setupGo"); await this.press("#setupGo"); }
-  async play(): Promise<void> { await this.press(".playbtn"); await this.setUp(); }
+  async play(): Promise<void> { await this.press(".playbtn"); await this.press("#modeBoard"); await this.setUp(); }
   get myTurn(): boolean { return this.read("#timeLabel").startsWith("Your turn"); }
   get moves(): number { return (JSON.parse(this.store.get(suspendKey(liveKey(this.profile.slot.key))) ?? "{}") as { moves?: unknown[] }).moves?.length ?? 0; }
   get saved(): ReturnType<ProfileStore["get"]> { return new ProfileStore(this.store).get(); }

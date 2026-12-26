@@ -121,7 +121,7 @@ function imageFor(src: string): HTMLImageElement | "failed" | null {
   return img;
 }
 
-function groundArt(src: string): HTMLImageElement | null {
+export function groundArt(src: string): HTMLImageElement | null {
   const held = imageFor(src);
   return held && held !== "failed" && held.complete ? held : null;
 }

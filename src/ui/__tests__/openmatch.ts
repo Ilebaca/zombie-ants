@@ -13,9 +13,10 @@
  */
 import { vi } from "vitest";
 
-/** Walk home → formation → colony → the search, and land on the board. */
+/** Walk home → the 9x9 → formation → colony → the search, and land on the board. */
 export async function openMatch(host: HTMLElement): Promise<void> {
   host.querySelector<HTMLButtonElement>(".playbtn")?.click();
+  host.querySelector<HTMLButtonElement>("#modeBoard")?.click();
   host.querySelector<HTMLButtonElement>("#setupGo")?.click();
   host.querySelector<HTMLButtonElement>("#setupGo")?.click();
   // The search, the hold on the seated opponent, and the halves parting.

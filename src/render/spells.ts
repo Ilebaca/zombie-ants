@@ -16,8 +16,8 @@ import type { Layout } from "./layout";
 import { ownerCol } from "./palette";
 
 /** Somewhere it lands, when, and where it came from if that is not the nest. */
-interface Hit { at: Coord; from: Coord; lands: number }
-interface Spell {
+export interface Hit { at: Coord; from: Coord; lands: number }
+export interface Spell {
   kind: AbilityKind; owner: Player; from: Coord; hits: Hit[]; t: number;
   /** Tiles it changes without anything coming down on them. */
   also: Hit[];
@@ -93,8 +93,13 @@ export class SpellLayer {
 
   /** Put a cast on the screen, if there is one in these events. */
   cast(events: readonly EngineEvent[], state: GameState): void {
-    const next = this.reduced ? null : plan(events, state);
-    if (!next) return;
+    const next = plan(events, state);
+    if (next) this.begin(next);
+  }
+
+  /** The same, for a cast somebody else has planned (`climb.ts`, whose board is not a grid). */
+  begin(next: Spell): void {
+    if (this.reduced) return;
     this.spell = next;
     this.landing = new Map([...next.hits, ...next.also].map((h) => [key(h.at.c, h.at.r), next.t + h.lands]));
   }
@@ -332,13 +337,13 @@ const DRAWN: Record<AbilityKind, (s: Spell, b: Brush) => void> = {
     if (gone < 1) for (const side of [-1, 1]) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, t / 120) * (1 - gone);
-      ctx.translate(w / 2 + side * (w * (0.62 - 0.44 * shut) + gone * ts * 2), layout.cy(4));
+      ctx.translate(w / 2 + side * (w * (0.62 - 0.44 * shut) + gone * ts * 2), layout.midY);
       ctx.scale(side, 1);
       mandible(ctx, w * 0.62, 0.5 * (1 - shut));
       ctx.restore();
     }
     const snap = (t - 345) / 260;
-    if (snap > 0 && snap < 1) glow(ctx, w / 2, layout.cy(4), w * 0.6, "255,226,150", 0.5 * (1 - snap) ** 2);
+    if (snap > 0 && snap < 1) glow(ctx, w / 2, layout.midY, w * 0.6, "255,226,150", 0.5 * (1 - snap) ** 2);
   },
 
   /** Plates come down on the border, one after another, and the ground takes the weight. */
@@ -441,7 +446,7 @@ const DRAWN: Record<AbilityKind, (s: Spell, b: Brush) => void> = {
     mood(b, "24,0,14", 0.92 * beat, 0.55);
     const look = swell(unit((t - 40) / 820));
     if (look > 0) {
-      const cy = layout.cy(4) - ts * 0.4, open = Math.min(1, look * 1.6);
+      const cy = layout.midY - ts * 0.4, open = Math.min(1, look * 1.6);
       ctx.save(); ctx.globalCompositeOperation = "lighter";
       for (const side of [-1, 1]) {
         const x = w / 2 + side * ts * 2.05;

@@ -1,0 +1,310 @@
+/** Infinite's rules (engine/infinite.ts): the board it makes, what a turn costs, and what ends it. */
+import { describe, expect, it } from "vitest";
+import {
+  CHAMBER_MAX, CLIMB_ABILITY, INFINITE, NEUTRAL_MODS, SPECIES, canBeat, canClimb, climb, climbMoves, climbReady, climbScore,
+  climbSeconds, climbTile, copyClimb, grow, hostile, idle, startClimb, useClimbAbility,
+} from "..";
+import type { ClimbKind, ClimbState, SpeciesId } from "..";
+
+const W = INFINITE.width;
+const begin = (species: SpeciesId = "fire", seed = 3): ClimbState => startClimb(species, NEUTRAL_MODS, seed);
+/** A run on bare ground, for one thing at a time to be put on. */
+const bare = (species: SpeciesId = "fire"): ClimbState => {
+  const s = begin(species);
+  for (const row of s.rows.values()) for (const t of row) Object.assign(t, { kind: "open", troops: 0, gain: 0 });
+  s.cooldown = 0;
+  return s;
+};
+const put = (s: ClimbState, c: number, r: number, kind: ClimbKind, troops = 0, gain = 0): void => {
+  Object.assign(climbTile(s, { c, r })!, { kind, troops, gain });
+};
+const types = (events: readonly { type: string }[] | null): string[] => (events ?? []).map((e) => e.type);
+
+describe("the board", () => {
+  it("is the same run from the same seed, and another one from another", () => {
+    const rows = (seed: number): string => { const s = begin("fire", seed); grow(s, 300); return JSON.stringify([...s.rows]); };
+    expect(rows(8)).toBe(rows(8));
+    expect(rows(8)).not.toBe(rows(9));
+  });
+
+  it("always has a way up, from every tile they could be standing on", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const s = begin("fire", seed);
+      grow(s, 500);
+      for (let r = 0; r < 500; r++) {
+        const row = s.rows.get(r)!, above = s.rows.get(r + 1)!;
+        expect(row).toHaveLength(W);
+        let open = false;
+        for (let c = 0; c <= W; c++) {
+          if (c < W && row[c]!.kind !== "rock") { open ||= above[c]!.kind !== "rock"; continue; }
+          if (c > 0 && row[c - 1]!.kind !== "rock") expect(open, `seed ${seed}, row ${r}, before ${c}`).toBe(true);
+          open = false;
+        }
+      }
+    }
+  });
+
+  it("puts a queen in the way every dozen rows or so, with a way round her", () => {
+    const s = begin("fire", 4);
+    grow(s, 600);
+    const queens = [...s.rows].filter(([, row]) => row.some((t) => t.kind === "queen")).map(([r]) => r);
+    expect(queens.length).toBeGreaterThan(35);
+    for (const [i, r] of queens.entries()) {
+      if (i) expect(r - queens[i - 1]!).toBeLessThanOrEqual(16);
+      const row = s.rows.get(r)!, queen = row.find((t) => t.kind === "queen")!;
+      expect(Math.min(...row.filter((t) => t.kind !== "rock").map((t) => t.troops))).toBeLessThan(queen.troops / 3);
+    }
+  });
+
+  it("never lays a bad surprise anywhere else than in plain sight, and none at the very start", () => {
+    const s = begin("fire", 6);
+    grow(s, 400);
+    const kinds = new Set([...s.rows].flatMap(([, row]) => row.map((t) => t.kind)));
+    for (const k of ["storm", "quake", "cool", "double", "food", "nest", "guard"] as const) expect(kinds.has(k), k).toBe(true);
+    for (let r = 0; r <= 8; r++) expect(s.rows.get(r)!.some((t) => t.kind === "storm" || t.kind === "quake")).toBe(false);
+  });
+
+  it("makes everything bigger the higher it goes, and enemies faster than food", () => {
+    const s = begin("fire", 5);
+    grow(s, 420);
+    const mean = (from: number, kind: ClimbKind, of: "troops" | "gain"): number => {
+      const list = [...s.rows].filter(([r]) => r >= from && r < from + 100).flatMap(([, row]) => row).filter((t) => t.kind === kind);
+      return list.reduce((n, t) => n + t[of], 0) / list.length;
+    };
+    const foes = mean(300, "ants", "troops") / mean(10, "ants", "troops"), food = mean(300, "food", "gain") / mean(10, "food", "gain");
+    expect(food).toBeGreaterThan(10);
+    expect(foes).toBeGreaterThan(food * 2);
+  });
+});
+
+describe("a move", () => {
+  it("goes straight up, left or right, up to four tiles, and never down or through a rock", () => {
+    const s = bare();
+    put(s, 5, 0, "rock");
+    put(s, 3, 3, "rock");
+    const to = climbMoves(s).map((m) => `${m.to.c},${m.to.r}`).sort();
+    expect(to).toEqual(["0,0", "1,0", "2,0", "3,1", "3,2", "4,0"]);
+    expect(climb(s, { c: 3, r: 4 })).toBeNull();
+    expect(climb(s, { c: 3, r: -1 })).toBeNull();
+    expect(climb(s, { c: 4, r: 1 })).toBeNull();
+  });
+
+  it("says beforehand exactly what will be left on arriving", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = begin("bullet", seed);
+      for (let i = 0; i < 12 && !s.over; i++) {
+        for (const m of climbMoves(s)) {
+          if (!m.left) continue;
+          const events = climb(copyClimb(s), m.to)!;
+          const last = events.filter((e) => e.type === "step" || e.type === "fight" || e.type === "gain").pop();
+          expect(last && "troops" in last ? last.troops : -1).toBe(m.left);
+        }
+        const next = climbMoves(s).filter((m) => m.left).sort((a, b) => b.to.r - a.to.r || b.left - a.left)[0];
+        if (!next) break;
+        climb(s, next.to);
+      }
+    }
+  });
+
+  it("is free for one tile and costs a march for more", () => {
+    const one = bare(), far = bare();
+    climb(one, { c: 3, r: 1 });
+    climb(far, { c: 3, r: 4 });
+    expect(one.troops).toBe(INFINITE.start);
+    expect(far.troops).toBeLessThan(INFINITE.start);
+    expect(far.troops).toBeGreaterThan(INFINITE.start * 0.7);
+  });
+
+  it("spends troops on a fight and brings back what a nest holds", () => {
+    const s = bare();
+    put(s, 3, 1, "nest", 10, 20);
+    const events = climb(s, { c: 3, r: 1 });
+    expect(types(events)).toEqual(["fight", "gain", "lava"]);
+    expect(s.troops).toBe(Math.round(40 * (1 - 10 / (40 * SPECIES.fire.atk))) + 20);
+    expect(climbTile(s, { c: 3, r: 1 })!.kind).toBe("mine");
+  });
+
+  it("will not let a slip of the thumb end a run, but will let a last stand", () => {
+    const s = bare();
+    put(s, 3, 1, "ants", 900);
+    expect(canBeat(s, climbTile(s, { c: 3, r: 1 })!)).toBe(false);
+    expect(climb(s, { c: 3, r: 1 })).toBeNull();
+    expect(s.turn).toBe(1);
+    put(s, 2, 0, "rock");
+    put(s, 4, 0, "rock");
+    expect(canClimb(s)).toBe(false);
+    expect(types(climb(s, { c: 3, r: 1 }))).toEqual(["fight", "over"]);
+    expect(s.over).toBe(true);
+  });
+});
+
+it("leaves a trail that follows the way they went, and nothing where they went underground", () => {
+  const s = bare("ghost"), sides = (c: number, r: number): string[] => Object.keys(climbTile(s, { c, r })!.sides ?? {}).sort();
+  climb(s, { c: 3, r: 2 });
+  climb(s, { c: 4, r: 2 });
+  expect([sides(3, 0), sides(3, 1), sides(3, 2), sides(4, 2)]).toEqual([["up"], ["down", "up"], ["down", "right"], ["left"]]);
+  s.cooldown = 0;
+  useClimbAbility(s);
+  climb(s, { c: 0, r: 4 });
+  expect([sides(4, 2), sides(0, 4)]).toEqual([["left"], []]);
+});
+
+describe("the end of a turn", () => {
+  it("brings the lava up a row, whether they moved or not", () => {
+    const s = bare(), from = s.lava;
+    idle(s);
+    expect(s.lava).toBe(from + 1);
+    climb(s, { c: 2, r: 0 });
+    expect(s.lava).toBe(from + 2);
+    expect(s.turn).toBe(3);
+  });
+
+  it("ends the run when it reaches them, and not a row before", () => {
+    const s = bare();
+    for (let i = 0; i < INFINITE.lead; i++) idle(s);
+    expect(s.over).toBe(false);
+    expect(s.lava).toBe(s.r - 1);
+    expect(types(idle(s))).toContain("over");
+    expect(climbMoves(s)).toEqual([]);
+  });
+
+  it("never lets them get further ahead than the board can show", () => {
+    const s = bare();
+    for (let i = 0; i < 4; i++) climb(s, { c: s.c, r: s.r + 4 });
+    expect(s.r - 1 - s.lava).toBe(INFINITE.leadMax);
+  });
+
+  it("has a guard beside them take some, and never the last of them", () => {
+    const s = bare();
+    put(s, 4, 1, "guard", 20);
+    expect(types(climb(s, { c: 3, r: 1 }))).toEqual(["step", "bite", "lava"]);
+    expect(s.troops).toBe(40 - Math.round(20 * INFINITE.bite / SPECIES.fire.def));
+    s.troops = 2;
+    idle(s);
+    expect(s.troops).toBe(1);
+  });
+});
+
+describe("surprises", () => {
+  const onto = (kind: ClimbKind): ClimbState => { const s = bare(); put(s, 3, 1, kind); climb(s, { c: 3, r: 1 }); return s; };
+
+  it("doubles the troops", () => expect(onto("double").troops).toBe(80));
+
+  it("rests the lava for three turns, counting the one it was found on", () => {
+    const s = onto("cool"), at = s.lava;
+    idle(s); idle(s);
+    expect(s.lava).toBe(at);
+    idle(s);
+    expect(s.lava).toBe(at + 1);
+  });
+
+  it("brings the lava up two at a time for two turns", () => {
+    const calm = bare(); climb(calm, { c: 3, r: 1 });
+    const s = onto("quake");
+    expect(s.lava).toBe(calm.lava + 1);
+    idle(s);
+    expect(s.lava).toBe(calm.lava + 3);
+    idle(s);
+    expect(s.lava).toBe(calm.lava + 4);
+  });
+
+  it("gives less time for the next four turns", () => {
+    const s = onto("storm");
+    for (let i = 0; i < INFINITE.stormTurns; i++) { expect(climbSeconds(s)).toBe(INFINITE.stormSeconds); climb(s, { c: s.c, r: s.r + 1 }); }
+    expect(climbSeconds(s)).toBe(INFINITE.seconds);
+  });
+});
+
+describe("abilities", () => {
+  it("has one for every ant, that does something and costs no turn", () => {
+    for (const id of Object.keys(SPECIES) as SpeciesId[]) {
+      const s = bare(id);
+      for (let c = 0; c < W; c++) for (const r of [1, 2]) put(s, c, r, "ants", 12);
+      const before = JSON.stringify(copyClimb(s), (_k, v: unknown) => (v instanceof Map ? [...v] : v)), { turn, lava } = s;
+      expect(CLIMB_ABILITY[SPECIES[id].ability.kind].length).toBeGreaterThan(20);
+      expect(useClimbAbility(s), id).not.toBeNull();
+      expect(JSON.stringify({ ...s, cooldown: 0 }, (_k, v: unknown) => (v instanceof Map ? [...v] : v)), id).not.toBe(before);
+      expect([s.turn, s.lava]).toEqual([turn, lava]);
+      expect(climbReady(s), id).toBe(false);
+      expect(useClimbAbility(s), id).toBeNull();
+      for (let i = 0; i < s.ants.cooldown; i++) { s.lava = s.r - 4; idle(s); }
+      expect(s.cooldown, id).toBe(0);
+    }
+  });
+
+  it("takes the ghosts under a wall, once", () => {
+    const s = bare("ghost");
+    for (let c = 0; c < W; c++) put(s, c, 1, "rock");
+    put(s, 6, 2, "food", 0, 9);
+    useClimbAbility(s);
+    expect(climbMoves(s).every((m) => m.to.r === 2 || m.to.r === 3)).toBe(true);
+    climb(s, { c: 6, r: 2 });
+    expect([s.c, s.r, s.troops]).toEqual([6, 2, 49]);
+    expect(s.dug).toBe(false);
+  });
+
+  it("carries the carpenters' shield with them", () => {
+    const hit = (shielded: boolean): number => {
+      const s = bare("carpenter");
+      if (shielded) useClimbAbility(s);
+      climb(s, { c: 3, r: 1 });
+      put(s, 3, 2, "ants", 20);
+      climb(s, { c: 3, r: 2 });
+      return s.troops;
+    };
+    expect(hit(true)).toBeGreaterThan(hit(false) + 5);
+  });
+
+  it("holds the lava behind the leafcutters' wall and feeds them", () => {
+    const s = bare("leafcutter"), { lava, troops } = s;
+    useClimbAbility(s);
+    for (let i = 0; i < INFINITE.holdTurns; i++) idle(s);
+    expect(s.lava).toBe(lava);
+    expect(s.troops).toBeGreaterThan(troops);
+    idle(s);
+    expect(s.lava).toBe(lava + 1);
+  });
+
+  it("burns the rows ahead and nothing past them", () => {
+    const s = bare("fire");
+    for (let r = 1; r <= 4; r++) put(s, 0, r, "ants", 20);
+    useClimbAbility(s);
+    expect([1, 2, 3, 4].map((r) => climbTile(s, { c: 0, r })!.troops)).toEqual([10, 10, 10, 20]);
+  });
+
+  it("scares off ants and guards, and not a queen", () => {
+    const s = bare("demon");
+    put(s, 2, 1, "guard", 9); put(s, 3, 1, "queen", 40, 50); put(s, 3, 2, "ants", 9);
+    useClimbAbility(s);
+    expect(hostile(climbTile(s, { c: 2, r: 1 })!)).toBe(false);
+    expect(hostile(climbTile(s, { c: 3, r: 2 })!)).toBe(false);
+    expect(climbTile(s, { c: 3, r: 1 })!.troops).toBe(40);
+  });
+});
+
+describe("what a player brings, and what they get", () => {
+  it("uses every upgrade there is", () => {
+    const plain = startClimb("fire", NEUTRAL_MODS, 1).ants;
+    const with_ = (mods: object): typeof plain => startClimb("fire", { ...NEUTRAL_MODS, ...mods }, 1).ants;
+    expect(with_({ royal: CHAMBER_MAX.royal }).start).toBeGreaterThan(plain.start);
+    expect(with_({ brood: 1 }).hatch).toBeGreaterThan(plain.hatch);
+    expect(with_({ cultivate: 1 }).forage).toBeGreaterThan(plain.forage);
+    expect(with_({ soldierCaste: 1 }).thick).toBeLessThan(plain.thick);
+    expect(with_({ gland: 1 }).stride).toBeLessThan(plain.stride);
+    expect(with_({ researchLevel: 1 }).attack).toBeGreaterThan(plain.attack);
+    expect(with_({ atkPct: 5 }).attack).toBeGreaterThan(plain.attack);
+    expect(with_({ defPct: 5 }).defence).toBeGreaterThan(plain.defence);
+    expect(with_({ boonPct: 50 }).cooldown).toBeLessThanOrEqual(plain.cooldown);
+    expect(Array.from({ length: 30 }, (_, i) => startClimb("fire", { ...NEUTRAL_MODS, boonPct: 50 }, i).ants.cooldown)).toContain(plain.cooldown - 1);
+  });
+
+  it("scores the height, then the ground, then the queens", () => {
+    const s = bare();
+    put(s, 3, 1, "queen", 5, 0);
+    climb(s, { c: 3, r: 1 });
+    climb(s, { c: 1, r: 1 });
+    expect(climbScore(s)).toBe(1 * INFINITE.rowPoints + 3 * INFINITE.tilePoints + INFINITE.queenPoints);
+    climb(s, { c: 3, r: 1 });
+    expect(climbScore(s), "covered twice, paid twice").toBe(63);
+  });
+});

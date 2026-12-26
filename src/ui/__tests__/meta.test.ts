@@ -987,6 +987,7 @@ describe("antarium collection", () => {
 
       host.querySelector<HTMLElement>('.navitem[data-nav="home"]')?.click();
       host.querySelector<HTMLElement>(".playbtn")?.click();
+      host.querySelector<HTMLElement>("#modeBoard")?.click();
       const go = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>("#setupGo");
       go()?.click();
       for (let i = 0; i < 12; i++) host.querySelector<HTMLElement>("#pickNext")?.click();

@@ -56,7 +56,10 @@ async function outdated(first: (host: HTMLElement) => void = () => {}): Promise<
 const prompts = (host: HTMLElement): number => host.querySelectorAll("#updateAvailable").length;
 
 it("stops the player on the setup screen too, not only on home", async () => {
-  const host = await outdated((h) => h.querySelector<HTMLButtonElement>(".playbtn")?.click());
+  const host = await outdated((h) => {
+    h.querySelector<HTMLButtonElement>(".playbtn")?.click();
+    h.querySelector<HTMLButtonElement>("#modeBoard")?.click();
+  });
   expect(host.querySelector("#formation:not(.hidden)")).not.toBeNull();
   expect(prompts(host), "the player can set up a match on an old build").toBe(1);
 });
@@ -81,6 +84,7 @@ it("cannot be backed out of, tapped away or navigated past", async () => {
 it("will not start a match on an old build", async () => {
   const host = await outdated();
   host.querySelector<HTMLButtonElement>(".playbtn")?.click();
+  host.querySelector<HTMLButtonElement>("#modeBoard")?.click();
   host.querySelector<HTMLButtonElement>("#setupGo")?.click();
   host.querySelector<HTMLButtonElement>("#setupGo")?.click();
   await new Promise((resolve) => setTimeout(resolve, 0));
