@@ -5979,8 +5979,8 @@ again. Deck reveals portal to #app so transforms cannot clip them or expose navi
 the road itself goes back to it.
 
 **WHAT CAN BE TAKEN ON THE ROAD STANDS OUT** (`ui/road-ready.css`): a gold frame that glows, a
-card that breathes and a full-size Claim button, with the rewards still to come dimmed while
-there is one (`.rd-road.waiting`).
+card that breathes and a Claim button, with the rewards still to come dimmed while there is
+one (`.rd-road.waiting`). Four checkpoints fit on a phone; the whole road is drawn in `--rd-u`.
 
 **A FULL GARRISON SAYS SO** (`.gp-say`): a white box under the chip, "Garrison full" and then
 "Collect now", in turns for as long as it is full. It is part of the chip, so pressing it

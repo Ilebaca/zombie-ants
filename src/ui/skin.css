@@ -6284,7 +6284,8 @@ button:not(.playbtn):active,
   color: #fff;
   font-family: var(--font-display);
   font-weight: 400;
-  --rd-u: var(--u);
+  /* Four checkpoints and a chapter's name stand on one phone: "we can fit more, should be 4". */
+  --rd-u: calc(.72 * var(--u));
   --rd-accent: var(--hud-go);
   --rd-accent-light: color-mix(in srgb, var(--hud-go) 62%, white);
   --rd-accent-pale: color-mix(in srgb, var(--hud-go) 28%, white);
@@ -6292,8 +6293,8 @@ button:not(.playbtn):active,
   --rd-accent-ink: #102900;
   --rd-accent-shadow: #183807;
   --rd-accent-glow: color-mix(in srgb, var(--hud-go) 42%, transparent);
-  --rd-row: calc(212 * var(--rd-u));
-  --rd-gate: calc(130 * var(--rd-u));
+  --rd-row: calc(200 * var(--rd-u));
+  --rd-gate: calc(112 * var(--rd-u));
   --rd-spine: calc(56 * var(--rd-u));
   --rd-pad: calc(12 * var(--rd-u));
   --rd-endpad: calc(var(--rd-gate) / 2 + 24 * var(--rd-u) + var(--safe-bottom));
@@ -6418,13 +6419,13 @@ button:not(.playbtn):active,
 .rd-level {
   display: grid;
   place-items: center;
-  width: calc(34 * var(--rd-u));
-  height: calc(34 * var(--rd-u));
+  width: calc(40 * var(--rd-u));
+  height: calc(40 * var(--rd-u));
   border: calc(3 * var(--rd-u)) solid #0d092b;
   border-radius: 50%;
   background: #1c1737;
   color: #fff;
-  font-size: var(--fs-head);
+  font-size: var(--fs-body);
   font-weight: 400;
   line-height: 1;
   text-shadow: 0 2px 0 #0a0823 !important;
@@ -6434,7 +6435,7 @@ button:not(.playbtn):active,
   top: calc(100% + 6 * var(--rd-u));
   padding: calc(2 * var(--rd-u)) calc(3 * var(--rd-u));
   color: #c3b8ef;
-  font-size: var(--fs-small);
+  font-size: var(--fs-label);
   line-height: 1;
   white-space: nowrap;
 }
@@ -6463,14 +6464,14 @@ button:not(.playbtn):active,
 .rd-prize.pass {
   grid-column: 1;
   justify-self: end;
-  width: calc(132 * var(--rd-u));
-  height: calc(170 * var(--rd-u));
+  width: calc(168 * var(--rd-u));
+  height: calc(168 * var(--rd-u));
 }
 .rd-prize.free {
   grid-column: 3;
   justify-self: start;
-  width: calc(120 * var(--rd-u));
-  height: calc(128 * var(--rd-u));
+  width: calc(160 * var(--rd-u));
+  height: calc(152 * var(--rd-u));
 }
 .rd-cardshadow, .rd-card, .rd-cardface {
   position: absolute;
@@ -6513,9 +6514,9 @@ button:not(.playbtn):active,
   pointer-events: none;
 }
 .rd-prize.free .rd-mark {
-  top: calc(12 * var(--rd-u));
-  width: calc(76 * var(--rd-u));
-  height: calc(76 * var(--rd-u));
+  top: calc(14 * var(--rd-u));
+  width: calc(90 * var(--rd-u));
+  height: calc(90 * var(--rd-u));
 }
 .rd-mark > img, .rd-mark > svg, .rd-mark > canvas {
   display: block;
@@ -6536,7 +6537,7 @@ button:not(.playbtn):active,
   width: 100%;
   height: calc(28 * var(--rd-u));
   color: #fff;
-  font-size: var(--fs-hero);
+  font-size: var(--fs-title);
   font-weight: 400;
   white-space: nowrap;
   text-shadow: 0 calc(2 * var(--rd-u)) 0 #101037 !important;
@@ -6548,9 +6549,9 @@ button:not(.playbtn):active,
 .rd-prize.free .rd-amount, .rd-prize.free .rd-caption {
   bottom: calc(10 * var(--rd-u));
   height: calc(26 * var(--rd-u));
-  font-size: var(--fs-hero);
+  font-size: var(--fs-title);
 }
-.rd-caption, .rd-prize.free .rd-caption { font-size: var(--fs-title); text-transform: uppercase; }
+.rd-caption, .rd-prize.free .rd-caption { font-size: var(--fs-body); text-transform: uppercase; }
 .rd-lock, .rd-done {
   position: absolute;
   z-index: 5;
@@ -6606,7 +6607,7 @@ button:not(.playbtn):active,
   position: absolute;
   inset-inline: 0;
   top: 50%;
-  height: calc(70 * var(--rd-u));
+  height: calc(62 * var(--rd-u));
   transform: translateY(-50%);
   border-bottom: calc(5 * var(--rd-u)) solid #0c1016;
   border-radius: 0;
@@ -6641,12 +6642,12 @@ button:not(.playbtn):active,
 .rd-gatek {
   grid-column: 1;
   text-align: right;
-  font-size: var(--fs-head);
+  font-size: var(--fs-title);
   text-transform: uppercase;
 }
 .rd-gaten {
   grid-column: 3;
-  font-size: var(--fs-title);
+  font-size: var(--fs-body);
   text-align: left;
 }
 .rd-tracknames {
@@ -6669,7 +6670,7 @@ button:not(.playbtn):active,
   border-radius: calc(5 * var(--rd-u));
   background: #0c1c20cc;
   color: #fff;
-  font-size: var(--fs-body);
+  font-size: var(--fs-label);
   white-space: nowrap;
   text-shadow: 0 2px 0 #000 !important;
 }
@@ -6693,7 +6694,7 @@ button:not(.playbtn):active,
   left: calc(32 * var(--rd-u));
   right: calc(7 * var(--rd-u));
   color: #fff;
-  font-size: var(--fs-small);
+  font-size: var(--fs-label);
   line-height: 1.1;
   text-align: center;
   text-transform: uppercase;
@@ -6766,7 +6767,7 @@ button:not(.playbtn):active,
   background: var(--rd-accent-pale);
 }
 .rd-road.waiting :is(.rd-progress, .rd-player, .rd-mid) { cursor: pointer; }
-.rd-player .roadt { color: inherit; font-size: var(--fs-title); font-weight: 400; white-space: nowrap; }
+.rd-player .roadt { color: inherit; font-size: var(--fs-body); font-weight: 400; white-space: nowrap; }
 
 /* ==========================================================================
    THE HOME SCREEN, REDRAWN TO THE DESIGN (Figma `03-home 2`, node 134:31)

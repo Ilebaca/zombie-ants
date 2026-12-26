@@ -23,25 +23,24 @@
   animation: rd-shine 2.6s ease-in-out infinite;
 }
 #app .rd-prize.ready .rd-action {
-  bottom: calc(-24 * var(--rd-u));
-  width: 92%;
-  padding: calc(8 * var(--rd-u)) 0;
+  bottom: calc(-13 * var(--rd-u));
+  min-width: calc(92 * var(--rd-u));
+  padding: calc(7 * var(--rd-u)) calc(12 * var(--rd-u));
   border: calc(2 * var(--rd-u)) solid #fff;
   border-radius: calc(9 * var(--rd-u));
   background: var(--hud-go);
   color: #fff;
   font-family: var(--font-display);
-  font-size: var(--fs-head);
+  font-size: var(--fs-small);
   text-align: center;
-  box-shadow: 0 calc(4 * var(--rd-u)) 0 #1f6b00 !important;
+  box-shadow: 0 calc(3 * var(--rd-u)) 0 #1f6b00 !important;
 }
 /* The button stands on the foot of the card, so what is on the card moves up for it. */
-#app .rd-prize.ready :is(.rd-amount, .rd-caption) { bottom: calc(21 * var(--rd-u)); }
-#app .rd-prize.free.ready :is(.rd-amount, .rd-caption) { bottom: calc(15 * var(--rd-u)); }
-#app .rd-prize.free.ready .rd-mark { top: calc(7 * var(--rd-u)); }
+#app .rd-prize.ready :is(.rd-amount, .rd-caption) { bottom: calc(18 * var(--rd-u)); }
+#app .rd-prize.free.ready .rd-mark { top: calc(9 * var(--rd-u)); }
 #app .rd-road.waiting .rd-prize.locked :is(.rd-card, .rd-mark, .rd-amount, .rd-caption) { filter: brightness(.72) saturate(.8); }
 
-@keyframes rd-ready { 0%, 100% { transform: scale(1.03); } 50% { transform: scale(1.1); } }
+@keyframes rd-ready { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @keyframes rd-shine { 0%, 45% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) {
   #app .rd-prize.ready, #app .rd-prize.ready .rd-cardface::after { animation: none; }

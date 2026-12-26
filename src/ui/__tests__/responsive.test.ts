@@ -189,4 +189,14 @@ describe("nothing is cut off", () => {
     expect(rule(skin, "#home .tn-coin .tn-num"))
       .toMatch(/font-size:\s*var\(--fs-title\)/);
   });
+
+  /** "Overall I think this whole screen is huge… should be 4 that can fit." */
+  it("fits four checkpoints of the Colony Road, and the two chapter bars among them, on a phone", () => {
+    const road = rule(skin, "#achievements");
+    const n = (name: string, unit: string): number =>
+      Number(new RegExp(`${name}: calc\\(([\\d.]+) \\* var\\(${unit}\\)\\)`).exec(road)?.[1]);
+    const tall = (4 * n("--rd-row", "--rd-u") + 2 * n("--rd-gate", "--rd-u")) * n("--rd-u", "--u");
+    expect(tall).toBeGreaterThan(600);
+    expect(tall, "in the design's 360 by 800").toBeLessThan(760);
+  });
 });
