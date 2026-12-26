@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankGame, put } from "./helpers";
 import {
-  NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, createGame,
+  NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, isHiveTerrain, createGame,
   moveOrAttack, defaultContext, recomputeConnectivity, snapshot, restore, startTurn, tile,
   addEffect, tunnelTargets, hiveCells, setHiveDefence, abilitySpendsTurn, endTurn, FIRE_BITE,
 } from "../index";
@@ -646,6 +646,7 @@ describe("abilities never break the board", () => {
       activateAbility(s, "you", mods());
       // a tile can be owned by nobody, but never owned with a nonsense structure
       for (const t of allTiles(s)) {
+        if (isHiveTerrain(t)) continue;                    // the Hive's own troops stand there
         if (t.owner === null) expect(t.soldiers).toBe(0);
         else expect(t.struct).not.toBeNull();
       }
