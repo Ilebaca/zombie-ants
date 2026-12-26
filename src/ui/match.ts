@@ -189,7 +189,7 @@ export class MatchScreen {
 
   private el!: {
     youArmy: HTMLElement; aiArmy: HTMLElement;
-    hiveChip: HTMLElement; hiveK: HTMLElement; hiveV: HTMLElement;
+    hiveChip: HTMLElement; hiveV: HTMLElement;
     timeBand: HTMLElement; timeFill: HTMLElement; timeLabel: HTMLElement;
     bMove: HTMLButtonElement; bRally: HTMLButtonElement;
     bAbility: HTMLButtonElement; bEnd: HTMLButtonElement; bSurr: HTMLButtonElement;
@@ -797,7 +797,7 @@ export class MatchScreen {
     this.canvas = pick<HTMLCanvasElement>("cv");
     this.el = {
       youArmy: pick("youArmy"), aiArmy: pick("aiArmy"),
-      hiveChip: pick("hiveChip"), hiveK: pick("hiveK"), hiveV: pick("hiveV"),
+      hiveChip: pick("hiveChip"), hiveV: pick("hiveV"),
       timeBand: pick("timeBand"), timeFill: pick("timeFill"), timeLabel: pick("timeLabel"),
       bMove: pick<HTMLButtonElement>("bMove"), bRally: pick<HTMLButtonElement>("bRally"),
       bAbility: pick<HTMLButtonElement>("bAbility"), bEnd: pick<HTMLButtonElement>("bEnd"),
@@ -1477,18 +1477,16 @@ export class MatchScreen {
 
     const chip = this.el.hiveChip;
     if (s.hive.phase === "buff") {
-      chip.className = "hivechip awake";
-      this.el.hiveK.textContent = s.hive.owner === "you" ? "Surge" : "Enemy";
+      // Whose surge it is, the way everything up here says whose it is: by its colour.
+      chip.className = `hivechip awake ${s.hive.owner === "you" ? "yours" : "theirs"}`;
       this.el.hiveV.textContent = `×${s.hive.level + 1} (${s.hive.buffLeft})`;
     } else if (s.hive.phase === "cooling") {
       // She is dead and her ground is bare. Saying "Lvl 2" here reads as a queen standing
       // there to be fought, which is the opposite of what is on the board.
       chip.className = "hivechip";
-      this.el.hiveK.textContent = "Hive";
       this.el.hiveV.textContent = `Back in ${s.hive.coolLeft}`;
     } else {
       chip.className = "hivechip awake";
-      this.el.hiveK.textContent = "Hive";
       this.el.hiveV.textContent = "Lvl " + s.hive.level;
     }
 
@@ -1575,7 +1573,7 @@ const MARKUP = `
   <header>
     <div class="stat you" role="group" aria-label="Your army"><span class="v" id="youArmy">0 / +0</span></div>
     <div class="stat ai" role="group" aria-label="Enemy army"><span class="v" id="aiArmy">0 / +0</span></div>
-    <div class="hivechip" id="hiveChip"><span class="k" id="hiveK">Hive</span><span class="v" id="hiveV">—</span></div>
+    <div class="hivechip" id="hiveChip" role="group" aria-label="The Hive"><span class="v" id="hiveV">—</span></div>
   </header>
   <div class="timeband" id="timeBand">
     <div class="timebar"><i id="timeFill"></i></div>

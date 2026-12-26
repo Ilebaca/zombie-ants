@@ -733,8 +733,9 @@ footer { background: var(--bg1); }
 .timeband.ai .timelabel { color: var(--ai-glow); }
 .stat.you .v { color: var(--you-glow); }
 .stat.ai .v { color: var(--ai-glow); }
-.hivechip.awake .v,
-.hivechip.awake .k { color: var(--hive-glow); }
+.hivechip.awake .v { color: var(--hive-glow); }
+.hivechip.yours .v { color: var(--you-glow); }
+.hivechip.theirs .v { color: var(--ai-glow); }
 .btn.on { color: var(--you-glow); }
 .btn.end { color: var(--ai-glow); }
 .btn.ability { color: var(--hive-glow); }

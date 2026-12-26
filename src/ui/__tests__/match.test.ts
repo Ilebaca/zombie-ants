@@ -221,6 +221,23 @@ describe("the armies at the top", () => {
   });
 });
 
+describe("the Hive at the top", () => {
+  it("is its state alone, and a surge wears its owner's colour", () => {
+    const { host, screen, state } = watch();
+    const chip = host.querySelector<HTMLElement>("#hiveChip")!;
+    const now = (hive: Partial<GameState["hive"]>): string => {
+      Object.assign(state.hive, hive);
+      (screen as unknown as { refreshHUD: () => void }).refreshHUD();
+      return `${chip.textContent?.trim()} ${chip.className}`;
+    };
+    expect(now({})).toBe("Lvl 1 hivechip awake");
+    expect(now({ phase: "buff", owner: "you", buffLeft: 4 })).toBe("×2 (4) hivechip awake yours");
+    expect(now({ owner: "ai" })).toBe("×2 (4) hivechip awake theirs");
+    expect(now({ phase: "cooling", owner: null, coolLeft: 3 })).toBe("Back in 3 hivechip");
+    screen.destroy();
+  });
+});
+
 describe("the blow that ends it", () => {
   /** The cues from the end of a match, and whether its card had come up yet at each. */
   const ending = async (end: (w: Watch) => void): Promise<string[]> => {
