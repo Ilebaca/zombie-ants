@@ -64,6 +64,7 @@ import type { MatchmakingOptions } from "./matchmaking";
 import type { Recap } from "./result";
 import { buildColonyRoad } from "./road";
 import { Deck } from "./deck";
+import { cancelCollect } from "./collect";
 import { HomeGainAnimation } from "./home-gain";
 import { dismissRewardReveal } from "./reward-reveal";
 import "./reward-reveal.css";
@@ -582,6 +583,7 @@ export class App {
     this.dropCrystalSound();
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
+    cancelCollect();
     this.leaveHome();
     this.dropLive();
     this.deck?.destroy();
@@ -1000,6 +1002,7 @@ export class App {
     this.seeDaily(id);
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
+    cancelCollect();
     if (id !== "home") this.leaveHome();
     this.activeScreen = id;
     queueMicrotask(() => {
@@ -1306,6 +1309,7 @@ export class App {
    */
 
   private onNav(tab: NavId): void {
+    cancelCollect();
     if (tab !== "home") this.leaveHome();
     this.activeScreen = tab as ScreenId;
     // Tapping a tab is the same movement as swiping to it, so it animates.

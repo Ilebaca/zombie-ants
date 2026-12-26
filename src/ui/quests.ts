@@ -9,7 +9,8 @@
  */
 import { groupSections } from "./groups";
 import type { ProfileStore, QuestState } from "../platform";
-import { el, levelRewardChip, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { el, levelRewardChip, redraw, screenEl, screenHeader } from "./chrome";
+import { collecting } from "./collect";
 import { icon } from "./icons";
 
 export function buildQuests(
@@ -76,9 +77,10 @@ export function buildQuests(
       for (const level of unclaimed) {
         const chip = levelRewardChip(level);
         chip.onclick = () => {
+          const land = collecting(root, store), at = chip.getBoundingClientRect();
           if (store.claimLevel(level)) {
             render();
-            toast(root, "Reward claimed!", "good");
+            land(() => at);
           }
         };
         row.appendChild(chip);

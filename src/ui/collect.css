@@ -1,0 +1,9 @@
+/* Over everything, the tray included, and never in the way of a tap. */
+.collect {
+  position: absolute;
+  inset: 0;
+  z-index: 1300;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}

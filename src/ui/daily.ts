@@ -15,7 +15,7 @@
  */
 import { QUESTS_PER_DAY, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover } from "../platform";
 import type { ProfileStore, QuestState } from "../platform";
-import { el, redraw, resourceMark, screenEl, screenHeader, toast } from "./chrome";
+import { el, redraw, resourceMark, screenEl, screenHeader } from "./chrome";
 import { groupSections } from "./groups";
 import { icon } from "./icons";
 import { questCard } from "./questcard";
@@ -54,7 +54,7 @@ export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement
     for (const q of quests) {
       grid.appendChild(questCard(q, {
         store,
-        onClaimed: (def) => { render(); toast(root, `Claimed: ${def.text}`, "good"); },
+        onClaimed: render,
       }));
     }
     list.append(grid, sweepNote(quests));

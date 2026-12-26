@@ -33,6 +33,7 @@ import { el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
 import { buildOdds } from "./odds";
 import { shelfArt } from "./shelf";
+import { collecting } from "./collect";
 import { resourceRewards, showRewardReveal } from "./reward-reveal";
 
 /** The design's sizes, in its own numbers: a shelf's painting and the gift's. */
@@ -207,16 +208,19 @@ export function buildShop(
           toast(root, result.note ?? "That purchase did not go through.", "bad");
           return;
         }
+        const land = collecting(root, store);
         if (result.grant) store.applyGrant(result.grant);
         render();
         const rewards = resourceRewards(result.grant ?? {});
         if (result.grant?.species) rewards.push({ kind: "species", species: result.grant.species });
         if (rewards.length) {
-          showRewardReveal(root, rewards, () => {
+          showRewardReveal(root, rewards, (from) => {
+            land(from);
             if (result.note) toast(root, result.note, "warn");
           });
         } else {
           toast(root, describe(product), "hive");
+          land(() => null);
           if (result.note) toast(root, result.note, "warn");
         }
       })
@@ -303,9 +307,10 @@ export function buildShop(
     btn.disabled = !ready;
     if (ready) {
       btn.onclick = () => {
+        const land = collecting(root, store);
         if (store.claimDailyGift()) {
           render();
-          showRewardReveal(root, resourceRewards(DAILY_GIFT));
+          showRewardReveal(root, resourceRewards(DAILY_GIFT), land);
         }
       };
     }

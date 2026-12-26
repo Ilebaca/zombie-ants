@@ -25,6 +25,7 @@
  * was only worth it while the legacy stylesheet was what styled them, and that stops
  * being an argument the moment the design is deliberately not that one.
  */
+import { collecting } from "./collect";
 import { isClaimable, isComplete, msUntilRollover, questDef, questTroops } from "../platform";
 import type { ProfileStore, QuestDef, QuestState } from "../platform";
 import { el, resourceMark } from "./chrome";
@@ -95,7 +96,13 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
     card.classList.add("ready");
     (card as HTMLButtonElement).type = "button";
     card.setAttribute("aria-label", `Claim: ${def.text}`);
-    card.onclick = () => { if (opts.store.claimQuest(state.id)) opts.onClaimed(def); };
+    card.onclick = () => {
+      const land = collecting(card, opts.store);
+      const at = card.querySelector(".dqc-chip")?.getBoundingClientRect() ?? null;
+      if (!opts.store.claimQuest(state.id)) return;
+      opts.onClaimed(def);
+      land(() => at);
+    };
   }
   if (state.claimed) card.classList.add("done");
 

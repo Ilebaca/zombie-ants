@@ -12,6 +12,7 @@ import { icon } from "./icons";
 import { shelfArt } from "./shelf";
 import { roadPalette } from "./road-theme";
 import { TIERS } from "../engine";
+import { collecting } from "./collect";
 import { resourceRewards, showRewardReveal } from "./reward-reveal";
 
 interface Payout { mark: string; amount: number; name: string }
@@ -266,6 +267,7 @@ export function buildColonyRoad(
     if (claimable) {
       button.appendChild(el("span", "rd-action", "CLAIM"));
       button.onclick = () => {
+        const land = collecting(root, store);
         if (!store.claimRoad(key)) return;
         const rewards = resourceRewards(reward);
         if (reward.avatar) rewards.push({ kind: "avatar", id: reward.avatar });
@@ -273,7 +275,7 @@ export function buildColonyRoad(
         if (item) rewards.push({ kind: "trait", item });
         render();
         root.classList.add("popped");
-        const reveal = showRewardReveal(root, rewards, () => root.classList.remove("popped"));
+        const reveal = showRewardReveal(root, rewards, (from) => { root.classList.remove("popped"); land(from); });
         if (reveal) reveal.id = "roadPop";
       };
     } else if (needsPass && !claimed) button.onclick = onShop;

@@ -7,6 +7,7 @@ import { antPortrait, avatarFace, el, hudMark } from "./chrome";
 import { traitEmblem } from "./trait-emblem";
 import { shelfArt, shelfXl } from "./shelf";
 import { cutCoverFor } from "./covers";
+import type { Origin } from "./collect";
 
 export type RevealedReward =
   | { kind: "resource"; mark: "mycel" | "pheromone"; name: string; amount: number }
@@ -73,6 +74,7 @@ function rewardItem(reward: RevealedReward): HTMLElement {
   let art: HTMLElement;
   if (reward.kind === "resource") {
     name = reward.name;
+    item.dataset.purse = reward.mark;
     art = resourceArt(reward.mark, item);
   } else {
     art = el("div", "reward-art");
@@ -114,7 +116,7 @@ function rewardItem(reward: RevealedReward): HTMLElement {
 
 /** No close button or secondary actions: every tap dismisses the whole reveal. */
 export function buildRewardReveal(
-  rewards: readonly RevealedReward[], onClose: () => void,
+  rewards: readonly RevealedReward[], onClose: (from: Origin) => void,
 ): HTMLElement {
   const overlay = el("div", "reward-reveal");
   overlay.tabIndex = -1;
@@ -131,8 +133,11 @@ export function buildRewardReveal(
   const close = (): void => {
     if (closed) return;
     closed = true;
+    // Where each one stood, for whoever sends them on from there.
+    const at = new Map(Array.from(overlay.querySelectorAll<HTMLElement>("[data-purse]"),
+      (item) => [item.dataset.purse, (item.querySelector(".reward-art") ?? item).getBoundingClientRect()]));
     overlay.remove();
-    onClose();
+    onClose((purse) => at.get(purse) ?? null);
   };
   overlay.onclick = (event) => { event.stopPropagation(); close(); };
   overlay.onkeydown = (event) => {
@@ -147,15 +152,15 @@ export function buildRewardReveal(
 
 /** Portal deck rewards outside its transformed slides so they cover navigation too. */
 export function showRewardReveal(
-  owner: HTMLElement, rewards: readonly RevealedReward[], onClose: () => void = () => {},
+  owner: HTMLElement, rewards: readonly RevealedReward[], onClose: (from: Origin) => void = () => {},
 ): HTMLElement | null {
   if (!rewards.length) return null;
   const host = owner.closest<HTMLElement>("#app") ?? owner;
   dismissRewardReveal(host);
   const focused = document.activeElement;
-  const overlay = buildRewardReveal(rewards, () => {
+  const overlay = buildRewardReveal(rewards, (from) => {
     if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
-    onClose();
+    onClose(from);
   });
   host.appendChild(overlay);
   queueMicrotask(() => { if (overlay.isConnected) overlay.focus({ preventScroll: true }); });
