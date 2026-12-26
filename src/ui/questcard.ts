@@ -27,7 +27,7 @@
  */
 import { collecting } from "./collect";
 import { isClaimable, isComplete, msUntilRollover, questDef } from "../platform";
-import type { ProfileStore, QuestDef, QuestState } from "../platform";
+import type { ProfileStore, QuestDef, QuestReward, QuestState } from "../platform";
 import { el, resourceMark } from "./chrome";
 import { icon } from "./icons";
 
@@ -39,27 +39,29 @@ import { icon } from "./icons";
  */
 export function rewardLine(def: QuestDef): HTMLElement {
   const line = el("div", "dqc-pay");
-  const add = (mark: string, text: string): void => {
+  // The XP rides at the end, quieter: it is what every objective pays, so it is the part
+  // that tells one apart from another least.
+  line.append(...rewardChips(def.reward), el("span", "dqc-xp", `+${def.xp} XP`));
+  return line;
+}
+
+/** What a reward is, a chip for each thing in it. */
+export function rewardChips(reward: QuestReward): HTMLElement[] {
+  const chips: HTMLElement[] = [];
+  const add = (mark: Node, text: string): void => {
     const chip = el("span", "dqc-chip");
-    chip.append(resourceMark(mark, 20), el("span", undefined, text));
-    line.appendChild(chip);
+    chip.append(mark, el("span", undefined, text));
+    chips.push(chip);
   };
-  if (def.reward.mycel) add("mycel", `+${def.reward.mycel}`);
-  if (def.reward.pheromone) add("pheromone", `+${def.reward.pheromone}`);
+  if (reward.mycel) add(resourceMark("mycel", 20), `+${reward.mycel}`);
+  if (reward.pheromone) add(resourceMark("pheromone", 20), `+${reward.pheromone}`);
   // LARVA IS A RESOURCE, so it takes the painted mark like the other two (§ A RESOURCE
   // IS ALWAYS THE PAINTED MARK). Drawing it with the flat glyph family instead would be
   // the one currency on this card in a different family — `hud.test.ts` sweeps the whole
   // app for exactly that, and it sweeps the raw text, comments included.
-  if (def.reward.larva) add("brood", `+${def.reward.larva}`);
-  if (def.reward.troopPct) {
-    const chip = el("span", "dqc-chip");
-    chip.append(icon("swords", 18), el("span", undefined, `+${def.reward.troopPct}%`));
-    line.appendChild(chip);
-  }
-  // The XP rides at the end, quieter: it is what every objective pays, so it is the part
-  // that tells one apart from another least.
-  line.appendChild(el("span", "dqc-xp", `+${def.xp} XP`));
-  return line;
+  if (reward.larva) add(resourceMark("brood", 20), `+${reward.larva}`);
+  if (reward.troopPct) add(icon("swords", 18), `+${reward.troopPct}%`);
+  return chips;
 }
 
 export interface QuestCardOptions {

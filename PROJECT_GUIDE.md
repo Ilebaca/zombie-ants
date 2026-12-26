@@ -5869,6 +5869,20 @@ Every fifth mound sits at the same place in all fifty paintings, and the dive is
 sampled from each area's painting. `draw` is a pure function of time. A tap skips to the list, a second one ends it, and
 both count as seen; leaving Home or the app does not, and it plays again. Reduced motion gets the fade.
 
+## Wild Weekend
+A weekly event, Friday to Sunday night by the player's own calendar (`platform/weekend.ts`). The
+shape is the big weekly events' (Clash Royale's challenges, Brawl Stars' modifiers): a rule that
+changes how the game is played, a window that closes, and a ladder of wins that pays each time.
+- **A rule is a figure turned up, never a mechanic** (`engine/weekend-rules.ts`), and the same for
+  both sides. The computer, the HUD and a replay read it off the board with nothing to be told.
+- **It is in `MatchSetup.rule`**, so a match is resumed and watched back under it, and one begun
+  before Sunday night still counts after.
+- **The calendar decides which one**, so every phone has the same weekend with no server.
+- **Five wins, five prizes**, the last with a crown for the profile (`crowns`). A loss costs what
+  it always costs and takes nothing back. What is owed when the next weekend starts is paid then.
+- **It is played against the computer**: the server knows only the usual rules (`App.seek`).
+- `App.weekendRule` is set by the event's Play and forgotten on any screen but the setup.
+
 ## Big moments on the board
 - **The blow that ends it** (`BoardRenderer.finalBlow`): a nest that falls is watched falling, at
   a third of the speed, with the picture leaning in on it, and only then does the winner take

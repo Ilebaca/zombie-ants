@@ -61,7 +61,7 @@ const finishAll = (s: ProfileStore): void => {
 describe("the day's list", () => {
   it("shows ten objectives and counts how many are done", () => {
     const s = store();
-    const root = buildDaily(s, () => {});
+    const root = buildDaily(s, () => {}, () => {});
     expect(root.querySelectorAll(".dqc").length).toBe(QUESTS_PER_DAY);
     expect(root.querySelector(".dqn")?.textContent).toBe(`0 of ${QUESTS_PER_DAY} done`);
     // The countdown is a fact about the day, and it has to be on the screen.
@@ -76,8 +76,8 @@ describe("the day's list", () => {
    */
   it("never advances an objective by being opened", () => {
     const s = store();
-    buildDaily(s, () => {});
-    buildDaily(s, () => {});
+    buildDaily(s, () => {}, () => {});
+    buildDaily(s, () => {}, () => {});
     expect(s.dailyQuests().every((q) => q.progress === 0)).toBe(true);
     expect(s.get().mycel).toBe(0);
     expect(s.get().xp).toBe(0);
@@ -98,7 +98,7 @@ describe("the day's list", () => {
         p.quests = [{ id, progress: 0, claimed: false }];
       });
       const def = questDef(id)!;
-      const card = buildDaily(s, () => {}).querySelector(".dqc")!;
+      const card = buildDaily(s, () => {}, () => {}).querySelector(".dqc")!;
       const meta = card.querySelector(".dqc-pay")!;
       expect(meta.textContent, `${id} never says what it pays`).toContain(`+${def.xp} XP`);
       // THE MARK CARRIES THE KIND and the figure carries the amount — the tile is half a
@@ -131,7 +131,7 @@ describe("the day's list", () => {
     const def = questDef(first.id)!;
 
     // RUNNING: not a control at all, and nothing red on it.
-    let root = buildDaily(s, () => {});
+    let root = buildDaily(s, () => {}, () => {});
     let tile = root.querySelector(`.dqc[data-quest="${def.id}"]`)!;
     expect(tile.tagName, "an unfinished tile is pressable").toBe("DIV");
     expect(tile.querySelector(".dqc-bang"), "an unfinished tile is flagged").toBeNull();
@@ -142,7 +142,7 @@ describe("the day's list", () => {
 
     // EARNED: the whole tile is the button, and it wears the exclamation.
     s.questProgress(def.kind, def.goal);
-    root = buildDaily(s, () => {});
+    root = buildDaily(s, () => {}, () => {});
     tile = root.querySelector(`.dqc[data-quest="${def.id}"]`)!;
     expect(tile.classList.contains("ready")).toBe(true);
     expect(tile.tagName, "an earned tile is not the claim").toBe("BUTTON");
@@ -163,7 +163,7 @@ describe("the day's list", () => {
     expect(s.get().xp, "pressing the tile paid nothing").toBe(def.xp);
 
     // CLAIMED: grey, not a control, and it says when the day comes back.
-    root = buildDaily(s, () => {});
+    root = buildDaily(s, () => {}, () => {});
     tile = root.querySelector(`.dqc[data-quest="${def.id}"]`)!;
     expect(tile.classList.contains("done")).toBe(true);
     expect(tile.tagName, "a claimed tile can still be pressed").toBe("DIV");
@@ -177,11 +177,11 @@ describe("the day's list", () => {
 
   it("states the sweep bonus, and says so once it is banked", () => {
     const s = store();
-    expect(buildDaily(s, () => {}).querySelector(".dqsweep")?.textContent)
+    expect(buildDaily(s, () => {}, () => {}).querySelector(".dqsweep")?.textContent)
       .toContain(String(QUEST_SWEEP_BONUS.mycel));
     finishAll(s);
     for (const q of [...s.dailyQuests()]) s.claimQuest(q.id);
-    const swept = buildDaily(s, () => {});
+    const swept = buildDaily(s, () => {}, () => {});
     expect(swept.querySelector(".dqsweep")?.classList.contains("got")).toBe(true);
     expect(swept.querySelector(".dqn")?.textContent).toBe(`${QUESTS_PER_DAY} of ${QUESTS_PER_DAY} done`);
   });
@@ -199,7 +199,7 @@ describe("the day's list", () => {
    * tray; named `challenges` it clears by 26.
    */
   it("is built under the id the tab tray reserves room for", () => {
-    expect(buildDaily(store(), () => {}).id).toBe("challenges");
+    expect(buildDaily(store(), () => {}, () => {}).id).toBe("challenges");
     const reserve = css();
     const at = reserve.indexOf("#shop, #anthill, #antarium, #challenges");
     expect(at, "the deck screens no longer reserve room for the tray").toBeGreaterThan(-1);
@@ -238,7 +238,7 @@ describe("the New sticker on the daily tab", () => {
     expect(tag?.getAttribute("aria-hidden")).toBe("true");
     // AND THE FLOATING BUTTON IS GONE FROM HOME. It was a second door to this very
     // slide, so what it bought was a shortcut to a screen already one tap away.
-    expect(host.querySelector("#home .dailyfab:not(.hatchfab)"),
+    expect(host.querySelector("#home .dailyfab:not(.hatchfab, .weekfab)"),
       "the daily button came back to home").toBeNull();
 
     host.querySelector<HTMLButtonElement>(TAB)?.click();

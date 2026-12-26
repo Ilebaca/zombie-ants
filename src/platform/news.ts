@@ -52,6 +52,23 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "wildweekend",
+    major: true,
+    tag: "update",
+    title: "Wild Weekend",
+    lead: "Every Friday to Sunday, one rule of the game is turned up.",
+    at: Date.UTC(2026, 11, 26, 12),
+    art: { kind: "mark", icon: "crown", col: "#ffd23f" },
+    body: [
+      "A new rule every week: growth that doubles, abilities that come back twice as fast, "
+      + "armies five times the size, a Hive whose surge goes on and on. It is the same for "
+      + "both colonies.",
+      "Win up to five matches of it for a prize each. The fifth pays three larva and a crown "
+      + "that stays on your profile.",
+      "The crown on the home screen takes you there while it is on.",
+    ],
+  },
+  {
     id: "evenants",
     tag: "balance",
     title: "Every colony is worth playing",

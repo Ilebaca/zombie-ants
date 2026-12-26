@@ -13,12 +13,13 @@
  * opening this screen can never award anything by itself. That rule predates the list
  * and is the whole reason the quest machinery could be pointed at this screen unchanged.
  */
-import { QUESTS_PER_DAY, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover } from "../platform";
+import { QUESTS_PER_DAY, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover, weekendAt } from "../platform";
 import type { ProfileStore, QuestState } from "../platform";
 import { el, redraw, resourceMark, screenEl, screenHeader } from "./chrome";
 import { groupSections } from "./groups";
 import { icon } from "./icons";
 import { questCard } from "./questcard";
+import { timeLeft } from "./weekend";
 
 /** "0h 35m" — the countdown the old scenario screen carried, kept for the same reason. */
 export function untilRollover(now: number = Date.now()): string {
@@ -28,7 +29,7 @@ export function untilRollover(now: number = Date.now()): string {
   return `${hours}h ${minutes}m`;
 }
 
-export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement {
+export function buildDaily(store: ProfileStore, onBack: () => void, onWeekend: () => void): HTMLElement {
   /*
    * THE SCREEN IS `challenges`, WHICH IS THE TAB IT IS.
    *
@@ -48,7 +49,7 @@ export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement
     const list = el("div", "antscroll");
     list.id = "dailyBody";
 
-    list.appendChild(banner(quests));
+    list.append(weekendRow(onWeekend), banner(quests));
     // TWO IN A ROW, asked for directly — which is also what lets a tile be square.
     const grid = el("div", "dqgrid");
     for (const q of quests) {
@@ -112,6 +113,26 @@ export function buildDaily(store: ProfileStore, onBack: () => void): HTMLElement
 
   render();
   return root;
+}
+
+/** The weekend event, on every day of the week: it is on, or it is this long away. */
+function weekendRow(onOpen: () => void): HTMLElement {
+  const event = weekendAt();
+  const row = el("button", "pf-row wk-row");
+  row.type = "button";
+  row.id = "toWeekend";
+  const mark = el("span", "pf-rowic");
+  mark.appendChild(icon("crown", 20));
+  const words = el("div", "pf-rowb");
+  words.append(
+    el("div", "pf-rowt", `Wild Weekend: ${event.name}`),
+    el("div", "pf-rows", `${event.live ? "Ends" : "Starts"} in ${timeLeft(event.left)}`),
+  );
+  const go = el("span", "pf-rowgo");
+  go.appendChild(icon("next", 13));
+  row.append(mark, words, go);
+  row.onclick = onOpen;
+  return row;
 }
 
 /** Whether anything on today's list is sitting there finished and unclaimed. */

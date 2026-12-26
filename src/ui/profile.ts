@@ -190,7 +190,14 @@ function who(
   face.setAttribute("aria-label", face.title);
 
   const side = el("div", "pf-who");
-  side.append(el("div", "pf-name", profile.name));
+  const name = el("div", "pf-name", profile.name);
+  if (profile.crowns > 0) {
+    const crowns = el("span", "pf-crowns");
+    crowns.append(icon("crown", 15), el("span", undefined, String(profile.crowns)));
+    crowns.setAttribute("aria-label", `${profile.crowns} Wild Weekend crowns`);
+    name.appendChild(crowns);
+  }
+  side.append(name);
   const bar = el("div", "pf-bar");
   const fill = el("i");
   fill.style.width = `${Math.round(progress.pct * 100)}%`;

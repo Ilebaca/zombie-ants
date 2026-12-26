@@ -126,9 +126,10 @@ export function settleMatch(s: Settlement): Recap {
    * answer.
    */
   if (won) store.update((p) => { p.larva += WIN_LARVA; });
+  if (won && s.record.setup.rule) store.weekendWon(s.record.setup.rule);
 
 
-  const after = store.get();
+  const after = store.get(), rule = s.record.setup.rule;
   const level = store.level().level;
   return {
     turns: s.state.turn,
@@ -141,6 +142,7 @@ export function settleMatch(s: Settlement): Recap {
     mycel: after.mycel - beforeMycel,
     larva: store.hatchOpen() ? after.larva - beforeLarva : null,
     leveledTo: level > beforeLevel ? level : null,
+    weekendWins: won && rule ? after.weekend.wins : null,
     reason: s.reason,
   };
 }

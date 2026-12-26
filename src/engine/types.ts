@@ -119,7 +119,11 @@ export interface GameState {
    * a different roll from the one the real match is playing on.
    */
   boon: Record<Player, number>;
+  /** The weekend event this match is part of (engine/weekend-rules.ts). */
+  rule?: WeekendRule;
 }
+
+export type WeekendRule = "boom" | "host" | "storm" | "gems" | "feast";
 
 export interface MapLimits {
   turnLimit: number;

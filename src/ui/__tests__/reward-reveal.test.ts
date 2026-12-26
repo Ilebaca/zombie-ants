@@ -80,7 +80,7 @@ describe("full-screen reward reveals", () => {
     });
     // The list is the Daily screen's now (ui/daily.ts); the Colony screen keeps the
     // level the XP pays into and a row through to it.
-    const root = buildDaily(store, () => {});
+    const root = buildDaily(store, () => {}, () => {});
     root.querySelector<HTMLButtonElement>(".dqc.ready")!.click();
     const mycel = (def.reward.mycel ?? 0) + QUEST_SWEEP_BONUS.mycel;
     expect(store.get().mycel).toBe(mycel);

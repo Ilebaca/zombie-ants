@@ -11,7 +11,7 @@
  */
 import { SPECIES } from "../engine";
 import type { GameOverReason, Player, SpeciesId } from "../engine";
-import { compact } from "../platform";
+import { WEEKEND_STEPS, compact } from "../platform";
 import { clockOf, el, hudMark, RESOURCE_MARKS, resourceMark } from "./chrome";
 import { icon } from "./icons";
 
@@ -35,6 +35,8 @@ export interface Recap {
    */
   larva: number | null;
   leveledTo: number | null;
+  /** Wins this weekend, after winning one of its matches. */
+  weekendWins: number | null;
   reason: GameOverReason | null;
   /*
    * THERE IS NO CHALLENGE ON A RESULT CARD ANY MORE. The scripted ladder is gone
@@ -120,6 +122,13 @@ winner: Player | null, recap: Recap, act: ResultActions,
     const banner = el("div", "levelup");
     banner.append(icon("star", 16), el("b", undefined, `Colony level ${recap.leveledTo}`));
     card.appendChild(banner);
+  }
+
+  if (recap.weekendWins !== null) {
+    const line = el("div", "levelup");
+    line.id = "overWeekend";
+    line.append(icon("crown", 16), el("b", undefined, `Wild Weekend: ${recap.weekendWins} of ${WEEKEND_STEPS.length} wins`));
+    card.appendChild(line);
   }
 
   // WHAT THE MATCH LOOKED LIKE. Quieter, and on a grid: four facts in a row across a

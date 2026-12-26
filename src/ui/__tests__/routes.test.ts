@@ -98,7 +98,7 @@ describe("the lucky hatch", () => {
 
   it("is the bottom button of two on home", () => {
     const { host, app } = open();
-    const fabs = Array.from(host.querySelectorAll<HTMLElement>(".settingsfab, .dailyfab"));
+    const fabs = Array.from(host.querySelectorAll<HTMLElement>(".settingsfab, .dailyfab:not(.weekfab)"));
     const hatch = host.querySelector<HTMLButtonElement>(".hatchfab");
     expect(hatch, "the hatch has no button on home").toBeTruthy();
     // TWO, not three: the daily button went to the bottom bar, where the list already

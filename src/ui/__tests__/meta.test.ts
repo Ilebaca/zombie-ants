@@ -1456,7 +1456,7 @@ describe("colony screen", () => {
    */
   it("lists the day's ten objectives with their progress", () => {
     const s = store();
-    const root = buildDaily(s, () => {});
+    const root = buildDaily(s, () => {}, () => {});
     expect(root.querySelectorAll(".dqc").length).toBe(s.dailyQuests().length);
     expect(root.querySelectorAll(".dqc").length).toBe(QUESTS_PER_DAY);
     // Nothing is claimable on a fresh profile.
@@ -1470,7 +1470,7 @@ describe("colony screen", () => {
     const def = questDef(first.id)!;
     s.questProgress(def.kind, def.goal);
 
-    const root = buildDaily(s, () => {});
+    const root = buildDaily(s, () => {}, () => {});
     // THE WHOLE TILE IS THE CLAIM once there is something to take — no button inside it.
     const claim = root.querySelector<HTMLButtonElement>(".dqc.ready");
     expect(claim?.tagName, "an earned tile is not pressable").toBe("BUTTON");
@@ -1492,7 +1492,7 @@ describe("colony screen", () => {
     const def = s.dailyQuests().map((q) => questDef(q.id)!).find((d) => d.goal > 1);
     expect(def, "nothing today takes more than one step").toBeTruthy();
     s.questProgress(def!.kind, 1);
-    const root = buildDaily(s, () => {});
+    const root = buildDaily(s, () => {}, () => {});
     // Two objectives can share a kind, so one step can move more than one button.
     const labels = Array.from(root.querySelectorAll(".dqc-count")).map((b) => b.textContent);
     expect(labels).toContain(`1/${def!.goal}`);
@@ -1689,7 +1689,7 @@ describe("legacy markup parity", () => {
    * and a white fill with black text.
    */
   it("draws the day's objectives as square tiles, two in a row", () => {
-    const root = buildDaily(store(), () => {});
+    const root = buildDaily(store(), () => {}, () => {});
     expect(root.id).toBe("challenges");
     expect(root.querySelector("#dailyBody")).toBeTruthy();
     expect(root.querySelectorAll(".dqgrid .dqc").length, "the tiles are not in the grid")

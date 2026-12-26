@@ -1,0 +1,92 @@
+#weekend .antscroll { display: flex; flex-direction: column; gap: var(--block); }
+#weekend .wk-top { display: flex; align-items: center; gap: 14px; padding: 16px; }
+#weekend .wk-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--action-radius);
+  background: var(--hud-well);
+  color: #ffd23f;
+}
+#weekend .wk-words { min-width: 0; }
+#weekend .wk-name { margin: 0; color: var(--hud-ink); font: 400 25px/1.1 var(--font-display); }
+#weekend .wk-says { margin: 5px 0 8px; color: var(--hud-dim); font-size: 14px; font-weight: 700; line-height: 1.4; }
+#weekend .wk-clock { color: var(--grass-glow); font-size: 13px; font-weight: 900; }
+
+#app #weekend .wk-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 14px;
+  background: none;
+  color: var(--hud-ink);
+  font: inherit;
+  text-align: left;
+}
+#weekend .wk-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--hud-well);
+  color: var(--hud-mute);
+  font: 400 15px/1 var(--font-display);
+}
+#weekend :is(.ready, .done) .wk-n { background: var(--hud-go); color: #fff; }
+#weekend .wk-what { flex: 1; min-width: 0; font: 400 15px/1.2 var(--font-display); }
+#weekend .wk-pay { display: flex; align-items: center; gap: 10px; }
+#weekend .done :is(.wk-what, .dqc-chip) { color: var(--hud-mute); }
+#weekend .wk-crown { color: #ffd23f; }
+#weekend .wk-state { display: grid; place-items: center end; min-width: 20px; color: var(--grass-glow); }
+/* The same sticker a finished challenge wears. */
+#weekend .wk-claim {
+  padding: 2px 9px;
+  border: 2px solid #000;
+  border-radius: 3px;
+  background: #fff;
+  color: #000;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .06em;
+  transform: rotate(-2.5deg);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
+}
+#weekend .wk-step.ready { cursor: pointer; }
+#weekend .wk-step.ready:active { transform: translateY(1px); }
+#weekend .cta { flex: none; margin-top: var(--block); }
+#weekend .cta:disabled { cursor: default; background: var(--hud-well) !important; color: var(--hud-mute) !important; }
+
+/* On Home, while it is on: the button says how long is left. */
+#home .homefabs .weekfab svg { color: #ffd23f; }
+.weekfab .wk-left {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* The same news on the challenges screen, on the days it is not on too. */
+#challenges .wk-row { width: 100%; margin-bottom: var(--block); text-align: left; cursor: pointer; }
+
+#profile .pf-crowns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 9px;
+  color: #ffd23f;
+  font-size: .8em;
+  vertical-align: middle;
+}

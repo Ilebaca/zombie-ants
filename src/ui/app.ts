@@ -6,11 +6,11 @@
  * through `onExit`.
  */
 import { START_SHAPES, STYLES, arrangeTutorial, createGame, lookById, startsFirst } from "../engine";
-import type { MatchSetup, Player, SpeciesId } from "../engine";
+import type { MatchSetup, Player, SpeciesId, WeekendRule } from "../engine";
 import type { ShapeId } from "../engine";
 import {
   DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
-  SEARCH_MS, SuspendStore, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  SEARCH_MS, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
@@ -65,6 +65,7 @@ import type { Recap } from "./result";
 import { buildColonyRoad } from "./road";
 import { Deck } from "./deck";
 import { cancelCollect } from "./collect";
+import { buildWeekend, timeLeft } from "./weekend";
 import { HomeGainAnimation } from "./home-gain";
 import { dismissRewardReveal } from "./reward-reveal";
 import "./reward-reveal.css";
@@ -90,7 +91,7 @@ type ScreenId =
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "shop" | "inventory" | "keepsafe"
-  | "avatars" | "inbox";
+  | "avatars" | "inbox" | "weekend";
 
 /**
  * Is this press on something that ACTS?
@@ -128,6 +129,8 @@ export class App {
   private readonly arrival = new Arrival();
   private destroyed = false;
   private match: MatchScreen | null = null;
+  /** The weekend rule the next match is for, from pressing Play on the event until leaving it. */
+  private weekendRule: WeekendRule | null = null;
   private overlay: HTMLElement | null = null;
   private nav: HTMLElement | null = null;
   /** Which colony the #antup page is showing. */
@@ -1004,6 +1007,7 @@ export class App {
     dismissRewardReveal(this.host);
     cancelCollect();
     if (id !== "home") this.leaveHome();
+    if (id !== "formation") this.weekendRule = null;
     this.activeScreen = id;
     queueMicrotask(() => {
       this.syncMailBadge();
@@ -1397,7 +1401,13 @@ export class App {
      */
     // THE DECK'S FIFTH SLIDE IS THE LIST, and it is the only place it is built: every
     // way in slides to this tab (`onNav`), so there is never a second copy of it.
-    if (id === "challenges") return buildDaily(this.profile, () => this.show("home"));
+    if (id === "challenges") return buildDaily(this.profile, () => this.show("home"), () => this.show("weekend"));
+    if (id === "weekend") {
+      return buildWeekend(this.profile, {
+        onBack: () => this.show("home"),
+        onPlay: () => { this.weekendRule = weekendAt().rule; this.show("formation"); },
+      });
+    }
     // The one menu entry that really is unbuilt (PROJECT_GUIDE.md §9: the lucky hatch needs the
     if (id === "luckyhatch") {
       return buildHatch(this.profile, {
@@ -1743,6 +1753,22 @@ export class App {
     hatch.onclick = () => this.show("luckyhatch");
 
     fabs.append(settings, hatch);
+    // Only while it is on, or still owes something. The challenges screen has it every day.
+    const event = weekendAt(), owed = weekendOwed(this.profile.weekend()).length > 0;
+    if (event.live || owed) {
+      const wild = el("button", "dailyfab weekfab");
+      wild.title = "Wild Weekend";
+      wild.setAttribute("aria-label", "Wild Weekend");
+      wild.append(hudMark("crown", 36, 26), el("span", "wk-left", event.live ? timeLeft(event.left).split(" ")[0] : "Over"));
+      if (owed) {
+        wild.classList.add("hasnew");
+        const tag = el("span", "newtag dailyfab-bang", "!");
+        tag.setAttribute("aria-hidden", "true");
+        wild.appendChild(tag);
+      }
+      wild.onclick = () => this.show("weekend");
+      fabs.appendChild(wild);
+    }
     row.appendChild(fabs);
     bar.appendChild(row);
 
@@ -1792,6 +1818,8 @@ export class App {
     // No new match on an old build. This is reached from the result card too, where the
     // prompt has not had a screen to stand on yet.
     if (this.mustUpdate) { this.show("home"); return; }
+    // It may have closed since Play was pressed, or since the last match of it ended.
+    if (this.weekendRule && !weekendAt().live) { this.show("weekend"); return; }
 
     const me = this.profile.get();
     const screen: MatchmakingScreen = this.openMatchmaking({
@@ -1812,7 +1840,8 @@ export class App {
   /** A person if there is one, and the AI if there is not. */
   private async seek(colony: number, signal: AbortSignal): Promise<Opponent> {
     const began = Date.now();
-    const live = await this.online.find(this.entry(), signal);
+    // The weekend is played against the computer: the server only knows the usual rules.
+    const live = this.weekendRule ? null : await this.online.find(this.entry(), signal);
     if (live) return this.seat(live);
     // However long that took comes off the wait, so nobody pays for two searches. And no
     // two searches take the same time: people turn up when they turn up.
@@ -1933,7 +1962,7 @@ export class App {
   /** Leaving the setup screen abandons whatever flow it was opened for. */
   private leaveSetup(): void {
     this.duel = null;
-    this.show("home");
+    this.show(this.weekendRule ? "weekend" : "home");
   }
 
   private clearMatchmaking(): void {
@@ -2040,8 +2069,10 @@ export class App {
     // entry is written from, and what a suspended match is resumed from. A resumed one
     // brings its own back verbatim rather than rebuilding a matching copy: two spellings
     // of one opening is two boards waiting to disagree.
+    const rule = tutorial ? null : this.weekendRule;
     const setup: MatchSetup = opening ?? {
       rulesVersion: 2,
+      ...(rule ? { rule } : {}),
       map,
       species: { you: mySpecies, ai: aiSpecies },
       seed,
@@ -2061,6 +2092,7 @@ export class App {
       mods,
       seed,
       first,
+      ...(setup.rule ? { rule: setup.rule } : {}),
     });
 
     // A first match played straight cannot teach the game: the Hive sleeps for ten turns
@@ -2141,6 +2173,7 @@ export class App {
       // The same mods must drive combat, or Mandible/Cuticle research would show up in the
       // income readout but do nothing in a fight.
       ctx: { mods },
+      rule: WEEKENDS.find((w) => w.rule === setup.rule),
       // Tutorials and fixed scenarios retain their own controls. Regular opponents use
       // the chapter policy saved with the opening; old matches retain their named profile.
       difficulty,

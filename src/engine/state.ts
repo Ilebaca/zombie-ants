@@ -12,8 +12,9 @@ import { nextRandom, seeded } from "./random";
 import { cooldownChance } from "./research";
 import { speciesOf } from "./species";
 import { NEUTRAL_MODS } from "./types";
+import { turned } from "./weekend-rules";
 import type {
-  EngineEvent, GameState, Grid, Player, PlayerMods, SpeciesId, Tile,
+  EngineEvent, GameState, Grid, Player, PlayerMods, SpeciesId, Tile, WeekendRule,
 } from "./types";
 
 export interface NewGameOptions {
@@ -39,6 +40,8 @@ export interface NewGameOptions {
   first?: Player;
   /** Who holds the first seat (`GameState.host`). The player, unless a server said otherwise. */
   host?: Player;
+  /** The weekend event it is played under, if it is part of one. */
+  rule?: WeekendRule;
 }
 
 /**
@@ -120,6 +123,12 @@ export function createGame(opts: NewGameOptions): GameState {
   state.boon[guest] = rollBoon(state, mods[guest].boonPct);
   placeStart(state, "you", shape, mods.you);
   placeStart(state, "ai", aiShape, mods.ai);
+
+  if (opts.rule) {
+    state.rule = opts.rule;
+    for (const p of ["you", "ai"] as const) state.cooldown[p] = Math.ceil(state.cooldown[p] / turned(opts.rule).recharge);
+    for (const row of grid) for (const t of row) if (t.owner) t.soldiers *= turned(opts.rule).start;
+  }
 
   setHiveDefence(state);
   recomputeConnectivity(state);

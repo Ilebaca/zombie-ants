@@ -3,6 +3,7 @@ import { allTiles, nestTile } from "./board";
 import { isArmoured } from "./combat";
 import { isConnected } from "./connectivity";
 import { hiveBuffMultiplier } from "./hive";
+import { turned } from "./weekend-rules";
 import { recordedGrowthFactor } from "./record-rules";
 import type { EngineEvent, GameState, Player, PlayerMods, Tile } from "./types";
 
@@ -14,9 +15,10 @@ function producers(state: GameState, p: Player): Tile[] {
 /** Base output of a single tile, before the shared Hive multiplier. */
 function tileOutput(state: GameState, t: Tile, mods: PlayerMods): number {
   const own = t.struct === "nest" ? PROD.nest
-    : t.terrain === "resource" ? PROD.resourceStable + chamberGain.cultivate(mods.cultivate)  // Fungal Cultivation
+    : t.terrain === "resource"
+      ? (PROD.resourceStable + chamberGain.cultivate(mods.cultivate)) * turned(state.rule).seams  // Fungal Cultivation
     : PROD.stable;
-  return own + abilityGrowth(state, t);
+  return (own + abilityGrowth(state, t)) * turned(state.rule).growth;
 }
 
 /** Growth an ability has left on a tile: workers coming up a gallery, a garden behind its wall. */

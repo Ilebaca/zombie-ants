@@ -20,6 +20,7 @@ import { addEffect, effectAt, garrisonOf, strike, takesArmour } from "./effects"
 import { speciesOf } from "./species";
 import { shuffle } from "./random";
 import { PERMANENT } from "./types";
+import { turned } from "./weekend-rules";
 import type {
   Ability, Coord, EngineEvent, GameState, Player, PlayerMods, Tile,
 } from "./types";
@@ -176,7 +177,7 @@ export function activateAbility(
   }
   if (!fired) return [];
 
-  state.cooldown[p] = abilityCooldown(ability, mods, state.boon[p]);
+  state.cooldown[p] = Math.ceil(abilityCooldown(ability, mods, state.boon[p]) / turned(state.rule).recharge);
   events.unshift({ type: "abilityCast", owner: p, kind: ability.kind, name: ability.name });
 
   /*

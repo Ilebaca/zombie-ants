@@ -81,6 +81,8 @@ export {
 export type {
   LevelProgress, QuestDef, QuestEligibility, QuestFacts, QuestKind, QuestReward, QuestState,
 } from "./quests";
+export { NO_WEEKEND, WEEKENDS, WEEKEND_STEPS, weekendAt, weekendOwed } from "./weekend";
+export type { Weekend, WeekendDef, WeekendState } from "./weekend";
 export { DISCONNECT_MS, SuspendStore, liveKey, suspendKey } from "./suspend";
 export type { Resumed, MatchStanding, SuspendDifficulty, SuspendFoe, Suspended } from "./suspend";
 export { HISTORY_MAX, RECORD_MAX_MOVES, addToHistory, canReplay, fitRecord, outcomeOf } from "./history";

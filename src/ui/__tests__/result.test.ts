@@ -27,6 +27,7 @@ const recap = (over: Partial<Recap> = {}): Recap => ({
   mycel: 25,
   larva: null,
   leveledTo: null,
+  weekendWins: null,
   reason: null,
   ...over,
 });

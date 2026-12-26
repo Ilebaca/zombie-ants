@@ -29,7 +29,7 @@ import { compact } from "../platform";
 import type { SpotRect, Tour, TourStep } from "./tour";
 import { icon } from "./icons";
 import type { Cue, Feedback } from "../platform";
-import { el } from "./chrome";
+import { el, hudMark } from "./chrome";
 import { abilityArtFor } from "./abilityart";
 
 /** Seconds a player gets per move before the turn passes automatically. */
@@ -92,6 +92,8 @@ export interface MatchOptions {
   state: GameState;
   mods: Record<Player, PlayerMods>;
   ctx: ActionContext;
+  /** What is different about this match, said on a card before the first turn. */
+  rule?: { name: string; says: string; icon: string };
   difficulty: Difficulty;
   aiControl?: import("../engine").AdaptiveControl;
   /**
@@ -361,6 +363,13 @@ export class MatchScreen {
     if (this.introTimer) { clearTimeout(this.introTimer); this.introTimer = null; }
     if (!this.startedAt) this.startedAt = performance.now();
     this.renderer.endIntro();
+    const { rule } = this.opts;
+    // Read first, then played: nobody's clock runs under the card.
+    if (rule && !this.opts.resumed) {
+      this.afterCard = () => this.beginTurn();
+      this.showCard({ title: rule.name, body: rule.says, over: "Wild Weekend", accent: "#ffd23f", art: hudMark(rule.icon, 72) });
+      return;
+    }
     this.beginTurn();
     if (this.opts.tutorial && this.opts.tour) this.startTour();
   };
@@ -866,40 +875,40 @@ export class MatchScreen {
    * length back would make casting an ability a way to buy another thirty seconds.
    */
   private showSpellCard(ability: Ability, who: Player): void {
-    const card = this.root.querySelector<HTMLElement>("#spellCard");
-    if (!card) return;
-    const title = card.querySelector(".sc-title");
-    const body = card.querySelector(".sc-desc");
-    if (title) title.textContent = ability.name;
-    if (body) body.textContent = ability.desc;
+    const painted = abilityArtFor(ability);
+    let art: HTMLImageElement | null = null;
+    if (painted) {
+      art = document.createElement("img");
+      art.src = painted;
+      art.alt = "";                         // the name is the line under it
+      art.setAttribute("aria-hidden", "true");
+      art.decoding = "async";
+    }
     // WHOSE CAST IT IS. The card was the player's only, so it never had to say — and the
     // moment the enemy gets one too, an unattributed "Venom Rain" over the board reads as
-    // something you did. `.sc-cast` is the legacy card's own accent line and was empty
-    // from the day it was ported; `--sc-accent` is the colour it is written in, which is
-    // the second half of the same answer.
-    const cast = card.querySelector<HTMLElement>(".sc-cast");
-    if (cast) {
-      cast.textContent = this.opts.plates?.[who]?.name ?? (who === "you" ? "You" : "Enemy");
-      card.style.setProperty("--sc-accent", who === "you" ? "var(--you)" : "var(--ai)");
+    // something you did.
+    this.showCard({
+      title: ability.name, body: ability.desc, art, painted: !!painted,
+      over: this.opts.plates?.[who]?.name ?? (who === "you" ? "You" : "Enemy"),
+      accent: who === "you" ? "var(--you)" : "var(--ai)",
+    });
+  }
+
+  /** Something the player is meant to read, over the board, with the match held under it. */
+  private showCard(says: {
+    title: string; body: string; over: string; accent: string; art: Node | null; painted?: boolean;
+  }): void {
+    const card = this.root.querySelector<HTMLElement>("#spellCard");
+    if (!card) return;
+    for (const [at, text] of [[".sc-cast", says.over], [".sc-title", says.title], [".sc-desc", says.body]] as const) {
+      const line = card.querySelector(at);
+      if (line) line.textContent = text;
     }
-    // The picture box is the legacy build's EMOJI frame — a 52px glyph centred in a
-    // plate — and this build draws no emoji (§10), so it has been an empty rectangle at
-    // the top of every cast card since. It holds the ability's painting where there is
-    // one, and an unpainted ability shows the plate it always showed.
+    card.style.setProperty("--sc-accent", says.accent);
+    // Empty, it is the legacy build's plate (§10).
     const frame = card.querySelector<HTMLElement>(".sc-img");
-    if (frame) {
-      const art = abilityArtFor(ability);
-      frame.replaceChildren();
-      frame.classList.toggle("painted", !!art);
-      if (art) {
-        const img = document.createElement("img");
-        img.src = art;
-        img.alt = "";                       // the name is the line under it
-        img.setAttribute("aria-hidden", "true");
-        img.decoding = "async";
-        frame.appendChild(img);
-      }
-    }
+    frame?.replaceChildren(...(says.art ? [says.art] : []));
+    frame?.classList.toggle("painted", !!says.painted);
     card.classList.remove("show");
     void card.offsetWidth;                  // restart the CSS animation
     card.classList.add("show");

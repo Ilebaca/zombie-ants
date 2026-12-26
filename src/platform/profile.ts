@@ -12,13 +12,15 @@ import {
   looksFor, researchCost, combatPower,
 } from "../engine";
 import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
-import type { Difficulty, Look, Player, PlayerMods, SpeciesId } from "../engine";
+import type { Difficulty, Look, Player, PlayerMods, SpeciesId, WeekendRule } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
 import {
   QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
   questTroops, rollQuests, unclaimedLevels,
-  type QuestFacts, type QuestKind, type QuestState,
+  type QuestFacts, type QuestKind, type QuestReward, type QuestState,
 } from "./quests";
+import { NO_WEEKEND, WEEKENDS, WEEKEND_STEPS, weekendAt, weekendOf, weekendOwed } from "./weekend";
+import type { WeekendState } from "./weekend";
 import { NEWS, newsLatestAt, unreadNews } from "./news";
 import {
   ROAD_CHAPTERS, ROAD_STOPS, chapterOf, freeReward, isPassKey, passReward, rewardFor, roadColony, roadKey,
@@ -253,6 +255,9 @@ export interface Profile {
   quests: QuestState[];
   questDay: number;
   questStreak: number;
+  /** The weekend event last played, and how many of them have been won right through. */
+  weekend: WeekendState;
+  crowns: number;
   /** Colony level: total XP earned, and which level rewards have been taken. */
   xp: number;
   claimedLevels: number[];
@@ -348,6 +353,8 @@ export function defaultProfile(): Profile {
     quests: [],
     questDay: 0,
     questStreak: 0,
+    weekend: { ...NO_WEEKEND, claimed: [] },
+    crowns: 0,
     xp: 0,
     claimedLevels: [],
     // The colony the Antarium opens on before the player has fielded anything. The picker
@@ -521,6 +528,8 @@ export function normalise(raw: unknown): Profile {
       : [],
     questDay: int(p.questDay, 0, 1e9, 0),
     questStreak: int(p.questStreak, 0, 1e9, 0),
+    weekend: weekendOf(p.weekend),
+    crowns: int(p.crowns, 0, 1e6, 0),
     xp: int(p.xp, 0, 1e9, 0),
     claimedLevels: Array.isArray(p.claimedLevels)
       ? [...new Set(p.claimedLevels.filter((l): l is number => typeof l === "number" && Number.isFinite(l) && l > 0)
@@ -1870,22 +1879,48 @@ export class ProfileStore {
     const state = this.profile.quests.find((q) => q.id === id);
     const def = questDef(id);
     if (!state || !def || !isClaimable(state)) return false;
-    // Worked out before the write, against the colony as it stands.
-    const troops = questTroops(this.profile.colony, def.reward.troopPct);
     this.update((p) => {
       const q = p.quests.find((x) => x.id === id);
       if (!q) return;
       q.claimed = true;
-      p.mycel += def.reward.mycel ?? 0;
-      p.pheromone += def.reward.pheromone ?? 0;
-      p.larva += def.reward.larva ?? 0;
-      p.colony += troops;
+      pay(p, def.reward);
       p.xp += def.xp;
       if (p.quests.every((x) => x.claimed)) {
         p.questStreak += 1;
         p.mycel += QUEST_SWEEP_BONUS.mycel;
       }
     });
+    return true;
+  }
+
+  /* --------------------------------------------------------- WILD WEEKEND */
+
+  /**
+   * Where the player stands in the weekend. A new one starts from nothing, and anything the
+   * last one still owed is paid as it goes: a prize somebody won is not lost for being late.
+   */
+  weekend(now: number = Date.now()): Readonly<WeekendState> {
+    const at = weekendAt(now);
+    if (at.live && this.profile.weekend.week !== at.week) {
+      this.update((p) => {
+        for (const step of weekendOwed(p.weekend)) takeStep(p, step);
+        p.weekend = { week: at.week, wins: 0, claimed: [] };
+      });
+    }
+    return this.profile.weekend;
+  }
+
+  /** A match of this weekend's was won. One begun before it closed still counts. */
+  weekendWon(rule: WeekendRule): void {
+    const held = this.profile.weekend;
+    if (WEEKENDS[held.week % WEEKENDS.length]?.rule !== rule || held.wins >= WEEKEND_STEPS.length) return;
+    this.update((p) => { p.weekend.wins++; });
+  }
+
+  /** Take what one of the weekend's wins pays. */
+  claimWeekend(step: number): boolean {
+    if (!weekendOwed(this.profile.weekend).includes(step)) return false;
+    this.update((p) => { takeStep(p, step); });
     return true;
   }
 
@@ -1912,6 +1947,21 @@ export class ProfileStore {
     });
     return true;
   }
+}
+
+/** Pay a reward into a save. Troops are a share of the colony as it stands. */
+function pay(p: Profile, reward: QuestReward): void {
+  p.mycel += reward.mycel ?? 0;
+  p.pheromone += reward.pheromone ?? 0;
+  p.larva += reward.larva ?? 0;
+  p.colony += questTroops(p.colony, reward.troopPct);
+}
+
+/** One rung of the weekend, paid and marked, with the crown that comes with the last. */
+function takeStep(p: Profile, step: number): void {
+  pay(p, WEEKEND_STEPS[step] ?? {});
+  p.weekend.claimed.push(step);
+  if (step === WEEKEND_STEPS.length - 1) p.crowns++;
 }
 
 /**

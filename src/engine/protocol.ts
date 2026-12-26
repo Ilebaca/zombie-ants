@@ -30,7 +30,7 @@ import { tileAt } from "./board";
 import type { MapId } from "./config";
 import { createGame, endTurn } from "./state";
 import { NEUTRAL_MODS } from "./types";
-import type { Coord, EngineEvent, GameState, Player, PlayerMods, SpeciesId } from "./types";
+import type { Coord, EngineEvent, GameState, Player, PlayerMods, SpeciesId, WeekendRule } from "./types";
 import type { AdaptiveControl } from "./difficulty";
 
 /**
@@ -82,6 +82,8 @@ export interface MatchSetup {
   first?: Player;
   /** Who holds the first seat (`GameState.host`). Absent means "you". */
   host?: Player;
+  /** The weekend event it was played under. */
+  rule?: WeekendRule;
 }
 
 /** A whole match, as data. Setup plus the moves, in the order they were played. */
@@ -183,6 +185,7 @@ export function openingBoard(setup: MatchSetup): GameState {
     // was played with the player moving first.
     first: setup.first ?? "you",
     host: setup.host ?? "you",
+    ...(setup.rule ? { rule: setup.rule } : {}),
   });
   applyRecordRules(state, setup, 0);
   return state;

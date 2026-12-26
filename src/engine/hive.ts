@@ -5,6 +5,7 @@ import {
 import { allTiles } from "./board";
 import { defenceMultiplier, fight, flatDefence } from "./combat";
 import { NEUTRAL_MODS } from "./types";
+import { turned } from "./weekend-rules";
 import type { Coord, EngineEvent, GameState, Player, PlayerMods, Tile } from "./types";
 
 /**
@@ -38,7 +39,7 @@ export const queenIsTakeable = (state: GameState): boolean =>
  * to grow too, or the board spends more and more of the match with a surge running on it.
  */
 const surgeTurns = (state: GameState): number =>
-  state.limits.buffTurns + (state.hive.level - 1);
+  (state.limits.buffTurns + (state.hive.level - 1)) * turned(state.rule).surge;
 const surgeCooldown = (state: GameState): number =>
   HIVE_COOLDOWN + (state.hive.level - 1);
 
