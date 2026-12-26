@@ -65,8 +65,8 @@
   outline: var(--action-stroke, 2px) solid var(--reward-colour, var(--action-frame, #434b51));
   box-shadow: 0 4px 0 var(--reward-colour, #434b51) !important;
 }
-/* The one thing in it a tap does not close. */
-#app button.reward-equip { min-width: 210px; min-height: 56px; padding: 0 28px; font-size: 22px; pointer-events: auto; }
+.reward-actions { display: flex; gap: 10px; width: min(100%, 320px); pointer-events: auto; }
+#app .reward-actions button { flex: 1 1 0; min-height: 52px; padding: 0 10px; font-size: 18px; white-space: nowrap; }
 .reward-emblem {
   display: grid;
   place-items: center;

@@ -277,7 +277,7 @@ export function buildHatch(store: ProfileStore, opts: HatchOptions): HTMLElement
 
   const popup = (): HTMLElement => {
     const pop = buildRewardReveal(revealedPrizes(), close,
-      (id) => { if (store.wearAvatar(id)) opts.onChanged?.(); });
+      { equip: (id) => { if (store.wearAvatar(id)) opts.onChanged?.(); }, all: () => opts.onProfile?.() });
     pop.id = "hatchPop";
     const content = pop.querySelector<HTMLElement>(".reward-content");
     if (content) content.id = "hatchPrize";

@@ -1240,6 +1240,14 @@ describe("colony road screen", () => {
     expect(root.querySelector(".reward-reveal"), "it stayed up").toBeNull();
   });
 
+  it("leads from a won avatar to all of them", () => {
+    const stop = Array.from({ length: ROAD_STOPS }, (_, i) => i + 1).find((i) => freeReward(i)?.avatar)!;
+    const avatars = vi.fn(), root = buildColonyRoad(atRung(stop), () => {}, () => {}, avatars);
+    click(root.querySelector(`.rd-prize.free[data-stop="${stop}"]`));
+    click(root.querySelector(".reward-all"));
+    expect(avatars).toHaveBeenCalledTimes(1);
+  });
+
   /** "When reward is available clicking on progress bar should take me on the reward directly." */
   it("opens on what is waiting, and the bar leads back to it", () => {
     const frames: FrameRequestCallback[] = [];
@@ -1262,6 +1270,8 @@ describe("colony road screen", () => {
       for (const i of [1, 2, 4, 5]) s.claimRoad(roadKey("free", i));
       const root = open(s), body = root.querySelector<HTMLElement>("#achBody")!;
       expect(body.scrollTop, "it did not open on the reward").toBe(at(3));
+      // The ones still to come step back while there is something to take (road-ready.css).
+      expect(root.querySelector(".rd-road.waiting .rd-prize.ready .rd-action")?.textContent).toBe("CLAIM");
       const went = vi.fn();
       body.scrollTo = went as never;
       body.scrollTop = 0;
@@ -1272,6 +1282,7 @@ describe("colony road screen", () => {
       for (const i of [3, 6]) s.claimRoad(roadKey("free", i));
       const done = open(s), rest = done.querySelector<HTMLElement>("#achBody")!;
       expect(rest.scrollTop, "with nothing to take it opens on what is next").toBe(at(7));
+      expect(done.querySelector(".rd-road.waiting")).toBeNull();
       rest.scrollTo = went as never;
       click(done.querySelector(".rd-progress"));
       expect(went, "the bar led to nothing").toHaveBeenCalledTimes(3);

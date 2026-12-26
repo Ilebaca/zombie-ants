@@ -63,12 +63,16 @@ function rewardItem(reward: RevealedReward): HTMLElement {
   return item;
 }
 
-/**
- * Every tap puts it away, except one on `equip`: a single avatar can be put on from here,
- * and that puts it away too.
- */
+/** What can be done with a single avatar from here. */
+export interface AvatarActions {
+  equip(avatar: string): void;
+  /** To the screen with every one of them on it. */
+  all(): void;
+}
+
+/** Every tap puts it away: beside it, or on one of an avatar's two buttons. */
 export function buildRewardReveal(
-  rewards: readonly RevealedReward[], onClose: () => void, equip?: (avatar: string) => void,
+  rewards: readonly RevealedReward[], onClose: () => void, avatar?: AvatarActions,
 ): HTMLElement {
   const overlay = el("div", "reward-reveal");
   overlay.tabIndex = -1;
@@ -94,17 +98,25 @@ export function buildRewardReveal(
     : window.setTimeout(() => { if (overlay.isConnected) close(); }, REVEAL_MS);
 
   const [only] = rewards;
-  let button: HTMLButtonElement | null = null;
-  if (equip && rewards.length === 1 && only?.kind === "avatar") {
-    button = el("button", "action-button reward-equip", "Equip now");
-    button.type = "button";
-    button.onclick = (event) => { event.stopPropagation(); if (!closed) equip(only.id); close(); };
-    content.firstElementChild?.appendChild(button);
+  const buttons: HTMLButtonElement[] = [];
+  if (avatar && rewards.length === 1 && only?.kind === "avatar") {
+    const row = el("div", "reward-actions");
+    for (const [look, label, act] of [
+      ["reward-equip", "Equip now", () => avatar.equip(only.id)], ["reward-all secondary", "See all", () => avatar.all()],
+    ] as const) {
+      const button = el("button", `action-button ${look}`, label);
+      button.type = "button";
+      button.onclick = (event) => { event.stopPropagation(); if (closed) return; close(); act(); };
+      buttons.push(button);
+    }
+    row.append(...buttons);
+    content.firstElementChild?.appendChild(row);
   }
   overlay.onclick = (event) => { event.stopPropagation(); close(); };
   overlay.onkeydown = (event) => {
-    if (event.key === "Tab") { event.preventDefault(); button?.focus(); return; }
-    if (event.key !== "Escape" && (event.target === button || !["Enter", " "].includes(event.key))) return;
+    const on = buttons.indexOf(event.target as HTMLButtonElement);
+    if (event.key === "Tab") { event.preventDefault(); buttons[(on + 1) % buttons.length]?.focus(); return; }
+    if (event.key !== "Escape" && (on >= 0 || !["Enter", " "].includes(event.key))) return;
     event.preventDefault();
     event.stopPropagation();
     close();
@@ -114,7 +126,7 @@ export function buildRewardReveal(
 
 /** Portal deck rewards outside its transformed slides so they cover navigation too. */
 export function showRewardReveal(
-  owner: HTMLElement, rewards: readonly RevealedReward[], equip?: (avatar: string) => void,
+  owner: HTMLElement, rewards: readonly RevealedReward[], avatar?: AvatarActions,
 ): HTMLElement | null {
   if (!rewards.length) return null;
   const host = owner.closest<HTMLElement>("#app") ?? owner;
@@ -122,7 +134,7 @@ export function showRewardReveal(
   const focused = document.activeElement;
   const overlay = buildRewardReveal(rewards, () => {
     if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
-  }, equip);
+  }, avatar);
   host.appendChild(overlay);
   queueMicrotask(() => { if (overlay.isConnected) overlay.focus({ preventScroll: true }); });
   return overlay;

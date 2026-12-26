@@ -48,7 +48,7 @@ function progressPosition(colony: number, stops: readonly RoadStop[]): string {
 }
 
 export function buildColonyRoad(
-  store: ProfileStore, onBack: () => void, onShop: () => void,
+  store: ProfileStore, onBack: () => void, onShop: () => void, onAvatars: () => void = () => {},
 ): HTMLElement {
   const root = screenEl("achievements");
   root.setAttribute("aria-label", "Colony Road");
@@ -282,7 +282,8 @@ export function buildColonyRoad(
         render();
         land(() => from);
         if (reward.avatar) {
-          showRewardReveal(root, [{ kind: "avatar", id: reward.avatar }], (id) => { store.wearAvatar(id); });
+          showRewardReveal(root, [{ kind: "avatar", id: reward.avatar }],
+            { equip: (id) => { store.wearAvatar(id); }, all: onAvatars });
         } else if (item) showRewardReveal(root, [{ kind: "trait", item }]);
       };
     } else if (needsPass && !claimed) button.onclick = onShop;

@@ -5962,8 +5962,8 @@ daily gift, shop purchases, challenges. Nothing announces them, not even a toast
 
 `ui/reward-reveal.ts` is for what is not a number: an avatar or a trait (Lucky Hatch, Colony
 Road), which goes by itself after `REVEAL_MS` (three seconds), and a colony that was bought,
-which waits to be closed. A single avatar has **Equip now** under its picture; it puts the
-avatar on and closes. Every other tap closes it, and so does hardware Back.
+which waits to be closed. A single avatar has **Equip now** and **See all** under its
+picture: put it on, or go to the avatars screen. Every tap closes it, and so does hardware Back.
 
 The caller settles first; showing or closing never grants anything, spends resources or rolls
 again. Deck reveals portal to #app so transforms cannot clip them or expose navigation.
@@ -5971,6 +5971,10 @@ again. Deck reveals portal to #app so transforms cannot clip them or expose navi
 **HOME'S COLONY BAR LEADS TO THE REWARD.** The road opens on the lowest reward waiting
 (`ProfileStore.roadFirst`), and on the next checkpoint when there is none; pressing the bar on
 the road itself goes back to it.
+
+**WHAT CAN BE TAKEN ON THE ROAD STANDS OUT** (`ui/road-ready.css`): a gold frame that glows, a
+card that breathes and a full-size Claim button, with the rewards still to come dimmed while
+there is one (`.rd-road.waiting`).
 
 **A FULL GARRISON SAYS SO** (`.gp-say`): a white box under the chip, "Garrison full" and then
 "Collect now", in turns for as long as it is full. It is part of the chip, so pressing it

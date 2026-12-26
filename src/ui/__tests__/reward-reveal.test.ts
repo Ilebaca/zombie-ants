@@ -65,23 +65,30 @@ describe("full-screen reward reveals", () => {
     expect(reveal.isConnected).toBe(true);
   });
 
-  it("offers to put on a single avatar, and nothing else", () => {
-    const equip = vi.fn(), closed = vi.fn();
-    const reveal = buildRewardReveal([AVATAR], closed, equip);
-    document.body.appendChild(reveal);
-    const button = reveal.querySelector<HTMLButtonElement>(".reward-equip")!;
-    expect(button.textContent).toBe("Equip now");
-    expect(button.previousElementSibling?.className, "it is not under the picture").toBe("reward-art");
-    reveal.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
-    expect(document.activeElement).toBe(button);
-    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    expect(reveal.isConnected, "Enter on the button closed it before it was pressed").toBe(true);
-    button.click();
-    expect(equip.mock.calls).toEqual([["av45"]]);
-    expect(closed).toHaveBeenCalledTimes(1);
-    expect(reveal.isConnected).toBe(false);
+  it("offers to put on a single avatar or to see them all, and nothing else", () => {
+    const actions = { equip: vi.fn(), all: vi.fn() };
+    for (const at of [0, 1]) {
+      const closed = vi.fn(), reveal = buildRewardReveal([AVATAR], closed, actions);
+      document.body.appendChild(reveal);
+      const buttons = Array.from(reveal.querySelectorAll<HTMLButtonElement>("button")), button = buttons[at]!;
+      expect(buttons.map((b) => b.textContent)).toEqual(["Equip now", "See all"]);
+      expect(button.parentElement?.previousElementSibling?.className, "they are not under the picture").toBe("reward-art");
+      for (let i = 0; i <= at; i++) {
+        (document.activeElement === document.body ? reveal : document.activeElement!)
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      }
+      expect(document.activeElement).toBe(button);
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      expect(reveal.isConnected, "Enter on a button closed it before it was pressed").toBe(true);
+      button.click();
+      button.click();
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(reveal.isConnected).toBe(false);
+    }
+    expect(actions.equip.mock.calls).toEqual([["av45"]]);
+    expect(actions.all).toHaveBeenCalledTimes(1);
     for (const rewards of [[TRAIT], [AVATAR, TRAIT]]) {
-      expect(buildRewardReveal(rewards, () => {}, equip).querySelector(".reward-equip")).toBeNull();
+      expect(buildRewardReveal(rewards, () => {}, actions).querySelector("button")).toBeNull();
     }
   });
 

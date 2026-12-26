@@ -76,6 +76,7 @@ import "./game.css";
 import "./skin.css";   // the look, layered over the structure
 import "./buttons.css"; // shared action faces, frames and interaction states
 import "./panels.css";  // matching frames for filled panels; component fills stay intact
+import "./road-ready.css"; // what can be taken on the Colony Road
 import "./traits.css"; // anchored trait picker and detail dialog
 import "./layout.css"; // consistent page headers across deck and detail screens
 import "./groups.css";
@@ -1361,7 +1362,8 @@ export class App {
         onChanged: () => this.deck?.refresh("home"),
       });
     }
-    if (id === "achievements") return buildColonyRoad(this.profile, () => this.show("home"), () => this.show("shop"));
+    if (id === "achievements") return buildColonyRoad(this.profile, () => this.show("home"), () => this.show("shop"),
+      () => this.show("avatars"));
     if (id === "quests") {
       return buildQuests(this.profile, () => this.show("profile"), () => this.onNav("challenges"));
     }
