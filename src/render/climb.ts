@@ -161,15 +161,6 @@ export class ClimbView {
       } else if (e.type === "gain") {
         on(t, e, () => { this.count(e.troops); this.float(e.at, `+${brief(e.amount)}`, GOOD); });
         t += 90 * pace;
-      } else if (e.type === "bite") {
-        t += 60 * pace;
-        on(t, e, () => {
-          this.fx.clash(e.from);
-          this.impact.shake(0.05, 200);
-          this.count(e.troops);
-          this.float(this.walk.to, `-${brief(e.lost)}`, BAD);
-        });
-        t += 120 * pace;
       } else if (e.type === "hatch") {
         on(t, e, () => this.count(e.troops));
       } else if (e.type === "lava") {

@@ -6484,8 +6484,9 @@ corner over free ground; then the lava climbs a row. Ten seconds a turn, and not
 when the lava reaches them.
 
 **Two things are spent**: TROOPS, on fights and nothing else, and the LEAD over the lava, on
-every turn that does not climb. "Move should have no cost": a long move once cost 6% a tile
-and must not again. The lead is capped at five rows, so nobody runs further ahead than the
+every turn that does not climb. "Move should have no cost" and "I should only lose if
+im fighting": a long move once cost 6% a tile and a guard once bit whoever stopped beside it,
+and neither may come back. The lead is capped at five rows, so nobody runs further ahead than the
 screen can show.
 
 - `engine/infinite.ts` is all of the rules, seeded and pure like the rest of the engine. Its
@@ -6502,7 +6503,7 @@ screen can show.
 - A move that would finish them is refused while any other would not (`climb`), and a red
   number says so beforehand. Holding a finger on a tile shows what would be left.
 - Every upgrade is read (`climber`): Royal Chamber starts with more, Brood hatches each turn,
-  Cultivation makes finds bigger, Soldier Caste softens guards, the Gland and
+  Cultivation makes finds bigger, Soldier Caste makes guards cheaper to beat, the Gland and
   defence make every fight cost less; level and traits are attack, defence and cooldown as on the 9×9.
 - Each ability has a version for here (`CLIMB_ABILITY`), written under the ant as it is
   picked. They come back after eight turns, the tunnel after eleven.
@@ -6521,7 +6522,7 @@ changing region every forty rows. It plays a turn back from its events and shows
 before its moment, like the board.
 
 **Balance is measured** with `npx tsx tools/infinite.ts [runs] [skill|upgrades|colony|score]`.
-Change a figure and run it. Rows climbed, the middle run of many: random taps about 3, one
-move at a time about 42, three moves ahead about 74 and five about 94; the three-ahead
-player with half the upgrades about 120 and with all of them about 169; and the eight ants
-between about 107 and 152.
+Change a figure and run it. Rows climbed, the middle run of many: random taps about 2, one
+move at a time about 41, three moves ahead about 89 and five about 100; the three-ahead
+player with half the upgrades about 134 and with all of them about 171; and the eight ants
+between about 126 and 158.

@@ -211,14 +211,19 @@ describe("the end of a turn", () => {
     expect(s.r - 1 - s.lava).toBe(INFINITE.leadMax);
   });
 
-  it("has a guard beside them take some, and never the last of them", () => {
+  it("never costs a troop that was not spent on a fight", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = begin("army", seed);
+      for (let i = 0; i < 40 && !s.over; i++) {
+        const best = climbMoves(s).filter((m) => m.left).sort((a, b) => b.to.r - a.to.r || b.left - a.left)[0];
+        const before = s.troops, events = best ? climb(s, best.to)! : idle(s);
+        if (!types(events).includes("fight")) expect(s.troops, `seed ${seed}, turn ${s.turn}`).toBeGreaterThanOrEqual(before);
+      }
+    }
     const s = bare();
-    put(s, 4, 1, "guard", 20);
-    expect(types(climb(s, { c: 3, r: 1 }))).toEqual(["step", "bite", "lava"]);
-    expect(s.troops).toBe(40 - Math.round(20 * INFINITE.bite / SPECIES.fire.def));
-    s.troops = 2;
+    for (const [c, r] of [[2, 0], [4, 0], [3, 1], [3, -1]] as const) put(s, c, r, "guard", 30);
     idle(s);
-    expect(s.troops).toBe(1);
+    expect(s.troops, "guards on every side").toBe(INFINITE.start);
   });
 });
 
@@ -320,6 +325,16 @@ describe("abilities", () => {
 });
 
 describe("what a player brings, and what they get", () => {
+  it("has the Soldier Caste make a guard cheaper to beat, and nobody else", () => {
+    const cost = (kind: ClimbKind, soldierCaste: number): number => {
+      const s = startClimb("fire", { ...NEUTRAL_MODS, soldierCaste }, 3);
+      put(s, 3, 1, kind, 20);
+      return s.troops - climbMoves(s).find((m) => m.to.r === 1 && m.to.c === 3)!.left;
+    };
+    expect(cost("guard", 10)).toBeLessThan(cost("guard", 0));
+    expect(cost("ants", 10)).toBe(cost("ants", 0));
+  });
+
   it("uses every upgrade there is", () => {
     const plain = startClimb("fire", NEUTRAL_MODS, 1).ants;
     const with_ = (mods: object): typeof plain => startClimb("fire", { ...NEUTRAL_MODS, ...mods }, 1).ants;
@@ -331,7 +346,6 @@ describe("what a player brings, and what they get", () => {
     expect(with_({ defPct: 5 }).armour).toBeLessThan(plain.armour);
     expect(with_({ researchLevel: 1 }).attack).toBeGreaterThan(plain.attack);
     expect(with_({ atkPct: 5 }).attack).toBeGreaterThan(plain.attack);
-    expect(with_({ defPct: 5 }).defence).toBeGreaterThan(plain.defence);
     expect(with_({ boonPct: 50 }).cooldown).toBeLessThanOrEqual(plain.cooldown);
     expect(Array.from({ length: 30 }, (_, i) => startClimb("fire", { ...NEUTRAL_MODS, boonPct: 50 }, i).ants.cooldown)).toContain(plain.cooldown - 1);
   });

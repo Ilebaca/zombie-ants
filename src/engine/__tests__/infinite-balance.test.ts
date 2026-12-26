@@ -11,7 +11,7 @@ const middle = (bot: string, mods: PlayerMods, species: SpeciesId = "fire", runs
   Array.from({ length: runs }, (_, i) => run(species, mods, i * 7919 + 1, BOTS[bot]!, 600).best).sort((a, b) => a - b)[runs >> 1]!;
 
 it("takes better play further, and does not turn anybody away at the door", () => {
-  const thumb = middle("random", NEUTRAL_MODS), glance = middle("careful", NEUTRAL_MODS), thought = middle("good", NEUTRAL_MODS);
+  const thumb = middle("random", NEUTRAL_MODS), glance = middle("careful", NEUTRAL_MODS, "fire", 61), thought = middle("good", NEUTRAL_MODS, "fire", 21);
   expect(thumb).toBeLessThan(15);
   expect(glance).toBeGreaterThan(thumb * 1.8);
   expect(thought).toBeGreaterThan(glance * 1.4);

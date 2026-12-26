@@ -5,8 +5,8 @@
  * attack and defence, research, chambers and traits) and none of its rules. Troops are both
  * health and strength: a fight spends them, food and nests give them back.
  *
- * TWO THINGS ARE SPENT. TROOPS go on fights and on nothing else: moving is free, however
- * far, as on the 9x9. The LEAD, the free rows between the ants and the lava, goes on every
+ * TWO THINGS ARE SPENT. TROOPS go on fights and on nothing else, ever: not on moving, however
+ * far, and not on standing beside an enemy. The LEAD, the free rows between the ants and the lava, goes on every
  * turn that does not climb. Neither is any use without the other.
  *
  * Nothing here is random once a run has its seed: the rows are generated from it in order,
@@ -36,8 +36,6 @@ export const INFINITE = {
   leadMax: 5,
   /** The furthest one move can carry them, as on the 9x9. */
   reach: TRAVEL_RANGE,
-  /** What a guard beside them takes at the end of a turn, as a share of the guard's own. */
-  bite: 0.35,
   /** Every figure on the board grows by this much a row, theirs and the ants' food alike... */
   growth: 1.012,
   /** ...and enemies start this far behind the food and pull ahead of it by this much a row. */
@@ -93,13 +91,12 @@ export interface At { c: number; r: number }
 /** What the colony brings, worked out once from the same upgrades the 9x9 reads. */
 export interface Climber {
   attack: number;
-  defence: number;
   start: number;
   /** Troops hatched every turn, in the board's own growing units. */
   hatch: number;
   /** Multiplies every find: food, nests and queens. */
   forage: number;
-  /** Multiplies what guards take. */
+  /** Multiplies what a guard is worth in a fight, on top of that. */
   thick: number;
   /** Multiplies what every enemy is worth in a fight. */
   armour: number;
@@ -159,7 +156,6 @@ export type ClimbEvent =
   | { type: "fight"; at: At; kind: ClimbKind; enemy: number; troops: number }
   | { type: "gain"; at: At; kind: ClimbKind; amount: number; troops: number }
   | { type: "surprise"; at: At; kind: "cool" | "double" | "storm" | "quake" }
-  | { type: "bite"; from: At; lost: number; troops: number }
   | { type: "hurt"; at: At; lost: number; left: number }
   | { type: "hatch"; amount: number; troops: number }
   | { type: "lava"; rows: number }
@@ -177,7 +173,6 @@ export function climber(species: SpeciesId, mods: PlayerMods): Climber {
   const defence = s.def * combatResearch(mods, "cuticle") * traitBoost(mods.defPct);
   return {
     attack: s.atk * combatResearch(mods, "mandible") * traitBoost(mods.atkPct),
-    defence,
     start: INFINITE.start + 3 * chamberGain.royal(mods.royal),
     hatch: 0.02 * chamberGain.brood(mods.brood),
     forage: 1 + 0.04 * chamberGain.cultivate(mods.cultivate),
@@ -319,7 +314,7 @@ function passable(s: ClimbState, r: number, row: ClimbTile[]): ClimbTile[] {
 
 /** What is left of the ants after an attack on this tile, or 0 when it would finish them. */
 function after(s: ClimbState, troops: number, t: ClimbTile): number {
-  const enemy = t.troops * s.ants.armour * (s.shield > 0 ? INFINITE.shield : 1);
+  const enemy = t.troops * s.ants.armour * (t.kind === "guard" ? s.ants.thick : 1) * (s.shield > 0 ? INFINITE.shield : 1);
   const res = fight(troops, s.ants.attack, enemy, 1, 0);
   return res.winner === "atk" ? res.survivors : 0;
 }
@@ -467,17 +462,6 @@ const rising = (s: ClimbState): number => (s.cool > 0 ? 0 : s.quake > 0 ? 2 : 1)
 
 /** What happens at the end of every turn, in the order the player sees it. */
 function pass(s: ClimbState, events: ClimbEvent[]): ClimbEvent[] {
-  for (const [dc, dr] of [[-1, 0], [1, 0], [0, 1], [0, -1]] as const) {
-    const from = { c: s.c + dc, r: s.r + dr };
-    const t = climbTile(s, from);
-    if (t?.kind !== "guard" || from.r <= s.lava) continue;
-    const cut = s.ants.thick * (s.shield > 0 ? INFINITE.shield : 1) / s.ants.defence;
-    // A guard wears them down and never finishes them: that is the lava's to do.
-    const lost = Math.min(s.troops - 1, Math.max(1, Math.round(t.troops * INFINITE.bite * cut)));
-    if (lost <= 0) continue;
-    s.troops -= lost;
-    events.push({ type: "bite", from, lost, troops: s.troops });
-  }
   const hatched = Math.round((s.ants.hatch + (s.garden > 0 ? INFINITE.garden : 0)) * unit(s.r));
   if (hatched > 0) {
     s.troops += hatched;
@@ -512,7 +496,7 @@ export const CLIMB_ABILITY: Record<AbilityKind, string> = {
   leaf: `A leaf wall holds the lava back for ${INFINITE.holdTurns} turns, and its garden feeds you every turn.`,
   fire: `Burns the next ${INFINITE.abilityRows} rows: every enemy there loses half its troops.`,
   swarm: "Eats a fifth of every enemy within two tiles and adds them to yours.",
-  fortify: `A shield moves with you: fights and guards cost 40% less for ${INFINITE.shieldTurns} turns.`,
+  fortify: `A shield moves with you: fights cost 40% less for ${INFINITE.shieldTurns} turns.`,
   venom: "Venom rains ahead: ten enemies lose half their troops.",
   flee: "The enemies in front of you panic and run, up to two rows ahead.",
 };

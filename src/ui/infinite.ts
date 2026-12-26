@@ -295,7 +295,6 @@ export class InfiniteScreen {
       if (e.kind === "queen") this.say(`Queen beaten  +${INFINITE.queenPoints}`, "good");
     }
     if (e.type === "gain" && e.kind !== "mine") play("claim");
-    if (e.type === "bite") play("destroy");
     if (e.type === "over") play("lose");
     if (e.type === "surprise") {
       const said = SURPRISE[e.kind];
