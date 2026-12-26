@@ -1,5 +1,6 @@
-import { PROD, chamberGain } from "./config";
+import { GALLERY_GROWTH, GARDEN_GROWTH, PROD, chamberGain } from "./config";
 import { allTiles, nestTile } from "./board";
+import { isArmoured } from "./combat";
 import { isConnected } from "./connectivity";
 import { hiveBuffMultiplier } from "./hive";
 import { recordedGrowthFactor } from "./record-rules";
@@ -11,11 +12,16 @@ function producers(state: GameState, p: Player): Tile[] {
 }
 
 /** Base output of a single tile, before the shared Hive multiplier. */
-function tileOutput(t: Tile, mods: PlayerMods): number {
-  if (t.struct === "nest") return PROD.nest;
-  if (t.terrain === "resource") return PROD.resourceStable + chamberGain.cultivate(mods.cultivate);  // Fungal Cultivation
-  return PROD.stable;
+function tileOutput(state: GameState, t: Tile, mods: PlayerMods): number {
+  const own = t.struct === "nest" ? PROD.nest
+    : t.terrain === "resource" ? PROD.resourceStable + chamberGain.cultivate(mods.cultivate)  // Fungal Cultivation
+    : PROD.stable;
+  return own + abilityGrowth(state, t);
 }
+
+/** Growth an ability has left on a tile: workers coming up a gallery, a garden behind its wall. */
+export const abilityGrowth = (state: GameState, t: Tile): number =>
+  (t.tunnel ? GALLERY_GROWTH : 0) + (isArmoured(state, t) ? GARDEN_GROWTH : 0);
 
 /**
  * Income shown in the HUD. Detached tiles contribute nothing — being cut off from the
@@ -25,7 +31,7 @@ export function incomeOf(state: GameState, p: Player, mods: PlayerMods): number 
   let income = 0;
   for (const t of producers(state, p)) {
     if (!isConnected(state, t)) continue;
-    income += tileOutput(t, mods);
+    income += tileOutput(state, t, mods);
   }
   if (state.hive.phase === "buff" && state.hive.owner === p) income *= hiveBuffMultiplier(state);
   income *= recordedGrowthFactor(state, p);
@@ -44,7 +50,7 @@ export function runProduction(
 
   for (const t of producers(state, p)) {
     if (!isConnected(state, t)) continue;
-    const growth = tileOutput(t, mods) * surge * rate;
+    const growth = tileOutput(state, t, mods) * surge * rate;
     t.prodAcc += growth;
     const whole = Math.floor(t.prodAcc);
     if (whole > 0) { t.prodAcc -= whole; t.soldiers += whole; gained += whole; }

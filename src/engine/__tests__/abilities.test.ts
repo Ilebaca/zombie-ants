@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankGame, put } from "./helpers";
 import {
+  BUD_MIN, BUD_SHARE, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, PROD, incomeOf, runProduction,
   NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, isHiveTerrain, createGame,
   moveOrAttack, defaultContext, recomputeConnectivity, snapshot, restore, startTurn, tile,
   addEffect, tunnelTargets, hiveCells, setHiveDefence, abilitySpendsTurn, endTurn, FIRE_BITE,
@@ -31,12 +32,51 @@ describe("bud (Pharaoh)", () => {
     expect(budded[0]?.struct).toBe("stable");
   });
 
-  it("does nothing below 40 troops", () => {
+  it("buds onto its own trail when there is no open ground left, and never twice onto one tile", () => {
     const s = withSpecies("pharaoh");
-    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 39 });
+    for (const t of allTiles(s)) if (!isHiveTerrain(t)) t.terrain = "blocked";
+    put(s, 0, 0, { owner: "you", struct: "nest", soldiers: 40, terrain: "ground" });
+    put(s, 1, 0, { owner: "you", struct: "vein", soldiers: 0, terrain: "ground" });
+    put(s, 2, 0, { owner: "you", struct: "stable", soldiers: 60, terrain: "ground" });
+    recomputeConnectivity(s);
+    expect(activateAbility(s, "you", mods()).filter((e) => e.type === "budded")).toHaveLength(1);
+    expect(tile(s, 1, 0)).toMatchObject({ struct: "stable", soldiers: Math.round(40 * BUD_SHARE) });
+  });
+
+  it("does nothing with too few troops to bud", () => {
+    const s = withSpecies("pharaoh");
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: BUD_MIN - 1 });
     recomputeConnectivity(s);
     expect(activateAbility(s, "you", mods())).toHaveLength(0);
     expect(s.cooldown.you).toBe(0);                   // a no-op must not burn the cooldown
+  });
+});
+
+describe("what an ability leaves growing", () => {
+  const income = (s: GameState): number => incomeOf(s, "you", mods());
+
+  it("brings more workers up a gallery than other ground raises", () => {
+    const s = withSpecies("ghost");
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
+    const mouth = put(s, 5, 7, { owner: "you", struct: "stable", soldiers: 5 });
+    mouth.tunnel = true;
+    recomputeConnectivity(s);
+    expect(income(s)).toBe(PROD.nest + PROD.stable + GALLERY_GROWTH);
+    runProduction(s, "you", mods());
+    expect(mouth.soldiers).toBe(5 + PROD.stable + GALLERY_GROWTH);
+  });
+
+  it("feeds the border behind a garden for as long as it is tended", () => {
+    const s = withSpecies("leafcutter");
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
+    put(s, 2, 1, { owner: "you", struct: "stable", soldiers: 5 });
+    put(s, 8, 8, { owner: "ai", struct: "nest", soldiers: 10 });
+    recomputeConnectivity(s);
+    const before = income(s);
+    activateAbility(s, "you", mods());
+    expect(income(s)).toBe(before + 2 * GARDEN_GROWTH);
+    for (let i = 0; i < 2 * LEAF_TURNS; i++) endTurn(s, { you: mods(), ai: mods() });
+    expect(income(s)).toBe(before);
   });
 });
 

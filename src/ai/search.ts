@@ -1,5 +1,5 @@
 import {
-  allTiles, isHiveTerrain, neighbours, otherPlayer,
+  BUD_MIN, allTiles, isHiveTerrain, neighbours, otherPlayer,
   attackMultiplier, defenceMultiplier, fight, flatDefence,
   endTurn,
   snapshot, restore,
@@ -33,7 +33,7 @@ export type AiLevel = Difficulty | AdaptiveControl;
 export type { Difficulty } from "../engine";
 import { IMPOSSIBLE_WEIGHTS, executePlannedTurn, planImpossibleTurn } from "./impossible";
 import { campaignProfile } from "./policy";
-import { danger, hunt, siege } from "./siege";
+import { danger, hunt, siege, whereToDig } from "./siege";
 import type { March } from "./siege";
 import { shouldLastStand } from "./laststand";
 
@@ -53,6 +53,8 @@ export interface Profile {
   march?: March;
   /** How many turns ahead it will set out for the Hive, if it is one that does. */
   hunts?: number;
+  /** Digs a gallery only where one is worth the turn. */
+  digs?: boolean;
   /** Sees an army coming for its nest a turn before it arrives, not once it is next door. */
   lookout?: boolean;
 
@@ -465,13 +467,15 @@ export function aiTurn(
   // An ability is a free extra action, so fire it first and still take a move afterwards —
   // unless it is one that spends the turn, and then the cast IS the move.
   // Equipment is frozen in the match setup; the policy only decides how to play it.
-  if (abilityReady(state, me) && shouldCast(state, me, ctx, profile)) {
+  if (abilityReady(state, me) && !(profile.digs && abilityOf(state, me).kind === "tunnel" && !whereToDig(state, me, ctx))
+    && shouldCast(state, me, ctx, profile)) {
     state.current = me;
-    const cast = activateAbility(state, me, ctx.mods[me]);
+    const at = profile.digs && abilityOf(state, me).kind === "tunnel" ? whereToDig(state, me, ctx) : null;
+    const cast = activateAbility(state, me, ctx.mods[me], { target: at });
     events.push(...cast);
     // Recorded only when it really fired: an ability that returned nothing did not happen
     // (PROJECT_GUIDE.md §5), and a replay of a cast that never occurred would diverge.
-    if (cast.length) into?.push({ do: "ability" });
+    if (cast.length) into?.push(at ? { do: "ability", at } : { do: "ability" });
     if (state.over) return events;
     if (cast.length && abilitySpendsTurn(abilityOf(state, me).kind)) return events;
   }
@@ -575,8 +579,8 @@ function abilityWorthCasting(state: GameState, me: Player, ctx: ActionContext): 
       return food >= 20;
     }
     case "bud":
-      return allTiles(state).some((t) => t.owner === me && t.soldiers >= 40
-        && neighbours(state, t).some((n) => n.owner === null && n.terrain === "ground"));
+      return allTiles(state).some((t) => t.owner === me && t.soldiers >= BUD_MIN
+        && neighbours(state, t).some((n) => (n.owner === null && n.terrain === "ground") || (n.owner === me && n.struct === "vein")));
     case "fortify":
     case "leaf": {
       // Defensive: brace when the border is genuinely under pressure, or about to break.

@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { blankGame, put } from "./helpers";
 import {
+  ARMOUR_DEF, FORTIFY_DEF, addEffect, defenceMultiplier,
   DEF, NEUTRAL_MODS, TRAVEL_RANGE, allTiles, clearBoard, createGame, endTurn, flatDefence,
   guardDefence, moveOrAttack, pruneAllVeins, razeTile, recomputeConnectivity, strike, tile,
   travel,
@@ -61,12 +62,17 @@ describe("the defender bonus table", () => {
     expect(flatDefence(s, tile(s, 2, 1)!, caste)).toBe(DEF.stable);
   });
 
-  it("multiplies by Fortify's shield while it is up", () => {
+  it("counts an ability's defence on the troops, so it is worth what it says", () => {
     const s = blankGame("small");
     put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 10 });
-    const plain = flatDefence(s, tile(s, 1, 1)!, mods);
+    put(s, 2, 1, { owner: "you", struct: "stable", soldiers: 100 });
+    const def = defenceMultiplier(s, "you", mods);
     s.shield.you = 3;
-    expect(flatDefence(s, tile(s, 1, 1)!, mods)).toBe(Math.round(plain * 1.7));
+    expect(flatDefence(s, tile(s, 1, 1), mods)).toBe(Math.round(DEF.nest * FORTIFY_DEF + 10 * def * (FORTIFY_DEF - 1)));
+    s.shield.you = 0;
+    addEffect(s, 2, 1, "armor", "you", 2);
+    const armoured = 100 * def + flatDefence(s, tile(s, 2, 1), mods);
+    expect(armoured / (100 * def + DEF.stable)).toBeCloseTo(ARMOUR_DEF, 1);
   });
 });
 

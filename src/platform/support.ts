@@ -98,8 +98,8 @@ export const FAQ: readonly FaqEntry[] = [
   {
     q: "Is combat random?",
     a: "No. The same attack against the same defence always gives the same result, every "
-      + "time, so you can count a fight out before you commit to it. Two abilities scatter "
-      + "on purpose — where Venom Rain lands, and which leaf Fungal Garden keeps.",
+      + "time, so you can count a fight out before you commit to it. One ability scatters "
+      + "on purpose: where Venom Rain lands.",
   },
   {
     q: "What does taking the Hive queen do?",

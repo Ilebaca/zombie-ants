@@ -47,14 +47,20 @@ export function flatDefence(state: GameState, t: Tile, mods: PlayerMods): number
   if (t.struct === "nest") base = DEF.nest;
   else if (t.struct === "stable") base = t.terrain === "resource" ? DEF.resourceOwned : DEF.stable;
 
+  if (t.struct === "nest") base *= 1 + mods.soldierCaste * 0.025;      // Soldier Caste
+  if (!t.owner) return Math.round(base);
+
+  // An ability that says "+20% defence" means the troops, so it is a share of what they are
+  // worth. Multiplying the flat bonus alone, as this used to, rounded away to nothing on
+  // every ordinary tile.
   let mult = 1;
-  if (t.struct === "nest") mult *= 1 + mods.soldierCaste * 0.025;      // Soldier Caste
-  if (t.owner && state.shield[t.owner] > 0) mult *= FORTIFY_DEF;      // Carpenter Fortify
-  if (hasArmour(state, t)) mult *= ARMOUR_DEF;                        // withered leaf wall
-  return Math.round(base * mult);
+  if (state.shield[t.owner] > 0) mult *= FORTIFY_DEF;                 // Carpenter Fortify
+  if (isArmoured(state, t)) mult *= ARMOUR_DEF;                       // Leafcutter garden
+  const troops = t.soldiers * defenceMultiplier(state, t.owner, mods);
+  return Math.round(base * mult + troops * (mult - 1));
 }
 
-function hasArmour(state: GameState, t: Tile): boolean {
+export function isArmoured(state: GameState, t: Tile): boolean {
   return state.effects.some((e) => e.c === t.c && e.r === t.r && e.kind === "armor" && e.owner === t.owner);
 }
 

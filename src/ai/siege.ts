@@ -8,9 +8,9 @@
  * they have brought home, my army is bigger, and it gets there first." This is that sum.
  */
 import {
-  allTiles, attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, endTurn, flatDefence,
+  KEEP_TUNNEL, allTiles, attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, distance, endTurn, flatDefence,
   hiveCells, incomeOf, isConnected, isHiveTerrain, keepOn, key, moveTargets, neighbours, nestTile,
-  otherPlayer, queenIsTakeable, rallyTargets, restore, snapshot, tileAt, travelTargets, TRAVEL_RANGE,
+  otherPlayer, queenIsTakeable, rallyTargets, restore, snapshot, sparePool, tileAt, travelTargets, tunnelTargets, TRAVEL_RANGE,
 } from "../engine";
 import type { ActionContext, Coord, GameState, Player, Tile } from "../engine";
 import { applyAction } from "./moves";
@@ -149,6 +149,29 @@ export function hunt(state: GameState, p: Player, ctx: ActionContext, most: numb
   const atk = attackMultiplier(state, p, ctx.mods[p]);
   return walkIn(state, p, ctx, queen, marchTo(state, p, queen), most,
     (soldiers, turns) => soldiers * atk > MARGIN * (queen.soldiers + (turns > 1 ? guard : 0)));
+}
+
+/**
+ * Where a gallery is worth a turn: beside their nest, when the whole colony coming up out of
+ * it would break in, or on a seam nobody holds. Digging one because it can be dug costs a
+ * turn in six and buys a single tile.
+ */
+export function whereToDig(state: GameState, p: Player, ctx: ActionContext): Coord | null {
+  const foe = otherPlayer(p), nest = nestTile(state, foe);
+  if (!nest) return null;
+  const open = tunnelTargets(state, p);
+  const holds = nestHolds(state, foe, ctx, 1), atk = attackMultiplier(state, p, ctx.mods[p]);
+  const strong = (sparePool(state, p) - KEEP_TUNNEL) * atk > MARGIN * (holds.now + 2 * holds.growth);
+  if (strong && danger(state, foe, ctx) > 2) {
+    const door = open.find((t) => distance(t, nest) === 1);
+    if (door) return door;
+  }
+  const home = nestTile(state, p);
+  const seams = open.filter((t) => tileAt(state, t.c, t.r)?.terrain === "resource");
+  // Failing both, somewhere quiet: it grows like a seam, so it is worth keeping.
+  const quiet = (t: Coord): number => Math.min(...allTiles(state).filter((e) => e.owner === foe).map((e) => distance(e, t)));
+  return seams.sort((a, b) => (home ? distance(a, home) - distance(b, home) : 0))[0]
+    ?? open.sort((a, b) => quiet(b) - quiet(a))[0] ?? null;
 }
 
 /** The next step of a march that ends in their nest, or null if there is no such march. */

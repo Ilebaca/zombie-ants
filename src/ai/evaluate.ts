@@ -12,7 +12,7 @@
  * shallow search play sensibly and a deep one stop blundering.
  */
 import {
-  PROD, attackMultiplier, defenceMultiplier, distance, flatDefence,
+  GALLERY_GROWTH, PROD, attackMultiplier, defenceMultiplier, distance, flatDefence,
   isConnected, isHiveTerrain, keepOn, neighbours, nestTile, otherPlayer,
 } from "../engine";
 import type { GameState, Player, PlayerMods, Tile } from "../engine";
@@ -210,7 +210,7 @@ export function evaluate(
           : t.terrain === "resource" ? PROD.resourceStable + mods[t.owner].cultivate : PROD.stable;
         s.income += base
           + (t.struct === "nest" ? mods[t.owner].brood : 0);
-      } else s.income += t.terrain === "resource" ? PROD.resourceStable : PROD.stable;
+      } else s.income += (t.terrain === "resource" ? PROD.resourceStable : PROD.stable) + (t.tunnel ? GALLERY_GROWTH : 0);
     }
     if (t.terrain === "resource") s.resources++;
     if (isHiveTerrain(t)) s.hiveTiles++;

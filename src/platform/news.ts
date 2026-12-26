@@ -52,6 +52,21 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "evenants",
+    tag: "balance",
+    title: "Every colony is worth playing",
+    lead: "All eight have been evened out, and three abilities do more.",
+    at: Date.UTC(2026, 11, 26),
+    art: { kind: "board", map: "small", species: "ghost" },
+    body: [
+      "Bullet, Demon and Army won far more than their share, and Ghost, Pharaoh and "
+      + "Leafcutter far less. In hundreds of test matches all eight now win about half.",
+      "A Ghost gallery grows extra troops, a Pharaoh can bud onto its own trails, and a "
+      + "Leafcutter garden feeds the tiles behind it. Venom Rain bites less than it did.",
+      "The Hive is awake from the first turn, and hardens the longer she is left.",
+    ],
+  },
+  {
     // MAJOR: two boards are gone and the way into a match changed shape. A returning
     // player who is not told will go looking for the map picker.
     id: "oneboard",

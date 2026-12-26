@@ -203,9 +203,9 @@ function castBud(state: GameState, p: Player, mods: PlayerMods, events: EngineEv
   const buds: Array<{ spot: Tile; count: number }> = [];
   for (const t of allTiles(state)) {
     if (t.owner !== p || t.soldiers < BUD_MIN) continue;
-    const spot = neighbours(state, t).find(
-      (n) => n.owner === null && n.guard === 0 && n.terrain === "ground" && !blockedByEnemyLeaf(state, n, p),
-    );
+    const room = neighbours(state, t).filter((n) => n.guard === 0 && !buds.some((b) => b.spot === n));
+    const spot = room.find((n) => n.owner === null && n.terrain === "ground" && !blockedByEnemyLeaf(state, n, p))
+      ?? room.find((n) => n.owner === p && n.struct === "vein");
     if (spot) buds.push({ spot, count: Math.max(2, Math.round(t.soldiers * BUD_SHARE * power(mods))) });
   }
   for (const b of buds) {

@@ -1754,9 +1754,17 @@ provisional and say so if asked.
 
 - Production/turn: nest 2, stable 1, resource stable 3 (up to 6 with Fungal Cultivation)
 - Flat defence: nest +6, stable +1, resource stable +2, wild guard +1, vein 0, hive 0
-- Species multipliers span 0.70–1.25 — deliberately narrow. Species change *how* you win.
+- Species multipliers span 0.79–1.13, deliberately narrow. Species change *how* you win. At
+  the same strength each wins 44 to 56% of `tools/balance.ts` (it was 12 to 91%, and the
+  difference was the abilities, not these figures).
+- **An ability's defence is a share of the TROOPS** (`flatDefence`). Fortify and the garden's
+  armour multiplied only the flat +1 of a stable, which rounded to nothing, while their
+  descriptions promised +70% and +40%. They are +35% and +20% now, and mean it.
+- A gallery mouth grows `GALLERY_GROWTH` more than its ground, and a tile behind a garden
+  `GARDEN_GROWTH` more (`abilityGrowth`). A Pharaoh buds from 20 troops, and onto its own
+  trail when there is no open ground.
 - Ability cooldowns are 5–8 turns. Wildfire is the one on 8. It burns ONCE, whatever the
-  research, for `FIRE_BITE` of each bordering garrison; venom takes seven soldiers flat a turn
+  research, for `FIRE_BITE` of each bordering garrison; venom takes four soldiers flat a turn
   (`VENOM_BITE`). The Army Ant's bite is 15% of each bordering garrison (`SWARM_BITE`).
   A garrison of five or fewer is wiped by fire outright — that is a separate rule from the
   percentage, and not a rounding of it.

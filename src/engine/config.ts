@@ -158,7 +158,7 @@ export const researchCost = (level: number): number =>
    engine/config.ts, never typed out"), applied to the one screen that had escaped it. */
 
 /** Troops a venomed tile loses per turn — flat, not a share. */
-export const VENOM_BITE = 7;
+export const VENOM_BITE = 4;
 /** Share of a burning garrison lost to a wildfire. A garrison of five or fewer is wiped. */
 export const FIRE_BITE = 0.30;
 /** Share of each bordering garrison the Army Ant devours. */
@@ -169,14 +169,17 @@ export const LEAF_TURNS = 4;
 /** ONE BURN, AND RESEARCH DOES NOT LENGTHEN IT: "fire ability one turn only". */
 export const FIRE_TURNS = 1;
 /** Troops a tile needs before it can bud, and the share that leaves for the new one. */
-export const BUD_MIN = 40;
+export const BUD_MIN = 20;
 export const BUD_SHARE = 0.30;
 /** Fortify: what a frontline tile gains, and what the whole colony defends at. */
 export const FORTIFY_GAIN = 0.12;
-export const FORTIFY_DEF = 1.7;
+export const FORTIFY_DEF = 1.35;
 export const FORTIFY_TURNS = 3;
+/** What a tile a garden is tended on grows on top of its own, and what a gallery mouth does. */
+export const GARDEN_GROWTH = 1;
+export const GALLERY_GROWTH = 2;
 /** Defence multiplier a withered leaf wall leaves behind. */
-export const ARMOUR_DEF = 1.4;
+export const ARMOUR_DEF = 1.2;
 /**
  * How far the Demon Ant's terror reaches, in tiles — which enemy garrisons panic, and how
  * far each of them runs before it stops.

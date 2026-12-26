@@ -25,7 +25,7 @@ export const SEASONED: EvalWeights = {
 };
 
 /** The chapter each thing is learnt in. */
-export const LEARNS = { lookout: 6, march: 9, farMarch: 15, ahead: 22, further: 32 } as const;
+export const LEARNS = { lookout: 6, digs: 7, march: 9, farMarch: 15, ahead: 22, further: 32 } as const;
 /** From here it values the board as well as it ever will. */
 const SEASONED_BY = 20;
 
@@ -45,7 +45,7 @@ export function campaignProfile(base: Profile, level: AdaptiveControl): Profile 
   for (const name of Object.keys(weights) as Array<keyof EvalWeights>) {
     weights[name] = (weights[name] * (1 - learnt) + SEASONED[name] * learnt) * (lean?.weights[name] ?? 1);
   }
-  const profile: Profile = { ...base, weights, lookout: chapter >= LEARNS.lookout };
+  const profile: Profile = { ...base, weights, lookout: chapter >= LEARNS.lookout, digs: chapter >= LEARNS.digs };
   if (chapter >= LEARNS.march) {
     const march: March = { turns: chapter >= LEARNS.farMarch ? 3 : 2, caution: lean?.caution ?? 1 };
     profile.march = march;

@@ -15,7 +15,7 @@ import { SPECIES } from "../species";
 import type { SpeciesId } from "../types";
 import {
   ARMOUR_DEF, BUD_MIN, FIRE_BITE, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
-  FORTIFY_TURNS, KEEP_TUNNEL, LEAF_TURNS, SWARM_BITE, VENOM_BITE, VENOM_TURNS, asPct, sharePct,
+  FORTIFY_TURNS, GALLERY_GROWTH, GARDEN_GROWTH, BUD_SHARE, KEEP_TUNNEL, LEAF_TURNS, SWARM_BITE, VENOM_BITE, VENOM_TURNS, asPct, sharePct,
 } from "../config";
 
 const descOf = (id: SpeciesId): string => SPECIES[id].ability.desc;
@@ -23,7 +23,7 @@ const descOf = (id: SpeciesId): string => SPECIES[id].ability.desc;
 describe("what an ability says it does", () => {
   /** The one that was wrong, named on its own so a regression reads as itself. */
   it("states Venom Rain's real bite, not the legacy build's", () => {
-    expect(VENOM_BITE).toBe(7);
+    expect(VENOM_BITE).toBe(4);
     expect(descOf("bullet")).toContain(`${VENOM_BITE} troops/turn`);
     expect(descOf("bullet"), "the legacy figure is back").not.toContain("10 troops/turn");
   });
@@ -32,7 +32,9 @@ describe("what an ability says it does", () => {
     expect(descOf("ghost")).toContain(`${KEEP_TUNNEL} workers`);
     expect(descOf("pharaoh")).toContain(`${BUD_MIN}+ troops`);
     expect(descOf("leafcutter")).toContain(`${LEAF_TURNS} turns`);
-    expect(descOf("leafcutter")).toContain(`+${asPct(ARMOUR_DEF)}% defense`);
+    expect(descOf("leafcutter")).toContain(`+${asPct(ARMOUR_DEF)}% and grows ${GARDEN_GROWTH} more`);
+    expect(descOf("ghost")).toContain(`${GALLERY_GROWTH} more troops a turn`);
+    expect(descOf("pharaoh")).toContain(`${sharePct(BUD_SHARE)}% its size`);
     expect(descOf("fire")).toContain("one turn");
     expect(descOf("fire")).toContain(`${sharePct(FIRE_BITE)}% of their troops`);
     expect(descOf("army")).toContain(`${sharePct(SWARM_BITE)}% of their troops`);

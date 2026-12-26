@@ -144,7 +144,7 @@ it("uses Swarm before an otherwise losing resource attack", () => {
   const state = position("army");
   put(state, 0, 0, { owner: "you", struct: "nest", soldiers: 1, terrain: "ground" });
   put(state, 1, 0, { owner: "you", struct: "stable", soldiers: 16, terrain: "ground" });
-  put(state, 2, 0, { owner: "ai", struct: "stable", soldiers: 18, terrain: "resource" });
+  put(state, 2, 0, { owner: "ai", struct: "stable", soldiers: 16, terrain: "resource" });
   put(state, 8, 8, { owner: "ai", struct: "nest", soldiers: 4, terrain: "ground" });
   state.cooldown.you = 0;
   finish(state);

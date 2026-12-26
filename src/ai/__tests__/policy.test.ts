@@ -1,7 +1,7 @@
 /** An opponent learns as the player does, and has a style of its own (ai/policy.ts). */
 import { describe, expect, it } from "vitest";
 import {
-  NEUTRAL_MODS, STYLES, clearBoard, createGame, defaultContext, hiveCells, recomputeConnectivity, snapshot,
+  NEUTRAL_MODS, STYLES, clearBoard, createGame, defaultContext, distance, hiveCells, recomputeConnectivity, snapshot,
 } from "../../engine";
 import type { GameState } from "../../engine";
 import { blankGame, put } from "../../engine/__tests__/helpers";
@@ -9,15 +9,15 @@ import { applyAction } from "../moves";
 import { evaluate } from "../evaluate";
 import { LEARNS, SEASONED } from "../policy";
 import { PROFILES, chooseMove, profileFor } from "../search";
-import { danger, hunt, siege } from "../siege";
+import { danger, hunt, siege, whereToDig } from "../siege";
 
 const ctx = { ...defaultContext(), mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } } };
 const at = (chapter: number) => profileFor({ version: 1, chapter, skill: 0 });
 
 describe("the road", () => {
   it("starts at the Normal player and nothing cleverer", () => {
-    const { lookout, ...first } = at(1);
-    expect(lookout).toBe(false);
+    const { lookout, digs, ...first } = at(1);
+    expect([lookout, digs]).toEqual([false, false]);
     expect(first).toEqual(PROFILES.normal);
   });
 
@@ -116,6 +116,28 @@ describe("the Hive", () => {
     s.hive.buffLeft = 2;
     const leaving = settled - evaluate(s, "ai", ctx.mods, SEASONED);
     expect(leaving).toBeGreaterThan(60);
+  });
+});
+
+describe("digging", () => {
+  const board = (soldiers: number, theirs = 10): GameState => {
+    const s = blankGame("small", { you: "fire", ai: "ghost" });
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers });
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: theirs });
+    recomputeConnectivity(s);
+    s.current = "ai";
+    return s;
+  };
+
+  it("comes up beside a nest the whole colony could then take", () => {
+    expect(distance(whereToDig(board(90), "ai", ctx)!, { c: 0, r: 8 })).toBe(1);
+  });
+
+  it("takes a free seam when it could not, and the quietest ground when there is none", () => {
+    const s = board(20, 40);
+    expect(distance(whereToDig(s, "ai", ctx)!, { c: 0, r: 8 })).toBeGreaterThan(10);
+    put(s, 4, 7, { terrain: "resource" });
+    expect(whereToDig(s, "ai", ctx)).toEqual({ c: 4, r: 7 });
   });
 });
 
