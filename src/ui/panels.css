@@ -18,7 +18,7 @@
     .pf-colony, .pf-stat, .menudraw, .tn-coin, .colhero,
     .granpill, .mycelchip, .hatchpurse, .hatchtrade, .hatchodds,
     .ho-row, .shopnote, .testnote, .demo-note, .passnote,
-    .stat, .hivechip, .timeband, .rd-popcard, .tourbubble,
+    .stat, .hivechip, .timeband, .tourbubble,
     .sirow, .saveguard .sg-body, .rd-card, .rd-breaker),
 #app #setupBoard {
   border-radius: var(--action-radius) !important;

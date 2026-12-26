@@ -1582,13 +1582,17 @@ export class ProfileStore {
    * full trait bag and an unbought pass. A badge that counted those would point a player
    * at a reward the road itself refuses to pay.
    */
-  roadWaiting(): boolean {
+  roadWaiting(): boolean { return this.roadFirst() !== null; }
+
+  /** The key of the first of them, from the foot of the road up. */
+  roadFirst(): string | null {
     const reached = stopReached(this.profile.colony);
     for (let i = 1; i <= reached; i++) {
-      if (this.canClaimRoad(roadKey("free", i))) return true;
-      if (this.canClaimRoad(roadKey("pass", i))) return true;
+      for (const track of ["free", "pass"] as const) {
+        if (this.canClaimRoad(roadKey(track, i))) return roadKey(track, i);
+      }
     }
-    return false;
+    return null;
   }
 
   /**

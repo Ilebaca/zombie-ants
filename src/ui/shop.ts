@@ -34,7 +34,7 @@ import { icon } from "./icons";
 import { buildOdds } from "./odds";
 import { shelfArt } from "./shelf";
 import { collecting } from "./collect";
-import { resourceRewards, showRewardReveal } from "./reward-reveal";
+import { showRewardReveal } from "./reward-reveal";
 
 /** The design's sizes, in its own numbers: a shelf's painting and the gift's. */
 const ART = 70;
@@ -211,18 +211,11 @@ export function buildShop(
         const land = collecting(root, store);
         if (result.grant) store.applyGrant(result.grant);
         render();
-        const rewards = resourceRewards(result.grant ?? {});
-        if (result.grant?.species) rewards.push({ kind: "species", species: result.grant.species });
-        if (rewards.length) {
-          showRewardReveal(root, rewards, (from) => {
-            land(from);
-            if (result.note) toast(root, result.note, "warn");
-          });
-        } else {
-          toast(root, describe(product), "hive");
-          land(() => null);
-          if (result.note) toast(root, result.note, "warn");
-        }
+        // What was bought to spend is seen to arrive; only what was unlocked is announced.
+        land(() => null);
+        if (result.grant?.species) showRewardReveal(root, [{ kind: "species", species: result.grant.species }]);
+        else if (result.grant?.pass) toast(root, "Colony Pass unlocked", "hive");
+        if (result.note) toast(root, result.note, "warn");
       })
       .catch(() => toast(root, "The store could not be reached.", "bad"))
       .finally(() => { busy = false; });
@@ -307,10 +300,10 @@ export function buildShop(
     btn.disabled = !ready;
     if (ready) {
       btn.onclick = () => {
-        const land = collecting(root, store);
+        const land = collecting(root, store), from = amounts.getBoundingClientRect();
         if (store.claimDailyGift()) {
           render();
-          showRewardReveal(root, resourceRewards(DAILY_GIFT), land);
+          land(() => from);
         }
       };
     }
@@ -328,22 +321,4 @@ export function buildShop(
 
   render();
   return root;
-}
-
-/**
- * What the player just received, in the words the toast uses.
- *
- * Named, not glyphed. The two currencies were a mushroom and a test tube typed into the
- * string — and a toast is one line of text with no room to teach what a glyph means
- * (PROJECT_GUIDE.md §10: currency in words, not glyphs).
- */
-function describe(product: Product): string {
-  const parts = [
-    product.grant.mycel ? `+${product.grant.mycel} mycelium` : "",
-    product.grant.pheromone ? `+${product.grant.pheromone} pheromone crystals` : "",
-    product.grant.larva ? `+${product.grant.larva} larva` : "",
-    product.grant.pass ? "Colony Pass unlocked" : "",
-    product.grant.species ? `${product.title ?? "Colony"} unlocked` : "",
-  ].filter(Boolean);
-  return parts.join("  ");
 }

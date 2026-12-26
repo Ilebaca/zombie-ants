@@ -3982,28 +3982,6 @@ screens like font size, gap, corner radius".
     why a shelf that was painted and is not shown is INVISIBLE**: the fallback looks
     identical. `shelf.test.ts` holds the naming from both ends — every product can be
     painted, and no file in the folder belongs to nothing.
-  - **AND THERE IS A SECOND FOLDER FOR THE SAME PILES PAINTED BIG** (`src/ui/shelf-xl/`,
-    `shelfXl`). Reported from a phone: the reward pop-ups look poor and compressed.
-    **They are not compressed — they are lossless PNGs.** The supplied artwork is **100
-    square**, which is right for the 70px shop tile it was painted for and is the whole
-    of the problem anywhere else: the full-screen reward reveal draws that pile as its
-    HERO, measured at **265 CSS pixels**, which on a three-times phone is an **8.0x**
-    blow-up of a hundred-pixel picture. No re-encoding fixes a picture that does not
-    have the pixels.
-    - **TWO SETS, FOR THE SAME REASON THE COLONY COVERS ARE TWO SETS**: the two boxes
-      are not the same box. Keyed identically, so painting one is dropping a file in —
-      **at 1000 square**, which covers the largest reveal on a three-times screen.
-    - **THE FOLDER IS EMPTY, and until it is not the reveal draws the pile SMALL rather
-      than soft.** `data-art="small"` caps the card's ART BOX (not the picture inside
-      it — a capped picture in a card-sized hole reads as a layout that failed), which
-      measures 163.8 CSS pixels: a **4.9x** upscale instead of 8.0. It lifts by itself
-      the day a file lands, which is why it is set from the lookup rather than written
-      into the stylesheet as a number.
-    - **AND THE EMPTY FOLDER IS ITS OWN TRIPWIRE**, the shape the chapter backdrops used
-      while they were empty. While nothing is in it, `shelfXl` answers null for
-      everything and the line that PREFERS it cannot be tested at all — deleting the
-      preference passes every test, which was checked. The day that test fails is the
-      day to replace it with the real precedence test.
 - **THE ODDS PANEL IS DRESSED ON BOTH SCREENS THAT SHOW IT.** It is one panel
   (`ui/odds.ts`) on the hatch, where the roll is, and in the shop, where the PURCHASE
   is — which is the store requirement it exists for (§ LOOT BOX ODDS GO BEFORE THE
@@ -5978,21 +5956,25 @@ icon and its road card are gray. Claims remain persisted; reaching that mileston
 does not pay again. Pass reward cards already claimed are disabled even on older free saves.
 
 ## Shared reward reveal
-Full-screen reveals are limited to mycelium, crystals, traits and avatars collected from
-Lucky Hatch, Colony Road and the shop, plus successfully purchased species in the shop
-or Antarium. Skin unlocks retain a simple notice; pass and larva purchases keep their
-regular confirmations. Quests, level rewards, XP, troop winnings and granary collection
-do not open a reveal. Granary troop counts animate immediately using the existing receipt.
+**NO POPUP FOR RESOURCES, ANYWHERE**, asked for directly. Mycelium, crystals, larva and troops
+fly to where Home keeps them (`ui/collect.ts`), from what was pressed: the Colony Road, the
+daily gift, shop purchases, challenges. Nothing announces them, not even a toast.
 
-Currency names sit above the largest existing shop pile illustration and quantities
-below; item names sit above their actual art without a quantity. Purchased species use
-their transparent full-body illustration. Hatch results retain their hold and tier sound.
-The caller settles first; revealing or dismissing never grants anything, spends resources
-or rolls another result. Shop reveals read the actual successful grant, never the SKU.
+`ui/reward-reveal.ts` is for what is not a number: an avatar or a trait (Lucky Hatch, Colony
+Road), which goes by itself after `REVEAL_MS` (three seconds), and a colony that was bought,
+which waits to be closed. A single avatar has **Equip now** under its picture; it puts the
+avatar on and closes. Every other tap closes it, and so does hardware Back.
 
-Deck reveals portal to #app so transforms cannot clip them or expose navigation.
-Tap anywhere or press Hardware Back to dismiss. Preserve the display font, unstroked
-text and sharp frames; do not change viewport sizing to present a reveal.
+The caller settles first; showing or closing never grants anything, spends resources or rolls
+again. Deck reveals portal to #app so transforms cannot clip them or expose navigation.
+
+**HOME'S COLONY BAR LEADS TO THE REWARD.** The road opens on the lowest reward waiting
+(`ProfileStore.roadFirst`), and on the next checkpoint when there is none; pressing the bar on
+the road itself goes back to it.
+
+**A FULL GARRISON SAYS SO** (`.gp-say`): a white box under the chip, "Garrison full" and then
+"Collect now", in turns for as long as it is full. It is part of the chip, so pressing it
+collects. The chip looks again when the app comes back (`wake`).
 
 ## Economy curve — 12 November 2026
 The current balance source is [docs/economy-balance.md](docs/economy-balance.md); its
@@ -6298,7 +6280,7 @@ account change and destroy. Presentation failures never undo or interrupt a save
 
 The supplied six 100x100 RGBA PNGs replace the two currency marks and their small/large
 piles. ui/hud/mycel.png and pheromone.png serve every shared resource mark; the four
-matching PNGs under ui/shelf serve shop offers and reward reveals. Keep their existing
+matching PNGs under ui/shelf serve shop offers and the road. Keep their existing
 resource/product identities and layout sizes. hud.ts and shelf.ts accept PNG and WebP;
 the superseded six WebP copies are removed so each name resolves to one image.
 Deployment's RESOURCE_ORIGINALS set preserves these six PNG files byte for byte,

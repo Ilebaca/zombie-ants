@@ -519,6 +519,7 @@ export class App {
     this.dropAwake = onAwake((awake) => {
       this.feedback.setAwake(awake);
       if (awake) this.presentHomeGain(); else this.leaveHome();
+      if (awake) this.host.querySelector("#granaryPill")?.dispatchEvent(new Event("wake"));
       // AND A LIVE MATCH STARTS ITS DISCONNECT CLOCK (platform/suspend.ts). Going off
       // screen is the ONE event that means "the player has left this match" — it is what
       // a backgrounded WebView and a switched-away tab both report, and it is the last

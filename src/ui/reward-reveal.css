@@ -34,7 +34,7 @@
   gap: clamp(12px, calc(3 * var(--game-vh, 1vh)), 28px);
   --reward-size: min(68vw, calc(38 * var(--game-vh, 1vh)), 320px);
 }
-.reward-reveal .reward-name, .reward-reveal .reward-amount {
+.reward-reveal .reward-name {
   margin: 0;
   color: var(--ink, #f5f5e9);
   font-family: var(--font-display);
@@ -46,24 +46,6 @@
   text-shadow: none !important;
 }
 .reward-name { font-size: max(8px, calc((clamp(24px, 7vw, 38px)) * var(--ui-type-scale, .92))); }
-.reward-amount { font-size: max(8px, calc((clamp(34px, 10vw, 54px)) * var(--ui-type-scale, .92))); }
-/*
- * A PILE WITH NO BIG PAINTING IS DRAWN SMALL RATHER THAN SOFT.
- *
- * The shop's shelf art is 100 square; the card's art box goes to 320, which on a
- * three-times phone is a tenfold blow-up of a hundred-pixel picture. `data-art="small"`
- * is set by `reward-reveal.ts` when it could only find the shop-sized file, and it caps
- * the box so the composition closes around what the artwork can actually carry — 180
- * instead of 320 roughly halves the upscale.
- *
- * IT IS THE BOX THAT SHRINKS, not the image inside it. Capping the picture alone would
- * leave a small pile floating in a card-sized hole, which reads as a layout that failed
- * rather than as a smaller picture. And it lifts by itself: drop a file in
- * `src/ui/shelf-xl/` and the attribute is never set.
- */
-.reward-item[data-art="small"] {
-  --reward-size: min(42vw, calc(24 * var(--game-vh, 1vh)), 180px);
-}
 .reward-art {
   position: relative;
   display: grid;
@@ -83,6 +65,8 @@
   outline: var(--action-stroke, 2px) solid var(--reward-colour, var(--action-frame, #434b51));
   box-shadow: 0 4px 0 var(--reward-colour, #434b51) !important;
 }
+/* The one thing in it a tap does not close. */
+#app button.reward-equip { min-width: 210px; min-height: 56px; padding: 0 28px; font-size: 22px; pointer-events: auto; }
 .reward-emblem {
   display: grid;
   place-items: center;
@@ -103,7 +87,6 @@
 .reward-content.multiple:not(.haul) > .reward-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .multiple .reward-item { --reward-size: min(36vw, calc(24 * var(--game-vh, 1vh)), 200px); gap: 12px; }
 .multiple .reward-name { font-size: max(8px, calc((clamp(18px, 4.5vw, 26px)) * var(--ui-type-scale, .92))); }
-.multiple .reward-amount { font-size: max(8px, calc((clamp(26px, 7vw, 38px)) * var(--ui-type-scale, .92))); }
 .haul .reward-item { --reward-size: min(20vw, calc(10 * var(--game-vh, 1vh)), 86px); gap: 6px; }
 .haul .reward-name { font-size: max(8px, calc((clamp(12px, 3.5vw, 18px)) * var(--ui-type-scale, .92))); }
 .reward-content.haul { gap: min(calc(2 * var(--game-vh, 1vh)), 16px) 12px; }

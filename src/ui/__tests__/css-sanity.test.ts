@@ -2147,13 +2147,13 @@ describe("the pop-ups are in the design", () => {
       "#anthill, #challenges, #daily, #quests, #settings, #news",
       "#friends, #support, #antup, #traits, #inventory, #history, #replay",
       "#keepsafe, #rules, #formation, #luckyhatch, #avatars",
-      ".overlay, .rd-pop, .tourwrap",
+      ".overlay, .tourwrap",
     ].join(",\n"));
     expect(remap, "the pop-ups fell out of the token remap").toMatch(/--panel:\s*var\(--hud-card\)/);
   });
 
   it("gives the card the design's face, corner and ledge", () => {
-    const card = rulesFor(pops, ".overlay > .overModalWrap > .card,\n.rd-popcard");
+    const card = rulesFor(pops, ".overlay > .overModalWrap > .card");
     expect(card, "a pop-up card is not the design's surface").toMatch(/background:\s*var\(--hud-card\)/);
     expect(card, "a pop-up card kept a corner of its own").toMatch(/border-radius:\s*var\(--r-card\)/);
     expect(card, "a pop-up card kept the first language's stroke").toMatch(/border:\s*none/);

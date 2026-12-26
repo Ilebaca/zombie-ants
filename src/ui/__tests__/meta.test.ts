@@ -1219,18 +1219,63 @@ describe("colony road screen", () => {
     expect(root.querySelector(".rd-prize.free.got .rd-done")).toBeTruthy();
   });
 
-  it("confirms the actual reward paid and closes the popup", () => {
+  it("takes resources without a popup", () => {
     const s = atRung(RUNG);
     const root = buildColonyRoad(s, () => {}, () => {});
-    click(root.querySelector(".rd-prize.free.ready"));
-    const pop = root.querySelector("#roadPop");
-    expect(root.classList.contains("popped")).toBe(true);
-    const paid = freeReward(RUNG)!;
-    expect(pop?.querySelector(".reward-amount")?.textContent).toBe(`×${paid.mycel ?? paid.pheromone}`);
-    expect(pop?.querySelector(".reward-art img.reward-pile")).toBeTruthy();
-    click(pop);
-    expect(root.querySelector("#roadPop")).toBeNull();
-    expect(root.classList.contains("popped")).toBe(false);
+    click(root.querySelector(`.rd-prize.free[data-stop="${RUNG}"]`));
+    expect(s.get().roadClaimed).toEqual([roadKey("free", RUNG)]);
+    expect(root.querySelector(".reward-reveal")).toBeNull();
+  });
+
+  it("shows an avatar, and puts it on when asked", () => {
+    const stop = Array.from({ length: ROAD_STOPS }, (_, i) => i + 1).find((i) => freeReward(i)?.avatar)!;
+    const avatar = freeReward(stop)!.avatar!;
+    const s = atRung(stop);
+    const root = buildColonyRoad(s, () => {}, () => {});
+    click(root.querySelector(`.rd-prize.free[data-stop="${stop}"]`));
+    expect(root.querySelector(".reward-name")?.textContent).toBe(avatarName(avatar));
+    expect(s.get().avatar).not.toBe(avatar);
+    click(root.querySelector(".reward-equip"));
+    expect(s.get().avatar).toBe(avatar);
+    expect(root.querySelector(".reward-reveal"), "it stayed up").toBeNull();
+  });
+
+  /** "When reward is available clicking on progress bar should take me on the reward directly." */
+  it("opens on what is waiting, and the bar leads back to it", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    // Every checkpoint is 100 tall and they are laid out from the top of the road down.
+    const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const stop = Number(this.closest<HTMLElement>("[data-stop]")?.dataset.stop ?? 0);
+      const scrolled = document.querySelector("#achBody")?.scrollTop ?? 0;
+      return { top: stop ? (ROAD_STOPS - stop) * 100 - scrolled : 0, height: stop ? 100 : 0 } as DOMRect;
+    });
+    const at = (stop: number): number => (ROAD_STOPS - stop) * 100 + 50;
+    const open = (s: ProfileStore): HTMLElement => {
+      const root = buildColonyRoad(s, () => {}, () => {});
+      document.body.replaceChildren(root);
+      frames.splice(0).forEach((f) => f(0));
+      return root;
+    };
+    try {
+      const s = atRung(6);
+      for (const i of [1, 2, 4, 5]) s.claimRoad(roadKey("free", i));
+      const root = open(s), body = root.querySelector<HTMLElement>("#achBody")!;
+      expect(body.scrollTop, "it did not open on the reward").toBe(at(3));
+      const went = vi.fn();
+      body.scrollTo = went as never;
+      body.scrollTop = 0;
+      for (const part of [".rd-progress", ".rd-player", ".rd-mid"]) click(root.querySelector(part));
+      expect(went).toHaveBeenCalledTimes(3);
+      expect(went.mock.calls[0]?.[0]).toMatchObject({ top: at(3) });
+
+      for (const i of [3, 6]) s.claimRoad(roadKey("free", i));
+      const done = open(s), rest = done.querySelector<HTMLElement>("#achBody")!;
+      expect(rest.scrollTop, "with nothing to take it opens on what is next").toBe(at(7));
+      rest.scrollTo = went as never;
+      click(done.querySelector(".rd-progress"));
+      expect(went, "the bar led to nothing").toHaveBeenCalledTimes(3);
+    } finally { box.mockRestore(); vi.unstubAllGlobals(); }
   });
 
   it("shows both tracks and opens the shop instead of paying an unowned pass reward", () => {
@@ -1258,7 +1303,6 @@ describe("colony road screen", () => {
     click(root.querySelector(`.rd-prize.pass[data-stop="${RUNG}"]`));
     expect(s.get().roadClaimed).toEqual([roadKey("pass", RUNG)]);
     expect(s.get().mycel).toBe(pass.mycel ?? 0);
-    click(root.querySelector("#roadPop"));
     click(root.querySelector(`.rd-prize.free[data-stop="${RUNG}"]`));
     expect(s.get().mycel).toBe((free.mycel ?? 0) + (pass.mycel ?? 0));
     expect(s.get().pheromone).toBe((free.pheromone ?? 0) + (pass.pheromone ?? 0));
@@ -1331,7 +1375,7 @@ describe("colony road screen", () => {
     click(root.querySelector(`.rd-prize.pass[data-stop="${stop}"]`));
     const item = s.get().bag[0]!;
     expect(item).toBeTruthy();
-    expect(root.querySelector("#roadPop")?.textContent).toContain(traitDef(item.def)!.name);
+    expect(root.querySelector(".reward-reveal")?.textContent).toContain(traitDef(item.def)!.name);
     expect(s.get().roadClaimed).toContain(roadKey("pass", stop));
     expect(root.querySelector(`.rd-prize.pass[data-stop="${stop}"]`)?.classList.contains("got"))
       .toBe(true);
@@ -1903,12 +1947,15 @@ describe("the granary pill", () => {
     const s = dug(10_000);
     s.update((p) => { p.granaryAt = Date.now() - 2 * HOUR; });
     expect(s.granary().fillsIn, "the fixture is already full").toBeGreaterThan(0);
-    expect(granaryPill(s, () => {}).className, "a filling store is already shouting")
-      .not.toContain("full");
+    const pill = granaryPill(s, () => {});
+    const says = (): string[] => Array.from(pill.querySelectorAll(".gp-say"), (n) => n.textContent ?? "");
+    expect(pill.className, "a filling store is already shouting").not.toContain("full");
+    expect(says()).toEqual([]);
 
     s.update((p) => { p.granaryAt = Date.now() - 400 * HOUR; });
     expect(s.granary().fillsIn).toBe(0);
-    const pill = granaryPill(s, () => {});
+    pill.dispatchEvent(new Event("wake"));              // it filled while the app was away
+    expect(says()).toEqual(["Garrison full", "Collect now"]);
     expect(pill.className, "a capped store says nothing about it").toContain("full");
     const sheet = readFileSync(resolve(__dirname, "..", "skin.css"), "utf8");
     // THE RIM, not the fill — "let's do outer part to be red not the inside fill" — and
@@ -1918,6 +1965,15 @@ describe("the granary pill", () => {
     expect(capped, "the red does not pulse").toMatch(/animation:\s*gran-full/);
     expect(capped, "the red went through the middle rather than round the edge")
       .not.toMatch(/background:/);
+    // The two messages take turns: one movement, the second box half of it behind the first.
+    const box = /#home \.gp-say \{([^}]*)\}/.exec(sheet)?.[1] ?? "";
+    expect(box).toMatch(/background: #fff;/);
+    const loop = Number(/gran-say ([\d.]+)s linear infinite/.exec(box)?.[1]);
+    const behind = Number(/#home \.gp-say \+ \.gp-say \{ animation-delay: ([\d.]+)s; \}/.exec(sheet)?.[1]);
+    expect(behind * 2).toBeCloseTo(loop);
+    pill.querySelector<HTMLElement>(".gp-say")!.click();
+    expect(says(), "pressing the message did not collect").toEqual([]);
+    expect(s.granary().stored).toBeLessThan(1);
   });
 
   /*

@@ -19,7 +19,7 @@
     .sg-go, .sg-x, .hatchbtn, .ht-go, .frbtn,
     .frgo, .setbtn, .setval, .replaybtn, .replayrate,
     .btn, .tournext, .challplay, .chalplay, .chalagain,
-    .backbtn, .pickarrow, .hatchpop-x, .rd-popx,
+    .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab) {
   --action-fill: var(--action-primary);
   --action-ink: var(--action-label);
@@ -45,7 +45,7 @@
 #app button:is(.action-button.secondary, .ghostbtn, .restorebtn, .setbtn, .setval,
     .si-alt, .sg-x, .frghost, .frmark, .replaybtn.ghost,
     .replayrate, .chalagain, .hatchbtn.bulk, .hatchbtn.out, .btn:not(.end),
-    .backbtn, .pickarrow, .hatchpop-x, .rd-popx,
+    .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab) {
   --action-fill: var(--action-neutral);
   --action-ink: var(--action-muted);
@@ -70,7 +70,7 @@
     .sg-go, .sg-x, .hatchbtn, .ht-go, .frbtn,
     .frgo, .setbtn, .setval, .replaybtn, .replayrate,
     .btn, .tournext, .challplay, .chalplay, .chalagain,
-    .backbtn, .pickarrow, .hatchpop-x, .rd-popx,
+    .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab):is(:disabled, [aria-disabled="true"], .off, .max, .claimed, .wip, .cool) {
   --action-fill: var(--action-neutral) !important;
   --action-ink: var(--action-muted) !important;
@@ -86,7 +86,7 @@
     .sg-go, .sg-x, .hatchbtn, .ht-go, .frbtn,
     .frgo, .setbtn, .setval, .replaybtn, .replayrate,
     .btn, .tournext, .challplay, .chalplay, .chalagain,
-    .backbtn, .pickarrow, .hatchpop-x, .rd-popx,
+    .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab):not(:is(:disabled, [aria-disabled="true"], .off, .max, .claimed, .wip, .cool)):active {
   translate: 0 var(--action-depth);
   box-shadow: 0 0 0 var(--action-edge) !important;
@@ -97,7 +97,7 @@
     .sg-go, .sg-x, .hatchbtn, .ht-go, .frbtn,
     .frgo, .setbtn, .setval, .replaybtn, .replayrate,
     .btn, .tournext, .challplay, .chalplay, .chalagain,
-    .backbtn, .pickarrow, .hatchpop-x, .rd-popx,
+    .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab):focus-visible {
   outline: 2px solid var(--hud-ink);
   outline-offset: 3px;
@@ -112,7 +112,7 @@
     .sg-go, .sg-x, .hatchbtn, .ht-go, .frbtn,
     .frgo, .setbtn, .setval, .replaybtn, .replayrate,
     .btn, .tournext, .challplay, .chalplay, .chalagain,
-    .backbtn, .pickarrow, .hatchpop-x, .rd-popx,
+    .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab) { transition: none; }
 }
 

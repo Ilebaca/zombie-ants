@@ -6764,72 +6764,8 @@ button:not(.playbtn):active,
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
   background: var(--rd-accent-pale);
 }
+.rd-road.waiting :is(.rd-progress, .rd-player, .rd-mid) { cursor: pointer; }
 .rd-player .roadt { color: inherit; font-size: max(8px, calc((calc(17 * var(--rd-u))) * var(--ui-type-scale, .92))); font-weight: 400; white-space: nowrap; }
-
-/* ------------------------------------------------------- WHAT IT PAID
-   Confirms the currency and amount actually banked. `#achievements.popped` is what lifts
-   it: `.screen` is z-index 20 in the legacy sheet and `#mainNav` is 60 in
-   the same stacking context, so a card inside the screen cannot out-stack
-   the tab bar at any z-index of its own. */
-#achievements.popped { z-index: 500; }
-.rd-pop {
-  position: fixed;
-  inset: 0;
-  /* Over the FOOTER as well as the board: `.achbody > .roadhead` is sticky at z-index 2,
-     so a card at 1 came up with the troop count still sitting on top of it. */
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(10, 6, 3, .96);
-}
-.rd-popcard {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  width: min(100%, 320px);
-  padding: 30px 22px 26px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--panel);
-  text-align: center;
-}
-.rd-popx {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: none;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.rd-popk {
-  font-size: max(8px, calc((10.5px) * var(--ui-type-scale, .92)));
-  font-weight: 900;
-  letter-spacing: 1.6px;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.rd-popline { display: flex; align-items: center; gap: 10px; }
-.rd-popic {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--rd-accent) 45%, transparent);
-  background: color-mix(in srgb, var(--rd-accent) 14%, var(--panel));
-  color: var(--rd-accent-light);
-}
-.rd-popn { font-family: var(--font-display); font-size: max(8px, calc((26px) * var(--ui-type-scale, .92))); font-weight: 400; color: var(--rd-accent-light); }
-.rd-popu { font-size: max(8px, calc((13px) * var(--ui-type-scale, .92))); font-weight: 800; color: var(--ink-soft); }
 
 /* ==========================================================================
    THE HOME SCREEN, REDRAWN TO THE DESIGN (Figma `03-home 2`, node 134:31)
@@ -7421,6 +7357,56 @@ button:not(.playbtn):active,
 }
 @media (prefers-reduced-motion: reduce) {
   #home #granaryPill.granpill.ready .gp-n { animation: none; }
+}
+/* WHAT IT SAYS WHEN IT IS FULL: a white box out of the bottom of the chip. "Garrison full"
+   pops up, stays, wobbles and goes back; then "Collect now" does the same, for ever. One
+   movement, the second box half of it behind the first. It is part of the chip, so pressing
+   the message collects too. */
+#home .gp-say {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 15 * var(--u));
+  left: 0;
+  padding: calc(8 * var(--u)) calc(13 * var(--u));
+  border-radius: calc(9 * var(--u));
+  background: #fff;
+  color: #1c1e25;
+  font-family: var(--font-display);
+  font-size: calc(15 * var(--u));
+  line-height: 1.1;
+  white-space: nowrap;
+  filter: drop-shadow(0 calc(3 * var(--u)) 0 rgba(0, 0, 0, .38));
+  transform-origin: calc(22 * var(--u)) calc(-8 * var(--u));
+  visibility: hidden;
+  animation: gran-say 7.6s linear infinite;
+}
+#home .gp-say + .gp-say { animation-delay: 3.8s; }
+#home .gp-say::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: calc(15 * var(--u));
+  width: calc(15 * var(--u));
+  height: calc(9 * var(--u));
+  background: inherit;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+@keyframes gran-say {
+  0% { visibility: visible; opacity: 0; transform: scale(.2); animation-timing-function: cubic-bezier(.2, .9, .3, 1); }
+  4.5% { opacity: 1; transform: scale(1.08); animation-timing-function: ease-in-out; }
+  7.5% { transform: scale(.98); animation-timing-function: ease-in-out; }
+  10%, 19% { transform: scale(1); animation-timing-function: ease-in-out; }
+  21% { transform: rotate(-3deg); animation-timing-function: ease-in-out; }
+  23.5% { transform: rotate(2.6deg); animation-timing-function: ease-in-out; }
+  26% { transform: rotate(-1.6deg); animation-timing-function: ease-in-out; }
+  28.5%, 40% { opacity: 1; transform: none; animation-timing-function: ease-in-out; }
+  42% { opacity: 1; transform: scale(1.05); animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  46% { visibility: visible; opacity: 0; transform: scale(.2); }
+  46.1%, 100% { visibility: hidden; opacity: 0; transform: scale(.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #home .gp-say { animation: none; }
+  #home .gp-l + .gp-say { visibility: visible; }
 }
 /* THE ARROW RIDES THE CORNER, NOT THE FIGURE. The chip is only as wide as its number
    now, so the badge's usual -8px landed on the last digit. Out by its own width and up
@@ -9002,11 +8988,9 @@ button:not(.playbtn):active,
    `--panel-edge` goes to black because the design's ledge is black: a green
    edge under a charcoal card is the old language's shadow left behind.
 
-   THE LAST TWO ARE POP-UPS RATHER THAN SCREENS, and they were the last thing
-   in the app still green. `.overlay` is the result card and the what's-new
-   card; `.rd-pop` is the Colony Road's claim confirmation — and the road
-   being drawn to a design of its own does not make its POP-UP part of the
-   road's artwork. They join this list rather than getting a mapping of their
+   THE LAST ARE POP-UPS RATHER THAN SCREENS, and they were the last thing in
+   the app still green. `.overlay` is the result card and the what's-new
+   card. They join this list rather than getting a mapping of their
    own, because two places deciding what a surface is made of is how the app
    ended up half green. Their card RECIPE is a block of its own at the foot of
    this file: the shared card list is scoped to the nineteen SCREENS, and a
@@ -9018,7 +9002,7 @@ button:not(.playbtn):active,
 #anthill, #challenges, #daily, #quests, #settings, #news,
 #friends, #support, #antup, #traits, #inventory, #history, #replay,
 #keepsafe, #rules, #formation, #luckyhatch, #avatars,
-.overlay, .rd-pop, .tourwrap {
+.overlay, .tourwrap {
   /* SURFACES. A card is lighter than the chrome it sits on, a well darker
      than both — which is the rule the shared language already states. */
   --bg0: var(--hud-face);
@@ -9580,8 +9564,7 @@ body,
   background: rgba(10, 11, 14, .78);
 }
 
-.overlay > .overModalWrap > .card,
-.rd-popcard {
+.overlay > .overModalWrap > .card {
   border: none;
   border-radius: var(--r-card);
   background: var(--hud-card);
@@ -9605,10 +9588,6 @@ body,
   color: var(--hud-dim);
 }
 .overlay .resultacts .cta { border-radius: var(--r-btn); }
-
-/* The road's claim card keeps its gold disc — gold is the road's own colour for
-   a reward, and it is a token rather than the green this block is replacing. */
-.rd-popic { background: color-mix(in srgb, var(--gold) 14%, var(--hud-well)); }
 
 /* THE TOUR'S BUBBLE IS A POP-UP CARD, and it is the first one a player meets.
    Its Next button is the design's one bright thing, the way PLAY and End turn

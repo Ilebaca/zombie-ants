@@ -37,8 +37,7 @@ const figures = (): string[] => Array.from(host.querySelectorAll(".collect .tn-n
 const takeGift = (): void => {
   host.querySelector<HTMLElement>('.navitem[data-nav="shop"]')!.click();
   host.querySelector<HTMLElement>('[title="Daily gift"]')!.click();
-  expect(host.querySelector(".collect"), "they flew from under the reveal").toBeNull();
-  host.querySelector<HTMLElement>(".reward-reveal")!.click();
+  expect(host.querySelector(".reward-reveal"), "resources opened a popup").toBeNull();
 };
 
 describe("taking resources", () => {

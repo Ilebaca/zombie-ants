@@ -13,7 +13,7 @@ import { shelfArt } from "./shelf";
 import { roadPalette } from "./road-theme";
 import { TIERS } from "../engine";
 import { collecting } from "./collect";
-import { resourceRewards, showRewardReveal } from "./reward-reveal";
+import { showRewardReveal } from "./reward-reveal";
 
 interface Payout { mark: string; amount: number; name: string }
 
@@ -94,6 +94,13 @@ export function buildColonyRoad(
     for (let chapter = ROAD_CHAPTERS; chapter >= 1; chapter--) {
       road.appendChild(panel(chapter, nextStop));
     }
+    // The bar itself leads to what is waiting, from however far up or down it was scrolled.
+    road.classList.toggle("waiting", store.roadWaiting());
+    road.addEventListener("click", (event) => {
+      if (!store.roadWaiting() || !(event.target as Element).closest(".rd-progress, .rd-player, .rd-mid")) return;
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      body.scrollTo({ top: restTop(body), behavior: still ? "auto" : "smooth" });
+    });
     body.appendChild(road);
     root.appendChild(body);
 
@@ -109,7 +116,9 @@ export function buildColonyRoad(
   };
 
   const restTop = (body: HTMLElement): number => {
-    const target = body.querySelector<HTMLElement>(".rd-stop.next");
+    // Something to take comes first: the banner on Home that says so leads here.
+    const target = body.querySelector<HTMLElement>(`[data-key="${store.roadFirst() ?? ""}"]`)
+      ?? body.querySelector<HTMLElement>(".rd-stop.next");
     if (!target) return 0; // A finished colony opens at the summit, not chapter one.
     const rect = target.getBoundingClientRect();
     const center = rect.top + rect.height / 2 - body.getBoundingClientRect().top;
@@ -267,16 +276,14 @@ export function buildColonyRoad(
     if (claimable) {
       button.appendChild(el("span", "rd-action", "CLAIM"));
       button.onclick = () => {
-        const land = collecting(root, store);
+        const land = collecting(root, store), from = art.getBoundingClientRect();
         if (!store.claimRoad(key)) return;
-        const rewards = resourceRewards(reward);
-        if (reward.avatar) rewards.push({ kind: "avatar", id: reward.avatar });
         const item = reward.trait ? store.get().bag[0] : null;
-        if (item) rewards.push({ kind: "trait", item });
         render();
-        root.classList.add("popped");
-        const reveal = showRewardReveal(root, rewards, (from) => { root.classList.remove("popped"); land(from); });
-        if (reveal) reveal.id = "roadPop";
+        land(() => from);
+        if (reward.avatar) {
+          showRewardReveal(root, [{ kind: "avatar", id: reward.avatar }], (id) => { store.wearAvatar(id); });
+        } else if (item) showRewardReveal(root, [{ kind: "trait", item }]);
       };
     } else if (needsPass && !claimed) button.onclick = onShop;
     else {

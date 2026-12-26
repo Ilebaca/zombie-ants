@@ -529,6 +529,8 @@ export function granaryPill(
       el("b", "gp-n", ready ? `+${compact(g.stored)}` : `+${perHourLabel(g.rate)}/h`),
     );
     pill.append(left);
+    // Full, it says so underneath, one thing and then the other, round and round (skin.css).
+    if (full) for (const say of ["Garrison full", "Collect now"]) pill.appendChild(el("span", "gp-say", say));
     /*
      * ...AND THE BLUE ARROW WHEN THE ROOM COULD BE DUG DEEPER — "add upgrade tag to
      * foraging on the home screen, as well as when it's resting if a player can upgrade
@@ -551,6 +553,8 @@ export function granaryPill(
     if (got > 0) onCollected(got);
   };
 
+  // It fills while the app is away, which is when nothing here is being drawn.
+  pill.addEventListener("wake", draw);
   draw();
   return pill;
 }

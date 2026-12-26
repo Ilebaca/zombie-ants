@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SHOP_PRODUCTS, DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, questDef, productById, SPECIES_UNLOCK } from "../../platform";
+import { DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, questDef, productById, SPECIES_UNLOCK } from "../../platform";
 import { avatarArt } from "../avatars";
 import { buildDaily } from "../daily";
 import { buildQuests } from "../quests";
@@ -10,30 +10,17 @@ import { cutCoverFor } from "../covers";
 import { SPECIES } from "../../engine";
 import type { PurchaseGateway } from "../../platform";
 import { DemoGateway } from "../../platform";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
-import { shelfArt, shelfKey, shelfXl, shelfXlPainted } from "../shelf";
-import { buildRewardReveal, dismissRewardReveal, resourceRewards, showRewardReveal } from "../reward-reveal";
+import { REVEAL_MS, buildRewardReveal, dismissRewardReveal, showRewardReveal } from "../reward-reveal";
+import type { RevealedReward } from "../reward-reveal";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => { document.body.replaceChildren(); vi.useRealTimers(); });
+
+const AVATAR: RevealedReward = { kind: "avatar", id: "av45" };
+const TRAIT: RevealedReward = { kind: "trait", item: { uid: "t", def: "u.mandible", tier: "rare" } };
 
 describe("full-screen reward reveals", () => {
-  it("reveals only mycelium and crystals with their names, piles and amounts", () => {
-    const payout = { mycel: 13, pheromone: 5, xp: 120, troops: 8, larva: 2 };
-    const reveal = buildRewardReveal(resourceRewards(payout), () => {});
-    const items = Array.from(reveal.querySelectorAll(".reward-item"));
-    expect(items).toHaveLength(2);
-    expect(items[0]?.querySelector(".reward-name")?.textContent).toBe("Mycelium");
-    expect(items[0]?.querySelector("img")?.getAttribute("src")).toBe(shelfArt("mycel.1500"));
-    expect(items[1]?.querySelector("img")?.getAttribute("src")).toBe(shelfArt("pher.900"));
-    expect(items.map(item => item.querySelector(".reward-amount")?.textContent)).toEqual(["×13", "×5"]);
-    expect(Array.from(items[0]!.children).map(node => node.className))
-      .toEqual(["reward-name", "reward-art", "reward-amount"]);
-    expect(reveal.querySelector("button")).toBeNull();
-  });
-
   it("shows the actual item with only its name and dismisses on the title, art or backdrop", () => {
     for (const selector of [".reward-name", ".reward-art", ".reward-reveal"]) {
       let closed = 0;
@@ -49,6 +36,55 @@ describe("full-screen reward reveals", () => {
     }
   });
 
+  it("goes by itself after three seconds, once", () => {
+    vi.useFakeTimers();
+    for (const rewards of [[AVATAR], [TRAIT], Array.from({ length: 10 }, () => TRAIT)]) {
+      const closed = vi.fn(), reveal = buildRewardReveal(rewards, closed);
+      document.body.appendChild(reveal);
+      vi.advanceTimersByTime(REVEAL_MS - 1);
+      expect(reveal.isConnected, "it went early").toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(reveal.isConnected, "it stayed").toBe(false);
+      expect(closed).toHaveBeenCalledTimes(1);
+    }
+    expect(REVEAL_MS).toBe(3000);
+    // Closed by hand, the clock has nothing left to do; gone with its screen, nobody is told.
+    const closed = vi.fn(), byHand = buildRewardReveal([TRAIT], closed);
+    document.body.appendChild(byHand);
+    byHand.click();
+    buildRewardReveal([TRAIT], closed);
+    vi.advanceTimersByTime(REVEAL_MS * 2);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a bought colony up until it is closed", () => {
+    vi.useFakeTimers();
+    const reveal = buildRewardReveal([{ kind: "species", species: "ghost" }], () => {});
+    document.body.appendChild(reveal);
+    vi.advanceTimersByTime(REVEAL_MS * 3);
+    expect(reveal.isConnected).toBe(true);
+  });
+
+  it("offers to put on a single avatar, and nothing else", () => {
+    const equip = vi.fn(), closed = vi.fn();
+    const reveal = buildRewardReveal([AVATAR], closed, equip);
+    document.body.appendChild(reveal);
+    const button = reveal.querySelector<HTMLButtonElement>(".reward-equip")!;
+    expect(button.textContent).toBe("Equip now");
+    expect(button.previousElementSibling?.className, "it is not under the picture").toBe("reward-art");
+    reveal.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+    expect(document.activeElement).toBe(button);
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(reveal.isConnected, "Enter on the button closed it before it was pressed").toBe(true);
+    button.click();
+    expect(equip.mock.calls).toEqual([["av45"]]);
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(reveal.isConnected).toBe(false);
+    for (const rewards of [[TRAIT], [AVATAR, TRAIT]]) {
+      expect(buildRewardReveal(rewards, () => {}, equip).querySelector(".reward-equip")).toBeNull();
+    }
+  });
+
   it("portals out of a transformed slide, restores focus and closes with hardware Back's helper", async () => {
     const host = document.createElement("div");
     host.id = "app";
@@ -59,7 +95,7 @@ describe("full-screen reward reveals", () => {
     host.appendChild(slide);
     document.body.appendChild(host);
     claim.focus();
-    const reveal = showRewardReveal(slide, resourceRewards({ mycel: 12 }));
+    const reveal = showRewardReveal(slide, [TRAIT]);
     await Promise.resolve();
     expect(reveal?.parentElement).toBe(host);
     expect(document.activeElement).toBe(reveal);
@@ -89,18 +125,17 @@ describe("full-screen reward reveals", () => {
     expect(store.claimQuest(id)).toBe(false);
   });
 
-  it("shows both daily-gift resources and never pays for closing or a repeated claim", () => {
+  it("takes the daily gift without a popup, once", () => {
     const store = new ProfileStore(new MemoryStore());
     const root = buildShop(store, new DemoGateway());
     root.querySelector<HTMLButtonElement>('[aria-label="Daily gift"]')!.click();
-    expect(root.querySelectorAll(".reward-item")).toHaveLength(2);
+    expect(root.querySelector(".reward-reveal")).toBeNull();
     expect(store.get().mycel).toBe(DAILY_GIFT.mycel);
     expect(store.get().pheromone).toBe(DAILY_GIFT.pheromone);
-    root.querySelector<HTMLElement>(".reward-art")!.click();
-    expect(root.querySelector(".reward-reveal")).toBeNull();
     expect(store.claimDailyGift()).toBe(false);
     expect(store.get().mycel).toBe(DAILY_GIFT.mycel);
   });
+
   it("claims level rewards on Profile and Quests without a full-screen reveal", () => {
     for (const profile of [true, false]) {
       const store = new ProfileStore(new MemoryStore());
@@ -117,7 +152,7 @@ describe("full-screen reward reveals", () => {
     }
   });
 
-  it("reveals only eligible currencies from the actual successful shop grant", async () => {
+  it("banks bought resources without a popup or a notice", async () => {
     const store = new ProfileStore(new MemoryStore());
     const gateway: PurchaseGateway = {
       live: true, buy: async () => ({ ok: true, grant: { mycel: 123, larva: 2 } }),
@@ -127,13 +162,10 @@ describe("full-screen reward reveals", () => {
     const tile = Array.from(root.querySelectorAll(".stile"))
       .find(tile => tile.querySelector(".sh-name")?.textContent === "650")!;
     tile.querySelector<HTMLButtonElement>(".buybar")!.click();
-    await vi.waitFor(() => expect(root.querySelector(".reward-reveal")).not.toBeNull());
-    expect(root.querySelectorAll(".reward-item")).toHaveLength(1);
-    expect(root.querySelector(".reward-amount")?.textContent).toBe("×123");
-    expect(store.get().mycel).toBe(123);
+    await vi.waitFor(() => expect(store.get().mycel).toBe(123));
     expect(store.get().larva).toBe(2);
-    root.querySelector<HTMLElement>(".reward-reveal")!.click();
-    expect(store.get().mycel).toBe(123);
+    expect(root.querySelector(".reward-reveal")).toBeNull();
+    expect(root.querySelector(".toast")).toBeNull();
   });
 
   it("reveals a species after an Antarium purchase without charging again on close", () => {
@@ -177,83 +209,5 @@ describe("full-screen reward reveals", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("Declined"));
     expect(store.get().mycel).toBe(0);
     expect(root.querySelector(".reward-reveal")).toBeNull();
-  });
-});
-
-/*
- * THE PILE IS AS BIG AS THE ARTWORK CAN ACTUALLY BE.
- *
- * Reported from a phone: the pop-up images look poor and compressed. They are not
- * compressed — they are lossless PNGs — they are 100 square, which is right for the 70px
- * shop tile they were painted for and is a TENFOLD blow-up in a reveal that goes to 320
- * CSS pixels (960 on a three-times screen). No re-encoding fixes a picture that does not
- * have the pixels; the fix is bigger art, and `src/ui/shelf-xl/` is where it goes.
- */
-describe("the size the pile is painted at", () => {
-  const css = readFileSync(resolve(__dirname, "..", "reward-reveal.css"), "utf8");
-
-  it("prefers the big painting and falls back to the shop's", () => {
-    const reveal = buildRewardReveal(resourceRewards({ mycel: 66 }), () => {});
-    const item = reveal.querySelector<HTMLElement>(".reward-item")!;
-    const src = item.querySelector("img")?.getAttribute("src");
-    expect(src).toBe(shelfXl("mycel.1500") ?? shelfArt("mycel.1500"));
-    // The flag is set when and only when the big one is missing, because it is what the
-    // stylesheet caps the art box by.
-    expect(item.dataset.art, shelfXl("mycel.1500")
-      ? "a big pile was still drawn small"
-      : "a shop-sized pile was blown up to fill the card",
-    ).toBe(shelfXl("mycel.1500") ? undefined : "small");
-  });
-
-  it("caps the art box rather than the picture inside it", () => {
-    const at = css.indexOf('.reward-item[data-art="small"]');
-    expect(at, "the cap is gone, so a 100px pile fills a 320px card").toBeGreaterThan(-1);
-    const rule = css.slice(at, css.indexOf("}", at));
-    // THE BOX, not the image: a capped picture in a card-sized hole reads as a layout
-    // that failed rather than as a smaller picture.
-    expect(rule, "something other than the art box was capped")
-      .toMatch(/--reward-size:[^;]+180px/);
-    expect(rule).not.toMatch(/width|height|max-/);
-  });
-
-  /*
-   * AND THE BIG FOLDER IS KEYED EXACTLY AS THE SHOP'S, so painting one is dropping a
-   * file in. The only thing that can go wrong is a NAME, and a wrong name is SILENT:
-   * the glob finds the file, the lookup misses it, and the reveal falls back to the
-   * small pile exactly as it does today. Held from both ends, the same way the shop's
-   * own folder is.
-   */
-  it("keys the big folder exactly as the shop's, so one file drop is the whole change", () => {
-    const dir = resolve(__dirname, "..", "shelf-xl");
-    const files = existsSync(dir)
-      ? readdirSync(dir).filter((f) => /\.(?:webp|png)$/.test(f)) : [];
-    expect(shelfXlPainted(), "a file in shelf-xl/ is filed under a name nothing asks for")
-      .toBe(files.length);
-    const known = new Set(SHOP_PRODUCTS.map((p) => shelfKey(p.id)));
-    for (const file of files) {
-      expect(known.has(file.replace(/\.(?:webp|png)$/, "")),
-        `shelf-xl/${file} belongs to no product`).toBe(true);
-    }
-    // And the reveal asks for the two the currencies are drawn from.
-    for (const id of ["mycel.1500", "pher.900"]) {
-      const big = shelfXl(id);
-      if (big) expect(big, `${id} is filed under the wrong name`).toContain(shelfKey(id));
-    }
-  });
-
-  /*
-   * THE FOLDER IS EMPTY, AND THIS IS ITS OWN TRIPWIRE.
-   *
-   * While nothing is in it, `shelfXl` answers null for everything and the line that
-   * PREFERS it (`big ?? shelfArt(product)` in `reward-reveal.ts`) cannot be tested at
-   * all — deleting the preference passes every test here, which was checked. There is
-   * nothing to assert against but the emptiness itself.
-   *
-   * The day this fails is the day the art landed, and it is the day to replace it with
-   * the real precedence test: the reveal draws the BIG file and sets no `data-art`.
-   * Same shape, and the same ending, as the chapter backdrops' empty-folder test.
-   */
-  it("has no big piles yet — write the precedence test when it does", () => {
-    expect(shelfXlPainted(), "shelf-xl/ has art in it now: see the comment above").toBe(0);
   });
 });
