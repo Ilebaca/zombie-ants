@@ -5869,6 +5869,16 @@ Every fifth mound sits at the same place in all fifty paintings, and the dive is
 sampled from each area's painting. `draw` is a pure function of time. A tap skips to the list, a second one ends it, and
 both count as seen; leaving Home or the app does not, and it plays again. Reduced motion gets the fade.
 
+## Big moments on the board
+- **The blow that ends it** (`BoardRenderer.finalBlow`): a nest that falls is watched falling, at
+  a third of the speed, with the picture leaning in on it, and only then does the winner take
+  the board. A surrender has no blow, so it goes straight to the wash.
+- **The board's own clock** (`render/clock.ts`): everything drawn over a moment asks `boardNow()`,
+  never `performance.now()`, or it would run on at full speed through the slow part.
+- **The Hive falling** rolls a ring out from her (`FxLayer.wave`) and shakes the board
+  (`render/impact.ts`); an ability shakes it lightly. Nothing smaller does.
+- None of it happens for somebody who has asked for less motion.
+
 ## Resources in flight
 Everything won flies the same way: `ui/flight.ts` holds the one motion (they well up around it, hang, then
 drawn in faster and faster) and the count that goes with it. `home-gain.ts` uses it for match

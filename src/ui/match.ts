@@ -6,7 +6,7 @@
  * decides what to show, what to say, and when to hand the turn over.
  */
 import {
-  actionTargets, canActFrom, endTurn, incomeOf, armyOf, moveOrAttack,
+  actionTargets, canActFrom, otherPlayer, endTurn, incomeOf, armyOf, moveOrAttack,
   rally, speciesOf, tileAt, travel, distance, isConnected,
   abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
   nestTile,
@@ -1125,13 +1125,19 @@ export class MatchScreen {
     // once and neither of them wins. What comes next is decided by the app — the menu bed
     // on the way home, the war bed again on the next match.
     this.opts.feedback?.setMusic(null);
-    this.cue(winner === "you" ? "win" : "lose");
-    const wait = winner ? this.renderer.floodWin(winner) : 0;
-    // `destroy()` cancels this, so a screen torn down mid-wash never hands out a card.
-    this.endTimer = window.setTimeout(() => {
-      this.endTimer = null;
-      this.opts.onExit?.(winner, this.endReason, this.playedMs);
-    }, wait);
+    // `destroy()` cancels either, so a screen torn down on the way never hands out a card.
+    const take = (): void => {
+      this.cue(winner === "you" ? "win" : "lose");
+      this.endTimer = window.setTimeout(() => {
+        this.endTimer = null;
+        this.opts.onExit?.(winner, this.endReason, this.playedMs);
+      }, winner ? this.renderer.floodWin(winner) : 0);
+    };
+    // A nest that fell is watched falling. Nobody struck a blow in a surrender.
+    const blow = winner && this.endReason === "nest" ? this.renderer.finalBlow(otherPlayer(winner)) : 0;
+    if (!blow) { take(); return; }
+    this.cue("blow");
+    this.endTimer = window.setTimeout(take, blow);
   }
 
   /* ------------------------------------------------------------- AGAINST A PERSON */

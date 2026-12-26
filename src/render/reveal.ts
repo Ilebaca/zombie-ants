@@ -9,6 +9,7 @@
  * That put view state inside the engine, where the AI's snapshot/restore would copy it
  * around. Here it lives in a map keyed by coordinate, and the engine stays pure.
  */
+import { boardNow } from "./clock";
 import { key } from "../engine";
 import type { Coord, Direction, Player } from "../engine";
 
@@ -153,7 +154,7 @@ export class RevealTracker {
    */
   begin(
     tiles: ReadonlyArray<{ at: Coord; edge: RevealEdge; prev: Player | null; slot?: number }>,
-    at = performance.now(),
+    at = boardNow(),
   ): void {
     if (!tiles.length) return;
     if (this.reduced) return;                       // nothing to animate; tiles draw settled

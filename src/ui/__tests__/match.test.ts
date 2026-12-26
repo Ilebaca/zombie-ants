@@ -211,6 +211,33 @@ describe("how long the match took", () => {
  * skipped the cue and the app's own listeners, which is how a surrender fed nothing to the
  * quest counters either.
  */
+describe("the blow that ends it", () => {
+  /** The cues from the end of a match, and whether its card had come up yet at each. */
+  const ending = async (end: (w: Watch) => void): Promise<string[]> => {
+    vi.useFakeTimers();
+    const w = watch(), heard: string[] = [];
+    const feedback = { play: (cue: string) => { if (["blow", "win", "lose"].includes(cue)) heard.push(cue); }, setMusic: () => {} };
+    Object.assign((w.screen as unknown as { opts: object }).opts, { feedback, onExit: () => { heard.push("card"); } });
+    w.state.current = "you";
+    w.screen.start();
+    opened(w);
+    end(w);
+    expect(heard, "the winner did not wait for the blow").not.toContain("win");
+    await vi.advanceTimersByTimeAsync(9000);
+    w.screen.destroy();
+    return heard;
+  };
+
+  it("is heard before the win when a nest falls", async () => {
+    const heard = await ending((w) => { w.screen.conclude("you", "nest"); });
+    expect(heard).toEqual(["blow", "win", "card"]);
+  });
+
+  it("is nowhere in a surrender", async () => {
+    expect(await ending((w) => { quit(w); })).toEqual(["lose", "card"]);
+  });
+});
+
 describe("giving up", () => {
   it("reports the reason as a surrender, not as a queen that fell", async () => {
     vi.useFakeTimers();

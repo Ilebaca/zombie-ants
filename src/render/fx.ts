@@ -8,6 +8,7 @@ import type { Coord, Player } from "../engine";
 import type { Layout } from "./layout";
 import { COL, hexA, ownerCol } from "./palette";
 import { frontEase, revealStepMs } from "./reveal";
+import { boardNow } from "./clock";
 import { rrect } from "./shapes";
 
 type Fx =
@@ -15,6 +16,7 @@ type Fx =
   | { type: "clash"; at: Coord; t: number; dur: number }
   | { type: "pop"; at: Coord; owner: Player; t: number; dur: number }
   | { type: "crumble"; at: Coord; owner: Player | null; vein: boolean; t: number; dur: number }
+  | { type: "wave"; at: Coord; owner: Player; reach: number; t: number; dur: number }
   | { type: "blink"; at: Coord; owner: Player | null; t: number; dur: number };
 
 const TAU = 6.283;
@@ -64,18 +66,18 @@ export class FxLayer {
     // comet arrives exactly as the ground it crossed finishes filling.
     const steps = Math.max(1, path.length - 1);
     this.items.push({
-      type: "flow", path: path.slice(), owner, t: performance.now() + delay,
+      type: "flow", path: path.slice(), owner, t: boardNow() + delay,
       dur: this.reduced ? 1 : flowStepMs(steps) * steps,
     });
   }
 
   clash(at: Coord, delay = 0): void {
-    this.items.push({ type: "clash", at, t: performance.now() + delay, dur: this.reduced ? 1 : 520 });
+    this.items.push({ type: "clash", at, t: boardNow() + delay, dur: this.reduced ? 1 : 520 });
   }
 
   pop(at: Coord, owner: Player, delay = 0): void {
     this.items.push({
-      type: "pop", at, owner, t: performance.now() + delay, dur: this.reduced ? 1 : 380,
+      type: "pop", at, owner, t: boardNow() + delay, dur: this.reduced ? 1 : 380,
     });
   }
 
@@ -88,7 +90,7 @@ export class FxLayer {
   crumble(at: Coord, owner: Player | null, vein = false, delay = 0): void {
     this.items.push({
       type: "crumble", at, owner, vein,
-      t: performance.now() + delay, dur: this.reduced ? 1 : CRUMBLE_MS,
+      t: boardNow() + delay, dur: this.reduced ? 1 : CRUMBLE_MS,
     });
   }
 
@@ -100,14 +102,20 @@ export class FxLayer {
    */
   blink(at: Coord, owner: Player | null, delay = 0): void {
     this.items.push({
-      type: "blink", at, owner, t: performance.now() + delay, dur: this.reduced ? 1 : BLINK_MS,
+      type: "blink", at, owner, t: boardNow() + delay, dur: this.reduced ? 1 : BLINK_MS,
     });
+  }
+
+  /** A ring rolling out over the board from something that mattered. `reach` is in tiles. */
+  wave(at: Coord, owner: Player, reach: number, delay = 0): void {
+    if (this.reduced) return;
+    this.items.push({ type: "wave", at, owner, reach, t: boardNow() + delay, dur: 720 });
   }
 
   clear(): void { this.items.length = 0; }
 
   draw(ctx: CanvasRenderingContext2D, layout: Layout): void {
-    const now = performance.now();
+    const now = boardNow();
     const ts = layout.ts;
     this.items = this.items.filter((f) => now - f.t < f.dur);
 
@@ -149,6 +157,17 @@ export class FxLayer {
           ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, ts * 0.05 * (1 - k), 0, TAU);
           ctx.fill();
         }
+        ctx.restore();
+
+      } else if (f.type === "wave") {
+        const x = layout.cx(f.at.c), y = layout.cy(f.at.r);
+        const out = 1 - (1 - k) ** 3, r = ts * (0.4 + f.reach * out);
+        ctx.save();
+        ctx.globalAlpha = (1 - k) ** 1.5;
+        ctx.strokeStyle = ownerCol(f.owner, "glow"); ctx.lineWidth = ts * 0.5 * (1 - out) + 2;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, ts * 0.07 * (1 - k));
+        ctx.beginPath(); ctx.arc(x, y, r + ts * 0.12, 0, TAU); ctx.stroke();
         ctx.restore();
 
       } else if (f.type === "blink") {

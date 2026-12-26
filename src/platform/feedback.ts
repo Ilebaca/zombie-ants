@@ -35,6 +35,7 @@ export type Cue =
   | "ability"    // an ability cast
   | "hive"       // the Hive queen taken — the biggest thing on a board
   | "endTurn"
+  | "blow"       // the hit that brings a nest down, just before the win or the loss
   | "win"
   | "lose"
   | "claim"      // a reward collected: quest, road, granary, gift
@@ -106,8 +107,9 @@ const BUZZ: Record<Cue, number | number[]> = {
   fight: 18,
   destroy: [24, 30, 40],
   ability: [12, 40, 12],
-  hive: [20, 60, 30],
+  hive: [40, 50, 70],
   endTurn: 0,
+  blow: [60, 40, 90],
   win: [30, 80, 30, 80, 60],
   lose: 90,
   claim: 14,
@@ -157,6 +159,12 @@ const VOICES: Record<Cue, Voice[]> = {
     { type: "sine", from: 196, to: 196, dur: 0.5, gain: 0.288 },
     { type: "sine", from: 294, to: 294, dur: 0.5, gain: 0.224, at: 0.05 },
     { type: "sine", from: 392, to: 466, dur: 0.6, gain: 0.192, at: 0.1 },
+    { type: "sine", from: 98, to: 41, dur: 0.7, gain: 0.5 },        // the ground under it
+  ],
+  // Low and long, and falling: the noise on top is `crack`, this is the weight of it.
+  blow: [
+    { type: "sine", from: 120, to: 32, dur: 1.05, gain: 0.62 },
+    { type: "triangle", from: 61, to: 40, dur: 0.9, gain: 0.3, at: 0.03 },
   ],
   endTurn: [{ type: "sine", from: 300, to: 220, dur: 0.11, gain: 0.24 }],
   // A BRASS FANFARE, built in `fanfare()` rather than listed here — a trumpet is a filter
@@ -1308,6 +1316,8 @@ export class WebFeedback implements Feedback {
       else if (cue === "travel") this.scurry(ctx, master, now, 0.62, 48);
       else if (cue === "fight") this.crack(ctx, master, now, 0.8);
       else if (cue === "destroy") this.crack(ctx, master, now, 1.35);
+      else if (cue === "hive") this.crack(ctx, master, now, 1.1);
+      else if (cue === "blow") this.crack(ctx, master, now, 1.8);
       // The shell breaking is a snap, like a twig — the note in the table is the body
       // under it, not the break itself.
       else if (cue === "hatch") this.crack(ctx, master, now, 0.55);

@@ -7,6 +7,8 @@
  */
 import { allTiles, nestTile } from "../engine";
 import type { Coord, EngineEvent, GameState, Player, SpeciesId, Tile } from "../engine";
+import { boardNow, slowDown } from "./clock";
+import { Impact } from "./impact";
 import { Layout } from "./layout";
 import { RevealTracker } from "./reveal";
 import { FxLayer } from "./fx";
@@ -50,6 +52,7 @@ export class BoardRenderer {
   private ctx: CanvasRenderingContext2D | null = null;
   private reveal = new RevealTracker();
   private fx = new FxLayer();
+  private impact = new Impact(this.fx.reduced);
   private motes: Mote[] = [];
   private raf = 0;
   private startedAt = performance.now();
@@ -119,6 +122,7 @@ export class BoardRenderer {
     this.paint();
     this.reveal.clear();
     this.fx.clear();
+    this.impact.clear();
     this.hideCounts = false;
     this.flood = null;
     this.opening = false;
@@ -182,6 +186,8 @@ export class BoardRenderer {
   consume(events: readonly EngineEvent[]): void {
     if (!events.length) return;
     animate(events, { reveal: this.reveal, fx: this.fx });
+    const felt = weightOf(events);
+    if (felt) this.impact.shake(felt.reach, felt.ms);
   }
 
   /**
@@ -198,7 +204,7 @@ export class BoardRenderer {
    */
   playIntro(): number {
     this.opening = true;
-    const span = this.growColonies(performance.now());
+    const span = this.growColonies(boardNow());
     // THE HOLD IS THE FILL'S OWN LENGTH, NEVER A NUMBER WRITTEN DOWN BESIDE IT. It was a
     // flat 820ms, which is the time a THREE-tile front takes — right for the wedge and
     // the hook, and short for the other ten formations, whose far corner is four or five
@@ -266,6 +272,21 @@ export class BoardRenderer {
   }
 
   /**
+   * THE BLOW THAT ENDS IT, watched slowly: the picture leans in on the nest as it falls,
+   * then lets go. Returns how long before the winner may take the board, none when there was
+   * no nest to fall or when less motion was asked for.
+   */
+  finalBlow(loser: Player): number {
+    const at = this.home[loser];
+    if (!at || this.reveal.reduced) return 0;
+    slowDown(BLOW_RATE, BLOW_MS);
+    this.impact.push(at, 1.7, BLOW_MS);
+    this.impact.shake(0.12, BLOW_MS * 0.7);
+    this.fx.wave(at, loser === "you" ? "ai" : "you", 3);
+    return BLOW_MS;
+  }
+
+  /**
    * THE FINALE: the winner consumes the whole board (flood.ts).
    *
    * Returns how long the caller should wait before showing the result card. Nothing here
@@ -276,7 +297,7 @@ export class BoardRenderer {
     this.selection = null;
     this.valid = [];
     this.flood = planFlood(
-      this.state, winner, performance.now(), this.reveal.reduced, this.home[winner] ?? null,
+      this.state, winner, boardNow(), this.reveal.reduced, this.home[winner] ?? null,
     );
     return floodDuration(this.flood);
   }
@@ -302,9 +323,12 @@ export class BoardRenderer {
     const ctx = this.ctx;
     if (!ctx) return;
     try {
-      const now = performance.now();
+      const now = boardNow();
       this.reveal.step(now);
       ctx.clearRect(0, 0, this.layout.width, this.layout.height);
+      const moved = this.impact.frame(this.layout);
+      ctx.save();
+      if (moved) { ctx.translate(moved.x, moved.y); ctx.scale(moved.zoom, moved.zoom); }
 
       // The opening is over once the last colony tile has landed.
       if (this.opening && !this.reveal.animating) this.opening = false;
@@ -337,7 +361,7 @@ export class BoardRenderer {
       drawFillets(scene);
       // The colonies' own markings dissolve as the wash starts — a dashed border stroked
       // half outside a flooded cell would otherwise be left showing at its edge.
-      const fade = this.flood ? floodFade(this.flood, performance.now()) : 1;
+      const fade = this.flood ? floodFade(this.flood, boardNow()) : 1;
       if (fade > 0) {
         ctx.save();
         ctx.globalAlpha = fade;
@@ -363,6 +387,7 @@ export class BoardRenderer {
       drawFlood(scene);
 
       this.fx.draw(ctx, this.layout);
+      ctx.restore();
     } catch (err) {
       // A bad frame must never kill the loop — recover on the next tick (e.g. mid-resize).
       if (!this.warnedOnce) {
@@ -371,6 +396,15 @@ export class BoardRenderer {
       }
     }
   }
+}
+
+/** How the last blow is watched: this long, at this share of the usual speed. */
+const BLOW_MS = 1050, BLOW_RATE = 0.35;
+
+/** What the board feels of a batch: the Hive falling, then an ability, and nothing smaller. */
+function weightOf(events: readonly EngineEvent[]): { reach: number; ms: number } | null {
+  if (events.some((e) => e.type === "hiveCaptured")) return { reach: 0.17, ms: 650 };
+  return events.some((e) => e.type === "abilityCast") ? { reach: 0.06, ms: 380 } : null;
 }
 
 /** Both sides' looks, defaulting to the basic one — which is what an opponent always is. */

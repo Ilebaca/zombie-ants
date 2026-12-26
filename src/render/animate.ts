@@ -11,6 +11,7 @@ import { key } from "../engine";
 import type { Coord, Direction, EngineEvent, Player } from "../engine";
 import type { FxLayer } from "./fx";
 import type { RevealTracker, RevealEdge } from "./reveal";
+import { boardNow } from "./clock";
 import { edgeFor } from "./reveal";
 
 /** The tile an attack came from: the neighbour opposite the direction it travelled. */
@@ -174,7 +175,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
           steps
             .map((at, n) => ({ at, edge: edgeAlongPath(e.path, n + 1), prev: null, slot: n }))
             .filter((t) => claimed.has(key(t.at.c, t.at.r))),
-          performance.now() + late,
+          boardNow() + late,
         );
         fx.flow(e.path, e.owner, late);
         // The troops land when the front reaches the far end, not when the send is ordered.
@@ -185,7 +186,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
       case "veinLaid":
         // Part of a travel's trail: already inside that group's single sweep.
         if (!inTravelRun(e.at)) {
-          reveal.begin([{ at: e.at, edge: "L", prev: null }], performance.now() + late);
+          reveal.begin([{ at: e.at, edge: "L", prev: null }], boardNow() + late);
         }
         break;
 
@@ -243,8 +244,9 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         const cells = orderedFromQueen(e.cells);
         reveal.begin(
           cells.map((at) => ({ at, edge: "L" as RevealEdge, prev: null })),
-          performance.now() + late,
+          boardNow() + late,
         );
+        if (cells[0]) fx.wave(cells[0], e.owner, 5, late);
         cells.forEach((at, n) => fx.pop(at, e.owner, late + reveal.slotMs(n + 1, cells.length)));
         break;
       }
@@ -280,7 +282,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
     if (!run.length) return;
     reveal.begin(
       run.map(({ at, edge, prev }) => ({ at, edge, prev })),
-      performance.now() + late,
+      boardNow() + late,
     );
     // Each flourish leaves as its tile's turn comes round, so they stay in step with the
     // fill rather than all firing on the first frame.
