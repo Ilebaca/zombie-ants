@@ -3,7 +3,7 @@
  * to predict as one, that the search waits, and that leaving abandons it.
  */
 import { describe, expect, it, vi } from "vitest";
-import { lookById, seeded } from "../../engine";
+import { seeded } from "../../engine";
 import type { SpeciesId } from "../../engine";
 import { AVATAR_IDS } from "../avatars";
 import { tierOf } from "../catalogue";
@@ -85,12 +85,8 @@ describe("a computer opponent, as somebody to look at", () => {
     }
   });
 
-  it("sometimes wears a skin that fits it, and more often further on", () => {
-    expect(career(1, 1000).filter((f) => f.look).length / 1000).toBeLessThan(0.06);
-    const foes = career(20, 1000), dressed = foes.filter((f) => f.look);
-    expect(dressed.length / foes.length).toBeGreaterThan(0.2);
-    expect(dressed.length / foes.length).toBeLessThan(0.4);
-    for (const foe of dressed) expect(lookById(foe.look!)?.species).toBe(foe.species);
+  it("always fields its colony in that colony's own colours", () => {
+    expect(career(20, 1000).filter((f) => f.look)).toHaveLength(0);
   });
 
   it("goes past in a crowd of different people while the search runs", () => {

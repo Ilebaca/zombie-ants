@@ -6,7 +6,6 @@
  * assigned by campaignOpponent when the match opens.
  */
 
-import { looksFor } from "../engine";
 import type { SpeciesId } from "../engine";
 import { FREE_AVATARS, AVATAR_IDS } from "./avatars";
 import { SPECIES_ORDER, tierOf } from "./catalogue";
@@ -76,16 +75,13 @@ export function makeRival(colony: number, met: readonly Met[] = [], rand: () => 
   let name = rivalName(rand);
   for (let i = 0; i < 20 && known.has(name); i++) name = rivalName(rand);
 
-  // Faces and skins are found, so a small colony wears what everybody has.
+  // Faces are found, so a small colony wears what everybody has. Never a skin: a colony met
+  // on the board has to be known by its own colours.
   const faces = rand() < Math.min(0.85, 0.15 + chapter * 0.05) ? AVATAR_IDS : FREE_AVATARS;
-  const skins = looksFor(species).filter((look) => look.tier);
-  const dressed = rand() < Math.min(0.3, chapter * 0.02);
   return {
     name, species, human: false,
     colony: Math.max(COLONY_START, Math.round(colony * 0.75 * (1.35 / 0.75) ** rand())),
     avatar: faces[Math.floor(rand() * faces.length)] as string,
-    // The commoner of the two skins more often than the other.
-    look: dressed ? skins[rand() < 0.75 ? 0 : skins.length - 1]?.id ?? null : null,
   };
 }
 
