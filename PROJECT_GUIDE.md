@@ -1521,8 +1521,8 @@ them and the halves part onto the board.
 - **When nobody answers it seats a BOT.** A bot stands in for a person, and a person who
   folds is worse than no opponent: the player would see it was not real. What it plays is
   the campaign opponent: Normal in chapter one, learning as the player does from there
-  (`ai/policy.ts`, `docs/ai-progression.md`), in one of four styles, with equipment scaled to
-  the chapter. Only the tutorial's scripted opponent is Easy.
+  (`ai/policy.ts`, `docs/ai-progression.md`), in one of four styles, with equipment about level
+  with the player's own. Only the tutorial's scripted opponent is Easy.
 - **A computer opponent has to be as hard to predict as a person** (`makeRival`). There was a
   fixed list of twenty per chapter, all Fire in chapter 1 and thirteen of twenty in chapter 5,
   so "most of the time I play versus fire ant". Everybody is made up on the spot now: a random
@@ -1640,6 +1640,9 @@ above the board, the player's from the left below it, about a third of each show
 - **NOTHING THAT IS OPENED STOPS THE CLOCK**, asked for directly: "My time or enemy time always
   goes on as it does. Nothing can pause it." A turn can run out under the popup.
 - Nothing holds the board still for a cast any more; `watchMs` is what the turn waits for.
+
+**A FORTIFIED COLONY IS FRAMED IN GOLD** (`drawBraced`), every tile that defends and no trail,
+for as long as `state.shield` runs. The colony keeps its own colour underneath.
 
 **THE LAST BLOW LETS GO INTO THE FINALE.** The wash starts from the winner's own nest as the
 picture begins to pull back (`LET_GO`), and anything drawn over a moment is drawn on

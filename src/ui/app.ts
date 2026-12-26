@@ -14,7 +14,7 @@ import {
   scoreQuestEvents,
 } from "../platform";
 import type {
-  ChallengeFailure, Entry, Feedback, Friend, Invite, LiveMatch, MatchLog, MatchOver, Opponent,
+  CampaignOpponent, ChallengeFailure, Entry, Feedback, Friend, Invite, LiveMatch, MatchLog, MatchOver, Opponent,
   PurchaseGateway, SupportGateway, TraitScope,
 } from "../platform";
 import { setFactionColor, sharePalette } from "../render";
@@ -1826,15 +1826,18 @@ export class App {
       // Colonies about the player's own size, so the faces going past are ones they could
       // plausibly be seated against.
       roster: reelOf(me.colony),
-      opponentPower: (foe) => foe.human ? foe.power ?? 0
-        : campaignOpponent(chapterOf(me.colony), foe.species, this.choices.species,
-          this.profile.modsFor(this.choices.species).you).power.total,
-      opponentLevel: (foe) => foe.human ? foe.level ?? 0 : campaignOpponent(chapterOf(me.colony), foe.species, this.choices.species,
-        this.profile.modsFor(this.choices.species).you).mods.researchLevel ?? 0,
+      opponentPower: (foe) => foe.human ? foe.power ?? 0 : this.computer(foe).power.total,
+      opponentLevel: (foe) => foe.human ? foe.level ?? 0 : this.computer(foe).mods.researchLevel ?? 0,
       search: () => this.seek(me.colony, screen.signal),
     });
     // Started here, not in the constructor: `search` above closes over `screen`.
     screen.start();
+  }
+
+  /** What a computer opponent has. Asked again about the same one, the answer is the same. */
+  private computer(foe: Pick<Opponent, "species" | "name">): CampaignOpponent {
+    const who = [...foe.name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+    return campaignOpponent(chapterOf(this.profile.get().colony), foe.species, this.profile.fielding(this.choices.species), who);
   }
 
   /** A person if there is one, and the AI if there is not. */
@@ -2036,17 +2039,17 @@ export class App {
     // platform/suspend.ts); it is simply no longer what decides a new one.
     const difficulty: SuspendDifficulty = resume?.difficulty ?? (tutorial ? "easy" : "normal");
     const baseMods = this.profile.modsFor(mySpecies, difficulty);
+    // Held rather than inlined: the opponent's nameplate is drawn from it too, and the
+    // state's own `rng` has moved on by the time the board is built.
+    const seed = opening?.seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) | 0);
     const campaign = !opening && !tutorial && !seated?.human
-      ? campaignOpponent(chapterOf(this.profile.get().colony), aiSpecies, mySpecies, baseMods.you)
+      ? this.computer(seated ?? { species: aiSpecies, name: String(seed) })
       : null;
     const mods = opening?.mods ?? (campaign ? {you:baseMods.you, ai:campaign.mods} : baseMods);
     // Counted as the match runs: by the time it ends the surge may have lapsed and the
     // hive handed its tiles back, so the board can no longer say it happened.
     let queensTaken = before?.queens ?? 0;
 
-    // Held rather than inlined: the opponent's nameplate is drawn from it too, and the
-    // state's own `rng` has moved on by the time the board is built.
-    const seed = opening?.seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) | 0);
     /*
      * WHO MOVES FIRST.
      *

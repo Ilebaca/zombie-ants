@@ -106,5 +106,5 @@ export type {
   Drop, TraitDef, TraitItem, TraitKind, TraitScope, TraitTier, TraitTierDef, TraitTotals,
 } from "./traits";
 
-export { campaignChapter, campaignOpponent, chapterLoadout } from "./campaign-ai";
-export type { CampaignOpponent } from "./campaign-ai";
+export { campaignChapter, campaignOpponent } from "./campaign-ai";
+export type { CampaignOpponent, Fielded } from "./campaign-ai";

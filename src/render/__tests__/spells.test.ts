@@ -83,6 +83,16 @@ describe.each(KINDS)("%s", (kind) => {
   });
 });
 
+it("braces the whole colony, the ground behind the border as well", () => {
+  const spells = new SpellLayer(false), g = board();
+  put(g, 5, 0, { owner: "ai", soldiers: 6 });
+  spells.cast([cast("fortify"), LEFT.fortify(near)], g);
+  expect(spells.holding({ c: 1, r: 8 }), "a tile was marked before the ability reached it").toBe(true);
+  expect(spells.holding({ c: 5, r: 0 })).toBe(false);
+  now += 600;
+  expect(spells.holding({ c: 1, r: 8 })).toBe(false);
+});
+
 it("spreads from home: further ground catches later", () => {
   const spells = new SpellLayer(false);
   spells.cast([cast("fire"), LEFT.fire(near), LEFT.fire(far)], board());

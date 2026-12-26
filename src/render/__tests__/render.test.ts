@@ -1614,3 +1614,28 @@ describe("the neutral hive", () => {
     expect(radius(q.c, q.r)).toBeGreaterThan(radius(g.c, g.r));
   });
 });
+
+/** "Fortify ability has no indication on affected tiles after it is used. We need some." */
+describe("a fortified colony", () => {
+  const gold = "#f2b632";
+  const marked = (g: GameState, c: number, r: number): boolean => {
+    const { s, rec } = scene(g);
+    drawTileEffects(s, tile(g, c, r));
+    return rec.calls.some((call) => call.stroke === gold);
+  };
+  it("is framed in gold on every tile that defends, for as long as it is braced", () => {
+    const g = blankGame();
+    put(g, 0, 8, { owner: "you", struct: "nest", soldiers: 10 });
+    put(g, 1, 8, { owner: "you", struct: "stable", soldiers: 6 });
+    put(g, 2, 8, { owner: "you", struct: "vein", soldiers: 0 });
+    put(g, 8, 0, { owner: "ai", struct: "nest", soldiers: 10 });
+    expect(marked(g, 1, 8)).toBe(false);
+    g.shield.you = 3;
+    expect([marked(g, 0, 8), marked(g, 1, 8)]).toEqual([true, true]);
+    expect(marked(g, 2, 8), "a trail defends nothing").toBe(false);
+    expect(marked(g, 8, 0), "the other side was marked").toBe(false);
+    expect(marked(g, 4, 7), "empty ground was marked").toBe(false);
+    g.shield.you = 0;
+    expect(marked(g, 1, 8), "it outlived the ability").toBe(false);
+  });
+});

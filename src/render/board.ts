@@ -546,11 +546,35 @@ export function drawLeafWalls(scene: Scene): void {
   }
 }
 
+/**
+ * FORTIFY, on every tile it is defending: a gold frame riveted round the ground, and a shield.
+ * The same gold as the picture of it, so it is not taken for a leaf garden's armour, and a
+ * solid edge, so it is not taken for the marching ants.
+ */
+function drawBraced(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+  const edge = s * 0.07, wide = Math.max(2, s * 0.06);
+  ctx.save();
+  rrect(ctx, x + edge, y + edge, s - 2 * edge, s - 2 * edge, s * 0.16);
+  ctx.lineWidth = wide + 2; ctx.strokeStyle = "rgba(70,38,4,0.85)"; ctx.stroke();
+  ctx.lineWidth = wide; ctx.strokeStyle = "#f2b632"; ctx.stroke();
+  for (const [u, v] of [[0.14, 0.14], [0.86, 0.14], [0.14, 0.86]] as const) {
+    ctx.fillStyle = "#46260a";
+    ctx.beginPath(); ctx.arc(x + s * u, y + s * v, s * 0.062, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#ffe08a";
+    ctx.beginPath(); ctx.arc(x + s * u, y + s * v, s * 0.04, 0, TAU); ctx.fill();
+  }
+  ctx.fillStyle = "#46260a"; drawShield(ctx, x + s * 0.81, y + s * 0.81, s * 0.34);
+  ctx.fillStyle = "#ffd257"; drawShield(ctx, x + s * 0.81, y + s * 0.81, s * 0.25);
+  ctx.restore();
+}
+
 export function drawTileEffects(scene: Scene, t: Tile): void {
   if (scene.holding?.(t)) return;
   const { ctx, layout, state } = scene;
   const ts = layout.ts;
   const x = layout.x0(t.c), y = layout.y0(t.r), s = ts, now = performance.now();
+
+  if (t.owner && t.struct !== "vein" && state.shield[t.owner] > 0) drawBraced(ctx, x, y, s);
 
   for (const e of state.effects) {
     if (e.c !== t.c || e.r !== t.r) continue;

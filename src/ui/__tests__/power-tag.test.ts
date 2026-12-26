@@ -1,4 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { NEUTRAL_MODS, combatPower } from "../../engine";
+import type { PlayerMods } from "../../engine";
+import { App } from "../app";
 import { buildAntarium } from "../antarium";
 import { buildSpeciesPage } from "../species";
 import { buildSetup } from "../setup";
@@ -7,6 +10,7 @@ import { powerTag, updatePowerTag } from "../power-tag";
 import { MemoryStore, ProfileStore, campaignOpponent } from "../../platform";
 import type { Choices } from "../setup";
 import type { Opponent } from "../../platform";
+HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 afterEach(()=>{document.body.replaceChildren();vi.useRealTimers();});
 
 it("updates only the number and accessible name while retaining the attached flame",()=>{
@@ -42,14 +46,14 @@ it("shows the same total on collection cards, selected preview, detail and setup
 it("shows the found opponent's adjusted equipment power and retains the two-second hold",async()=>{
   vi.useFakeTimers();
   const s=new ProfileStore(new MemoryStore());
-  const mods=s.modsFor("fire").you;
+  const mine=s.fielding("fire");
   const foe:Opponent={name:"Rival",colony:2000000,species:"carpenter",human:false};
-  const expected=campaignOpponent(35,foe.species,"fire",mods).power.total;
+  const expected=campaignOpponent(35,foe.species,mine,5).power.total;
   const host=document.createElement("div");document.body.appendChild(host);
   const found=vi.fn();
   const screen=new MatchmakingScreen(host,{you:{name:"Player",colony:80,species:"fire",power:s.powerFor("fire").total},
     roster:[foe],search:async()=>foe,onFound:found,
-    opponentPower:f=>campaignOpponent(35,f.species,"fire",mods).power.total});
+    opponentPower:f=>campaignOpponent(35,f.species,mine,5).power.total});
   screen.start();await vi.advanceTimersByTimeAsync(1);
   expect(host.querySelector(".mmk-you .power-tag")?.getAttribute("data-power")).toBe(String(s.powerFor("fire").total));
   expect(host.querySelector(".mmk-found .power-tag")?.getAttribute("data-power")).toBe(String(expected));
@@ -99,4 +103,20 @@ it("uses one flat vector shape for the badge", () => {
   expect(tag.querySelector("linearGradient")).toBeNull();
   expect(tag.querySelector("radialGradient")).toBeNull();
   expect(tag.querySelectorAll("svg path")).toHaveLength(1);
+});
+
+it("plays with the power it showed while it was being looked for", () => {
+  vi.useFakeTimers();
+  const s=new ProfileStore(new MemoryStore());
+  s.update(p=>{p.tourSeen=99;p.newsSeen=9e15;p.colony=900;p.research.fire={level:4} as never;p.hill={royal:3,brood:3} as never;});
+  const host=document.createElement("div");document.body.appendChild(host);
+  const app=new App(host,s) as unknown as {start():void;destroy():void;choices:{species:string};
+    computer(foe:Opponent):{power:{total:number}};startMatch(foe:Opponent):void;match:{opts:{mods:Record<"you"|"ai",PlayerMods>}}};
+  app.start();app.choices.species="fire";
+  const foe:Opponent={name:"Rival",colony:900,species:"carpenter",human:false};
+  const shown=app.computer(foe).power.total;
+  expect(shown).toBeGreaterThan(combatPower("carpenter",NEUTRAL_MODS).total);
+  app.startMatch(foe);
+  expect(combatPower("carpenter",app.match.opts.mods.ai).total).toBe(shown);
+  app.destroy();vi.useRealTimers();
 });

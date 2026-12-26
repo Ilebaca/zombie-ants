@@ -1,7 +1,7 @@
 # Campaign AI and loadout power
 
-Regular matchmaking scales the opponent's equipment and its judgement with the chapter. Chapter 1 has zero research, zero chambers and zero traits. Chapter 50 is the
-upper bound; chapters outside 1–50 are clamped. Tutorials retain their script.
+Regular matchmaking scales the opponent's equipment with the player's and its judgement with
+the chapter. Chapter 50 is the upper bound; chapters outside 1–50 are clamped. Tutorials retain their script.
 Existing matches keep their saved equipment.
 
 ## It learns as the player does
@@ -37,40 +37,29 @@ and the tutorial plays Easy.
 From chapter to chapter it also learns that the Hive's ground swallows whoever is still on
 it when the surge ends, and walks off in time. A hunter sets out for her two turns away.
 
-## Legal equipment
+## Equipment like the player's own
 
-`chapterLoadout` builds the maximum scheduled equipment for the chapter:
+Asked for directly: *"Enemy AI should have close to my power level. They should be having
+traits similar to mine but also random… upgrades for species and for anthill just like me."*
+`campaignOpponent` (platform/campaign-ai.ts) builds each one around the player it meets:
 
-- Research: `floor(10 * progress)`.
-- Each chamber: `floor(chamberMaximum * progress)`.
-- Traits: up to `floor(10 * progress)`, alternating Anthill and species slots,
-  never exceeding slots opened at chapters 0/5/10/15/20.
-- Trait rarity progresses through the existing five tiers. Attack, defence and
-  cooldown traits use real inventory definitions, values and combined caps.
+- **It starts from what the player has**: research, each room and each trait within one step
+  either way, and the traits' kinds mostly at random. Rarities stop at what a chapter is
+  likely to have found, or the player's own best if that is rarer.
+- **Then a little more of this and less of that** until it has EARNED what was drawn for it:
+  60 to 90% of the power the player's upgrades are worth in chapter 1, 90 to 110% by 50.
+- **The totals are never forced level.** The colonies start at different power (Army 961,
+  Leafcutter 1,056) and win equally often, so an Army Ant brought up to the player's total was
+  given more than the player had: a simulated chapter 10 player won 4 of 25 against those.
+  Matched on what is earned, it scores what it does against its own upgrades (27% and 27% in
+  chapter 10, 45% and 49% in chapter 4; the simulation's Fire Ant is a poor one).
+- A player with nothing meets somebody with nothing.
+- It is drawn from who the opponent IS (`App.computer`), so the power shown while searching is
+  the power played with, and the next opponent has other things.
+- It owns nothing a player could not, and is rated on exactly what it plays with.
 
-Scheduled ceilings before the loadout-power adjustment:
-
-| Chapter | Research | Five-level chambers | Cultivation | Total traits | Trait tier |
-| --- | ---: | ---: | ---: | ---: | --- |
-| 1 | 0 | 0 | 0 | 0 | — |
-| 10 | 1 | 0 | 0 | 1 | Common |
-| 25 | 4 | 2 | 1 | 4 | Rare |
-| 50 | 10 | 5 | 3 | 10 | Mythic |
-
-The chapter maximum is then reduced if it would create an excessive equipment
-gap. Let `B` be the player's selected species power without upgrades and `P`
-their active loadout power. The opponent equipment target is at most
-
-```
-(B + 0.65 * max(0, P - B)) * (0.90 + 0.15 * progress)
-```
-
-Step down the legal chapter loadout until its power fits, or no upgrades remain.
-A species' natural base strength is never reduced through hidden modifiers.
-Consequently a naturally strong species can exceed the target even naked.
-The target is a ceiling, not a promise that every opponent has equal power.
-Only part of earned player power is mirrored, so upgrades preserve an advantage.
-No stats or policy are adjusted during a fight.
+There used to be a chapter schedule, cut back until it fitted under a ceiling of 65% of what
+the player had earned. A player on 1,264 met a Carpenter with nothing at all.
 
 Who is fielded is random (`fieldOdds`, platform/matchmaking.ts). Chapters 1-5 use the three
 starting colonies evenly. From 6 the rare and exceptional ones join, about a third of the

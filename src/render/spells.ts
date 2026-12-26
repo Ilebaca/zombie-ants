@@ -17,7 +17,11 @@ import { ownerCol } from "./palette";
 
 /** Somewhere it lands, when, and where it came from if that is not the nest. */
 interface Hit { at: Coord; from: Coord; lands: number }
-interface Spell { kind: AbilityKind; owner: Player; from: Coord; hits: Hit[]; t: number }
+interface Spell {
+  kind: AbilityKind; owner: Player; from: Coord; hits: Hit[]; t: number;
+  /** Tiles it changes without anything coming down on them. */
+  also: Hit[];
+}
 
 /** How long each one is on the screen, and how hard the board feels it: when, how far, how long. */
 export const SPELLS: Record<AbilityKind, { ms: number; shake: { after: number; reach: number; ms: number } }> = {
@@ -69,7 +73,11 @@ function plan(events: readonly EngineEvent[], state: GameState): Spell | null {
       hits.push({ at: e.at, from: parent ? { c: parent.c, r: parent.r } : from, lands: 460 + Math.min(4, hits.length) * 70 });
     }
   }
-  return { kind, owner, from, hits, t: boardNow() };
+  // The whole colony is braced, not only the border the plates come down on.
+  const also: Hit[] = kind !== "fortify" ? [] : state.grid.flat()
+    .filter((t) => t.owner === owner && !hits.some((h) => h.at.c === t.c && h.at.r === t.r))
+    .map((t) => ({ at: { c: t.c, r: t.r }, from, lands: spreading(t, 240, 26, 260) }));
+  return { kind, owner, from, hits, also, t: boardNow() };
 }
 
 /** What every one of them is drawn with. */
@@ -89,7 +97,7 @@ export class SpellLayer {
     const next = this.reduced ? null : plan(events, state);
     if (!next) return;
     this.spell = next;
-    this.landing = new Map(next.hits.map((h) => [key(h.at.c, h.at.r), next.t + h.lands]));
+    this.landing = new Map([...next.hits, ...next.also].map((h) => [key(h.at.c, h.at.r), next.t + h.lands]));
     this.losses = new Map(events.flatMap((e) => (e.type === "effectDamage" ? [[key(e.at.c, e.at.r), e.lost]] : [])));
   }
 

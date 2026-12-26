@@ -40,6 +40,7 @@ import {
 import type { TraitItem, TraitScope, TraitTier, TraitTotals } from "./traits";
 import { faceOf, isAvatar, isFreeAvatar, rollHatchAvatar } from "./avatars";
 import { LARVA_MYCEL, fuseDeal } from "./exchange";
+import type { Fielded } from "./campaign-ai";
 import type { SupportGateway, Ticket, TicketKind } from "./support";
 import type { Grant } from "./purchases";
 import { defaultStore, readJson, writeJson, type KeyValueStore } from "./storage";
@@ -1188,6 +1189,14 @@ export class ProfileStore {
 
   /** Combat-active loadout only; inventory and currencies do not inflate the rating. */
   powerFor(species: SpeciesId) { return combatPower(species, modsFrom(this.profile, species)); }
+
+  /** Everything this colony takes into a match. */
+  fielding(species: SpeciesId): Fielded {
+    return {
+      species, mods: modsFrom(this.profile, species),
+      traits: { hill: wornItems(this.profile, "hill"), species: wornItems(this.profile, species) },
+    };
+  }
 
   isUnlocked(id: SpeciesId): boolean { return this.profile.unlocked.includes(id); }
 
