@@ -539,14 +539,24 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
       continue;
     }
 
-    let rgb: string, alpha: number;
-    if (e.kind === "fire") { rgb = "200,60,20"; alpha = 0.55; }
-    else if (e.kind === "venom") { rgb = "120,40,190"; alpha = 0.50; }
-    else if (e.kind === "leaf") { rgb = "70,150,55"; alpha = 0.62; }
+    /*
+     * WHOSE IT IS, when both sides field the same colony. Both cast the same ability, so the
+     * enemy's goes down a shade the way its ground does (`mirrorPal`). By species rather
+     * than by palette: a skin changes a colony's colours and not what its ability looks like.
+     */
+    const twin = e.owner === "ai" && state.species.you === state.species.ai;
+    const tone = (r: number, g: number, b: number, a: number): string => {
+      const k = twin ? 0.5 : 1;
+      return `rgba(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)},${a})`;
+    };
+    let fill: string;
+    if (e.kind === "fire") fill = tone(200, 60, 20, twin ? 0.8 : 0.55);
+    else if (e.kind === "venom") fill = tone(120, 40, 190, twin ? 0.8 : 0.5);
+    else if (e.kind === "leaf") fill = tone(70, 150, 55, twin ? 0.85 : 0.62);
     else continue;
 
     ctx.save();
-    ctx.fillStyle = `rgba(${rgb},${alpha})`;
+    ctx.fillStyle = fill;
     rrect(ctx, x + 1, y + 1, s - 2, s - 2, 8); ctx.fill();
 
     if (e.kind === "fire") {
@@ -554,7 +564,7 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
         const ph = (now / 300 + i * 0.27) % 1;
         const fx = x + s * (0.22 + 0.18 * i), fy = y + s * 0.82 - ph * s * 0.62;
         const fr = s * 0.13 * (1 - ph * 0.5);
-        ctx.fillStyle = `rgba(255,${Math.round(150 + 90 * (1 - ph))},40,${0.85 * (1 - ph)})`;
+        ctx.fillStyle = tone(255, 150 + 90 * (1 - ph), 40, 0.85 * (1 - ph));
         ctx.beginPath();
         ctx.moveTo(fx, fy + fr);
         ctx.quadraticCurveTo(fx - fr, fy, fx, fy - fr * 1.6);
@@ -563,7 +573,7 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
       }
     }
     if (e.kind === "venom") {
-      ctx.fillStyle = "rgba(190,120,255,0.9)";
+      ctx.fillStyle = tone(190, 120, 255, 0.9);
       for (let i = 0; i < 3; i++) {
         const dy = (now / 260 + i * 0.4) % 1;
         ctx.beginPath();
@@ -572,7 +582,7 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
       }
     }
     if (e.kind === "leaf") {
-      ctx.strokeStyle = "rgba(30,80,25,0.8)"; ctx.lineWidth = Math.max(1, ts * 0.035);
+      ctx.strokeStyle = twin ? "rgba(110,175,95,0.8)" : "rgba(30,80,25,0.8)"; ctx.lineWidth = Math.max(1, ts * 0.035);
       ctx.beginPath(); ctx.moveTo(x + s * 0.5, y + s * 0.22); ctx.lineTo(x + s * 0.5, y + s * 0.78); ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(x + s * 0.5, y + s * 0.4); ctx.lineTo(x + s * 0.3, y + s * 0.3);

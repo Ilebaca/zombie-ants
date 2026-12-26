@@ -914,6 +914,26 @@ describe("the leaf after-armour marker", () => {
   });
 });
 
+describe("whose ability it is", () => {
+  const ground = (ai: "leafcutter" | "fire", owner: "you" | "ai", kind: "leaf" | "fire" | "venom"): string => {
+    const s = blankGame("small", { you: "leafcutter", ai });
+    addEffect(s, 3, 3, kind, owner, 3);
+    const { s: sc, rec } = scene(s);
+    drawTileEffects(sc, tile(s, 3, 3));
+    return rec.fills()[0] ?? "";
+  };
+  const light = (rgba: string): number =>
+    (/(\d+),(\d+),(\d+)/.exec(rgba) ?? []).slice(1).reduce((sum, v) => sum + Number(v), 0);
+
+  it("paints the enemy's darker when both sides field the same colony", () => {
+    for (const kind of ["leaf", "fire", "venom"] as const) {
+      const mine = ground("leafcutter", "you", kind), theirs = ground("leafcutter", "ai", kind);
+      expect(light(mine), kind).toBeGreaterThan(light(theirs) * 1.5);
+      expect(ground("fire", "ai", kind), "changed where there was nothing to tell apart").toBe(mine);
+    }
+  });
+});
+
 /**
  * TAKING GROUND OFF SOMEBODY.
  *
