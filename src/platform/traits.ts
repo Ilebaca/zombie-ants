@@ -385,3 +385,10 @@ export function rollTrait(
   const pool = from.length ? TRAITS : [];
   return pool[Math.floor(random() * pool.length)] ?? null;
 }
+
+/** The order traits are shown in: the rarest first, one kind beside its like, newest first. */
+export function byRarity(items: readonly TraitItem[]): TraitItem[] {
+  const kinds: readonly (TraitKind | undefined)[] = TRAITS.map((t) => t.kind);
+  return [...items].sort((a, b) => TRAIT_TIERS.indexOf(b.tier) - TRAIT_TIERS.indexOf(a.tier)
+    || kinds.indexOf(itemDef(a)?.kind) - kinds.indexOf(itemDef(b)?.kind));
+}

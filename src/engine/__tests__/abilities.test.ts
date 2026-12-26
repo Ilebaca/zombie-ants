@@ -4,9 +4,9 @@ import {
   BUD_MIN, BUD_SHARE, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, PROD, incomeOf, runProduction,
   NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, isHiveTerrain, createGame,
   moveOrAttack, defaultContext, recomputeConnectivity, snapshot, restore, startTurn, tile,
-  addEffect, tunnelTargets, hiveCells, setHiveDefence, abilitySpendsTurn, endTurn, FIRE_BITE,
+  addEffect, tunnelTargets, hiveCells, setHiveDefence, abilityLasting, abilitySpendsTurn, endTurn, FIRE_BITE, VENOM_BITE,
 } from "../index";
-import type { GameState, PlayerMods, SpeciesId } from "../index";
+import type { EngineEvent, GameState, PlayerMods, SpeciesId } from "../index";
 
 const mods = (over: Partial<PlayerMods> = {}): PlayerMods => ({ ...NEUTRAL_MODS, ...over });
 
@@ -646,10 +646,12 @@ describe("wildfire", () => {
       const foe = put(s, 2, 1, { owner: "ai", struct: "stable", soldiers: 100 });
       recomputeConnectivity(s);
       const m = mods({ reservoir });
-      activateAbility(s, "you", m);
+      const burnt: string[] = [];
+      for (const e of activateAbility(s, "you", m)) if (e.type === "effectDamage") burnt.push(`${e.at.c},${e.at.r}:${e.lost}`);
+      expect(burnt.length, "it did not burn as it was cast").toBe(2);
+      expect(foe.soldiers).toBe(100 - Math.round(100 * FIRE_BITE));
       if (reservoir === 0) expect(s.cooldown.you).toBe(8);
 
-      const burnt: string[] = [];
       for (let i = 0; i < 6; i++) {
         const events = endTurn(s, { you: m, ai: mods() });
         for (const e of events) if (e.type === "effectDamage") burnt.push(`${e.at.c},${e.at.r}:${e.lost}`);
@@ -734,4 +736,77 @@ it("records and cools down an armour-only leaf cast", () => {
   const before=snapshot(s);
   expect(activateAbility(s,"you",mods())).toEqual([]);
   expect(snapshot(s)).toEqual(before);
+});
+
+describe("whether an ability is still going on", () => {
+  const cast = (species: SpeciesId): GameState => {
+    const s = withSpecies(species);
+    put(s, 1, 7, { owner: "you", struct: "nest", soldiers: 50 });
+    put(s, 2, 7, { owner: "you", struct: "stable", soldiers: 45 });
+    put(s, 2, 6, { owner: "ai", struct: "stable", soldiers: 45 });
+    put(s, 7, 1, { owner: "ai", struct: "nest", soldiers: 50 });
+    recomputeConnectivity(s);
+    expect(abilityLasting(s, "you")).toBe(false);
+    expect(activateAbility(s, "you", mods()).length).toBeGreaterThan(0);
+    return s;
+  };
+  const both = { you: mods(), ai: mods() };
+
+  it.each([["leafcutter", LEAF_TURNS], ["bullet", 3], ["carpenter", 3]] as const)("lasts for %s until its turns are up", (species, turns) => {
+    const s = cast(species);
+    for (let i = 0; i < turns; i++) {
+      expect(abilityLasting(s, "you"), `over after ${i}`).toBe(true);
+      expect(abilityLasting(s, "ai"), "it was taken for the other side's").toBe(false);
+      endTurn(s, both); endTurn(s, both);
+    }
+    expect(abilityLasting(s, "you"), "it never ended").toBe(false);
+  });
+
+  it.each(["fire", "army", "pharaoh", "demon"] as const)("is over at once for %s", (species) => {
+    expect(abilityLasting(cast(species), "you")).toBe(false);
+  });
+});
+
+describe("fire and venom hurt as they land", () => {
+  /** The whole board belongs to the enemy, so every cloud lands on somebody. */
+  const besieged = (species: SpeciesId, soldiers: number): GameState => {
+    const s = withSpecies(species);
+    for (const t of allTiles(s)) if (t.terrain === "ground") put(s, t.c, t.r, { owner: "ai", struct: "stable", soldiers });
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: 10 });
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers: 50 });
+    recomputeConnectivity(s);
+    return s;
+  };
+
+  it("takes three bites with venom in all, the first of them at once", () => {
+    const s = besieged("bullet", 60), both = { you: mods(), ai: mods() };
+    const cast = activateAbility(s, "you", mods());
+    const hit = cast.filter((e) => e.type === "effectDamage" && e.owner === "ai");
+    expect(hit.length).toBeGreaterThan(0);
+    const bites = (events: EngineEvent[]): number => events.filter((e) => e.type === "effectDamage" && e.owner === "ai").length;
+    // The enemy's turn straight after is the round that has been paid for already.
+    const turns = Array.from({ length: 8 }, () => bites(endTurn(s, both)));
+    expect(turns).toEqual([0, 0, hit.length, 0, hit.length, 0, 0, 0]);
+    for (const e of hit) if (e.type === "effectDamage") expect(e.lost).toBe(VENOM_BITE);
+  });
+
+  it("is softened by the gland of the colony it lands on", () => {
+    const lost = (gland: number): number => {
+      const e = activateAbility(besieged("fire", 100), "you", mods(), { foe: mods({ gland }) }).find((x) => x.type === "effectDamage");
+      return e?.type === "effectDamage" ? e.lost : 0;
+    };
+    expect(lost(0)).toBe(30);
+    expect(lost(10)).toBeLessThan(30);
+  });
+
+  it("cuts what was behind a tile it burned down, in the same move", () => {
+    const s = withSpecies("fire");
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: 10 });
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers: 10 });
+    put(s, 1, 8, { owner: "ai", struct: "stable", soldiers: 4 });
+    recomputeConnectivity(s);
+    const events = activateAbility(s, "you", mods());
+    expect(events.some((e) => e.type === "effectDamage" && e.wiped && e.owner === "ai")).toBe(true);
+    expect(tile(s, 1, 8).owner).toBeNull();
+  });
 });

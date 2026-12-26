@@ -2,9 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blankGame, put } from "../../engine/__tests__/helpers";
 import type { AbilityKind, EngineEvent, GameState } from "../../engine";
-import { actGapOf, watchMs } from "../animate";
+import { actGapOf, animate, watchMs } from "../animate";
+import { FxLayer } from "../fx";
 import { Impact } from "../impact";
 import { Layout } from "../layout";
+import { RevealTracker } from "../reveal";
 import { SPELLS, SpellLayer } from "../spells";
 import { makeRecorder } from "./recorder";
 
@@ -85,6 +87,35 @@ it("spreads from home: further ground catches later", () => {
   const spells = new SpellLayer(false);
   spells.cast([cast("fire"), LEFT.fire(near), LEFT.fire(far)], board());
   expect(spells.after(far)).toBeGreaterThan(spells.after(near));
+});
+
+it("counts the troops it takes until it has taken them", () => {
+  const spells = new SpellLayer(false);
+  const lost: EngineEvent = { type: "effectDamage", at: near, kind: "fire", lost: 12, wiped: false, owner: "ai" };
+  spells.cast([cast("fire"), LEFT.fire(near), lost, LEFT.fire(far)], board());
+  expect(spells.owed(near)).toBe(12);
+  expect(spells.owed(far)).toBe(0);
+  now += spells.after(near) + 1;
+  expect(spells.owed(near), "it was still being counted after it burned").toBe(0);
+});
+
+it("hurts and destroys when it gets there, trails cut by it included", () => {
+  const spells = new SpellLayer(false), fx = new FxLayer(), l = layout();
+  const events: EngineEvent[] = [cast("fire"), LEFT.fire(near), LEFT.fire(far),
+    { type: "effectDamage", at: near, kind: "fire", lost: 5, wiped: true, owner: "ai" },
+    { type: "effectDamage", at: far, kind: "fire", lost: 5, wiped: false, owner: "ai" },
+    { type: "veinPruned", at: { c: 2, r: 7 }, owner: "ai" }];
+  spells.cast(events, board());
+  const crumble = vi.spyOn(fx, "crumble"), clash = vi.spyOn(fx, "clash");
+  animate(events, { reveal: new RevealTracker(), fx, spells });
+  expect(crumble.mock.calls[0]?.[3]).toBeCloseTo(spells.after(near));
+  expect(clash.mock.calls[0]?.[1]).toBeCloseTo(spells.after(far));
+  expect(crumble.mock.calls[1]?.[3], "the trail fell before it was cut").toBeGreaterThan(spells.after(near));
+  // Until then it is still there to be seen.
+  const rec = makeRecorder();
+  fx.draw(rec.ctx, l);
+  expect(rec.of("fill").length).toBe(2);
+  expect(rec.of("stroke").length).toBe(0);
 });
 
 it("is nothing at all without a cast", () => {

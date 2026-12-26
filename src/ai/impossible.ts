@@ -166,7 +166,8 @@ export function executePlannedTurn(
   const events: EngineEvent[] = [];
   state.current = player;
   const cast = (choice: AbilityChoice): boolean => {
-    const result = activateAbility(state, player, context.mods[player], choice);
+    const result = activateAbility(state, player, context.mods[player],
+      { ...choice, foe: context.mods[otherPlayer(player)] });
     if (!result.length) return false;
     events.push(...result);
     into?.push({ do: "ability", ...(choice.target ? { at: choice.target } : {}) });
@@ -239,7 +240,8 @@ function rankedTurns(state: GameState, player: Player, search: Search, root: boo
     const saved = snapshot(state);
     try {
       state.current = player;
-      const cast = activateAbility(state, player, search.context.mods[player], before);
+      const cast = activateAbility(state, player, search.context.mods[player],
+        { ...before, foe: search.context.mods[otherPlayer(player)] });
       if (!cast.length) continue;
       const consumes = abilitySpendsTurn(abilityOf(state, player).kind);
       const ended = state.over;

@@ -19,7 +19,7 @@ import type { LiveMatch, LiveMatchScreen, Verdict } from "../../platform/online/
 import type { OpponentSource } from "../opponent";
 import { MatchScreen, loudestOf, thinkingTime } from "../match";
 import { RemoteOpponent } from "../opponent";
-import { SHOWN_MS } from "../ability-blocks";
+import { AbilityBlocks, SHOWN_MS } from "../ability-blocks";
 import { abilityArtFor } from "../abilityart";
 
 beforeAll(() => {
@@ -437,9 +437,59 @@ describe("the opening", () => {
     expect(block(w, "you").classList.contains("in"), "the cast did not bring it in").toBe(true);
     expect(block(w, "ai").classList.contains("in"), "the wrong side came in").toBe(false);
     expect(says(w), "it opened by itself").toBeNull();
-    await vi.advanceTimersByTimeAsync(SHOWN_MS + 10);
+    // Wildfire is one turn's work: it stays for the turn, and goes back with it.
+    await vi.advanceTimersByTimeAsync(SHOWN_MS + 2000);
+    expect(block(w, "you").classList.contains("in"), "it went back before the turn did").toBe(true);
+    w.host.querySelector<HTMLButtonElement>("#bEnd")?.click();
+    expect(w.state.current).toBe("ai");
     expect(block(w, "you").classList.contains("in"), "it never went back").toBe(false);
     w.screen.destroy();
+  });
+
+  it("keeps a block in for as long as its ability lasts, and no longer", async () => {
+    vi.useFakeTimers();
+    const pass = (): OpponentSource => new RemoteOpponent("ai", async () => [{ do: "end" }] as Move[],
+      { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } }, defaultContext());
+    const w = watch(pass, { you: "carpenter", ai: "fire" });
+    w.state.current = "you";
+    w.state.cooldown.you = 0;
+    w.screen.start();
+    opened(w);
+    await vi.advanceTimersByTimeAsync(4000);
+    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
+    const seen: boolean[] = [];
+    for (let i = 0; i < 4; i++) {
+      seen.push(block(w, "you").classList.contains("in"));
+      expect(seen[i], `round ${i}`).toBe(w.state.shield.you > 0);
+      w.host.querySelector<HTMLButtonElement>("#bEnd")?.click();
+      for (let t = 0; t < 100 && w.state.current !== "you"; t++) await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(SHOWN_MS);
+    }
+    expect(seen).toEqual([true, true, true, false]);
+    w.screen.destroy();
+  });
+
+  it("is in from the start when a match is picked up with the ability going on", () => {
+    vi.useFakeTimers();
+    const w = watch(undefined, { you: "fire", ai: "carpenter" });
+    w.state.shield.ai = 2;
+    w.screen.start();
+    opened(w);
+    expect(block(w, "ai").classList.contains("in")).toBe(true);
+    w.screen.destroy();
+  });
+
+  it("shows one that costs the turn for a moment all the same", async () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div"), shown = new AbilityBlocks(host,
+      { you: SPECIES.ghost.ability, ai: SPECIES.fire.ability }, () => {});
+    const mine = host.querySelector("#youBlock")!;
+    shown.show("you");
+    shown.keep({ you: false, ai: false });
+    expect(mine.classList.contains("in")).toBe(true);
+    await vi.advanceTimersByTimeAsync(SHOWN_MS + 10);
+    expect(mine.classList.contains("in")).toBe(false);
+    shown.destroy();
   });
 
   it("says what an ability does when its block is tapped, and whose it is", async () => {
@@ -457,19 +507,31 @@ describe("the opening", () => {
     w.screen.destroy();
   });
 
-  it("stops the clock while an ability is being read, and picks it up where it was", async () => {
+  /** "My time or enemy time always goes on as it does. Nothing can pause it." */
+  it("lets the clock run while an ability is being read, right to the end of the turn", async () => {
     vi.useFakeTimers();
     const w = await readied();
-    const ticking = clock(w);
-    expect(ticking, "the clock never started").not.toBe("scaleX(1)");
+    const left = (): number => Number(/[\d.]+/.exec(clock(w))?.[0]);
+    const before = left();
+    await vi.advanceTimersByTimeAsync(2000);
+    const usual = before - left();
+    expect(usual).toBeGreaterThan(0);
     block(w, "ai").click();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(clock(w), "the clock ran down behind it").toBe(ticking);
+    const opened = left();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(opened - left(), "it ran at another pace behind it").toBeCloseTo(usual);
+    const closed = left();
     w.host.querySelector<HTMLElement>(".says-layer")?.click();       // a tap beside it
     expect(says(w), "a tap outside did not close it").toBeNull();
-    expect(clock(w), "reading bought time").toBe(ticking);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(clock(w), "the clock never picked up again").not.toBe(ticking);
+    expect(left(), "closing it touched the clock").toBe(closed);
+    block(w, "ai").click();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(w.state.turn > 1 || w.state.current === "ai", "the turn never ran out").toBe(true);
+    // And the next one counts down too, with the popup still up.
+    expect(says(w)).not.toBeNull();
+    const next = new Set<number>();
+    for (let t = 0; t < 8; t++) { await vi.advanceTimersByTimeAsync(1000); next.add(left()); }
+    expect(next.size, "the turn after it never started counting").toBeGreaterThan(2);
     w.screen.destroy();
   });
 
@@ -805,30 +867,6 @@ it("waits for the server to say who won a match against a person", () => {
     expect(onExit.mock.calls[0]?.slice(0, 2)).toEqual(["ai", "left"]);
     screen.destroy();
   } finally { vi.useRealTimers(); }
-});
-
-/** Nobody across the board is kept waiting while somebody here reads. */
-it("lets the clock run while reading, against a person", () => {
-  vi.useFakeTimers();
-  const state = createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 3 });
-  state.current = "you";
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  const live = {
-    verdict: null, gone: false, reconnecting: false, foeAwayUntil: null, land: () => {}, sync: () => {},
-    resign: () => {}, dispose: () => {}, next: () => new Promise(() => {}), attach: () => {},
-  } as unknown as LiveMatch;
-  const mods = { you: NEUTRAL_MODS, ai: NEUTRAL_MODS };
-  const screen = new MatchScreen(host, { state, mods, ctx: { mods }, difficulty: "normal", map: "small", live });
-  screen.start();
-  vi.advanceTimersByTime(6000);
-  const left = (): string => host.querySelector<HTMLElement>("#timeFill")?.style.transform ?? "";
-  host.querySelector<HTMLButtonElement>("#aiBlock")?.click();
-  expect(host.querySelector(".says")).not.toBeNull();
-  const before = left();
-  vi.advanceTimersByTime(3000);
-  expect(left(), "reading stopped a real match").not.toBe(before);
-  screen.destroy();
 });
 
 /** A person does not take the same time over every move, and never the whole clock. */

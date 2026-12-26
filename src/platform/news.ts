@@ -62,7 +62,8 @@ export const NEWS: readonly NewsPost[] = [
       "Fire runs along your borders, venom rains, jaws close over the board. Each ability now "
       + "plays out across the whole screen.",
       "Both colonies' abilities wait at the edges of the board. The one that is used slides in, "
-      + "and a tap on either, at any time, tells you what it does.",
+      + "stays while its ability lasts, and a tap on either tells you what it does.",
+      "Wildfire and Venom Rain now hurt the moment they land.",
     ],
   },
   {

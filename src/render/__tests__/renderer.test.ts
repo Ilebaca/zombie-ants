@@ -16,6 +16,8 @@ import { blankGame, put } from "../../engine/__tests__/helpers";
 import { createGame, START_SHAPES } from "../../engine";
 import type { ShapeId } from "../../engine";
 import type { GameState } from "../../engine";
+import * as floods from "../flood";
+import type { Impact } from "../impact";
 import { BoardRenderer } from "../renderer";
 import { SPECIES_COL, mirrorPal } from "../palette";
 import { makeRecorder, type Recorder } from "./recorder";
@@ -270,6 +272,36 @@ describe("the finale", () => {
     r.setSelection({ c: 0, r: 6 }, [{ c: 1, r: 6 }]);
     r.floodWin("you");
     expect(() => drawOneFrame(r)).not.toThrow();
+  });
+});
+
+describe("the last blow and what follows it", () => {
+  /** How many cells the wash has reached, in one drawn frame. */
+  const reached = (r: BoardRenderer, rec: Recorder): number => {
+    rec.calls.length = 0;
+    const washed = vi.spyOn(floods, "floodAt");
+    drawOneFrame(r);
+    const got = washed.mock.results.filter((x) => (x.value as number) > 0).length;
+    washed.mockRestore();
+    return got;
+  };
+  it("starts the wash from the winner's nest as the picture pulls back, not part of the way over", () => {
+    let now = 500_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { r, rec } = make();
+    r.resize();
+    const wait = r.finalBlow("ai");
+    now += wait - 5;
+    const held = (r as unknown as { impact: Impact }).impact.frame(r.layout)!.zoom;
+    expect(held, "it had already let go").toBeCloseTo(1.7, 1);
+    now += 5;
+    r.floodWin("you");
+    expect(reached(r, rec), "it began with ground already taken").toBe(0);
+    now += 1000 / 11;
+    const first = reached(r, rec);
+    expect(first).toBeGreaterThan(0);
+    now += 100;
+    expect((r as unknown as { impact: Impact }).impact.frame(r.layout)!.zoom).toBeLessThan(held);
   });
 });
 

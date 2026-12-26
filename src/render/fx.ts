@@ -121,7 +121,7 @@ export class FxLayer {
 
     for (const f of this.items) {
       const k = (now - f.t) / f.dur;
-      if (k < 0) continue;                  // still waiting for its turn in the run
+      if (k < 0 && f.type !== "crumble") continue;   // still waiting for its turn in the run
 
       if (f.type === "flow") {
         const pts = f.path.map((p) => ({ x: layout.cx(p.c), y: layout.cy(p.r) }));
@@ -193,11 +193,12 @@ export class FxLayer {
         if (k < FLASH) {
           // Still standing, and going white. The rim lights first so the tile reads as
           // being burned out from its edge rather than simply fading.
-          const heat = k / FLASH;
+          const heat = Math.max(0, k / FLASH);      // before its turn it simply stands
           const half = f.vein ? ts * 0.17 : ts * 0.5;
           rrect(ctx, x - half, y - half, half * 2, half * 2, ts * 0.2);
           ctx.fillStyle = base;
           ctx.fill();
+          if (k < 0) { ctx.restore(); continue; }
           ctx.fillStyle = `rgba(255,255,255,${(0.15 + 0.85 * heat).toFixed(3)})`;
           ctx.fill();
           ctx.strokeStyle = "#fff";

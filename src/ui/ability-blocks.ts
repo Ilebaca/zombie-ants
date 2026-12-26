@@ -12,7 +12,7 @@ import { el } from "./chrome";
 import { icon } from "./icons";
 import "./ability-blocks.css";
 
-/** How long a block stays in once its ability is used. */
+/** The least a block stays in once its ability is used, however soon that is over. */
 export const SHOWN_MS = 2600;
 /** Room to leave above and under one, and the sizes it may be. */
 const AIR = 7, LEAST = 30, MOST = 92;
@@ -21,7 +21,10 @@ export interface Space { top: number; bottom: number }
 
 export class AbilityBlocks {
   private readonly blocks: Record<Player, HTMLButtonElement>;
-  private readonly timers: Partial<Record<Player, number>> = {};
+  /** Running for as long as a block has only just come in. */
+  private readonly fresh: Partial<Record<Player, number>> = {};
+  /** Whose ability is still going on. */
+  private going: Record<Player, boolean> = { you: false, ai: false };
 
   constructor(host: HTMLElement, abilities: Record<Player, Ability>, onOpen: (who: Player, from: HTMLElement) => void) {
     const build = (who: Player): HTMLButtonElement => {
@@ -46,14 +49,25 @@ export class AbilityBlocks {
     this.blocks = { you: build("you"), ai: build("ai") };
   }
 
-  /** Bring one right in, and let it back out a moment later. */
+  /** Bring one right in, with a flash: its ability has just been used. */
   show(who: Player): void {
     const block = this.blocks[who];
     block.classList.remove("in");
     void block.offsetWidth;                    // twice in a row is seen twice
-    block.classList.add("in");
-    clearTimeout(this.timers[who]);
-    this.timers[who] = window.setTimeout(() => block.classList.remove("in"), SHOWN_MS);
+    clearTimeout(this.fresh[who]);
+    this.fresh[who] = window.setTimeout(() => { delete this.fresh[who]; this.settle(who); }, SHOWN_MS);
+    this.settle(who);
+  }
+
+  /** Whose are still going on. Those stay in, and the others go back. */
+  keep(going: Record<Player, boolean>): void {
+    this.going = going;
+    this.settle("you");
+    this.settle("ai");
+  }
+
+  private settle(who: Player): void {
+    this.blocks[who].classList.toggle("in", this.going[who] || this.fresh[who] !== undefined);
   }
 
   /** Stand each in the middle of the free ground on its side of the board. */
@@ -66,6 +80,6 @@ export class AbilityBlocks {
   }
 
   destroy(): void {
-    for (const who of ["you", "ai"] as const) { clearTimeout(this.timers[who]); this.blocks[who].remove(); }
+    for (const who of ["you", "ai"] as const) { clearTimeout(this.fresh[who]); this.blocks[who].remove(); }
   }
 }

@@ -849,9 +849,11 @@ describe("destroying a tile", () => {
     const fx = new FxLayer();
     animate([pruned({ c: 3, r: 3 }), pruned({ c: 4, r: 3 }), pruned({ c: 5, r: 3 })],
       { reveal: new RevealTracker(), fx });
-    expect(cells(frame(fx)), "all three started on the same frame").toBe(1);
+    // One is going and the other two still stand, until it is their turn.
+    expect(cells(frame(fx)), "one vanished before its turn").toBe(3);
+    expect(frame(fx).calls.filter((c) => c.fn === "stroke").length, "all three started on the same frame").toBe(1);
     vi.advanceTimersByTime(150);
-    expect(cells(frame(fx))).toBe(3);
+    expect(frame(fx).calls.filter((c) => c.fn === "stroke").length).toBe(3);
     vi.useRealTimers();
   });
 

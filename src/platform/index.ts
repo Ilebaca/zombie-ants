@@ -94,6 +94,7 @@ export {
   TRAIT_TIERS, WIN_LARVA, combine, effectFigure, effectText, fitsScope, itemDef, markOf,
   rollDrop, rollTier, rollTrait, scopeName, tierOdds, totalsOf, traitDef, traitsFor,
   SLOT_STEP, slotChapter, slotOpen, slotsOpen,
+  byRarity,
 } from "./traits";
 export { SKIN_TIERS, lockedLooks, rollSkin, skinProgress, skinTier } from "./skins";
 export {

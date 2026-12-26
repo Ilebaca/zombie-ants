@@ -26,7 +26,7 @@ import {
   travelTargets,
 } from "./actions";
 import type { ActionContext } from "./actions";
-import { tileAt } from "./board";
+import { otherPlayer, tileAt } from "./board";
 import type { MapId } from "./config";
 import { createGame, endTurn } from "./state";
 import { NEUTRAL_MODS } from "./types";
@@ -141,7 +141,8 @@ export function applyMove(
     // An ability that had no legal target returns no events and must NOT spend the
     // cooldown (PROJECT_GUIDE.md §5), so "nothing happened" is the honest answer rather than a
     // success with an empty list.
-    const events = activateAbility(state, player, mods[player], move.at ? { target: move.at } : {});
+    const events = activateAbility(state, player, mods[player],
+      { foe: mods[otherPlayer(player)], ...(move.at ? { target: move.at } : {}) });
     return done(events);
   }
 

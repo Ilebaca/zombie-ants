@@ -10,6 +10,9 @@ import type { Layout } from "./layout";
 interface Shake { from: number; ms: number; reach: number }
 interface Push { at: Coord; from: number; ms: number; zoom: number }
 
+/** How far into a push the picture begins to let go. */
+export const LET_GO = 0.66;
+
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 const unit = (t: number): number => Math.max(0, Math.min(1, t));
 
@@ -43,7 +46,7 @@ export class Impact {
       const t = (now - push.from) / push.ms;
       if (t >= 1) this.lean = null;
       else {
-        const depth = smooth(unit(t / 0.22)) * smooth(unit((1 - t) / 0.34));
+        const depth = smooth(unit(t / 0.22)) * smooth(unit((1 - t) / (1 - LET_GO)));
         zoom += (push.zoom - 1) * depth;
         // About the tile, held inside the picture so its edge never shows.
         x += layout.cx(push.at.c) * (1 - zoom);

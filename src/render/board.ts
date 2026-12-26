@@ -15,6 +15,7 @@ import { nestArt } from "./art";
 import { COL, MAP, hexA, ownerCol } from "./palette";
 import { capturedCorners, filletPath, rrect, rrectC } from "./shapes";
 import { drawTerrain, type Rect } from "./terrain";
+import { boardNow } from "./clock";
 import { floodAt, type Flood } from "./flood";
 import { colonyTrails, drawTrail, drawVeinTrail } from "./trails";
 
@@ -36,6 +37,8 @@ function gemBloom(offset: number): number {
 export interface Scene {
   /** Whether an ability is still on its way to this tile, and has not changed it yet. */
   holding?: (at: Coord) => boolean;
+  /** The troops it is about to take off this tile, counted until it does. */
+  owed?: (at: Coord) => number;
   ctx: CanvasRenderingContext2D;
   layout: Layout;
   state: GameState;
@@ -443,7 +446,7 @@ export function drawTile(scene: Scene, t: Tile): void {
   // wild neutral garrison — a defended tile you must fight through
   if (!t.owner && t.guard > 0 && !scene.hideCounts) {
     countBadge(scene, {
-      text: String(t.guard),
+      text: String(t.guard + (scene.owed?.(t) ?? 0)),
       shield: true,
       cx: layout.cx(t.c),
       cy: layout.cy(t.r),
@@ -483,7 +486,7 @@ export function drawTile(scene: Scene, t: Tile): void {
     ctx.save();
     ctx.globalAlpha = rev;
     countBadge(scene, {
-      text: String(t.soldiers),
+      text: String(t.soldiers + (scene.owed?.(t) ?? 0)),
       cx: layout.cx(t.c),
       cy: t.struct === "nest" ? layout.cy(t.r) + h * 0.14 + ts * 0.21 : layout.cy(t.r),
       stroke: detached ? "rgba(150,165,190,0.7)" : ownerCol(t.owner, "glow"),
@@ -686,7 +689,7 @@ export function drawHiveTile(scene: Scene, t: Tile): void {
     const size = Math.max(10, ts * 0.22);
     ctx.font = canvasFont(size);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const label = String(t.soldiers);
+    const label = String(t.soldiers + (scene.owed?.(t) ?? 0));
     const w = ctx.measureText(label).width;
     const mark = size * 0.9, gap = size * 0.18;
     const left = x - (mark + gap + w) / 2;
@@ -779,7 +782,7 @@ export function drawFlood(scene: Scene): void {
   const { ctx, layout, state, flood } = scene;
   if (!flood) return;
 
-  const now = performance.now();
+  const now = boardNow();          // the clock it was started on, which the last blow slowed
   const ts = layout.ts;
   const radius = Math.max(3, ts * 0.20);
   const drop = Math.max(3, ts * 0.13);

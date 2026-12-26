@@ -8,7 +8,7 @@
 import { allTiles, nestTile } from "../engine";
 import type { Coord, EngineEvent, GameState, Player, SpeciesId, Tile } from "../engine";
 import { boardNow, slowDown } from "./clock";
-import { Impact } from "./impact";
+import { Impact, LET_GO } from "./impact";
 import { SPELLS, SpellLayer } from "./spells";
 import { Layout } from "./layout";
 import { RevealTracker } from "./reveal";
@@ -284,17 +284,18 @@ export class BoardRenderer {
 
   /**
    * THE BLOW THAT ENDS IT, watched slowly: the picture leans in on the nest as it falls,
-   * then lets go. Returns how long before the winner may take the board, none when there was
-   * no nest to fall or when less motion was asked for.
+   * then lets go. Returns how long before the winner may take the board, which is as the
+   * picture starts to pull back out: none when there was no nest to fall or when less motion
+   * was asked for.
    */
   finalBlow(loser: Player): number {
     const at = this.home[loser];
     if (!at || this.reveal.reduced) return 0;
-    slowDown(BLOW_RATE, BLOW_MS);
+    slowDown(BLOW_RATE, BLOW_MS * LET_GO);
     this.impact.push(at, 1.7, BLOW_MS);
     this.impact.shake(0.12, BLOW_MS * 0.7);
     this.fx.wave(at, loser === "you" ? "ai" : "you", 3);
-    return BLOW_MS;
+    return BLOW_MS * LET_GO;
   }
 
   /**
@@ -363,6 +364,7 @@ export class BoardRenderer {
         current: this.state.current,
         painted: groundPainted(this.opts.ground),
         holding: (at) => this.spells.holding(at),
+        owed: (at) => this.spells.owed(at),
       };
 
       // Two passes: every tile's solid under-band first, then every tile face on top, so a

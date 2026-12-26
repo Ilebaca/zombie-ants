@@ -144,6 +144,46 @@ export function strike(t: Tile, amount: number): Hit {
 /** What a tile has standing on it, whoever it belongs to. */
 export const garrisonOf = (t: Tile): number => (t.owner ? t.soldiers : t.guard > 0 ? t.guard : t.soldiers);
 
+/** The colony a fire or a cloud of venom is hurting on this tile: nobody, if it is its own. */
+const hurts = (e: TileEffect, t: Tile): boolean => t.owner !== e.owner && (e.kind === "fire" || e.kind === "venom");
+
+/**
+ * One round of fire or venom, on whatever is standing there.
+ *
+ * A colony's gland softens it, and small garrisons are wiped out by fire entirely. Your OWN
+ * fire still burns what isn't YOURS: wild garrisons and the neutral hive, which have no
+ * research to soften it with. `t.owner` decides which, never the terrain: hive terrain stays
+ * hive terrain after somebody captures it, and a colony's own fire once burned the hive tiles
+ * it was holding. Venom does not choose its targets either (§4.1), so it lands on the wild
+ * exactly as hard as on a colony.
+ */
+function bite(e: TileEffect, t: Tile, foe: PlayerMods, events: EngineEvent[]): void {
+  const soft = t.owner ? glandCut(foe) : 1;
+  const amount = t.owner && t.struct === "vein" ? 0
+    : e.kind === "venom" ? Math.round(VENOM_BITE * soft)
+    : t.owner && t.soldiers <= 5 ? t.soldiers
+    : Math.max(1, Math.round(garrisonOf(t) * FIRE_BITE * soft));
+  const { owner } = t, hit = strike(t, amount);
+  if (!hit.lost && !hit.wiped) return;
+  events.push({
+    type: "effectDamage", at: { c: t.c, r: t.r }, kind: e.kind, lost: hit.lost, wiped: hit.wiped,
+    owner,
+  });
+}
+
+/**
+ * Fire or venom lands on a tile, and hurts what is on it there and then. The rounds after it
+ * are `tickEffects`', which lets the one it landed in go by: it has been paid already.
+ */
+export function strikeEffect(
+  state: GameState, t: Tile, kind: "fire" | "venom", owner: Player, turns: number, foe: PlayerMods, events: EngineEvent[],
+): void {
+  const effect = addEffect(state, t.c, t.r, kind, owner, turns);
+  effect.struck = true;
+  events.push({ type: "effectApplied", at: { c: t.c, r: t.r }, kind, owner, turns });
+  bite(effect, t, foe, events);
+}
+
 /**
  * Resolve damage and age effects at the start of `p`'s turn.
  *
@@ -156,58 +196,14 @@ export function tickEffects(
   if (!state.effects.length) return events;
   for (const e of [...state.effects]) {
     const t = tileAt(state, e.c, e.r);
-    if (!t) continue;
-
-    const hurt = (kind: "fire" | "venom", amount: number): void => {
-      const hit = strike(t, amount);
-      if (!hit.lost && !hit.wiped) return;
-      events.push({
-        type: "effectDamage", at: { c: t.c, r: t.r }, kind,
-        lost: hit.lost, wiped: hit.wiped, owner: t.owner ?? null,
-      });
-    };
-
-    // Enemy fire burns p's garrison; small garrisons are wiped out entirely.
-    if (e.kind === "fire" && e.owner !== p && t.owner === p) {
-      const soft = glandCut(mods);
-      hurt("fire", t.struct === "vein" ? 0
-        : t.soldiers <= 5 ? t.soldiers
-        : Math.max(1, Math.round(t.soldiers * FIRE_BITE * soft)));
-    }
-
-    /*
-     * Your OWN fire still burns what isn't YOURS: wild garrisons and the neutral hive.
-     * Without this, Wildfire would be purely anti-player and could never soften the hive
-     * for a run at it.
-     *
-     * `!t.owner` matters. Hive terrain stays hive terrain after somebody captures it, so
-     * without it a colony's own fire burned the hive tiles it was holding — down past the
-     * one-soldier floor and on to zero, leaving a tile with an owner and no garrison, which
-     * nothing else in the rules can produce. A tile somebody holds takes damage through the
-     * ordinary path above, which knows how to give it up when it is wiped out.
-     *
-     * No gland softening here: that is the VICTIM's research, and neither a wild garrison
-     * nor the hive has any.
-     */
-    if (e.kind === "fire" && e.owner === p && !t.owner) {
-      hurt("fire", Math.max(1, Math.round(garrisonOf(t) * FIRE_BITE)));
-    }
-
-    if (e.kind === "venom" && e.owner !== p && t.owner === p) {
-      hurt("venom", Math.round(VENOM_BITE * glandCut(mods)));
-    }
-
-    // ...and venom lands on whatever else it was scattered over. The barrage does not
-    // choose its targets (§4.1), so it hits the hive and the wild garrisons it falls on
-    // exactly as hard as it hits a colony.
-    if (e.kind === "venom" && e.owner === p && !t.owner) {
-      hurt("venom", VENOM_BITE);
-    }
+    // A colony is hurt at the start of its own turn, and the wild at the start of the caster's.
+    if (t && !e.struck && hurts(e, t) && (t.owner ?? e.owner) === p) bite(e, t, mods, events);
   }
 
   // Age effects owned by p; permanent leaf walls never expire.
   for (const e of [...state.effects]) {
     if (e.owner !== p || e.left >= PERMANENT) continue;
+    delete e.struck;
     e.left--;
     if (e.left <= 0) {
       // A withered leaf wall leaves defensive armour behind on the tile — unless a trail

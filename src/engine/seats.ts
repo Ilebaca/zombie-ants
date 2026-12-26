@@ -65,7 +65,7 @@ export function boardKey(state: GameState): string {
     state.hive.coolLeft, state.hive.banked, state.hive.awokeTurn,
     ...allTiles(state).map((t) => [side(t.owner), t.struct ?? "-", t.terrain, t.soldiers,
       t.guard, t.tunnel ? 1 : 0, t.prodAcc].join(",")),
-    ...state.effects.map((e) => `${e.kind}${at(e.c, e.r)}${side(e.owner)}${e.left}`),
+    ...state.effects.map((e) => `${e.kind}${at(e.c, e.r)}${side(e.owner)}${e.left}${e.struck ? "!" : ""}`),
   ].join("|"));
 }
 

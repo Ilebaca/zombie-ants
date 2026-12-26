@@ -100,7 +100,7 @@ function sweep(games: number, turns: number): void {
       say(`startTurn for ${p}`);
       if (s.over) break;
       if (abilityReady(s, p)) {
-        activateAbility(s, p, mods[p], { target: openGround(s) });
+        activateAbility(s, p, mods[p], { target: openGround(s), foe: mods[p === "you" ? "ai" : "you"] });
         say(`${s.species[p]}'s ability`);
       }
       if (s.over) break;

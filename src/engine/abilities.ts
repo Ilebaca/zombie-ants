@@ -16,10 +16,10 @@ import {
   allTiles, isHiveTerrain, neighbours, nestTile, otherPlayer, tileAt,
 } from "./board";
 import { isConnected, pruneAllVeins, recomputeConnectivity } from "./connectivity";
-import { addEffect, effectAt, garrisonOf, strike, takesArmour } from "./effects";
+import { addEffect, effectAt, garrisonOf, strike, strikeEffect, takesArmour } from "./effects";
 import { speciesOf } from "./species";
 import { shuffle } from "./random";
-import { PERMANENT } from "./types";
+import { NEUTRAL_MODS, PERMANENT } from "./types";
 import { turned } from "./weekend-rules";
 import type {
   Ability, Coord, EngineEvent, GameState, Player, PlayerMods, Tile,
@@ -79,6 +79,18 @@ export function abilityReady(state: GameState, p: Player): boolean {
  * AI has to obey it as well, and it used to cast and march in the same turn.
  */
 export const abilitySpendsTurn = (kind: Ability["kind"]): boolean => kind === "tunnel";
+
+/**
+ * Is what this side's ability did still going on? Only for the ones that last: Fungal Garden
+ * while its walls stand (a permanent one is ground by then, and what a withered one leaves
+ * behind is not the wall), Venom Rain while it burns, Fortify while the colony is braced.
+ */
+export function abilityLasting(state: GameState, p: Player): boolean {
+  const { kind } = speciesOf(state.species[p]).ability;
+  if (kind === "fortify") return state.shield[p] > 0;
+  if (kind !== "leaf" && kind !== "venom") return false;
+  return state.effects.some((e) => e.kind === kind && e.owner === p && e.left > 0 && e.left < PERMANENT);
+}
 
 /* --------------------------------------------------------------- HELPERS */
 
@@ -149,6 +161,8 @@ function walledAgainst(state: GameState, t: Tile, p: Player): boolean {
 export interface AbilityOptions {
   /** Tunnelling only: the tile the player tapped. The AI picks its own if omitted. */
   target?: Coord | null;
+  /** The other colony's research, which softens what lands on it. */
+  foe?: PlayerMods;
 }
 
 /* ------------------------------------------------------------ ACTIVATION */
@@ -164,14 +178,15 @@ export function activateAbility(
   const ability = abilityOf(state, p);
   const events: EngineEvent[] = [];
 
+  const { foe = NEUTRAL_MODS } = opts;
   let fired = false;
   switch (ability.kind) {
     case "bud":     fired = castBud(state, p, mods, events); break;
     case "leaf":    fired = castLeaf(state, p, mods, events); break;
-    case "fire":    fired = castFire(state, p, events); break;
+    case "fire":    fired = castFire(state, p, foe, events); break;
     case "swarm":   fired = castSwarm(state, p, mods, events); break;
     case "fortify": fired = castFortify(state, p, mods, events); break;
-    case "venom":   fired = castVenom(state, p, mods, events); break;
+    case "venom":   fired = castVenom(state, p, mods, foe, events); break;
     case "flee":    fired = castFlee(state, p, mods, events); break;
     case "tunnel":  fired = castTunnel(state, p, opts.target ?? null, events); break;
   }
@@ -275,23 +290,19 @@ function castLeaf(state: GameState, p: Player, mods: PlayerMods, events: EngineE
 }
 
 /** Fire Ant — the border ignites. Burns enemies, wild garrisons and the hive alike. */
-function castFire(state: GameState, p: Player, events: EngineEvent[]): boolean {
-  const turns = FIRE_TURNS;
-  const seen = new Set<string>();
+function castFire(state: GameState, p: Player, foe: PlayerMods, events: EngineEvent[]): boolean {
+  const caught = new Set<Tile>();
   for (const t of allTiles(state)) {
     if (t.owner !== p || !isConnected(state, t)) continue;
     for (const n of neighbours(state, t)) {
       if (n.terrain === "blocked") continue;
       if (n.struct === "nest") continue;                  // bases are immune to abilities
       if (n.owner === p) continue;
-      const k = `${n.c},${n.r}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      addEffect(state, n.c, n.r, "fire", p, turns);
-      events.push({ type: "effectApplied", at: { c: n.c, r: n.r }, kind: "fire", owner: p, turns });
+      caught.add(n);
     }
   }
-  return seen.size > 0;
+  for (const t of caught) strikeEffect(state, t, "fire", p, FIRE_TURNS, foe, events);
+  return caught.size > 0;
 }
 
 /**
@@ -373,7 +384,7 @@ function castFortify(state: GameState, p: Player, mods: PlayerMods, events: Engi
  * Bullet Ant — a scattershot barrage over the whole board, unreliable on purpose.
  * Your own tiles are immune and no nest can be hit.
  */
-function castVenom(state: GameState, p: Player, mods: PlayerMods, events: EngineEvent[]): boolean {
+function castVenom(state: GameState, p: Player, mods: PlayerMods, foe: PlayerMods, events: EngineEvent[]): boolean {
   const pool = allTiles(state).filter((t) => t.terrain !== "blocked" && t.struct !== "nest");
   shuffle(state, pool);
   const hits = Math.max(8, Math.min(20, Math.round(pool.length * 0.10)));
@@ -381,8 +392,7 @@ function castVenom(state: GameState, p: Player, mods: PlayerMods, events: Engine
 
   for (const t of pool.slice(0, hits)) {
     if (t.owner === p) continue;                                    // never your own colony
-    addEffect(state, t.c, t.r, "venom", p, turns);
-    events.push({ type: "effectApplied", at: { c: t.c, r: t.r }, kind: "venom", owner: p, turns });
+    strikeEffect(state, t, "venom", p, turns, foe, events);
   }
   return true;                                                      // the barrage always launches
 }

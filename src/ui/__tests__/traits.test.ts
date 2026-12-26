@@ -742,3 +742,23 @@ it("refreshes loadout power immediately after equipping and removing a species t
   host.querySelector<HTMLButtonElement>(".trait-picker-remove")!.click();
   expect(read()).toBe(base);
 });
+
+/** "Rarer the trait more at the top it is. Rarest is the first one on the top." */
+it("lists traits from the rarest down, in the picker and the inventory", () => {
+  const s = store();
+  const bag = [
+    { uid: "a", def: "u.gland", tier: "common" }, { uid: "b", def: "u.cuticle", tier: "rare" },
+    { uid: "c", def: "u.mandible", tier: "common" }, { uid: "d", def: "u.gland", tier: "mythic" },
+    { uid: "e", def: "u.mandible", tier: "exceptional" }, { uid: "f", def: "u.gland", tier: "uncommon" },
+    { uid: "g", def: "u.mandible", tier: "rare" }, { uid: "h", def: "u.mandible", tier: "common" },
+  ] as const;
+  s.update((p) => { p.bag = bag.map((item) => ({ ...item })); });
+  s.equipTrait("hill", "b", 0);                      // one in use keeps its place
+  const order = ["d", "e", "g", "b", "f", "c", "h", "a"];
+  const root = bench(s);
+  slots(root)[1]!.click();
+  expect(rows(root).map((row) => row.dataset.uid)).toEqual(order);
+  const page = buildInventory(s, { onBack: () => {}, onOpen: () => {} });
+  expect(Array.from(page.querySelectorAll<HTMLElement>(".inventory-grid [data-uid]")).map((c) => c.dataset.uid)).toEqual(order);
+  expect(s.bag.map((item) => item.uid), "the save was put in another order").toEqual(bag.map((item) => item.uid));
+});

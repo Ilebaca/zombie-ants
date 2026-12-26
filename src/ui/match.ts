@@ -8,7 +8,7 @@
 import {
   actionTargets, canActFrom, otherPlayer, endTurn, incomeOf, armyOf, moveOrAttack,
   rally, speciesOf, tileAt, travel, distance, isConnected,
-  abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
+  abilityLasting, abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
   nestTile,
   tilesOwnedBy, allTiles, neighbours, tutorialAiMove, furthestTravel,
 } from "../engine";
@@ -198,6 +198,8 @@ export class MatchScreen {
   private blocks: AbilityBlocks;
   /** Puts away what is being read in the middle of the screen, if anything is. */
   private shut: (() => void) | null = null;
+  /** Who has used an ability in the turn being played. */
+  private used: Player | null = null;
   private soundTimer: number | null = null;
   private timerId: number | null = null;
   private aiTimer: number | null = null;
@@ -836,7 +838,7 @@ export class MatchScreen {
       return;
     }
 
-    const events = activateAbility(s, "you", this.opts.mods.you);
+    const events = activateAbility(s, "you", this.opts.mods.you, { foe: this.opts.mods.ai });
     if (events.length) this.remember(true, { do: "ability" });
     if (!events.length) {
       return;
@@ -861,14 +863,13 @@ export class MatchScreen {
   }
 
   /**
-   * Something to read, in the middle of the screen, until it is put away. The clock waits for
-   * it, and picks up where it was: only a person across the board is not kept waiting.
+   * Something to read, in the middle of the screen, until it is put away. The match goes on
+   * under it: nothing that is opened may stop either side's clock.
    */
-  private read(said: Said, then: () => void = () => this.runClock(false)): void {
+  private read(said: Said, then: () => void = () => {}): void {
     this.shut?.();
     const shut = say(this.root, said, () => { this.shut = null; then(); });
     this.shut = () => { this.shut = null; shut(); };
-    this.runClock(false);
   }
 
   /** Where the free ground is, on each side of the board, for the blocks to stand on. */
@@ -887,6 +888,8 @@ export class MatchScreen {
   /* ------------------------------------------------------------------- TURN FLOW */
 
   private beginTurn(): void {
+    this.used = null;
+    this.keepBlocks();
     this.selection = null;
     this.valid = [];
     this.mode = "go";
@@ -1113,12 +1116,19 @@ export class MatchScreen {
     const wait = actGapOf(events);
     for (const e of events) {
       if (e.type !== "abilityCast") continue;
+      this.used = e.owner;
       this.blocks.show(e.owner);
       this.cue(`cast-${e.kind}`);
       if (!wait) return;                     // whatever else is in it, the ability did
     }
     if (!wait) { this.cue(loudestOf(events)); return; }
     this.soundTimer = window.setTimeout(() => { this.soundTimer = null; this.cue(loudestOf(events)); }, wait);
+  }
+
+  /** A block stays in while its ability is going on, or for the turn it was used in. */
+  private keepBlocks(): void {
+    const going = (who: Player): boolean => this.used === who || abilityLasting(this.state, who);
+    this.blocks.keep({ you: going("you"), ai: going("ai") });
   }
 
   /** Mark a moment, if there is anything to mark it with. */
@@ -1146,7 +1156,7 @@ export class MatchScreen {
       if (!this.valid.some((v) => v.c === at.c && v.r === at.r)) {
         return;
       }
-      const events = activateAbility(this.state, "you", this.opts.mods.you, { target: at });
+      const events = activateAbility(this.state, "you", this.opts.mods.you, { target: at, foe: this.opts.mods.ai });
       this.setMode("go");
       if (!events.length) {
         return;
@@ -1308,9 +1318,7 @@ export class MatchScreen {
 
   /**
    * Run the turn clock. `restart` gives the turn its full length; WITHOUT it the clock
-   * picks up from whatever is left, which is what a pause needs — an ability card that
-   * handed the turn's time back would make casting one a way to buy another thirty
-   * seconds. Every reason the clock may not run is gathered here, so a pause cannot
+   * picks up from whatever is left, which is what a tutorial step needs. Every reason the clock may not run is gathered here, so a pause cannot
    * resume into a state that should still be holding it.
    */
   private runClock(restart: boolean): void {
@@ -1319,7 +1327,6 @@ export class MatchScreen {
     // A tutorial step holds the match still: reading one must never cost the turn.
     if (this.touring) { this.updateTimerUI(); return; }
     if (restart) this.timeLeft = MOVE_SECONDS;
-    if (this.shut && !this.opts.live) { this.updateTimerUI(); return; }
     this.updateTimerUI();
     this.timerId = window.setInterval(() => {
       this.timeLeft--;
@@ -1422,6 +1429,7 @@ export class MatchScreen {
     for (const e of events) if (e.type === "gameOver") this.endReason = e.reason;
     this.renderer.consume(events as EngineEvent[]);
     this.hear(events);
+    this.keepBlocks();
     this.opts.onEvents?.(events);
     this.tourSignals(events);
   }

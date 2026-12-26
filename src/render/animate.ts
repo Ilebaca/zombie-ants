@@ -172,6 +172,8 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
   const clashes = new Map<string, { at: Coord; src: Coord; attacker: Player; late: number }>();
   /** How many tiles have already been destroyed in this batch, for the collapse stagger. */
   let ruins = 0;
+  /** When an ability breaks the last of them, so what hung from it does not fall first. */
+  let broken = 0;
 
   for (const [i, e] of events.entries()) {
     const late = waitAt(i);
@@ -239,8 +241,12 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
       case "effectDamage":
         // A hit that killed the tile gets the destruction, not the clash: the tile has
         // already gone from the board and this is the only thing that says it was there.
-        if (e.wiped) fx.crumble(e.at, e.owner, false, late + ruin(ruins++));
-        else fx.clash(e.at, late);
+        // Only a trail is destroyed without losing anybody.
+        if (e.wiped) {
+          broken = Math.max(broken, late || lands(e.at));
+          fx.crumble(e.at, e.owner, e.lost === 0, (late || lands(e.at)) + ruin(ruins++));
+        }
+        else fx.clash(e.at, late || lands(e.at));
         break;
 
       case "fled":
@@ -252,7 +258,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         // A trail losing an anchor collapses back to the nearest held tile, and the pruner
         // emits one pass at a time — so staggering by arrival makes the chain reaction read
         // as one thing unravelling rather than a row of tiles blinking out together.
-        fx.crumble(e.at, e.owner, true, late + ruin(ruins++));
+        fx.crumble(e.at, e.owner, true, (late || broken) + ruin(ruins++));
         break;
 
       case "effectApplied":

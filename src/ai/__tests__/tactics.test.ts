@@ -121,6 +121,7 @@ describe("seeing what is hanging", () => {
   /** Isolate the term: the same weights with `hanging` switched off. */
   it("the evaluation prices what the opponent can take next move", () => {
     const s = poisonedGift();
+    s.cooldown.ai = 5;            // the capture alone: a fire would burn the threat down first
     // Play the greedy capture, then ask both evaluations what they think of the result.
     aiTurn(s, "ai", "easy", ctx);
     const seeing = evaluate(s, "ai", mods, FULL);

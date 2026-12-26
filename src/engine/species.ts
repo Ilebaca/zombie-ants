@@ -60,7 +60,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
       desc: `Majors muster on the border: every frontline tile gains +${sharePct(FORTIFY_GAIN)}% garrison, and the whole colony defends at +${asPct(FORTIFY_DEF)}% for ${FORTIFY_TURNS} turns.` },
   },
   bullet: {
-    id: "bullet", name: "Bullet Ant", atk: 1.12, def: 0.84,
+    id: "bullet", name: "Bullet Ant", atk: 1.1, def: 0.84,
     blurb: "Hits hardest, holds least.",
     trait: "Pain gland — chemical barrage.",
     ability: { name: "Venom Rain", kind: "venom", cooldown: 6,

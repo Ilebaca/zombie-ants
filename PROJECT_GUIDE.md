@@ -1624,7 +1624,9 @@ moment the tile is lost.
 **EACH SIDE'S ABILITY IS A BLOCK AT THE EDGE OF THE SCREEN** (`ui/ability-blocks.ts`), asked
 for directly in place of the card that crossed the screen. The enemy's hangs in from the right
 above the board, the player's from the left below it, about a third of each showing all match.
-- **Using an ability brings that side's block in** for `SHOWN_MS`, in its owner's colour. It is
+- **Using an ability brings that side's block in, and it stays in while the ability is going on**
+  (`abilityLasting` in the engine: Fungal Garden, Venom Rain, Fortify). One that is over at once
+  or in a turn stays for the turn it was used in, and one that COSTS the turn for `SHOWN_MS`. It is
   read off the EVENTS (`hear`), never off the player's button or the opponent being an AI, so
   both sides, a tunnel and a real opponent are all shown the same way.
 - **It never leaves the edge it came from.** The block is 40px longer than what can be seen, so
@@ -1635,9 +1637,14 @@ above the board, the player's from the left below it, about a third of each show
 - **A tap on either, at any time, says what it does** in an ordinary popup in the middle
   (`ui/says.ts`). The Wild Weekend rule is said by the same popup, and the first turn begins
   when it is put away.
-- **THE CLOCK IS PAUSED WHILE SOMETHING IS READ, NEVER RESTARTED** (`runClock(false)`), or
-  reading would buy time. Against a person it runs on: nobody across the board is kept waiting.
+- **NOTHING THAT IS OPENED STOPS THE CLOCK**, asked for directly: "My time or enemy time always
+  goes on as it does. Nothing can pause it." A turn can run out under the popup.
 - Nothing holds the board still for a cast any more; `watchMs` is what the turn waits for.
+
+**THE LAST BLOW LETS GO INTO THE FINALE.** The wash starts from the winner's own nest as the
+picture begins to pull back (`LET_GO`), and anything drawn over a moment is drawn on
+`boardNow()`, the clock it was started on: `drawFlood` once read the machine's, which the slow
+motion had left 0.7s ahead, and the wash began with half the board already taken.
 
 **WHAT AN ABILITY LOOKS LIKE** (`render/spells.ts`): eight of them, drawn over the whole board
 from the clock alone. The engine has already finished, so a tile a cast changes is HELD BACK
@@ -1726,6 +1733,10 @@ provisional and say so if asked.
 - A gallery mouth grows `GALLERY_GROWTH` more than its ground, and a tile behind a garden
   `GARDEN_GROWTH` more (`abilityGrowth`). A Pharaoh buds from 20 troops, and onto its own
   trail when there is no open ground.
+- **Fire and venom hurt AS THEY LAND** (`strikeEffect`), asked for directly. That bite is the
+  first of the ones they always took, never an extra: `TileEffect.struck` lets the round it was
+  cast in go by, so venom is still three bites and fire still one. The board counts the troops
+  until the flame reaches them (`SpellLayer.owed`).
 - Ability cooldowns are 5–8 turns. Wildfire is the one on 8. It burns ONCE, whatever the
   research, for `FIRE_BITE` of each bordering garrison; venom takes four soldiers flat a turn
   (`VENOM_BITE`). The Army Ant's bite is 15% of each bordering garrison (`SWARM_BITE`).

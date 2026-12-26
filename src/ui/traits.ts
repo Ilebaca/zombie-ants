@@ -5,7 +5,7 @@
 import { groupSections } from "./groups";
 import {
   ATK_CAP, DEF_CAP, FUSE_DEALS, LUCK_CAP, SPECIES_ORDER,
-  TRAIT_TIER, effectFigure, effectText, fitsScope, itemDef, scopeName, slotChapter,
+  TRAIT_TIER, byRarity, effectFigure, effectText, fitsScope, itemDef, scopeName, slotChapter,
 } from "../platform";
 import type { ProfileStore, TraitItem, TraitScope } from "../platform";
 import { buyButton, el, redraw, screenEl, screenHeader, toast } from "./chrome";
@@ -182,7 +182,7 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
     const list = el("div", "trgrid trait-picker-grid");
     list.classList.add("trait-picker-grid");
     const worn = new Set(Object.values(store.get().wearing).flat().filter(Boolean));
-    const items = [...store.bag].sort((a, b) => Number(fitsScope(b, scope)) - Number(fitsScope(a, scope)));
+    const items = byRarity(store.bag);
     for (const item of items) {
       const cell = readOnlyTile(item, () => openDetail(item, cell));
       cell.classList.toggle("worn", worn.has(item.uid));
@@ -364,7 +364,7 @@ export function buildInventory(store: ProfileStore, opts: InventoryOptions): HTM
 
     const grid = el("div", "inventory-grid");
     grid.setAttribute("aria-label", "Inventory slots");
-    const bag = store.bag;
+    const bag = byRarity(store.bag);
     const capacity = Math.max(25, Math.ceil((bag.length + 1) / 5) * 5);
     for (let i = 0; i < capacity; i++) {
       const item = bag[i];

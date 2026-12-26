@@ -471,7 +471,7 @@ export function aiTurn(
     && shouldCast(state, me, ctx, profile)) {
     state.current = me;
     const at = profile.digs && abilityOf(state, me).kind === "tunnel" ? whereToDig(state, me, ctx) : null;
-    const cast = activateAbility(state, me, ctx.mods[me], { target: at });
+    const cast = activateAbility(state, me, ctx.mods[me], { target: at, foe: ctx.mods[otherPlayer(me)] });
     events.push(...cast);
     // Recorded only when it really fired: an ability that returned nothing did not happen
     // (PROJECT_GUIDE.md §5), and a replay of a cast that never occurred would diverge.
@@ -510,7 +510,7 @@ function shouldCast(
   const snap = snapshot(state);
   const prev = state.current;
   state.current = me;
-  const cast = activateAbility(state, me, ctx.mods[me]);
+  const cast = activateAbility(state, me, ctx.mods[me], { foe: ctx.mods[otherPlayer(me)] });
   // An ability that returned no events did not fire and must not spend its cooldown
   // (PROJECT_GUIDE.md §5) — restoring puts the cooldown back too.
   const after = cast.length && !state.over ? probe(state, me, ctx) : (state.over ? WIN : -Infinity);
