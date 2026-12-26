@@ -60,7 +60,7 @@ export const NEWS: readonly NewsPost[] = [
     art: { kind: "mark", icon: "arrow-up", col: "#ff7a1c" },
     major: true,
     body: [
-      "Press Play and choose Infinite. Pick your ant and climb: up, left or right, one tile or as many as four. Every turn the lava takes the bottom row, and you have ten seconds to move.",
+      "Press Play and choose Infinite. Pick your ant and climb, moving just as you do on the 9×9: attack any tile beside you, or travel up to four over free ground. Every turn the lava takes the bottom row, and you have ten seconds to move.",
       "Troops are your health and your strength. Fights cost them, crystals and nests give them back, and a queen gives the most of all.",
       "Your ant's level, your Anthill and your traits all count, and every ability has its own version up there. It is just for fun: nothing is won or lost but your best score.",
     ],

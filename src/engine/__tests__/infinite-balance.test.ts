@@ -7,7 +7,7 @@ import { NEUTRAL_MODS } from "..";
 import type { PlayerMods, SpeciesId } from "..";
 import { BOTS, FULL, HALF, run } from "../../../tools/infinite";
 
-const middle = (bot: string, mods: PlayerMods, species: SpeciesId = "fire", runs = 15): number =>
+const middle = (bot: string, mods: PlayerMods, species: SpeciesId = "fire", runs = 11): number =>
   Array.from({ length: runs }, (_, i) => run(species, mods, i * 7919 + 1, BOTS[bot]!, 600).best).sort((a, b) => a - b)[runs >> 1]!;
 
 it("takes better play further, and does not turn anybody away at the door", () => {

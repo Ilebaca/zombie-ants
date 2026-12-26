@@ -6478,8 +6478,9 @@ A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`) and t
 exactly as it was. During the guided tour Play still goes straight to the formation.
 
 **What it is.** One group of ants on a board seven tiles across that never ends. Each turn
-they go up, left or right, one to four tiles, fighting and collecting on every tile they
-cross; then the lava climbs a row. Ten seconds a turn, and nothing pauses the clock. It ends
+they move **by the 9×9's own rule** ("just like in the normal game not only horizontal and
+vertical"): walk onto or attack any tile beside them, or travel up to four steps round any
+corner over free ground; then the lava climbs a row. Ten seconds a turn, and nothing pauses the clock. It ends
 when the lava reaches them.
 
 **Two things are spent, and every choice trades one for the other**: TROOPS (fights, and 6%
@@ -6492,7 +6493,10 @@ the screen cannot show.
   would part phones that are playing the same 9×9.
 - Each row has a cheap way through that drifts sideways and, off it, a prize to fight for.
   Bad surprises are only laid across the cheap way and in plain sight. `passable` guarantees
-  a way up from every tile; a test walks 12,500 rows of it.
+  a way up straight ahead or one tile to the side from everywhere (further along a walled row
+  and the lava has them first, however well they play); a test walks 12,500 rows of it. The
+  bend in the cheap way is mostly clear, which is what long moves round corners are for.
+- A long move never crosses a bad surprise: that is only ever stepped onto by choice.
 - Everything grows 1.2% a row and enemies pull ahead of food a little faster, gently at
   first and then not, so there is no row that stops everybody and nobody climbs for ever.
 - A move that would finish them is refused while any other would not (`climb`), and a red
@@ -6501,7 +6505,7 @@ the screen cannot show.
   Cultivation makes finds bigger, Soldier Caste softens guards, the Gland makes marching
   cheaper; level and traits are attack, defence and cooldown as on the 9×9.
 - Each ability has a version for here (`CLIMB_ABILITY`), written under the ant as it is
-  picked. All come back after eight turns.
+  picked. They come back after eight turns, the tunnel after eleven.
 - **It pays nothing.** `profile.climb` keeps the best score and row and that is all it writes.
 
 **Where they have been is a trail**, drawn like a vein along the way they went (`leaveTrail`),
@@ -6512,6 +6516,7 @@ changing region every forty rows. It plays a turn back from its events and shows
 before its moment, like the board.
 
 **Balance is measured** with `npx tsx tools/infinite.ts [runs] [skill|upgrades|colony|score]`.
-Change a figure and run it. Rows climbed, the middle run of many: random taps about 8, one
-move at a time about 28, three moves ahead about 68; that last player with half the upgrades
-about 123 and with all of them about 187; and the eight ants between about 103 and 142.
+Change a figure and run it. Rows climbed, the middle run of many: random taps about 2, one
+move at a time about 46, three moves ahead about 81 and five about 96; the three-ahead
+player with half the upgrades about 142 and with all of them about 203; and the eight ants
+between about 121 and 159.

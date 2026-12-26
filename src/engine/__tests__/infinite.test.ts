@@ -27,18 +27,16 @@ describe("the board", () => {
     expect(rows(8)).not.toBe(rows(9));
   });
 
-  it("always has a way up, from every tile they could be standing on", () => {
+  it("always has a way up, straight ahead or one tile to the side, from everywhere", () => {
     for (let seed = 1; seed <= 25; seed++) {
       const s = begin("fire", seed);
       grow(s, 500);
+      const open = (c: number, r: number): boolean => (climbTile(s, { c, r })?.kind ?? "rock") !== "rock";
       for (let r = 0; r < 500; r++) {
-        const row = s.rows.get(r)!, above = s.rows.get(r + 1)!;
-        expect(row).toHaveLength(W);
-        let open = false;
-        for (let c = 0; c <= W; c++) {
-          if (c < W && row[c]!.kind !== "rock") { open ||= above[c]!.kind !== "rock"; continue; }
-          if (c > 0 && row[c - 1]!.kind !== "rock") expect(open, `seed ${seed}, row ${r}, before ${c}`).toBe(true);
-          open = false;
+        for (let c = 0; c < W; c++) {
+          if (!open(c, r)) continue;
+          const up = [c, c - 1, c + 1].some((at) => open(at, r) && open(at, r + 1));
+          expect(up, `seed ${seed}, row ${r}, column ${c}`).toBe(true);
         }
       }
     }
@@ -78,15 +76,52 @@ describe("the board", () => {
 });
 
 describe("a move", () => {
-  it("goes straight up, left or right, up to four tiles, and never down or through a rock", () => {
+  const to = (s: ClimbState): string[] => climbMoves(s).map((m) => `${m.to.c},${m.to.r}`).sort();
+
+  it("goes round corners, four steps over free ground, as on the 9x9", () => {
+    const s = bare(), all = climbMoves(s);
+    expect(all.every((m) => Math.abs(m.to.c - 3) + Math.abs(m.to.r) <= 4 && m.path.length === Math.abs(m.to.c - 3) + Math.abs(m.to.r))).toBe(true);
+    for (const at of ["5,2", "1,1", "3,4", "0,0", "2,-1"]) expect(to(s)).toContain(at);
+    expect(climb(s, { c: 3, r: 5 })).toBeNull();
+    climb(s, { c: 5, r: 2 });
+    expect([s.c, s.r]).toEqual([5, 2]);
+  });
+
+  it("walks round a rock, and only when there is room to", () => {
     const s = bare();
-    put(s, 5, 0, "rock");
-    put(s, 3, 3, "rock");
-    const to = climbMoves(s).map((m) => `${m.to.c},${m.to.r}`).sort();
-    expect(to).toEqual(["0,0", "1,0", "2,0", "3,1", "3,2", "4,0"]);
-    expect(climb(s, { c: 3, r: 4 })).toBeNull();
-    expect(climb(s, { c: 3, r: -1 })).toBeNull();
-    expect(climb(s, { c: 4, r: 1 })).toBeNull();
+    put(s, 3, 1, "rock");
+    expect(to(s)).not.toContain("3,1");
+    expect(climbMoves(s).find((m) => m.to.c === 3 && m.to.r === 2)!.path).toHaveLength(4);
+    for (const c of [0, 1, 2, 4, 5, 6]) put(s, c, 1, "rock");
+    expect(to(s).filter((at) => Number(at.split(",")[1]) > 0)).toEqual([]);
+  });
+
+  it("fights only what is beside them, and cannot pass through it", () => {
+    const s = bare();
+    for (let c = 0; c < W; c++) put(s, c, 1, "ants", 5);
+    expect(to(s).filter((at) => Number(at.split(",")[1]) > 0)).toEqual(["3,1"]);
+  });
+
+  it("never carries them through a bad surprise they did not ask for", () => {
+    const s = bare();
+    for (let c = 0; c < W; c++) put(s, c, 1, c === 3 ? "storm" : "rock");
+    expect(to(s)).toContain("3,1");
+    expect(to(s)).not.toContain("3,2");
+  });
+
+  it("takes whichever of the short ways leaves most of them", () => {
+    const s = bare();
+    put(s, 4, 0, "food", 0, 9);
+    expect(climbMoves(s).find((m) => m.to.c === 4 && m.to.r === 1)!.path[0]).toEqual({ c: 4, r: 0 });
+    put(s, 4, 0, "open"); put(s, 3, 1, "food", 0, 9);
+    expect(climbMoves(s).find((m) => m.to.c === 4 && m.to.r === 1)!.path[0]).toEqual({ c: 3, r: 1 });
+  });
+
+  it("goes back down, and not onto a row the lava is about to have", () => {
+    const s = bare();
+    expect(Math.min(...climbMoves(s).map((m) => m.to.r))).toBe(-3);
+    s.quake = 1;
+    expect(Math.min(...climbMoves(s).map((m) => m.to.r))).toBe(-2);
   });
 
   it("says beforehand exactly what will be left on arriving", () => {
@@ -109,7 +144,7 @@ describe("a move", () => {
   it("is free for one tile and costs a march for more", () => {
     const one = bare(), far = bare();
     climb(one, { c: 3, r: 1 });
-    climb(far, { c: 3, r: 4 });
+    climb(far, { c: 5, r: 2 });
     expect(one.troops).toBe(INFINITE.start);
     expect(far.troops).toBeLessThan(INFINITE.start);
     expect(far.troops).toBeGreaterThan(INFINITE.start * 0.7);
@@ -132,6 +167,7 @@ describe("a move", () => {
     expect(s.turn).toBe(1);
     put(s, 2, 0, "rock");
     put(s, 4, 0, "rock");
+    put(s, 3, -1, "rock");
     expect(canClimb(s)).toBe(false);
     expect(types(climb(s, { c: 3, r: 1 }))).toEqual(["fight", "over"]);
     expect(s.over).toBe(true);
@@ -143,10 +179,13 @@ it("leaves a trail that follows the way they went, and nothing where they went u
   climb(s, { c: 3, r: 2 });
   climb(s, { c: 4, r: 2 });
   expect([sides(3, 0), sides(3, 1), sides(3, 2), sides(4, 2)]).toEqual([["up"], ["down", "up"], ["down", "right"], ["left"]]);
+  climb(s, { c: 4, r: 1 });
+  expect([sides(4, 2), sides(4, 1)]).toEqual([["down", "left"], ["up"]]);
+  climb(s, { c: 4, r: 2 });
   s.cooldown = 0;
   useClimbAbility(s);
   climb(s, { c: 0, r: 4 });
-  expect([sides(4, 2), sides(0, 4)]).toEqual([["left"], []]);
+  expect([sides(4, 2), sides(0, 4)]).toEqual([["down", "left"], []]);
 });
 
 describe("the end of a turn", () => {
@@ -237,7 +276,7 @@ describe("abilities", () => {
     for (let c = 0; c < W; c++) put(s, c, 1, "rock");
     put(s, 6, 2, "food", 0, 9);
     useClimbAbility(s);
-    expect(climbMoves(s).every((m) => m.to.r === 2 || m.to.r === 3)).toBe(true);
+    expect(climbMoves(s).every((m) => m.to.r === 2)).toBe(true);
     climb(s, { c: 6, r: 2 });
     expect([s.c, s.r, s.troops]).toEqual([6, 2, 49]);
     expect(s.dug).toBe(false);

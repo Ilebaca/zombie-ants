@@ -85,7 +85,7 @@ export class InfiniteScreen {
     this.root.id = "infinite";
     this.canvas.className = "inf-board";
     this.canvas.setAttribute("role", "img");
-    this.canvas.setAttribute("aria-label", "The climb. The arrow keys move up, left and right.");
+    this.canvas.setAttribute("aria-label", "The climb. The arrow keys move.");
     this.root.append(this.canvas, this.top(), this.words, this.foot());
     host.appendChild(this.root);
 
@@ -279,7 +279,7 @@ export class InfiniteScreen {
   }
 
   private key(e: KeyboardEvent): void {
-    const step = ({ ArrowUp: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key];
+    const step = ({ ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key];
     if (!step || this.asking) return;
     e.preventDefault();
     this.go({ c: this.state.c + step[0], r: this.state.r + step[1] });

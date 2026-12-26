@@ -16,10 +16,11 @@
  * into `rulesId` and the 9x9 has not changed.
  */
 import { fight, traitBoost } from "./combat";
-import { chamberGain } from "./config";
+import { TRAVEL_RANGE, chamberGain } from "./config";
 import { nextInt, nextRandom } from "./random";
 import { combatResearch, cooldownChance } from "./research";
 import { SPECIES } from "./species";
+import { key } from "./types";
 import type { AbilityKind, PlayerMods, SpeciesId } from "./types";
 
 export const INFINITE = {
@@ -33,8 +34,8 @@ export const INFINITE = {
   /** Free rows under the ants at the start, and the most they can ever be ahead by. */
   lead: 4,
   leadMax: 5,
-  /** The furthest one move can carry them. */
-  reach: 4,
+  /** The furthest one move can carry them, as on the 9x9. */
+  reach: TRAVEL_RANGE,
   /** What each tile after the first costs a marching group. */
   toll: 0.06,
   /** What a guard beside them takes at the end of a turn, as a share of the guard's own. */
@@ -43,7 +44,7 @@ export const INFINITE = {
   growth: 1.012,
   /** ...and enemies start this far behind the food and pull ahead of it by this much a row. */
   easy: 0.55,
-  harder: 1 / 125,
+  harder: 1 / 110,
   /** ...and then faster, so no colony is ever strong enough to climb for ever. */
   steeper: 1 / 280,
   /** Points: a row climbed, a tile covered, a queen beaten. */
@@ -54,8 +55,9 @@ export const INFINITE = {
   coolTurns: 3,
   stormTurns: 4,
   quakeTurns: 2,
-  /** Turns between one use of an ability and the next, the same for every colony. */
+  /** Turns between one use of an ability and the next, and for the tunnel, which is worth more. */
   cooldown: 8,
+  tunnelCooldown: 11,
   /** How long an ability holds, and how deep the ones that reach ahead go. */
   holdTurns: 4,
   garden: 0.25,
@@ -63,6 +65,7 @@ export const INFINITE = {
   shieldTurns: 4,
   shield: 0.6,
   abilityRows: 3,
+  tunnelRows: 2,
 } as const;
 
 /** What stands on a tile. `mine` is ground the ants have already covered. */
@@ -145,11 +148,11 @@ const LANDS: readonly Land[] = ["plain", "rocks", "nests", "watch", "crowd"];
 
 /** Odds of each thing on a tile that is neither the way through nor the prize. */
 const GROUND: Record<Land, { rock: number; ants: number; guard: number }> = {
-  plain: { rock: 0.12, ants: 0.45, guard: 0.06 },
-  rocks: { rock: 0.42, ants: 0.34, guard: 0.05 },
-  nests: { rock: 0.18, ants: 0.5, guard: 0.05 },
-  watch: { rock: 0.16, ants: 0.36, guard: 0.24 },
-  crowd: { rock: 0.06, ants: 0.76, guard: 0.05 },
+  plain: { rock: 0.12, ants: 0.38, guard: 0.06 },
+  rocks: { rock: 0.38, ants: 0.3, guard: 0.05 },
+  nests: { rock: 0.16, ants: 0.42, guard: 0.05 },
+  watch: { rock: 0.14, ants: 0.3, guard: 0.24 },
+  crowd: { rock: 0.06, ants: 0.62, guard: 0.05 },
 };
 
 /** Everything that happened in a turn, in order, for the screen to play back. */
@@ -181,7 +184,7 @@ export function climber(species: SpeciesId, mods: PlayerMods): Climber {
     forage: 1 + 0.04 * chamberGain.cultivate(mods.cultivate),
     thick: 1 - 0.04 * Math.min(10, mods.soldierCaste),
     stride: 1 - 0.04 * Math.min(10, mods.gland),
-    cooldown: INFINITE.cooldown,
+    cooldown: s.ability.kind === "tunnel" ? INFINITE.tunnelCooldown : INFINITE.cooldown,
   };
 }
 
@@ -268,8 +271,13 @@ function makeRow(s: ClimbState, r: number): ClimbTile[] {
     else if (roll < odds.rock + odds.ants + crowding + odds.guard) set(c, "guard", 0.9, 0);
   }
 
-  // THE CHEAP WAY drifts, a tile or two at a time.
+  // THE CHEAP WAY drifts, a tile or two at a time, and the bend in it is mostly clear: that is
+  // what a long move round a corner is for.
+  const bend = s.gap;
   s.gap = Math.max(0, Math.min(w - 1, s.gap + nextInt(s, 5) - 2));
+  for (let c = Math.min(bend, s.gap); c <= Math.max(bend, s.gap); c++) {
+    if (nextRandom(s) < 0.75) set(c, "open", 0, 0);
+  }
   const cheap = nextRandom(s);
   if (cheap < 0.5) set(s.gap, "open", 0, 0);
   else if (cheap < 0.84) set(s.gap, "ants", pick(s, 0.2, 0.4), 0);
@@ -290,20 +298,20 @@ function makeRow(s: ClimbState, r: number): ClimbTile[] {
 }
 
 /**
- * NO POCKETS. From any tile the ants can stand on there is a way up, without going back
- * down: every stretch of the row below that rocks close in has at least one tile above it
- * that is not rock. Checked as each row is made, so it holds for ever.
+ * NO POCKETS. From any tile the ants can stand on there is a way up at most one tile to the
+ * side. Further than that and somebody fighting their way
+ * along a row would be caught by the lava without having done anything wrong. Checked as
+ * each row is made, so it holds for ever.
  */
 function passable(s: ClimbState, r: number, row: ClimbTile[]): ClimbTile[] {
   const below = s.rows.get(r - 1);
   if (!below) return row;
-  let from = 0;
-  for (let c = 0; c <= INFINITE.width; c++) {
-    if (c < INFINITE.width && below[c]?.kind !== "rock") continue;
-    if (c > from && row.slice(from, c).every((t) => t.kind === "rock")) {
-      row[from + nextInt(s, c - from)] = open();
-    }
-    from = c + 1;
+  const rock = (list: readonly ClimbTile[], c: number): boolean => (list[c]?.kind ?? "rock") === "rock";
+  for (let c = 0; c < INFINITE.width; c++) {
+    if (rock(below, c)) continue;
+    const up = [c];
+    for (const side of [-1, 1]) if (!rock(below, c + side)) up.push(c + side);
+    if (up.every((at) => rock(row, at))) row[up[nextInt(s, up.length)] ?? c] = open();
   }
   return row;
 }
@@ -331,51 +339,54 @@ export interface ClimbMove {
   left: number;
 }
 
+/** Ground a long move may cross. Enemies stop it, and a bad surprise is only ever walked onto by choice. */
+const free = (t: ClimbTile): boolean => !hostile(t) && t.kind !== "rock" && t.kind !== "storm" && t.kind !== "quake";
+
 /**
- * EVERYWHERE THEY CAN GO: straight up, left or right, up to four tiles, fighting and
- * collecting on every tile they cross. Never down, which is where the lava is.
+ * EVERYWHERE THEY CAN GO, BY THE 9x9'S OWN RULE (`moveTargets` and `travelTargets`): any
+ * tile beside them, to walk onto or to fight for, and any tile up to four steps away round
+ * any corner there is, as long as the way there is free. Of the shortest ways to a tile they
+ * take the one that leaves most of them. Not down to a row the lava is about to have.
  */
 export function climbMoves(s: ClimbState): ClimbMove[] {
   if (s.over) return [];
   const out: ClimbMove[] = [];
   if (s.dug) {
     // Underground: any tile in the next rows, and nothing on the way counts.
-    for (let r = s.r + 1; r <= s.r + INFINITE.abilityRows; r++) {
+    for (let r = s.r + 1; r <= s.r + INFINITE.tunnelRows; r++) {
       for (let c = 0; c < INFINITE.width; c++) {
         const t = climbTile(s, { c, r });
         if (!t || t.kind === "rock") continue;
-        out.push({ to: { c, r }, path: [{ c, r }], left: walk(s, [{ c, r }]) });
+        out.push({ to: { c, r }, path: [{ c, r }], left: arrive(s, s.troops, t, 0) });
       }
     }
     return out;
   }
-  for (const [dc, dr] of [[0, 1], [-1, 0], [1, 0]] as const) {
-    const path: At[] = [];
-    for (let i = 1; i <= INFINITE.reach; i++) {
-      const at = { c: s.c + dc * i, r: s.r + dr * i };
-      const t = climbTile(s, at);
-      if (!t || t.kind === "rock") break;
-      path.push(at);
-      const left = walk(s, path);
-      out.push({ to: at, path: path.slice(), left });
-      if (!left) break;
+  const floor = s.lava + rising(s), seen = new Set([key(s.c, s.r)]);
+  let edge: ClimbMove[] = [{ to: { c: s.c, r: s.r }, path: [], left: s.troops }];
+  for (let step = 0; step < INFINITE.reach && edge.length; step++) {
+    const found = new Map<string, ClimbMove>();
+    for (const from of edge) {
+      for (const [dc, dr] of [[0, 1], [-1, 0], [1, 0], [0, -1]] as const) {
+        const to = { c: from.to.c + dc, r: from.to.r + dr }, at = key(to.c, to.r), t = climbTile(s, to);
+        if (!t || t.kind === "rock" || seen.has(at) || (to.r < s.r && to.r <= floor)) continue;
+        if (step > 0 && hostile(t)) continue;
+        const left = arrive(s, from.left, t, step), best = found.get(at);
+        if (!best || left > best.left) found.set(at, { to, path: [...from.path, to], left });
+      }
     }
+    for (const at of found.keys()) seen.add(at);
+    out.push(...found.values());
+    edge = [...found.values()].filter(({ to }) => free(climbTile(s, to) as ClimbTile));
   }
   return out;
 }
 
-/** Troops at the end of a path, without taking it. */
-function walk(s: ClimbState, path: readonly At[]): number {
-  let troops = s.troops;
-  for (const [i, at] of path.entries()) {
-    const t = climbTile(s, at);
-    if (!t) return 0;
-    if (i > 0) troops = Math.max(1, troops - toll(s, troops));
-    if (hostile(t)) troops = after(s, troops, t);
-    if (troops <= 0) return 0;
-    troops += gained(s, t) + (t.kind === "double" ? troops : 0);
-  }
-  return troops;
+/** Troops after stepping onto a tile, the `step`th of a move counting from 0. */
+function arrive(s: ClimbState, troops: number, t: ClimbTile, step: number): number {
+  let left = step > 0 ? Math.max(1, troops - toll(s, troops)) : troops;
+  if (hostile(t)) left = after(s, left, t);
+  return left <= 0 ? 0 : left + gained(s, t) + (t.kind === "double" ? left : 0);
 }
 
 const gained = (s: ClimbState, t: ClimbTile): number =>
@@ -442,7 +453,8 @@ export function leaveTrail(rows: ReadonlyMap<number, ClimbTile[]>, from: At, to:
   if (!row) return;
   row[to.c] = { kind: "mine", troops: 0, gain: 0, sides };
   if (Math.abs(to.c - from.c) + Math.abs(to.r - from.r) !== 1) return;
-  const [out, into]: [Side, Side] = to.r > from.r ? ["up", "down"] : to.c > from.c ? ["right", "left"] : ["left", "right"];
+  const [out, into]: [Side, Side] = to.r > from.r ? ["up", "down"]
+    : to.r < from.r ? ["down", "up"] : to.c > from.c ? ["right", "left"] : ["left", "right"];
   sides[into] = true;
   if (was) was.sides = { ...was.sides, [out]: true };
 }
@@ -455,6 +467,9 @@ function end(s: ClimbState, events: ClimbEvent[]): ClimbEvent[] {
   events.push({ type: "over" });
   return events;
 }
+
+/** Rows the lava will climb at the end of this turn. Rest beats a quake, or it would not be good. */
+const rising = (s: ClimbState): number => (s.cool > 0 ? 0 : s.quake > 0 ? 2 : 1);
 
 /** What happens at the end of every turn, in the order the player sees it. */
 function pass(s: ClimbState, events: ClimbEvent[]): ClimbEvent[] {
@@ -476,8 +491,7 @@ function pass(s: ClimbState, events: ClimbEvent[]): ClimbEvent[] {
   }
   s.most = Math.max(s.most, s.troops);
 
-  // Resting lava beats a quake: the good surprise is worth finding while the bad one runs.
-  const rise = s.cool > 0 ? 0 : s.quake > 0 ? 2 : 1;
+  const rise = rising(s);
   const was = s.lava;
   // It never falls further behind than this, however far a march carries them.
   s.lava = Math.max(s.lava + rise, s.r - 1 - INFINITE.leadMax);
@@ -499,7 +513,7 @@ function pass(s: ClimbState, events: ClimbEvent[]): ClimbEvent[] {
 
 /** What each colony's ability does up here. The names stay the colony's own. */
 export const CLIMB_ABILITY: Record<AbilityKind, string> = {
-  tunnel: `Your next move goes underground: come up anywhere in the next ${INFINITE.abilityRows} rows.`,
+  tunnel: `Your next move goes underground: come up anywhere in the next ${INFINITE.tunnelRows} rows.`,
   bud: "The colony buds: as many new troops at once as a nest would give.",
   leaf: `A leaf wall holds the lava back for ${INFINITE.holdTurns} turns, and its garden feeds you every turn.`,
   fire: `Burns the next ${INFINITE.abilityRows} rows: every enemy there loses half its troops.`,

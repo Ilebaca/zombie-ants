@@ -46,18 +46,18 @@ describe("where things are", () => {
 
 describe("a turn, played back", () => {
   it("shows each thing when it happens and not before", () => {
-    Object.assign(climbTile(state, { c: 3, r: 2 })!, { kind: "nest", troops: 10, gain: 20 });
+    Object.assign(climbTile(state, { c: 3, r: 1 })!, { kind: "nest", troops: 10, gain: 20 });
     view.play([]);
     pass(40);
-    const events = climb(state, { c: 3, r: 2 })!, ms = view.play(events);
+    const events = climb(state, { c: 3, r: 1 })!, ms = view.play(events);
     view.frame();
     expect(view.showing.troops, "the fight was over before it was seen").toBe(INFINITE.start);
-    expect(view.tileShown({ c: 3, r: 2 })!.kind).toBe("nest");
+    expect(view.tileShown({ c: 3, r: 1 })!.kind).toBe("nest");
     expect(view.busy).toBe(true);
     pass(ms + 40);
     expect(view.busy).toBe(false);
-    expect(view.showing).toEqual({ troops: state.troops, at: "3,2" });
-    expect(view.tileShown({ c: 3, r: 2 })!.kind).toBe("mine");
+    expect(view.showing).toEqual({ troops: state.troops, at: "3,1" });
+    expect(view.tileShown({ c: 3, r: 1 })!.kind).toBe("mine");
     expect(seen).toEqual(events);
   });
 

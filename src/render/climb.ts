@@ -449,7 +449,9 @@ export class ClimbView {
     const colour = aim.left > 0 ? "#fff" : BAD, ex = layout.cx(end.c), ey = layout.cy(end.r);
     ctx.save();
     ctx.strokeStyle = colour; ctx.lineWidth = ts * 0.1; ctx.lineCap = "round"; ctx.setLineDash([ts * 0.02, ts * 0.2]);
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (const at of aim.path) ctx.lineTo(layout.cx(at.c), layout.cy(at.r));
+    ctx.stroke();
     ctx.setLineDash([]);
     rrect(ctx, layout.x0(end.c), layout.y0(end.r), ts, ts, ts * 0.2);
     ctx.lineWidth = ts * 0.08; ctx.stroke();
