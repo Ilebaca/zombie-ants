@@ -2005,12 +2005,12 @@ export class App {
     this.hideOverlayScreens();
     this.syncNav(null);
     this.feedback.setMusic("match");
-    const { species } = this.choices, look = this.profile.lookFor(species);
-    setFactionColor("you", species, look);
+    const { species } = this.choices;
+    setFactionColor("you", species, this.profile.lookFor(species));
     this.profile.update((p) => { p.lastSpecies = species; });
     const { best } = this.profile.get().climb;
     this.climb = new InfiniteScreen(this.host, {
-      species, look, mods: this.profile.modsFor(species).you,
+      species, mods: this.profile.modsFor(species).you,
       seed: (Date.now() ^ (Math.random() * 0xffffffff)) | 0,
       best,
       play: (cue) => this.feedback.play(cue),

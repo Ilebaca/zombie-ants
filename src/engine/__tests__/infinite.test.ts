@@ -141,13 +141,11 @@ describe("a move", () => {
     }
   });
 
-  it("is free for one tile and costs a march for more", () => {
-    const one = bare(), far = bare();
-    climb(one, { c: 3, r: 1 });
-    climb(far, { c: 5, r: 2 });
-    expect(one.troops).toBe(INFINITE.start);
-    expect(far.troops).toBeLessThan(INFINITE.start);
-    expect(far.troops).toBeGreaterThan(INFINITE.start * 0.7);
+  it("costs nothing, however far it goes", () => {
+    const s = bare();
+    expect(climbMoves(s).every((m) => m.left === INFINITE.start)).toBe(true);
+    climb(s, { c: 5, r: 2 });
+    expect(s.troops).toBe(INFINITE.start);
   });
 
   it("spends troops on a fight and brings back what a nest holds", () => {
@@ -155,7 +153,7 @@ describe("a move", () => {
     put(s, 3, 1, "nest", 10, 20);
     const events = climb(s, { c: 3, r: 1 });
     expect(types(events)).toEqual(["fight", "gain", "lava"]);
-    expect(s.troops).toBe(Math.round(40 * (1 - 10 / (40 * SPECIES.fire.atk))) + 20);
+    expect(s.troops).toBe(Math.round(40 * (1 - 10 * s.ants.armour / (40 * SPECIES.fire.atk))) + 20);
     expect(climbTile(s, { c: 3, r: 1 })!.kind).toBe("mine");
   });
 
@@ -329,7 +327,8 @@ describe("what a player brings, and what they get", () => {
     expect(with_({ brood: 1 }).hatch).toBeGreaterThan(plain.hatch);
     expect(with_({ cultivate: 1 }).forage).toBeGreaterThan(plain.forage);
     expect(with_({ soldierCaste: 1 }).thick).toBeLessThan(plain.thick);
-    expect(with_({ gland: 1 }).stride).toBeLessThan(plain.stride);
+    expect(with_({ gland: 1 }).armour).toBeLessThan(plain.armour);
+    expect(with_({ defPct: 5 }).armour).toBeLessThan(plain.armour);
     expect(with_({ researchLevel: 1 }).attack).toBeGreaterThan(plain.attack);
     expect(with_({ atkPct: 5 }).attack).toBeGreaterThan(plain.attack);
     expect(with_({ defPct: 5 }).defence).toBeGreaterThan(plain.defence);

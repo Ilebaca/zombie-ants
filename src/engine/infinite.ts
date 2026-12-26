@@ -5,9 +5,9 @@
  * attack and defence, research, chambers and traits) and none of its rules. Troops are both
  * health and strength: a fight spends them, food and nests give them back.
  *
- * TWO THINGS ARE SPENT, and every move trades one for the other. TROOPS go on fights and
- * on marching several tiles at once. The LEAD, the free rows between the ants and the lava,
- * goes on every turn that does not climb. Neither is any use without the other.
+ * TWO THINGS ARE SPENT. TROOPS go on fights and on nothing else: moving is free, however
+ * far, as on the 9x9. The LEAD, the free rows between the ants and the lava, goes on every
+ * turn that does not climb. Neither is any use without the other.
  *
  * Nothing here is random once a run has its seed: the rows are generated from it in order,
  * so the same seed and the same moves are the same run (PROJECT_GUIDE.md §4.1).
@@ -36,17 +36,15 @@ export const INFINITE = {
   leadMax: 5,
   /** The furthest one move can carry them, as on the 9x9. */
   reach: TRAVEL_RANGE,
-  /** What each tile after the first costs a marching group. */
-  toll: 0.06,
   /** What a guard beside them takes at the end of a turn, as a share of the guard's own. */
   bite: 0.35,
   /** Every figure on the board grows by this much a row, theirs and the ants' food alike... */
   growth: 1.012,
   /** ...and enemies start this far behind the food and pull ahead of it by this much a row. */
   easy: 0.55,
-  harder: 1 / 110,
+  harder: 1 / 55,
   /** ...and then faster, so no colony is ever strong enough to climb for ever. */
-  steeper: 1 / 280,
+  steeper: 1 / 170,
   /** Points: a row climbed, a tile covered, a queen beaten. */
   rowPoints: 10,
   tilePoints: 1,
@@ -103,8 +101,8 @@ export interface Climber {
   forage: number;
   /** Multiplies what guards take. */
   thick: number;
-  /** Multiplies what a long march costs. */
-  stride: number;
+  /** Multiplies what every enemy is worth in a fight. */
+  armour: number;
   cooldown: number;
 }
 
@@ -176,14 +174,15 @@ const open = (): ClimbTile => ({ kind: "open", troops: 0, gain: 0 });
 
 export function climber(species: SpeciesId, mods: PlayerMods): Climber {
   const s = SPECIES[species];
+  const defence = s.def * combatResearch(mods, "cuticle") * traitBoost(mods.defPct);
   return {
     attack: s.atk * combatResearch(mods, "mandible") * traitBoost(mods.atkPct),
-    defence: s.def * combatResearch(mods, "cuticle") * traitBoost(mods.defPct),
+    defence,
     start: INFINITE.start + 3 * chamberGain.royal(mods.royal),
     hatch: 0.02 * chamberGain.brood(mods.brood),
     forage: 1 + 0.04 * chamberGain.cultivate(mods.cultivate),
     thick: 1 - 0.04 * Math.min(10, mods.soldierCaste),
-    stride: 1 - 0.04 * Math.min(10, mods.gland),
+    armour: (1 - 0.01 * Math.min(10, mods.gland)) / defence ** 0.3,
     cooldown: s.ability.kind === "tunnel" ? INFINITE.tunnelCooldown : INFINITE.cooldown,
   };
 }
@@ -320,16 +319,13 @@ function passable(s: ClimbState, r: number, row: ClimbTile[]): ClimbTile[] {
 
 /** What is left of the ants after an attack on this tile, or 0 when it would finish them. */
 function after(s: ClimbState, troops: number, t: ClimbTile): number {
-  const enemy = t.troops * (s.shield > 0 ? INFINITE.shield : 1);
+  const enemy = t.troops * s.ants.armour * (s.shield > 0 ? INFINITE.shield : 1);
   const res = fight(troops, s.ants.attack, enemy, 1, 0);
   return res.winner === "atk" ? res.survivors : 0;
 }
 
 /** Would they still be standing if they attacked this tile now? */
 export const canBeat = (s: ClimbState, t: ClimbTile): boolean => !hostile(t) || after(s, s.troops, t) > 0;
-
-const toll = (s: ClimbState, troops: number): number =>
-  Math.max(1, Math.round(troops * INFINITE.toll * s.ants.stride / s.ants.defence));
 
 export interface ClimbMove {
   to: At;
@@ -357,7 +353,7 @@ export function climbMoves(s: ClimbState): ClimbMove[] {
       for (let c = 0; c < INFINITE.width; c++) {
         const t = climbTile(s, { c, r });
         if (!t || t.kind === "rock") continue;
-        out.push({ to: { c, r }, path: [{ c, r }], left: arrive(s, s.troops, t, 0) });
+        out.push({ to: { c, r }, path: [{ c, r }], left: arrive(s, s.troops, t) });
       }
     }
     return out;
@@ -371,7 +367,7 @@ export function climbMoves(s: ClimbState): ClimbMove[] {
         const to = { c: from.to.c + dc, r: from.to.r + dr }, at = key(to.c, to.r), t = climbTile(s, to);
         if (!t || t.kind === "rock" || seen.has(at) || (to.r < s.r && to.r <= floor)) continue;
         if (step > 0 && hostile(t)) continue;
-        const left = arrive(s, from.left, t, step), best = found.get(at);
+        const left = arrive(s, from.left, t), best = found.get(at);
         if (!best || left > best.left) found.set(at, { to, path: [...from.path, to], left });
       }
     }
@@ -382,10 +378,9 @@ export function climbMoves(s: ClimbState): ClimbMove[] {
   return out;
 }
 
-/** Troops after stepping onto a tile, the `step`th of a move counting from 0. */
-function arrive(s: ClimbState, troops: number, t: ClimbTile, step: number): number {
-  let left = step > 0 ? Math.max(1, troops - toll(s, troops)) : troops;
-  if (hostile(t)) left = after(s, left, t);
+/** Troops after stepping onto a tile. A long move costs nothing, as on the 9x9. */
+function arrive(s: ClimbState, troops: number, t: ClimbTile): number {
+  const left = hostile(t) ? after(s, troops, t) : troops;
   return left <= 0 ? 0 : left + gained(s, t) + (t.kind === "double" ? left : 0);
 }
 
@@ -404,9 +399,8 @@ export function climb(s: ClimbState, to: At): ClimbEvent[] | null {
   if (!move || (!move.left && canClimb(s))) return null;
   const events: ClimbEvent[] = [];
   s.dug = false;
-  for (const [i, at] of move.path.entries()) {
+  for (const at of move.path) {
     const t = climbTile(s, at) as ClimbTile;
-    if (i > 0) s.troops = Math.max(1, s.troops - toll(s, s.troops));
     const from = { c: s.c, r: s.r };
     s.c = at.c;
     s.r = at.r;

@@ -37,7 +37,7 @@ export function buildModes(o: ModesOptions): HTMLElement {
 
   const tall = document.createElement("canvas"), best = o.profile.get().climb.best;
   const grounds = REGIONS.map((_, i) => regionArt(i + 1));
-  const view = new ClimbView(tall, sample(o), { species, look, grounds });
+  const view = new ClimbView(tall, sample(o), { species, grounds });
   const drawSecond = (): void => { view.resize(360, 620, 0); view.frame(); };
   list.appendChild(card("modeInfinite", tall, "Infinite", "Outrun the lava. Just for fun.",
     best ? `Best ${exact(best)}` : null, o.onInfinite));

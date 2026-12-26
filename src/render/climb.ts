@@ -10,16 +10,16 @@
  * in a turn and puts it on a timeline, and until each thing's moment comes the picture is
  * the one before it, exactly as on the 9x9 (PROJECT_GUIDE.md §3).
  */
-import { INFINITE, canBeat, climbTile, hostile, key, leaveTrail, seeded } from "../engine";
-import type { AbilityKind, At, ClimbEvent, ClimbState, ClimbTile, Look, SpeciesId } from "../engine";
-import { antGlyph, antHead, nestArt } from "./art";
-import { countBadge } from "./board";
+import { INFINITE, canBeat, climbTile, key, leaveTrail, seeded } from "../engine";
+import type { AbilityKind, At, ClimbEvent, ClimbState, ClimbTile, SpeciesId } from "../engine";
+import { basicLook, nestArt } from "./art";
+import { countBadge, drawHiveCount, shade } from "./board";
 import { boardNow } from "./clock";
 import { FxLayer } from "./fx";
 import { Impact } from "./impact";
 import { Layout } from "./layout";
-import { SPECIES_COL, hexA, lookCol, ownerCol } from "./palette";
-import { rrect } from "./shapes";
+import { SPECIES_COL, hexA, ownerCol } from "./palette";
+import { filletPath, rrect, rrectC } from "./shapes";
 import { SPELLS, SpellLayer } from "./spells";
 import type { Hit } from "./spells";
 import { ART_GRID, groundArt } from "./terrain";
@@ -47,7 +47,7 @@ const LOCALS: readonly (readonly [SpeciesId, SpeciesId])[] = [
   ["leafcutter", "carpenter"], ["pharaoh", "fire"], ["bullet", "leafcutter"], ["carpenter", "leafcutter"], ["pharaoh", "leafcutter"],
 ];
 
-const GOOD = "#4ac707", BAD = "#ff4a3d", GOLD = "#ffd23f", COLD = "#8fe3ff";
+const GOOD = "#4ac707", GAIN = "#b8ff8a", BAD = "#ff4a3d", GOLD = "#ffd23f", COLD = "#8fe3ff";
 
 /** Rows count upwards here and pixels count downwards. */
 class ClimbLayout extends Layout {
@@ -78,7 +78,6 @@ class ClimbLayout extends Layout {
 
 export interface ClimbViewOptions {
   species: SpeciesId;
-  look: Look;
   /** The regions' painted grounds, in the order they are climbed through. */
   grounds: readonly string[];
   /** Each thing as it is seen to happen, so a sound can land with it. */
@@ -98,7 +97,6 @@ export class ClimbView {
   private readonly spells: SpellLayer;
   private readonly impact: Impact;
   private readonly reduced: boolean;
-  private readonly face: HTMLCanvasElement;
 
   /** What the picture is showing, which trails the state while a turn is played back. */
   private rows = new Map<number, ClimbTile[]>();
@@ -121,10 +119,6 @@ export class ClimbView {
     this.reduced = this.fx.reduced;
     this.spells = new SpellLayer(this.reduced);
     this.impact = new Impact(this.reduced);
-    this.face = document.createElement("canvas");
-    this.face.width = this.face.height = 160;
-    const g = this.face.getContext("2d");
-    if (g) antHead(g, 80, 84, 74, lookCol(opts.species, opts.look), opts.look);
     this.judge = state;
     this.sync();
     this.lava = { from: state.lava, to: state.lava, t: 0 };
@@ -242,8 +236,12 @@ export class ClimbView {
     const lo = Math.floor(layout.from) - 1, hi = layout.topRow;
     for (let r = lo; r <= hi; r++) this.ground(ctx, r);
     for (let r = lo; r <= hi; r++) this.trail(ctx, r);
+    // Every edge first and then every face, or a tile would be drawn over by its neighbour's side.
+    const drop = Math.max(3, layout.ts * 0.13);
+    for (let r = hi; r >= lo; r--) this.colony(ctx, r, drop, 0.42);
+    for (let r = hi; r >= lo; r--) this.colony(ctx, r, 0, 0);
+    for (let r = lo; r <= hi; r++) this.standing(ctx, r);
     this.targets(ctx, now);
-    for (let r = lo; r <= hi; r++) this.standing(ctx, r, now);
     this.fx.draw(ctx, layout);
     // They stand in front of the lava until it has them.
     if (this.sunk) this.ants(ctx, now);
@@ -322,67 +320,78 @@ export class ClimbView {
     }
   }
 
+  /** Whose colony a tile belongs to, or null when it is nobody's. */
+  private holder(c: number, r: number): SpeciesId | null {
+    const kind = this.rows.get(r)?.[c]?.kind;
+    if (kind !== "ants" && kind !== "nest") return null;
+    return LOCALS[this.land(r) % LOCALS.length]?.find((id) => id !== this.opts.species) ?? "carpenter";
+  }
+
+  /** An enemy colony's ground, as the 9x9 draws it: one piece, rounded only where it ends. */
+  private colony(ctx: CanvasRenderingContext2D, r: number, drop: number, dark: number): void {
+    const { layout } = this, { ts } = layout, k = Math.max(3, ts * 0.2), y = layout.y0(r) + drop;
+    for (let c = 0; c < INFINITE.width; c++) {
+      const own = this.holder(c, r), x = layout.x0(c);
+      const same = (dc: number, dr: number): SpeciesId | null => this.holder(c + dc, r + dr);
+      if (own) {
+        const [up, down, left, right] = [same(0, 1), same(0, -1), same(-1, 0), same(1, 0)].map((o) => o === own);
+        ctx.fillStyle = shade(SPECIES_COL[own][0], dark);
+        rrectC(ctx, x, y, ts, ts, up || left ? 0 : k, up || right ? 0 : k, down || right ? 0 : k, down || left ? 0 : k);
+        ctx.fill();
+        continue;
+      }
+      // The inside of a bend is rounded too, by filling the corner of the empty tile in it.
+      for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+        const side = same(-sx, 0);
+        if (!side || side !== same(0, sy) || side !== same(-sx, sy)) continue;
+        ctx.fillStyle = shade(SPECIES_COL[side][0], dark);
+        filletPath(ctx, sx > 0 ? x : x + ts, sy > 0 ? y : y + ts, sx, sy, k);
+        ctx.fill();
+      }
+    }
+  }
+
+  /** Where they may go, in the board's own mark for it. */
   private targets(ctx: CanvasRenderingContext2D, now: number): void {
     const { layout } = this, { ts } = layout;
     if (this.busy) return;
-    const beat = this.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 260);
+    ctx.save();
+    ctx.globalAlpha = this.reduced ? 0.8 : 0.6 + 0.2 * Math.sin(now / 250);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+    ctx.setLineDash([ts * 0.12, ts * 0.10]);
     for (const at of this.reach) {
-      rrect(ctx, layout.x0(at.c) + ts * 0.05, layout.y0(at.r) + ts * 0.05, ts * 0.9, ts * 0.9, ts * 0.18);
-      ctx.fillStyle = `rgba(255,255,255,${(0.16 + 0.12 * beat).toFixed(3)})`;
-      ctx.fill();
-      ctx.lineWidth = Math.max(2, ts * 0.05);
-      ctx.strokeStyle = `rgba(255,255,255,${(0.6 + 0.35 * beat).toFixed(3)})`;
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(layout.cx(at.c), layout.cy(at.r), ts * 0.34, 0, TAU); ctx.stroke();
     }
+    ctx.restore();
   }
 
-  private standing(ctx: CanvasRenderingContext2D, r: number, now: number): void {
-    const row = this.rows.get(r);
-    if (!row) return;
-    const foe = LOCALS[this.land(r) % LOCALS.length]?.find((id) => id !== this.opts.species) ?? "carpenter";
-    for (const [c, t] of row.entries()) this.tile(ctx, { c, r }, t, foe, now);
+  private standing(ctx: CanvasRenderingContext2D, r: number): void {
+    for (const [c, t] of (this.rows.get(r) ?? []).entries()) this.tile(ctx, { c, r }, t);
   }
 
-  private tile(ctx: CanvasRenderingContext2D, at: At, t: ClimbTile, foe: SpeciesId, now: number): void {
+  private tile(ctx: CanvasRenderingContext2D, at: At, t: ClimbTile): void {
     const { layout } = this, { ts } = layout, x = layout.cx(at.c), y = layout.cy(at.r);
-    const [base, glow, dark] = SPECIES_COL[foe];
-    const strong = !canBeat(this.judge, t);
-    const badge = (shield = false): void => countBadge({ ctx, layout }, {
-      text: brief(t.troops), shield, cx: x, cy: y + ts * 0.27, scale: 0.86,
-      // Red says it before anybody has to count: going there now would be the end of them.
-      stroke: strong ? BAD : "rgba(255,255,255,.55)", ink: strong ? "#ff8579" : "#fff",
-    });
-    const prize = (): void => {
-      if (t.gain > 0) this.label(ctx, `+${brief(Math.round(t.gain * this.state.ants.forage))}`, x, y - ts * 0.34, ts * 0.25, "#b8ff8a");
-    };
-    const plate = (fill: string, edge?: string): void => {
+    const own = this.holder(at.c, at.r), h = ts * 0.9;
+    // Red says it before anybody has to count: going there now would be the end of them.
+    const ink = canBeat(this.judge, t) ? "#fff" : "#ff8579";
+    const gain = `+${brief(Math.round(t.gain * this.state.ants.forage))}`;
+    const plate = (fill: string, edge: string): void => {
       rrect(ctx, x - ts * 0.44, y - ts * 0.44, ts * 0.88, ts * 0.88, ts * 0.18);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      if (edge) { ctx.lineWidth = Math.max(2, ts * 0.06); ctx.strokeStyle = edge; ctx.stroke(); }
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = Math.max(2, ts * 0.06); ctx.strokeStyle = edge; ctx.stroke();
     };
-    if (hostile(t)) {
-      if (t.kind === "queen") {
-        ctx.save();
-        ctx.shadowColor = "#ff5fd0"; ctx.shadowBlur = ts * (0.35 + 0.15 * Math.sin(now / 260));
-        ctx.fillStyle = "#e0379f";
-        ctx.beginPath(); ctx.arc(x, y - ts * 0.04, ts * 0.27, 0, TAU); ctx.fill();
-        ctx.restore();
-        crown(ctx, x, y - ts * 0.06, ts * 0.2);
-      } else if (t.kind === "nest") {
-        plate(base);
-        nestArt(ctx, x, y - ts * 0.02, ts * 0.34, "mound", glow);
-      } else {
-        plate(base, t.kind === "guard" ? glow : undefined);
-        const bob = this.reduced ? 0 : Math.sin(now / 240 + at.c * 1.7 + at.r) * ts * 0.02;
-        antGlyph(ctx, x, y - ts * 0.13 + bob, ts * (t.kind === "guard" ? 0.56 : 0.5), dark);
-      }
-      badge(t.kind === "guard");
-      prize();
-      return;
-    }
-    if (t.kind === "food") {
-      this.label(ctx, `+${brief(Math.round(t.gain * this.state.ants.forage))}`, x, y + ts * 0.3, ts * 0.27, "#b8ff8a");
+    if (own) {
+      const nest = t.kind === "nest", glow = SPECIES_COL[own][1];
+      if (nest) nestArt(ctx, x, y - h * 0.14, h * 0.44, basicLook(own).hill, glow);
+      countBadge({ ctx, layout }, { text: brief(t.troops), cx: x, cy: nest ? y + h * 0.14 + ts * 0.21 : y, stroke: glow, ink });
+      if (nest) this.label(ctx, gain, x, y - ts * 0.36, ts * 0.25, GAIN);
+    } else if (t.kind === "guard") {
+      countBadge({ ctx, layout }, { text: brief(t.troops), shield: true, cx: x, cy: y, stroke: "rgba(190,205,225,0.7)", ink, scale: 0.9 });
+    } else if (t.kind === "queen") {
+      drawHiveCount({ ctx, layout }, at, { queen: true, awake: true, text: brief(t.troops), ink });
+      this.label(ctx, gain, x, y - ts * 0.38, ts * 0.25, GAIN);
+    } else if (t.kind === "food") {
+      this.label(ctx, gain, x, y + ts * 0.3, ts * 0.27, GAIN);
     } else if (t.kind === "double") {
       plate("#7a5200", GOLD);
       this.label(ctx, "x2", x, y + 1, ts * 0.44, GOLD);
@@ -407,7 +416,7 @@ export class ClimbView {
     ctx.fillText(text, x, y);
   }
 
-  /** The ants: their face on their own colour, and how many there are of them. */
+  /** The ants: their tile, and how many there are of them. */
   private ants(ctx: CanvasRenderingContext2D, now: number): void {
     const { layout, walk } = this, { ts } = layout;
     const p = Math.min(1, (now - walk.t) / (this.reduced ? 1 : STEP_MS)), k = p * p * (3 - 2 * p);
@@ -416,27 +425,27 @@ export class ClimbView {
     if (this.sunk) y += ts * 1.6 * Math.min(1, (now - this.sunk) / SINK_MS) ** 2;
     const age = (now - this.hurt.t) / 620, red = this.hurt.up || age >= 1 ? 0 : 1 - age;
     const swell = this.hurt.up && age < 0.5 ? Math.sin(age * TAU) * 0.08 : 0;
-    const half = ts * (0.47 + swell);
+    const half = ts * (0.5 + swell);
     ctx.save();
     if (this.state.shield > 0) {
       ctx.strokeStyle = GOLD; ctx.lineWidth = ts * 0.09;
       rrect(ctx, x - half - ts * 0.09, y - half - ts * 0.09, 2 * half + ts * 0.18, 2 * half + ts * 0.18, ts * 0.26);
       ctx.stroke();
     }
-    ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = ts * 0.18; ctx.shadowOffsetY = ts * 0.05;
-    rrect(ctx, x - half, y - half, half * 2, half * 2, ts * 0.2);
-    ctx.fillStyle = ownerCol("you", "dark");
-    ctx.fill();
-    ctx.shadowColor = "transparent";
-    ctx.lineWidth = Math.max(2, ts * 0.06); ctx.strokeStyle = ownerCol("you", "glow");
-    ctx.stroke();
-    const s = ts * 0.72;
-    ctx.drawImage(this.face, x - s / 2, y - s / 2 - ts * 0.08, s, s);
+    // One of their tiles, with the ring the 9x9 puts round the one that is picked.
+    const drop = Math.max(3, ts * 0.13), round = Math.max(3, ts * 0.2);
+    rrect(ctx, x - half, y - half + drop, half * 2, half * 2, round);
+    ctx.fillStyle = shade(ownerCol("you"), 0.42); ctx.fill();
+    rrect(ctx, x - half, y - half, half * 2, half * 2, round);
+    ctx.fillStyle = ownerCol("you"); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+    ctx.shadowColor = "#fff"; ctx.shadowBlur = 10;
+    rrect(ctx, x - half + 2, y - half + 2, half * 2 - 4, half * 2 - 4, round); ctx.stroke();
     ctx.restore();
     const fall = Math.min(1, Math.max(0, age * 1.4));
     const shown = Math.round(this.hurt.from + (this.troops - this.hurt.from) * (this.hurt.t < 0 ? 1 : fall));
     countBadge({ ctx, layout }, {
-      text: brief(shown), cx: x, cy: y + ts * 0.36, scale: 1.02, hurt: red, stroke: ownerCol("you", "glow"), ink: "#fff",
+      text: brief(shown), cx: x, cy: y, hurt: red, stroke: ownerCol("you", "glow"), ink: "#fff",
     });
     const { aim } = this;
     if (aim && !this.busy) this.aimed(ctx, aim, x, y);
@@ -511,14 +520,6 @@ export class ClimbView {
 export const brief = (n: number): string => (n < 10_000 ? String(n) : `${Math.round(n / 1000)}k`);
 
 /* ------------------------------------------------------------------- THE MARKS */
-
-function crown(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
-  ctx.fillStyle = GOLD;
-  ctx.beginPath();
-  ctx.moveTo(x - s, y + s * 0.7); ctx.lineTo(x - s, y - s * 0.5); ctx.lineTo(x - s * 0.45, y);
-  ctx.lineTo(x, y - s * 0.85); ctx.lineTo(x + s * 0.45, y); ctx.lineTo(x + s, y - s * 0.5); ctx.lineTo(x + s, y + s * 0.7);
-  ctx.closePath(); ctx.fill();
-}
 
 function snowflake(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
   ctx.strokeStyle = "#e8faff"; ctx.lineWidth = Math.max(2, s * 0.17); ctx.lineCap = "round";

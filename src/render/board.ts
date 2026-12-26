@@ -220,6 +220,9 @@ export function shade(hex: string, amount: number): string {
 }
 
 /** Clip to the revealed portion of a cell — a directional "progress bar" wipe. */
+/** The part of a scene a number needs, which is all Infinite's board has of one. */
+type Badged = Pick<Scene, "ctx" | "layout">;
+
 export interface BadgeOptions {
   text: string;
   /**
@@ -259,7 +262,7 @@ const counted = (scene: Scene, t: Tile, count: number): { text: string; hurt: nu
  * shape stretched, not as three different badges. Sizes are in tile units so it holds up on
  * a small colony and a board-wide one alike.
  */
-export function countBadge(scene: { ctx: CanvasRenderingContext2D; layout: Pick<Layout, "ts"> }, o: BadgeOptions): void {
+export function countBadge(scene: Badged, o: BadgeOptions): void {
   const { ctx, layout } = scene;
   const ts = layout.ts;
   const hurt = o.hurt ?? 0, scale = (o.scale ?? 1) * (1 + 0.24 * hurt);
@@ -696,9 +699,22 @@ export function drawHiveTile(scene: Scene, t: Tile): void {
     ctx.restore();
     return;
   }
+  const { text, hurt } = counted(scene, t, t.soldiers);
+  drawHiveCount(scene, t, {
+    queen: t.terrain === "hiveQ", awake: state.hive.phase === "awake" || state.hive.phase === "buff",
+    // The finale takes every number off the board at once, the Hive's garrison included.
+    text: scene.hideCounts ? null : text, hurt,
+  });
+}
+
+/** The Hive with nobody holding it: a circle and a number. Infinite's queens are the same one. */
+export function drawHiveCount(
+  { ctx, layout }: Badged, at: Coord,
+  { queen, awake, text, hurt = 0, ink = "#fff" }: { queen: boolean; awake: boolean; text: string | null; hurt?: number; ink?: string },
+): void {
+  const ts = layout.ts, x = layout.cx(at.c), y = layout.cy(at.r), R = ts * 0.30;
   // "cooling" is a grave, not a hive: the queen is dead and her tiles hold nothing. It gets
   // the dim look, or the board shows a glowing queen on ground with nothing to fight.
-  const awake = state.hive.phase === "awake" || state.hive.phase === "buff";
   const col = awake ? (COL.hive ?? "#b14de0") : (COL["hive-dim"] ?? "#4b3a6e");
   const glow = awake ? (COL["hive-soft"] ?? "#d9c2ff") : "rgba(255,255,255,0.55)";
   const pulse = awake ? (0.6 + 0.4 * Math.sin(performance.now() / 300)) : 0.3;
@@ -718,24 +734,22 @@ export function drawHiveTile(scene: Scene, t: Tile): void {
   ctx.shadowColor = glow;
   ctx.shadowBlur = ts * (awake ? 0.6 : 0.25) * pulse;
   ctx.fillStyle = col;
-  ctx.beginPath(); ctx.arc(x, y, R * (t.terrain === "hiveQ" ? 1 : 0.78), 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, R * (queen ? 1 : 0.78), 0, TAU); ctx.fill();
   ctx.restore();
 
   ctx.fillStyle = hexA(glow, awake ? 0.9 : 0.4);
   ctx.beginPath(); ctx.arc(x, y, R * 0.34, 0, TAU); ctx.fill();
 
-  // The finale takes every number off the board at once, the Hive's garrison included.
-  if (t.owner === null && !scene.hideCounts) {
-    const { text: label, hurt } = counted(scene, t, t.soldiers);
+  if (text !== null) {
     const size = Math.max(10, ts * 0.22) * (1 + 0.45 * hurt);
     ctx.font = canvasFont(size);
-    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const w = ctx.measureText(label).width;
+    ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const w = ctx.measureText(text).width;
     const mark = size * 0.9, gap = size * 0.18;
     const left = x - (mark + gap + w) / 2;
     drawShield(ctx, left + mark / 2, y + R * 1.25, mark);
-    ctx.fillText(label, left + mark + gap + w / 2, y + R * 1.25);
-    if (hurt) { ctx.fillStyle = hexA(HURT, hurt); ctx.fillText(label, left + mark + gap + w / 2, y + R * 1.25); }
+    ctx.fillText(text, left + mark + gap + w / 2, y + R * 1.25);
+    if (hurt) { ctx.fillStyle = hexA(HURT, hurt); ctx.fillText(text, left + mark + gap + w / 2, y + R * 1.25); }
   }
 }
 

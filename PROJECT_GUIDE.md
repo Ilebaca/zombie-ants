@@ -6483,10 +6483,10 @@ vertical"): walk onto or attack any tile beside them, or travel up to four steps
 corner over free ground; then the lava climbs a row. Ten seconds a turn, and nothing pauses the clock. It ends
 when the lava reaches them.
 
-**Two things are spent, and every choice trades one for the other**: TROOPS (fights, and 6%
-for each tile of a march after the first) and the LEAD over the lava (every turn that does
-not climb). The lead is capped at five rows, so a march buys safety and never a head start
-the screen cannot show.
+**Two things are spent**: TROOPS, on fights and nothing else, and the LEAD over the lava, on
+every turn that does not climb. "Move should have no cost": a long move once cost 6% a tile
+and must not again. The lead is capped at five rows, so nobody runs further ahead than the
+screen can show.
 
 - `engine/infinite.ts` is all of the rules, seeded and pure like the rest of the engine. Its
   figures are NOT in `config.ts`, because that file is hashed into `rulesId` and changing it
@@ -6502,8 +6502,8 @@ the screen cannot show.
 - A move that would finish them is refused while any other would not (`climb`), and a red
   number says so beforehand. Holding a finger on a tile shows what would be left.
 - Every upgrade is read (`climber`): Royal Chamber starts with more, Brood hatches each turn,
-  Cultivation makes finds bigger, Soldier Caste softens guards, the Gland makes marching
-  cheaper; level and traits are attack, defence and cooldown as on the 9×9.
+  Cultivation makes finds bigger, Soldier Caste softens guards, the Gland and
+  defence make every fight cost less; level and traits are attack, defence and cooldown as on the 9×9.
 - Each ability has a version for here (`CLIMB_ABILITY`), written under the ant as it is
   picked. They come back after eight turns, the tunnel after eleven.
 - **It pays nothing.** `profile.climb` keeps the best score and row and that is all it writes.
@@ -6511,12 +6511,17 @@ the screen cannot show.
 **Where they have been is a trail**, drawn like a vein along the way they went (`leaveTrail`),
 not ground they hold: the tile under it stays as it was.
 
+**The tiles are the 9×9's**: "all design should be the same as 9x9 just concept different and
+map as you made it". Colony ground in one piece with its edge and its number, a shield for a
+guard on open ground, the same nest, the same Hive queen (`drawHiveCount`), the same dashed
+circles for where to go. No ants and no faces on tiles.
+
 `render/climb.ts` draws it from the ten regions' own paintings, cell by cell (`ART_GRID`),
 changing region every forty rows. It plays a turn back from its events and shows nothing
 before its moment, like the board.
 
 **Balance is measured** with `npx tsx tools/infinite.ts [runs] [skill|upgrades|colony|score]`.
-Change a figure and run it. Rows climbed, the middle run of many: random taps about 2, one
-move at a time about 46, three moves ahead about 81 and five about 96; the three-ahead
-player with half the upgrades about 142 and with all of them about 203; and the eight ants
-between about 121 and 159.
+Change a figure and run it. Rows climbed, the middle run of many: random taps about 3, one
+move at a time about 42, three moves ahead about 74 and five about 94; the three-ahead
+player with half the upgrades about 120 and with all of them about 169; and the eight ants
+between about 107 and 152.

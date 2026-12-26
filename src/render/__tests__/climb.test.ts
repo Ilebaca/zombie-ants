@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Infinite's picture (render/climb.ts): rows that count upwards, and a turn seen in order. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INFINITE, NEUTRAL_MODS, basicLook, climb, climbTile, idle, startClimb, useClimbAbility } from "../../engine";
+import { INFINITE, NEUTRAL_MODS, climb, climbTile, idle, startClimb, useClimbAbility } from "../../engine";
 import type { ClimbEvent, ClimbState } from "../../engine";
 import { ClimbView, brief } from "../climb";
 import { makeRecorder } from "./recorder";
@@ -16,7 +16,7 @@ beforeEach(() => {
   for (const row of state.rows.values()) for (const t of row) Object.assign(t, { kind: "open", troops: 0, gain: 0 });
   seen = [];
   view = new ClimbView(document.createElement("canvas"), state, {
-    species: "fire", look: basicLook("fire"), grounds: [], onBeat: (e) => seen.push(e),
+    species: "fire", grounds: [], onBeat: (e) => seen.push(e),
   });
   view.resize(390, 844, 80);
   view.frame();
@@ -80,6 +80,20 @@ it("draws where they have been as a trail and not as ground they hold", () => {
   view.frame();
   const ts = 390 / 7, bars = rec.of("fillRect").filter((c) => Math.abs((c.args[2] as number) - ts * 0.2) < 0.01);
   expect(bars, "a hub on each of three tiles, and five arms between them").toHaveLength(8);
+});
+
+it("draws an enemy's ground as a colony's, and a guard as a shield on open ground", () => {
+  const green = "rgb(79,174,70)", drawn = (kind: "ants" | "guard"): boolean => {
+    Object.assign(climbTile(state, { c: 1, r: 2 })!, { kind, troops: 6 });
+    view.play([]);
+    view.frame();
+    rec.calls.length = 0;
+    view.frame();
+    expect(rec.texts()).toContain("6");
+    return rec.fills().includes(green);
+  };
+  expect(drawn("ants")).toBe(true);
+  expect(drawn("guard")).toBe(false);
 });
 
 it("writes a number in red when attacking it now would be the end of them", () => {

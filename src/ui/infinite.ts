@@ -12,7 +12,7 @@ import {
   CLIMB_ABILITY, INFINITE, SPECIES, canClimb, climb, climbMoves, climbReady, climbScore, climbSeconds, idle,
   startClimb, useClimbAbility,
 } from "../engine";
-import type { At, ClimbEvent, ClimbMove, ClimbState, Look, PlayerMods, SpeciesId } from "../engine";
+import type { At, ClimbEvent, ClimbMove, ClimbState, PlayerMods, SpeciesId } from "../engine";
 import { REGIONS, exact, regionName } from "../platform";
 import type { Cue } from "../platform";
 import { ClimbView, LAND_ROWS } from "../render";
@@ -25,7 +25,6 @@ import "./infinite.css";
 export interface InfiniteOptions {
   species: SpeciesId;
   mods: PlayerMods;
-  look: Look;
   seed: number;
   /** The best score so far, or 0 for somebody who has never played it. */
   best: number;
@@ -90,7 +89,7 @@ export class InfiniteScreen {
     host.appendChild(this.root);
 
     this.view = new ClimbView(this.canvas, this.state, {
-      species: opts.species, look: opts.look,
+      species: opts.species,
       grounds: REGIONS.map((_, i) => regionArt(i + 1)),
       onBeat: (e) => this.beat(e),
     });

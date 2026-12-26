@@ -19,7 +19,7 @@ it("takes better play further, and does not turn anybody away at the door", () =
 
 it("makes upgrades count, without making anybody unstoppable", () => {
   const none = middle("good", NEUTRAL_MODS), half = middle("good", HALF), full = middle("good", FULL);
-  expect(half).toBeGreaterThan(none * 1.3);
-  expect(full).toBeGreaterThan(half * 1.25);
+  expect(half).toBeGreaterThan(none * 1.15);
+  expect(full).toBeGreaterThan(none * 1.5);
   expect(full).toBeLessThan(400);
 }, 30_000);
