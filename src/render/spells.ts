@@ -86,11 +86,10 @@ interface Brush { ctx: CanvasRenderingContext2D; layout: Layout; ts: number; w: 
 export class SpellLayer {
   private spell: Spell | null = null;
   private landing = new Map<string, number>();
-  private losses = new Map<string, number>();
 
   constructor(private reduced: boolean) {}
 
-  clear(): void { this.spell = null; this.landing.clear(); this.losses.clear(); }
+  clear(): void { this.spell = null; this.landing.clear(); }
 
   /** Put a cast on the screen, if there is one in these events. */
   cast(events: readonly EngineEvent[], state: GameState): void {
@@ -98,7 +97,6 @@ export class SpellLayer {
     if (!next) return;
     this.spell = next;
     this.landing = new Map([...next.hits, ...next.also].map((h) => [key(h.at.c, h.at.r), next.t + h.lands]));
-    this.losses = new Map(events.flatMap((e) => (e.type === "effectDamage" ? [[key(e.at.c, e.at.r), e.lost]] : [])));
   }
 
   /** How long from now until the cast reaches this tile. */
@@ -111,9 +109,6 @@ export class SpellLayer {
     const lands = this.landing.get(key(at.c, at.r));
     return lands !== undefined && boardNow() < lands;
   }
-
-  /** What it takes off this tile when it gets there, still to be counted until then. */
-  owed(at: Coord): number { return this.holding(at) ? this.losses.get(key(at.c, at.r)) ?? 0 : 0; }
 
   draw(ctx: CanvasRenderingContext2D, layout: Layout): void {
     const s = this.spell;

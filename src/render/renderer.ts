@@ -10,6 +10,7 @@ import type { Coord, EngineEvent, GameState, Player, SpeciesId, Tile } from "../
 import { boardNow, slowDown } from "./clock";
 import { Impact, LET_GO } from "./impact";
 import { SPELLS, SpellLayer } from "./spells";
+import { Toll } from "./toll";
 import { Layout } from "./layout";
 import { RevealTracker } from "./reveal";
 import { FxLayer } from "./fx";
@@ -56,6 +57,7 @@ export class BoardRenderer {
   private reveal = new RevealTracker();
   private fx = new FxLayer();
   private spells = new SpellLayer(this.fx.reduced);
+  private toll = new Toll(this.fx.reduced);
   private impact = new Impact(this.fx.reduced);
   private motes: Mote[] = [];
   private raf = 0;
@@ -128,6 +130,7 @@ export class BoardRenderer {
     this.fx.clear();
     this.impact.clear();
     this.spells.clear();
+    this.toll.clear();
     this.hideCounts = false;
     this.flood = null;
     this.opening = false;
@@ -192,7 +195,8 @@ export class BoardRenderer {
   consume(events: readonly EngineEvent[]): void {
     if (!events.length) return;
     this.spells.cast(events, this.state);
-    animate(events, { reveal: this.reveal, fx: this.fx, spells: this.spells });
+    animate(events, { reveal: this.reveal, fx: this.fx, spells: this.spells, toll: this.toll });
+    this.toll.settle(this.state);
     for (const e of events) {
       if (e.type === "hiveCaptured") this.impact.shake(0.17, 650);
       if (e.type !== "abilityCast") continue;
@@ -364,7 +368,7 @@ export class BoardRenderer {
         current: this.state.current,
         painted: groundPainted(this.opts.ground),
         holding: (at) => this.spells.holding(at),
-        owed: (at) => this.spells.owed(at),
+        toll: (t) => this.toll.shown(t),
       };
 
       // Two passes: every tile's solid under-band first, then every tile face on top, so a
@@ -372,6 +376,7 @@ export class BoardRenderer {
       drawLeafWalls(scene);
       drawTileBevels(scene);
       for (const row of this.state.grid) for (const t of row) drawTile(scene, t);
+      this.toll.remember(this.state);
       drawFillets(scene);
       // The colonies' own markings dissolve as the wash starts — a dashed border stroked
       // half outside a flooded cell would otherwise be left showing at its edge.

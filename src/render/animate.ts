@@ -7,6 +7,7 @@
  * rules emit a description and this module decides how to dramatise it, so search is silent
  * for free and animation work can never reach the rules (PROJECT_GUIDE.md §3).
  */
+import type { Blow } from "./toll";
 import { key } from "../engine";
 import type { Coord, Direction, EngineEvent, Player } from "../engine";
 import type { FxLayer } from "./fx";
@@ -91,6 +92,8 @@ export interface AnimationSinks {
   fx: FxLayer;
   /** The ability on its way, if there is one: how long until it reaches a tile. */
   spells?: { after(at: Coord): number };
+  /** Told of every blow a tile may have stood up to, for its number to count down. */
+  toll?: { hit(at: Coord, blow: Blow): void };
 }
 
 /**
@@ -169,7 +172,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
   const routed: Array<{ from: Coord; to: Coord; owner: Player; claimed: boolean }> = [];
   // A won fight emits `combat` then `capture` for the same tile. The clash has to wait for
   // that tile's turn in the run, so it is held here and released with the capture.
-  const clashes = new Map<string, { at: Coord; src: Coord; attacker: Player; late: number }>();
+  const clashes = new Map<string, { at: Coord; src: Coord; attacker: Player; late: number; left: number }>();
   /** How many tiles have already been destroyed in this batch, for the collapse stagger. */
   let ruins = 0;
   /** When an ability breaks the last of them, so what hung from it does not fall first. */
@@ -212,7 +215,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         // did not take the tile has no capture, so it is released at the end.
         if (e.won) beaten.add(key(e.at.c, e.at.r));
         clashes.set(key(e.at.c, e.at.r), {
-          at: e.at, src: sourceOf(e.at, e.from), attacker: e.attacker, late,
+          at: e.at, src: sourceOf(e.at, e.from), attacker: e.attacker, late, left: e.survivors,
         });
         break;
 
@@ -246,7 +249,14 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
           broken = Math.max(broken, late || lands(e.at));
           fx.crumble(e.at, e.owner, e.lost === 0, (late || lands(e.at)) + ruin(ruins++));
         }
-        else fx.clash(e.at, late || lands(e.at));
+        else {
+          fx.clash(e.at, late || lands(e.at));
+          sinks.toll?.hit(e.at, { after: late || lands(e.at), lost: e.lost });
+        }
+        break;
+
+      case "devoured":
+        sinks.toll?.hit(e.at, { after: lands(e.at), lost: e.count });
         break;
 
       case "fled":
@@ -286,7 +296,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         // gets the clash, or a fight the player won on the grave passes in silence.
         for (const hit of e.stormed) {
           if (hit.taken) fx.crumble(hit.at, hit.owner, false, late + ruin(ruins++));
-          else fx.clash(hit.at, late);
+          else { fx.clash(hit.at, late); sinks.toll?.hit(hit.at, { after: late }); }
         }
         break;
 
@@ -368,7 +378,9 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
   // Fights that took no ground still have to be seen.
   for (const fight of clashes.values()) {
     fx.flow([fight.src, fight.at], fight.attacker, fight.late);
-    fx.clash(fight.at, fight.late + reveal.runMs(1));
+    const after = fight.late + reveal.runMs(1);
+    fx.clash(fight.at, after);
+    sinks.toll?.hit(fight.at, { after, left: fight.left });
   }
 }
 

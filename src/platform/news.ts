@@ -63,7 +63,8 @@ export const NEWS: readonly NewsPost[] = [
       + "plays out across the whole screen.",
       "Both colonies' abilities wait at the edges of the board. The one that is used slides in, "
       + "stays while its ability lasts, and a tap on either tells you what it does.",
-      "Wildfire and Venom Rain now hurt the moment they land.",
+      "Wildfire and Venom Rain now hurt the moment they land, and troops you lose are counted "
+      + "down in red.",
       "And opponents come equipped like you: research, rooms and traits of their own.",
     ],
   },

@@ -37,8 +37,8 @@ function gemBloom(offset: number): number {
 export interface Scene {
   /** Whether an ability is still on its way to this tile, and has not changed it yet. */
   holding?: (at: Coord) => boolean;
-  /** The troops it is about to take off this tile, counted until it does. */
-  owed?: (at: Coord) => number;
+  /** A number on its way down, and how red it is, when a tile has just lost troops (toll.ts). */
+  toll?: (t: Tile) => { count: number; hurt: number } | null;
   ctx: CanvasRenderingContext2D;
   layout: Layout;
   state: GameState;
@@ -238,7 +238,18 @@ interface BadgeOptions {
   ink: string;
   /** Shrinks the whole badge; the wild-garrison one sits slightly smaller. */
   scale?: number;
+  /** Just lost troops: how red, from 1 to 0. It swells a little with it. */
+  hurt?: number;
 }
+
+/** What a number that is falling is written in. */
+const HURT = "#ff4a3d";
+
+/** A tile's number as it should be read now, which is not its count while one is falling. */
+const counted = (scene: Scene, t: Tile, count: number): { text: string; hurt: number } => {
+  const falling = scene.toll?.(t);
+  return { text: String(falling?.count ?? count), hurt: falling?.hurt ?? 0 };
+};
 
 /**
  * The troop count.
@@ -251,7 +262,7 @@ interface BadgeOptions {
 function countBadge(scene: Scene, o: BadgeOptions): void {
   const { ctx, layout } = scene;
   const ts = layout.ts;
-  const scale = o.scale ?? 1;
+  const hurt = o.hurt ?? 0, scale = (o.scale ?? 1) * (1 + 0.24 * hurt);
   const ph = ts * 0.42 * scale;
 
   ctx.font = canvasFont(Math.max(13, ts * 0.34 * scale));
@@ -266,20 +277,25 @@ function countBadge(scene: Scene, o: BadgeOptions): void {
   ctx.lineWidth = Math.max(1.2, ts * 0.022);
   ctx.strokeStyle = o.stroke;
   rrect(ctx, px, py, pw, ph, ph / 2); ctx.stroke();
+  if (hurt) { ctx.strokeStyle = hexA(HURT, hurt); ctx.stroke(); }
 
   ctx.fillStyle = o.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  const write = (x: number): void => {
+    ctx.fillText(o.text, x, o.cy + 1);
+    if (hurt) { ctx.fillStyle = hexA(HURT, hurt); ctx.fillText(o.text, x, o.cy + 1); }
+  };
   if (mark) {
     // The mark takes the left of the pill and the number the rest, so the pair stays
     // centred as the count grows from one digit to three.
     const textW = ctx.measureText(o.text).width;
     const left = o.cx - (mark + gap + textW) / 2;
     drawShield(ctx, left + mark / 2, o.cy, mark);
-    ctx.fillText(o.text, left + mark + gap + textW / 2, o.cy + 1);
+    write(left + mark + gap + textW / 2);
     return;
   }
-  ctx.fillText(o.text, o.cx, o.cy + 1);
+  write(o.cx);
 }
 
 /**
@@ -446,7 +462,7 @@ export function drawTile(scene: Scene, t: Tile): void {
   // wild neutral garrison — a defended tile you must fight through
   if (!t.owner && t.guard > 0 && !scene.hideCounts) {
     countBadge(scene, {
-      text: String(t.guard + (scene.owed?.(t) ?? 0)),
+      ...counted(scene, t, t.guard),
       shield: true,
       cx: layout.cx(t.c),
       cy: layout.cy(t.r),
@@ -486,7 +502,7 @@ export function drawTile(scene: Scene, t: Tile): void {
     ctx.save();
     ctx.globalAlpha = rev;
     countBadge(scene, {
-      text: String(t.soldiers + (scene.owed?.(t) ?? 0)),
+      ...counted(scene, t, t.soldiers),
       cx: layout.cx(t.c),
       cy: t.struct === "nest" ? layout.cy(t.r) + h * 0.14 + ts * 0.21 : layout.cy(t.r),
       stroke: detached ? "rgba(150,165,190,0.7)" : ownerCol(t.owner, "glow"),
@@ -710,15 +726,16 @@ export function drawHiveTile(scene: Scene, t: Tile): void {
 
   // The finale takes every number off the board at once, the Hive's garrison included.
   if (t.owner === null && !scene.hideCounts) {
-    const size = Math.max(10, ts * 0.22);
+    const { text: label, hurt } = counted(scene, t, t.soldiers);
+    const size = Math.max(10, ts * 0.22) * (1 + 0.45 * hurt);
     ctx.font = canvasFont(size);
     ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const label = String(t.soldiers + (scene.owed?.(t) ?? 0));
     const w = ctx.measureText(label).width;
     const mark = size * 0.9, gap = size * 0.18;
     const left = x - (mark + gap + w) / 2;
     drawShield(ctx, left + mark / 2, y + R * 1.25, mark);
     ctx.fillText(label, left + mark + gap + w / 2, y + R * 1.25);
+    if (hurt) { ctx.fillStyle = hexA(HURT, hurt); ctx.fillText(label, left + mark + gap + w / 2, y + R * 1.25); }
   }
 }
 

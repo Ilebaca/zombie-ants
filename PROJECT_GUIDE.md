@@ -1738,8 +1738,11 @@ provisional and say so if asked.
   trail when there is no open ground.
 - **Fire and venom hurt AS THEY LAND** (`strikeEffect`), asked for directly. That bite is the
   first of the ones they always took, never an extra: `TileEffect.struck` lets the round it was
-  cast in go by, so venom is still three bites and fire still one. The board counts the troops
-  until the flame reaches them (`SpellLayer.owed`).
+  cast in go by, so venom is still three bites and fire still one.
+- **TROOPS LOST ON A TILE THAT HELD ARE COUNTED DOWN IN RED** (`render/toll.ts`): a beaten off
+  attack, fire, venom, the Army Ant's bite and the Hive coming back. The number keeps its old
+  value until the blow lands. `animate` tells it of each blow (`toll.hit`) and it works out the
+  rest from the counts the board was last showing. Troops sent away are not lost.
 - Ability cooldowns are 5–8 turns. Wildfire is the one on 8. It burns ONCE, whatever the
   research, for `FIRE_BITE` of each bordering garrison; venom takes four soldiers flat a turn
   (`VENOM_BITE`). The Army Ant's bite is 15% of each bordering garrison (`SWARM_BITE`).

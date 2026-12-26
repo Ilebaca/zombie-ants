@@ -99,16 +99,6 @@ it("spreads from home: further ground catches later", () => {
   expect(spells.after(far)).toBeGreaterThan(spells.after(near));
 });
 
-it("counts the troops it takes until it has taken them", () => {
-  const spells = new SpellLayer(false);
-  const lost: EngineEvent = { type: "effectDamage", at: near, kind: "fire", lost: 12, wiped: false, owner: "ai" };
-  spells.cast([cast("fire"), LEFT.fire(near), lost, LEFT.fire(far)], board());
-  expect(spells.owed(near)).toBe(12);
-  expect(spells.owed(far)).toBe(0);
-  now += spells.after(near) + 1;
-  expect(spells.owed(near), "it was still being counted after it burned").toBe(0);
-});
-
 it("hurts and destroys when it gets there, trails cut by it included", () => {
   const spells = new SpellLayer(false), fx = new FxLayer(), l = layout();
   const events: EngineEvent[] = [cast("fire"), LEFT.fire(near), LEFT.fire(far),
