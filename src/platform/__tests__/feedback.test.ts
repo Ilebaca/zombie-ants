@@ -120,7 +120,8 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 const CUES: Cue[] = [
-  "tap", "move", "travel", "fight", "destroy", "ability", "hive", "endTurn",
+  "tap", "move", "travel", "fight", "destroy", "blow", "cast-fire", "cast-venom", "cast-swarm", "cast-fortify",
+  "cast-leaf", "cast-bud", "cast-flee", "cast-tunnel", "hive", "endTurn",
   "win", "lose", "claim", "crystalCollect", "deny",
 ];
 

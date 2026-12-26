@@ -1621,65 +1621,32 @@ moment the tile is lost.
 - **It goes under the finale with the names**, for the same reason: the winner's colour
   takes the whole board.
 
-**THE ABILITY CARD HOLDS THE MATCH STILL** (`showSpellCard`, `holdFor`, `.match.casting`).
-It slid in, held and slid out and was marked "purely decorative", which was two faults at
-once: the turn clock ran down behind three seconds of animation nobody could play through,
-and the card is `position: fixed` over the MIDDLE of the board — so a tap aimed at what is
-under it landed on a tile the player could not see. Reading what your own ability just did
-must not cost the turn and must not take a move you did not mean to make, which is the rule
-a tutorial step already follows (§10a).
-- **THE CLOCK IS PAUSED, NEVER RESTARTED.** `startTimer` resets the turn to its full
-  length, so resuming through it would make casting an ability a way to buy another thirty
-  seconds. `runClock(restart)` is the split: `startTimer` is `runClock(true)` and a resume
-  is `runClock(false)`.
-- **AND THE GUARD IS THE MECHANISM, not a second one.** `holdFor` arms the watchdog FIRST
-  and then calls `runClock(false)`, so `casting` is already true and the clock is stopped
-  by `runClock`'s own guard rather than by reaching past it to `stopTimer`. Written the
-  other way round the guard was unreachable — the mutation that deleted it passed every
-  test — and a `startTimer` landing during a hold would have quietly un-paused AND reset.
-  One function decides whether the clock may run (§7).
-- **THE CSS OWNS THE LENGTH, so `animationend` is what releases the hold.** A duration in
-  the TypeScript would be the animation's length written down twice. `CARD_WATCHDOG_MS` is
-  not that number: it is far longer than any card, and it exists because a screen left
-  inert for ever by an event that never arrived is a far worse fault than the one this
-  fixes — the same reasoning as the splash watchdog. jsdom runs no animations at all, so in
-  a test the watchdog is always what releases it.
-- **A SECOND CAST RESTARTS THE HOLD** rather than stacking one on another, and `castSeq` is
-  what makes the first card's listener harmless when it finally fires.
-- **A PRESS DOES NOT SKIP IT**, unlike the opening. The card is on screen precisely
-  because the player is meant to read it, and a tap that dismissed it would be the
-  accidental press this exists to prevent.
-- The JS gates REFUSE the action (`acting`, `onPointerDown`); `.match.casting > *` stops the
-  press being taken at all, so a button does not light up for something that will not
-  happen. DIRECT CHILDREN, because `.match` is `display: contents` and generates no box —
-  a rule on the wrapper would be relying on `pointer-events` inheriting through an element
-  that is not there.
-- **Tunnelling shows no card and is not held.** It is cast from a target tap and spends the
-  turn (§4.10), so the turn hands over immediately and there is no clock left to pause.
+**EACH SIDE'S ABILITY IS A BLOCK AT THE EDGE OF THE SCREEN** (`ui/ability-blocks.ts`), asked
+for directly in place of the card that crossed the screen. The enemy's hangs in from the right
+above the board, the player's from the left below it, about a third of each showing all match.
+- **Using an ability brings that side's block in** for `SHOWN_MS`, in its owner's colour. It is
+  read off the EVENTS (`hear`), never off the player's button or the opponent being an AI, so
+  both sides, a tunnel and a real opponent are all shown the same way.
+- **It never leaves the edge it came from.** The block is 40px longer than what can be seen, so
+  the spring that overshoots never shows its end.
+- **It stands in the middle of the free ground**, measured after the board is laid out
+  (`BoardRenderer`'s `onPlaced`), between 30 and 92px. On a 320x568 phone that is a strip, so
+  the touch area reaches 8px past the block.
+- **A tap on either, at any time, says what it does** in an ordinary popup in the middle
+  (`ui/says.ts`). The Wild Weekend rule is said by the same popup, and the first turn begins
+  when it is put away.
+- **THE CLOCK IS PAUSED WHILE SOMETHING IS READ, NEVER RESTARTED** (`runClock(false)`), or
+  reading would buy time. Against a person it runs on: nobody across the board is kept waiting.
+- Nothing holds the board still for a cast any more; `watchMs` is what the turn waits for.
 
-**BOTH SIDES SEE THE SAME CAST** (`showOpponentCast`, `closeEnemyTurn` in `ui/match.ts`).
-The card was raised from `onAbility` — the PLAYER's own button — so an ability the OPPONENT
-used simply happened: tiles changed and nothing on screen said what had hit them. Reported
-directly, with the reason attached: two players have to be watching the same match from two
-chairs, and that is the test to apply to anything on this screen long before there is a
-server to make it literal.
-- **IT IS READ OFF THE MOVES THE TURN LANDED WITH**, never off the opponent being an AI. A
-  remote turn arrives through `playAI` exactly as a searched one does (`ui/opponent.ts` is
-  one landing path for both, §9b), so a real opponent's cast raises the same card with no
-  second route to keep in step.
-- **THE CARD SAYS WHOSE IT IS.** It never had to while it was the player's only; the moment
-  the enemy gets one, an unattributed "Venom Rain" over the board reads as something you
-  did. `.sc-cast` is the legacy card's own accent line — it had been empty since the day it
-  was ported — and `--sc-accent` is the colour it is written in, which is the second half of
-  the same answer. The name comes off `plates`, so it is the opponent the reel seated.
-- **AND THE TURN DOES NOT COME BACK FROM UNDER IT.** The card plays OVER the board, so it
-  overlaps the move rather than following it — but handing the turn to the player while they
-  are still reading what just hit them is the fault the hold exists to fix, seen from the
-  other chair. `playAI` leaves the hand-over in `afterCard` and `release` runs it; `release`
-  then does NOT resume a clock it is about to reset, because `beginTurn` starts a fresh one.
-- **TUNNELLING STILL SHOWS NONE, ON EITHER SIDE.** It spends the turn, so the player gets no
-  card for it; one here would be the two sides disagreeing in the other direction.
-- **AND A TURN THAT ENDED ITSELF IS NOT ENDED TWICE** (`closeEnemyTurn`). The local search
+**WHAT AN ABILITY LOOKS LIKE** (`render/spells.ts`): eight of them, drawn over the whole board
+from the clock alone. The engine has already finished, so a tile a cast changes is HELD BACK
+until the thing that changes it lands (`holding`, `after`), and captures, routs, buds and
+galleries wait the same way (`render/animate.ts`). Each has its own shake (`SPELLS`), its own
+sound and its own buzz (`cast-<kind>` in `platform/feedback.ts`). None of it plays, and nothing
+is held back, for reduced motion.
+
+**A TURN THAT ENDED ITSELF IS NOT ENDED TWICE** (`closeEnemyTurn`). The local search
   hands back a board with its move played and the turn still its own, leaving the hand-over
   to the screen — but a REMOTE opponent sends a whole turn as data, `end` included, so the
   board it lands is already the player's move. Running the hand-over on top of that took the
@@ -1687,10 +1654,6 @@ server to make it literal.
   that is on the right side half the times you happen to look. It was found by writing the
   test with a `RemoteOpponent` rather than the AI, which is the whole argument for doing
   that — and the test samples ACROSS the span rather than at one moment, for the same reason.
-- **The three new tests pin the AI's think time** (`Math.random` → 0). It sits on its answer
-  for one to four seconds and the card's watchdog is six, so an unpinned think puts the
-  release anywhere between 7.7s and 10.7s — and a test that advances past one of those is a
-  test that passes on some runs.
 
 **The match clock is the SCREEN's, never the engine's.** Wall time from the moment the
 opening hands over to the moment the match is decided, latched there so a result card
@@ -2037,7 +2000,7 @@ what happens when nobody is there. Three parts, and only the first is the game:
 - **A move this player makes lands at once**; the other one's arrives through the same path as
   the AI's (`RemoteOpponent`), a move at a time.
 - **THE CLOCK IS THE SERVER'S.** Fifteen seconds shown, eight more for the animation and the
-  journey, four for an ability card. Three turns in a row left to run out is a defeat, and so
+  journey, four for an ability. Three turns in a row left to run out is a defeat, and so
   is thirty seconds away. A phone that goes off screen says so.
 - **THE RESULT IS THE SERVER'S TOO.** `finish()` waits for it. A player who was not there is
   told on their next launch, from the record on their own phone (`App.settleAway`), and is

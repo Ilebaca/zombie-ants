@@ -19,6 +19,7 @@ import type { LiveMatch, LiveMatchScreen, Verdict } from "../../platform/online/
 import type { OpponentSource } from "../opponent";
 import { MatchScreen, loudestOf, thinkingTime } from "../match";
 import { RemoteOpponent } from "../opponent";
+import { SHOWN_MS } from "../ability-blocks";
 import { abilityArtFor } from "../abilityart";
 
 beforeAll(() => {
@@ -405,62 +406,90 @@ describe("the opening", () => {
   });
 
   /**
-   * THE ABILITY CARD HOLDS THE MATCH STILL.
-   *
-   * It was purely decorative: the turn clock ran down behind three seconds of animation
-   * nobody could play through, and the card is fixed over the middle of the board, so a tap
-   * aimed at what is under it landed on a tile the player could not see.
-   *
-   * The clock is PAUSED, never restarted — handing the turn's full length back would make
-   * casting an ability a way to buy another thirty seconds.
+   * EACH SIDE'S ABILITY STANDS AT THE EDGE OF THE SCREEN, comes in when it is used, and says
+   * what it does when it is tapped. Reading it must not cost the turn, and must not buy one:
+   * the clock is PAUSED, never restarted.
    */
-  it("stops the clock and the screen while the ability card plays", async () => {
-    vi.useFakeTimers();
+  const block = (w: Watch, who: "you" | "ai"): HTMLButtonElement =>
+    w.host.querySelector<HTMLButtonElement>(`#${who}Block`)!;
+  const says = (w: Watch): HTMLElement | null => w.host.querySelector<HTMLElement>(".says");
+  /** On the player's own turn, with their ability ready and the clock running. */
+  const readied = async (): Promise<Watch> => {
     const w = watch();
     w.state.current = "you";
     w.state.cooldown.you = 0;
     w.screen.start();
     opened(w);
-    await vi.advanceTimersByTimeAsync(4000);            // the camera lands, the clock runs
+    await vi.advanceTimersByTimeAsync(4000);
+    return w;
+  };
+
+  it("keeps both abilities at the edges, and brings in the one that was used", async () => {
+    vi.useFakeTimers();
+    const w = await readied();
+    const art = abilityArtFor(SPECIES.fire.ability);
+    expect(art, "the Fire Ant's ability lost its painting").toBeTruthy();
+    for (const who of ["you", "ai"] as const) {
+      expect(block(w, who).querySelector("img")?.getAttribute("src")).toBe(art);
+      expect(block(w, who).classList.contains("in"), "it was in before anything was used").toBe(false);
+    }
+    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
+    expect(block(w, "you").classList.contains("in"), "the cast did not bring it in").toBe(true);
+    expect(block(w, "ai").classList.contains("in"), "the wrong side came in").toBe(false);
+    expect(says(w), "it opened by itself").toBeNull();
+    await vi.advanceTimersByTimeAsync(SHOWN_MS + 10);
+    expect(block(w, "you").classList.contains("in"), "it never went back").toBe(false);
+    w.screen.destroy();
+  });
+
+  it("says what an ability does when its block is tapped, and whose it is", async () => {
+    vi.useFakeTimers();
+    const w = await readied();
+    for (const [who, name] of [["you", "Milan"], ["ai", "Formica42"]] as const) {
+      block(w, who).click();
+      expect(says(w)?.querySelector(".trait-detail-name")?.textContent).toBe(SPECIES.fire.ability.name);
+      expect(says(w)?.querySelector(".trait-detail-note")?.textContent).toBe(SPECIES.fire.ability.desc);
+      expect(says(w)?.querySelector(".says-over")?.textContent).toBe(name);
+      expect(says(w)?.querySelector(".says-art img")?.getAttribute("src")).toBe(abilityArtFor(SPECIES.fire.ability));
+      says(w)?.querySelector<HTMLButtonElement>(".trait-detail-close")?.click();
+      expect(says(w), "it would not close").toBeNull();
+    }
+    w.screen.destroy();
+  });
+
+  it("stops the clock while an ability is being read, and picks it up where it was", async () => {
+    vi.useFakeTimers();
+    const w = await readied();
     const ticking = clock(w);
     expect(ticking, "the clock never started").not.toBe("scaleX(1)");
-
-    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
-    expect(w.host.querySelector(".match.casting"), "the screen stayed live under the card")
-      .not.toBeNull();
-
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(clock(w), "the clock ran down behind the card").toBe(ticking);
-    // And the footer is refused while it is up: End turn would hand the turn over from
-    // under an animation the player is being asked to read.
-    const before = w.state.current;
-    w.host.querySelector<HTMLButtonElement>("#bEnd")?.click();
-    expect(w.state.current, "a press landed through the card").toBe(before);
-
-    // jsdom runs no animations, so the watchdog is what releases it here — and the advance
-    // stops just past it, because every millisecond after the release is the clock running
-    // again and this is about what it did BEFORE that.
-    await vi.advanceTimersByTimeAsync(3100);
-    expect(w.host.querySelector(".match.casting"), "the hold never let go").toBeNull();
-    expect(clock(w), "the card handed the turn its full length back").toBe(ticking);
+    block(w, "ai").click();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(clock(w), "the clock ran down behind it").toBe(ticking);
+    w.host.querySelector<HTMLElement>(".says-layer")?.click();       // a tap beside it
+    expect(says(w), "a tap outside did not close it").toBeNull();
+    expect(clock(w), "reading bought time").toBe(ticking);
     await vi.advanceTimersByTimeAsync(2000);
     expect(clock(w), "the clock never picked up again").not.toBe(ticking);
     w.screen.destroy();
   });
 
-  /**
-   * BOTH SIDES SEE THE SAME CAST.
-   *
-   * The card was raised from the player's own ability BUTTON, so an ability the opponent
-   * used simply happened: tiles changed and nothing on screen said what had hit them. Two
-   * players have to be watching the same match from two chairs, and the way that is held
-   * here is the way it will be true with a server — the turn is played by a
-   * `RemoteOpponent`, the shape a real one has, and the card is read off the MOVES it
-   * landed with rather than off the opponent being an AI.
-   */
-  const cast = (w: Watch): { name: string; title: string } => ({
-    name: w.host.querySelector<HTMLElement>(".sc-cast")?.textContent ?? "",
-    title: w.host.querySelector<HTMLElement>(".sc-title")?.textContent ?? "",
+  it("is heard as it is seen", async () => {
+    vi.useFakeTimers();
+    const w = await readied();
+    const play = vi.fn();
+    (w.screen as unknown as { opts: { feedback: unknown } }).opts.feedback = { play, setMusic: () => {}, stopMusic: () => {} };
+    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
+    expect(play.mock.calls.map((c) => c[0] as string)).toContain("cast-fire");
+    w.screen.destroy();
+  });
+
+  it("takes what is being read away with the match", async () => {
+    vi.useFakeTimers();
+    const w = await readied();
+    block(w, "you").click();
+    expect(says(w)).not.toBeNull();
+    w.screen.destroy();
+    expect(document.querySelector(".says"), "it was left over the next screen").toBeNull();
   });
 
   /**
@@ -487,69 +516,21 @@ describe("the opening", () => {
       defaultContext(),
     );
 
-  it("raises the ability card for the opponent's cast too", async () => {
+  /** Two people have to be watching the same match from two chairs. */
+  it.each(["fire", "ghost"] as const)("brings the enemy's block in when the enemy (%s) uses theirs", async (ai) => {
     vi.useFakeTimers();
     promptly();
-    const w = watch(() => caster());
+    const w = watch(() => caster(), { you: "fire", ai });
     w.state.cooldown.ai = 0;
     w.screen.start();
     opened(w);
-    await vi.advanceTimersByTimeAsync(3000);            // thinks 1s, plays, card up
-
-    expect(w.host.querySelector(".match.casting"), "the enemy's cast raised no card")
-      .not.toBeNull();
-    // ...and it says WHOSE it is, in their name rather than the player's.
-    expect(cast(w).title).toBe(SPECIES.fire.ability.name);
-    expect(cast(w).name, "the card did not name the caster").toBe("Formica42");
-    w.screen.destroy();
-  });
-
-  /** The player's own card names the player, which is the other half of the same rule. */
-  it("names the player on their own cast", async () => {
-    vi.useFakeTimers();
-    const w = watch();
-    w.state.current = "you";
-    w.state.cooldown.you = 0;
-    w.screen.start();
-    opened(w);
-    await vi.advanceTimersByTimeAsync(4000);
-    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
-    expect(cast(w).name).toBe("Milan");
-    w.screen.destroy();
-  });
-
-  /**
-   * AND THE TURN DOES NOT COME BACK FROM UNDER IT. The card plays OVER the board, so it
-   * overlaps the move rather than following it — but handing the turn to the player while
-   * they are still reading what just hit them is the same fault the hold exists to fix,
-   * seen from the other chair.
-   */
-  it("holds the screen until the opponent's card has played", async () => {
-    vi.useFakeTimers();
-    promptly();
-    const w = watch(() => caster());
-    w.state.cooldown.ai = 0;
-    w.screen.start();
-    opened(w);
-    await vi.advanceTimersByTimeAsync(3000);            // thinks 1s, plays, card up
-    expect(w.host.querySelector(".match.casting"), "no card to hold anything").not.toBeNull();
-
-    // Nothing the player presses may land, and the clock may not start counting the turn
-    // they cannot play yet.
-    const before = sig(w.state);
-    const held = clock(w);
-    w.host.querySelector<HTMLButtonElement>("#bEnd")?.click();
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(sig(w.state), "a press landed through the enemy's card").toBe(before);
-    expect(clock(w), "the clock ran down behind the enemy's card").toBe(held);
-    expect(w.state.current, "the turn handed over under the card").toBe("ai");
-
-    // jsdom runs no animations, so the watchdog is what releases it — six seconds after
-    // the card went up, which is a second and a bit into the match.
-    await vi.advanceTimersByTimeAsync(7000);
-    expect(w.host.querySelector(".match.casting"), "the hold never let go").toBeNull();
-    expect(w.state.current, "the turn never came back").toBe("you");
-    expect(clock(w), "the clock never picked up").not.toBe(held);
+    let came = false;
+    for (let t = 0; t < 30 && !came; t++) {
+      await vi.advanceTimersByTimeAsync(100);
+      came = block(w, "ai").classList.contains("in");
+    }
+    expect(came, "nothing on the screen said what hit them").toBe(true);
+    expect(block(w, "you").classList.contains("in")).toBe(false);
     w.screen.destroy();
   });
 
@@ -578,57 +559,6 @@ describe("the opening", () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(w.state.current, `the player's turn was ended for them at ${t}s`).toBe("you");
     }
-    w.screen.destroy();
-  });
-
-  /**
-   * AND TUNNELLING SHOWS NONE, on either side. It is cast from a target tap and spends
-   * the turn (§4.10), so the player gets no card for it; one here would be the two sides
-   * disagreeing in the other direction.
-   */
-  it("shows no card for an opponent's ability that spends the turn", async () => {
-    vi.useFakeTimers();
-    promptly();
-    const w = watch(() => caster(), { you: "fire", ai: "ghost" });
-    w.state.cooldown.ai = 0;
-    w.screen.start();
-    opened(w);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(SPECIES.ghost.ability.kind, "the ghost stopped tunnelling").toBe("tunnel");
-    expect(w.host.querySelector(".match.casting"), "a tunnel raised a card").toBeNull();
-    w.screen.destroy();
-  });
-
-  /**
-   * THE CARD CARRIES THE ABILITY'S PAINTING.
-   *
-   * `.sc-img` is the legacy build's EMOJI frame — a 52px glyph centred in a plate — and
-   * this build draws no emoji (§10), so it was an empty rectangle at the top of every
-   * cast card. The watcher fields the Fire Ant, whose Wildfire is painted.
-   */
-  it("puts the ability's painting on the cast card", async () => {
-    vi.useFakeTimers();
-    const w = watch();
-    w.state.current = "you";
-    w.state.cooldown.you = 0;
-    w.screen.start();
-    opened(w);
-    await vi.advanceTimersByTimeAsync(4000);
-
-    const frame = w.host.querySelector<HTMLElement>(".sc-img");
-    expect(frame, "the card has no picture frame").not.toBeNull();
-    expect(frame?.querySelector("img"), "a picture before anything was cast").toBeNull();
-
-    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
-    const art = abilityArtFor(SPECIES.fire.ability);
-    expect(art, "the Fire Ant's ability lost its painting").toBeTruthy();
-    expect(frame?.querySelector("img")?.getAttribute("src"), "the frame stayed empty")
-      .toBe(art);
-    // The frame drops its own plate, or the painting sits inside a visible box.
-    expect(frame?.classList.contains("painted")).toBe(true);
-    // Silent: the ability's NAME is the line directly under it.
-    expect(frame?.querySelector("img")?.getAttribute("aria-hidden")).toBe("true");
-    await vi.advanceTimersByTimeAsync(7000);
     w.screen.destroy();
   });
 
@@ -875,6 +805,30 @@ it("waits for the server to say who won a match against a person", () => {
     expect(onExit.mock.calls[0]?.slice(0, 2)).toEqual(["ai", "left"]);
     screen.destroy();
   } finally { vi.useRealTimers(); }
+});
+
+/** Nobody across the board is kept waiting while somebody here reads. */
+it("lets the clock run while reading, against a person", () => {
+  vi.useFakeTimers();
+  const state = createGame({ map: "small", species: { you: "fire", ai: "fire" }, seed: 3 });
+  state.current = "you";
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const live = {
+    verdict: null, gone: false, reconnecting: false, foeAwayUntil: null, land: () => {}, sync: () => {},
+    resign: () => {}, dispose: () => {}, next: () => new Promise(() => {}), attach: () => {},
+  } as unknown as LiveMatch;
+  const mods = { you: NEUTRAL_MODS, ai: NEUTRAL_MODS };
+  const screen = new MatchScreen(host, { state, mods, ctx: { mods }, difficulty: "normal", map: "small", live });
+  screen.start();
+  vi.advanceTimersByTime(6000);
+  const left = (): string => host.querySelector<HTMLElement>("#timeFill")?.style.transform ?? "";
+  host.querySelector<HTMLButtonElement>("#aiBlock")?.click();
+  expect(host.querySelector(".says")).not.toBeNull();
+  const before = left();
+  vi.advanceTimersByTime(3000);
+  expect(left(), "reading stopped a real match").not.toBe(before);
+  screen.destroy();
 });
 
 /** A person does not take the same time over every move, and never the whole clock. */

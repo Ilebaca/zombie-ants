@@ -73,8 +73,15 @@ describe("playing it", () => {
     $("#weekendPlay")!.click();
     const state = await play();
     expect(state.rule).toBe(weekendAt().rule);
-    expect($("#spellCard .sc-title")?.textContent).toBe(weekendAt().name);
-    expect($("#spellCard .sc-desc")?.textContent).toBe(weekendAt().says);
+    expect($(".says .trait-detail-name")?.textContent).toBe(weekendAt().name);
+    expect($(".says .trait-detail-note")?.textContent).toBe(weekendAt().says);
+    // Nothing starts until it has been read and put away.
+    const clock = (): string => $("#timeFill")?.style.transform ?? "";
+    expect(clock(), "the match began behind it").toBe("scaleX(1)");
+    $<HTMLButtonElement>(".says .trait-detail-close")!.click();
+    expect($(".says")).toBeNull();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(clock(), "the match never began").not.toBe("scaleX(1)");
   });
 
   it("does not follow a player who went Home into an ordinary match", async () => {

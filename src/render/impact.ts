@@ -22,9 +22,9 @@ export class Impact {
   clear(): void { this.jolt = this.lean = null; }
 
   /** `reach` is in tiles. A lighter one never cuts a heavier one short. */
-  shake(reach: number, ms: number): void {
+  shake(reach: number, ms: number, after = 0): void {
     if (this.reduced) return;
-    const now = performance.now();
+    const now = performance.now() + after;
     if (this.jolt && now < this.jolt.from + this.jolt.ms && this.jolt.reach > reach) return;
     this.jolt = { from: now, ms, reach };
   }
@@ -54,7 +54,7 @@ export class Impact {
     if (jolt) {
       const t = (now - jolt.from) / jolt.ms;
       if (t >= 1) this.jolt = null;
-      else {
+      else if (t >= 0) {
         const left = (1 - t) ** 2 * jolt.reach * layout.ts, beat = (now - jolt.from) / 1000;
         // Just enough closer that a shaken picture still covers its frame.
         const cover = 1 + (2.4 * left) / Math.max(1, Math.min(layout.width, layout.height));

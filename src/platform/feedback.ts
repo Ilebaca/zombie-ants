@@ -23,6 +23,7 @@
 // The one seeded generator, under its local name: this file rolls a melody rather
 // than a board, but it is the same sequence and there is one of it (engine/random.ts).
 import { seeded as rng } from "../engine";
+import type { AbilityKind } from "../engine";
 import { SOUNDS, soundUrl } from "./sounds";
 
 /** The moments worth marking. Named for what HAPPENED, never for how it sounds. */
@@ -32,7 +33,7 @@ export type Cue =
   | "travel"     // a long send: the same movement, going much further
   | "fight"      // combat resolved
   | "destroy"    // a tile razed — a colony coming apart
-  | "ability"    // an ability cast
+  | `cast-${AbilityKind}`   // an ability, each with a sound of its own (`cast` below)
   | "hive"       // the Hive queen taken — the biggest thing on a board
   | "endTurn"
   | "blow"       // the hit that brings a nest down, just before the win or the loss
@@ -106,7 +107,14 @@ const BUZZ: Record<Cue, number | number[]> = {
   travel: [6, 30, 6],
   fight: 18,
   destroy: [24, 30, 40],
-  ability: [12, 40, 12],
+  "cast-fire": [20, 40, 45, 30, 30],
+  "cast-venom": [8, 50, 10, 50, 14, 50, 10],
+  "cast-swarm": [6, 20, 6, 20, 6, 60, 35],
+  "cast-fortify": [0, 240, 50, 40, 30, 40, 20],
+  "cast-leaf": [8, 60, 10, 60, 16],
+  "cast-bud": [0, 420, 18, 50, 18, 50, 18],
+  "cast-flee": [55, 110, 80],
+  "cast-tunnel": [12, 40, 14, 40, 18, 40, 22, 200, 70],
   hive: [40, 50, 70],
   endTurn: 0,
   blow: [60, 40, 90],
@@ -141,7 +149,7 @@ interface Voice {
  * to be ignorable. Nothing here runs past a third of a second except the two that end a
  * match, which have earned it.
  */
-const VOICES: Record<Cue, Voice[]> = {
+const VOICES: Record<Exclude<Cue, `cast-${string}`>, Voice[]> = {
   tap: [{ type: "sine", from: 620, to: 720, dur: 0.05, gain: 0.256 }],
   // Movement and destruction are NOISE, not notes — see `scurry` and `crack` below. The
   // table only carries the cues that really are a pitch.
@@ -149,11 +157,6 @@ const VOICES: Record<Cue, Voice[]> = {
   travel: [],
   fight: [],
   destroy: [],
-  // Rising, and in two parts: something was released rather than struck.
-  ability: [
-    { type: "sine", from: 330, to: 880, dur: 0.22, gain: 0.32 },
-    { type: "triangle", from: 660, to: 1320, dur: 0.26, gain: 0.16, at: 0.06 },
-  ],
   // The Hive is the biggest thing that can happen on a board, so it gets a chord.
   hive: [
     { type: "sine", from: 196, to: 196, dur: 0.5, gain: 0.288 },
@@ -207,6 +210,8 @@ const VOICES: Record<Cue, Voice[]> = {
     { type: "sine", from: 1568, to: 2093, dur: 0.5, gain: 0.16, at: 0.16 },
   ],
 };
+
+const isCast = (cue: Cue): cue is `cast-${AbilityKind}` => cue.startsWith("cast-");
 
 /** How loud the whole thing is, before anything else. Quiet by design. */
 const MASTER = 0.5;
@@ -1196,6 +1201,65 @@ export class WebFeedback implements Feedback {
     this.brass(ctx, out, E5, at + 0.42, 0.60, 0.13);
   }
 
+  /**
+   * AN ABILITY IS A SMALL SCENE, timed to what the board shows (render/spells.ts): the plates
+   * land when they are seen to land, and the gallery breaks through when the ground does.
+   */
+  private cast(ctx: AudioContext, out: AudioNode, at: number, cue: `cast-${AbilityKind}`): void {
+    const rand = this.rand;
+    const many = (count: number, from: number, span: number, each: (t: number, i: number) => void): void => {
+      for (let i = 0; i < count; i++) each(at + from + (span * (i + rand() * 0.8)) / count, i);
+    };
+    const note = (type: OscillatorType, from: number, to: number, after: number, dur: number, gain: number): void =>
+      this.noteAtGain(ctx, out, type, from, to, at + after, dur, gain);
+    switch (cue) {
+      case "cast-fire":
+        this.tick(ctx, out, at, 240, 0.85, 3.2, 0.7, 2400);
+        note("sine", 95, 38, 0.08, 0.9, 0.5);
+        many(18, 0.15, 0.9, (t) => this.tick(ctx, out, t, 900 + rand() * 2600, 0.03, 1.6 * rand() + 0.5, 2));
+        break;
+      case "cast-venom":
+        note("sine", 74, 52, 0, 1.2, 0.34);
+        many(34, 0.05, 1.05, (t) => this.tick(ctx, out, t, 2200 + rand() * 3600, 0.02, 0.9, 1.2));
+        many(8, 0.33, 0.56, (t) => this.noteAtGain(ctx, out, "sine", 700 + rand() * 500, 180, t, 0.13, 0.26));
+        break;
+      case "cast-swarm":
+        this.scurry(ctx, out, at, 0.34, 60);
+        this.crack(ctx, out, at + 0.33, 0.95);
+        this.scurry(ctx, out, at + 0.45, 0.5, 60);
+        break;
+      case "cast-fortify":
+        for (const after of [0.24, 0.32, 0.41]) {
+          this.crack(ctx, out, at + after, 0.8);
+          note("sine", 130, 42, after, 0.4, 0.42);
+        }
+        note("triangle", 988, 988, 0.5, 0.5, 0.1);
+        break;
+      case "cast-leaf":
+        this.tick(ctx, out, at, 700, 0.8, 1.3, 0.6, 3000);
+        many(46, 0.05, 1, (t) => this.tick(ctx, out, t, 2600 + rand() * 4200, 0.045, 1.1, 0.8));
+        break;
+      case "cast-bud":
+        note("sine", 150, 420, 0, 0.42, 0.26);
+        for (const [i, high] of [660, 830, 990].entries()) {
+          note("sine", high * 0.5, high, 0.46 + i * 0.07, 0.14, 0.34);
+          note("triangle", high * 2, high * 2, 0.5 + i * 0.07, 0.4, 0.07);
+        }
+        break;
+      case "cast-flee":
+        for (const low of [58, 61.5]) note("sawtooth", low * 1.5, low * 0.6, 0.05, 1.05, 0.2);
+        note("sine", 90, 34, 0.04, 0.32, 0.6);
+        note("sine", 84, 30, 0.38, 0.42, 0.5);
+        this.tick(ctx, out, at + 0.05, 2600, 0.9, 1.1, 0.8, 260);
+        break;
+      case "cast-tunnel":
+        many(24, 0, 0.6, (t, i) => this.tick(ctx, out, t, 140 + rand() * 160, 0.07, 2 + i * 0.09, 1));
+        note("sine", 46, 62, 0, 0.64, 0.4);
+        this.crack(ctx, out, at + 0.64, 1.6);
+        break;
+    }
+  }
+
   private crack(ctx: AudioContext, out: AudioNode, at: number, size: number): void {
     const rand = this.rand;
     this.tick(ctx, out, at, 1400 * size, 0.07 * size, 3.4, 0.7, 200 * size);
@@ -1323,6 +1387,7 @@ export class WebFeedback implements Feedback {
       else if (cue === "hatch") this.crack(ctx, master, now, 0.55);
       // The one cue that is a whole phrase, and the only one that earns it.
       else if (cue === "win") this.fanfare(ctx, master, now);
+      if (isCast(cue)) { this.cast(ctx, master, now, cue); return; }
       for (const v of VOICES[cue]) {
         const at = now + (v.at ?? 0);
         const osc = ctx.createOscillator();

@@ -9,6 +9,7 @@ import { allTiles, nestTile } from "../engine";
 import type { Coord, EngineEvent, GameState, Player, SpeciesId, Tile } from "../engine";
 import { boardNow, slowDown } from "./clock";
 import { Impact } from "./impact";
+import { SPELLS, SpellLayer } from "./spells";
 import { Layout } from "./layout";
 import { RevealTracker } from "./reveal";
 import { FxLayer } from "./fx";
@@ -45,6 +46,8 @@ export interface RendererOptions {
    * ground is what is on screen, so a match never waits on a file.
    */
   ground?: string | null;
+  /** Told where the board stands on its canvas, whenever that changes. */
+  onPlaced?: (board: { top: number; bottom: number }) => void;
 }
 
 export class BoardRenderer {
@@ -52,6 +55,7 @@ export class BoardRenderer {
   private ctx: CanvasRenderingContext2D | null = null;
   private reveal = new RevealTracker();
   private fx = new FxLayer();
+  private spells = new SpellLayer(this.fx.reduced);
   private impact = new Impact(this.fx.reduced);
   private motes: Mote[] = [];
   private raf = 0;
@@ -123,6 +127,7 @@ export class BoardRenderer {
     this.reveal.clear();
     this.fx.clear();
     this.impact.clear();
+    this.spells.clear();
     this.hideCounts = false;
     this.flood = null;
     this.opening = false;
@@ -180,14 +185,20 @@ export class BoardRenderer {
     if (w < 1 || h < 1) { this.needsResize = true; return; }
     this.needsResize = false;
     this.ctx = this.layout.measure(this.canvas, w, h);
+    this.opts.onPlaced?.({ top: this.layout.oy, bottom: this.layout.oy + this.layout.ts * this.layout.size });
   }
 
   /** Dramatise one action's events. */
   consume(events: readonly EngineEvent[]): void {
     if (!events.length) return;
-    animate(events, { reveal: this.reveal, fx: this.fx });
-    const felt = weightOf(events);
-    if (felt) this.impact.shake(felt.reach, felt.ms);
+    this.spells.cast(events, this.state);
+    animate(events, { reveal: this.reveal, fx: this.fx, spells: this.spells });
+    for (const e of events) {
+      if (e.type === "hiveCaptured") this.impact.shake(0.17, 650);
+      if (e.type !== "abilityCast") continue;
+      const { shake } = SPELLS[e.kind];
+      this.impact.shake(shake.reach, shake.ms, shake.after);
+    }
   }
 
   /**
@@ -351,6 +362,7 @@ export class BoardRenderer {
         valid: this.valid,
         current: this.state.current,
         painted: groundPainted(this.opts.ground),
+        holding: (at) => this.spells.holding(at),
       };
 
       // Two passes: every tile's solid under-band first, then every tile face on top, so a
@@ -387,6 +399,7 @@ export class BoardRenderer {
       drawFlood(scene);
 
       this.fx.draw(ctx, this.layout);
+      this.spells.draw(ctx, this.layout);
       ctx.restore();
     } catch (err) {
       // A bad frame must never kill the loop — recover on the next tick (e.g. mid-resize).
@@ -400,12 +413,6 @@ export class BoardRenderer {
 
 /** How the last blow is watched: this long, at this share of the usual speed. */
 const BLOW_MS = 1050, BLOW_RATE = 0.35;
-
-/** What the board feels of a batch: the Hive falling, then an ability, and nothing smaller. */
-function weightOf(events: readonly EngineEvent[]): { reach: number; ms: number } | null {
-  if (events.some((e) => e.type === "hiveCaptured")) return { reach: 0.17, ms: 650 };
-  return events.some((e) => e.type === "abilityCast") ? { reach: 0.06, ms: 380 } : null;
-}
 
 /** Both sides' looks, defaulting to the basic one — which is what an opponent always is. */
 function looksOf(opts: RendererOptions): Record<Player, Look> {

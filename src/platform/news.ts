@@ -52,6 +52,20 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "abilities",
+    tag: "update",
+    title: "Abilities you can feel",
+    lead: "All eight have a new look and a sound of their own.",
+    at: Date.UTC(2026, 11, 26, 15),
+    art: { kind: "mark", icon: "spark", col: "#ff8a3d" },
+    body: [
+      "Fire runs along your borders, venom rains, jaws close over the board. Each ability now "
+      + "plays out across the whole screen.",
+      "Both colonies' abilities wait at the edges of the board. The one that is used slides in, "
+      + "and a tap on either, at any time, tells you what it does.",
+    ],
+  },
+  {
     id: "wildweekend",
     major: true,
     tag: "update",

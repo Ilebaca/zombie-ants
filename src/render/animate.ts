@@ -43,6 +43,9 @@ const MAX_RALLY_FLOWS = 14;
  */
 const SECOND_ACT_MS = 420;
 
+/** The same after an ability, which has more to show before anybody marches. */
+const CAST_MS = 1050;
+
 /** The verbs an ARMY plays. Everything before the first of them in a batch is the cast. */
 const MARCH = new Set<EngineEvent["type"]>(["move", "travel", "rally"]);
 
@@ -59,7 +62,16 @@ export function actGapOf(events: readonly EngineEvent[]): number {
   // A TRAVEL'S OWN TRAIL DOES NOT COUNT AS A CAST. `travel()` pushes one `veinLaid` per
   // step and only then the travel itself, so those always sit in front of the march and
   // belong to it — counted as a first act, every long send would wait for itself.
-  return events.slice(0, march).some((e) => e.type !== "veinLaid") ? SECOND_ACT_MS : 0;
+  const first = events.slice(0, march);
+  if (first.some((e) => e.type === "abilityCast")) return CAST_MS;
+  return first.some((e) => e.type !== "veinLaid") ? SECOND_ACT_MS : 0;
+}
+
+/** How long a batch wants to be watched before the turn moves on. */
+export function watchMs(events: readonly EngineEvent[]): number {
+  if (!events.length) return 0;
+  const alone = events.some((e) => e.type === "abilityCast") && !events.some((e) => MARCH.has(e.type));
+  return 700 + (alone ? CAST_MS / 2 : actGapOf(events));
 }
 
 
@@ -77,6 +89,8 @@ const ruin = (i: number): number => Math.min(i, RUIN_STAGGER_MAX) * RUIN_STAGGER
 export interface AnimationSinks {
   reveal: RevealTracker;
   fx: FxLayer;
+  /** The ability on its way, if there is one: how long until it reaches a tile. */
+  spells?: { after(at: Coord): number };
 }
 
 /**
@@ -90,6 +104,7 @@ export interface AnimationSinks {
  */
 export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): void {
   const { reveal, fx } = sinks;
+  const lands = (at: Coord): number => sinks.spells?.after(at) ?? 0;
 
   // A travel's trail is laid BEFORE its own event: `travel()` pushes one `veinLaid` per
   // step and only then the `travel` itself. So the path has to be known before the loop
@@ -203,10 +218,17 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         if (inTravelRun(e.at)) { fx.pop(e.at, e.owner, late); break; }
         captures.push({
           at: e.at, edge: edgeFor(e.from), prev: e.previous,
-          src: sourceOf(e.at, e.from), owner: e.owner, late,
+          src: sourceOf(e.at, e.from), owner: e.owner, late: late || lands(e.at),
         });
         break;
       }
+
+      // Ground an ability gave: it is there once the pod opens, or the gallery breaks through.
+      case "budded":
+      case "tunnelDug":
+        reveal.begin([{ at: e.at, edge: "L", prev: null }], boardNow() + lands(e.at));
+        fx.pop(e.at, e.owner, lands(e.at));
+        break;
 
       case "rally": {
         for (const s of e.sources.slice(0, MAX_RALLY_FLOWS)) fx.flow([s, e.to], e.owner, late);
@@ -307,8 +329,9 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
       fx.pop(at, owner, arrives(i + 1));
     });
   };
-  fillRun(captures.filter((c) => !c.late), 0);
-  fillRun(captures.filter((c) => c.late > 0), actGap);
+  for (const late of new Set(captures.map((c) => c.late))) {
+    fillRun(captures.filter((c) => c.late === late), late);
+  }
 
   /*
    * THE ROUT.
@@ -323,14 +346,16 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
    */
   if (routed.length) {
     const landed = new Set(routed.map((r) => key(r.to.c, r.to.r)));
+    // They break as the fear reaches them, not before.
+    const scared = Math.max(...routed.map((r) => lands(r.from)));
     reveal.begin(routed.filter((r) => r.claimed).map((r) => ({
       at: r.to, edge: edgeAlongPath([r.from, r.to], 1), prev: null,
-    })));
+    })), boardNow() + scared);
     routed.forEach(({ from, to, owner }, i) => {
-      const at = reveal.slotMs(i, routed.length);
+      const at = scared + reveal.slotMs(i, routed.length);
       fx.flow([from, to], owner, at);
       if (!landed.has(key(from.c, from.r))) fx.blink(from, owner, at);
-      fx.pop(to, owner, reveal.slotMs(i + 1, routed.length));
+      fx.pop(to, owner, scared + reveal.slotMs(i + 1, routed.length));
     });
   }
 

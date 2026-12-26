@@ -12,8 +12,7 @@ import {
   nestTile,
   tilesOwnedBy, allTiles, neighbours, tutorialAiMove, furthestTravel,
 } from "../engine";
-import type {
-  Ability, AbilityKind, ActionContext, Coord, EngineEvent, GameOverReason, GameState, MapId, Move,
+import type { AbilityKind, ActionContext, Coord, EngineEvent, GameOverReason, GameState, MapId, Move,
   Look, Player, PlayerMods, SpeciesId, Tile,
 } from "../engine";
 import { adopt } from "../ai/thinker";
@@ -22,7 +21,7 @@ import { AiOpponent, RemoteOpponent } from "./opponent";
 import type { OpponentSource } from "./opponent";
 import type { Thought } from "../ai/thinker";
 import type { Difficulty } from "../ai/search";
-import { BoardRenderer, actGapOf } from "../render";
+import { BoardRenderer, actGapOf, watchMs } from "../render";
 // How a colony size is written, handed to the renderer rather than reached for by it: the
 // board draws the figure, and the progression layer decides what it looks like.
 import { compact } from "../platform";
@@ -30,18 +29,13 @@ import type { SpotRect, Tour, TourStep } from "./tour";
 import { icon } from "./icons";
 import type { Cue, Feedback } from "../platform";
 import { el, hudMark } from "./chrome";
+import { AbilityBlocks } from "./ability-blocks";
 import { abilityArtFor } from "./abilityart";
+import { say } from "./says";
+import type { Said } from "./says";
 
 /** Seconds a player gets per move before the turn passes automatically. */
 const MOVE_SECONDS = 15;
-/**
- * How long the ability card is allowed to hold the screen before it is released anyway.
- *
- * It is NOT the card's length — the CSS owns that and `animationend` is what normally
- * ends the hold. This is the deadman: far longer than any card, and the only thing
- * standing between an `animationend` that never arrives and a match nobody can play.
- */
-const CARD_WATCHDOG_MS = 6000;
 /**
  * How long the AI sits on its turn before playing, in milliseconds.
  *
@@ -200,18 +194,11 @@ export class MatchScreen {
   private valid: Coord[] = [];
 
   private timeLeft = MOVE_SECONDS;
-  /**
-   * What the card is holding up, if anything.
-   *
-   * The OPPONENT's cast plays over their move, and the turn may not come back to the
-   * player from under a card they are still reading — so `playAI` leaves the hand-over
-   * here and `release` runs it (§ BOTH SIDES SEE THE SAME CAST).
-   */
-  private afterCard: (() => void) | null = null;
-
-  /** The ability card's watchdog, and the hold it belongs to (`holdFor`). */
-  private castTimer: number | null = null;
-  private castSeq = 0;
+  /** Each side's ability, at the edge of the screen by its own base. */
+  private blocks: AbilityBlocks;
+  /** Puts away what is being read in the middle of the screen, if anything is. */
+  private shut: (() => void) | null = null;
+  private soundTimer: number | null = null;
   private timerId: number | null = null;
   private aiTimer: number | null = null;
   /** Holds the result card back while the winner's wash plays. */
@@ -327,7 +314,11 @@ export class MatchScreen {
       colonySize: compact,
       looks: opts.looks,
       ground: opts.ground,
+      onPlaced: (board) => this.placeBlocks(board),
     });
+    const main = this.canvas.parentElement ?? this.root, { species } = opts.state;
+    this.blocks = new AbilityBlocks(main, { you: speciesOf(species.you).ability, ai: speciesOf(species.ai).ability },
+      (who) => this.readAbility(who));
   }
 
   start(): void {
@@ -366,8 +357,8 @@ export class MatchScreen {
     const { rule } = this.opts;
     // Read first, then played: nobody's clock runs under the card.
     if (rule && !this.opts.resumed) {
-      this.afterCard = () => this.beginTurn();
-      this.showCard({ title: rule.name, body: rule.says, over: "Wild Weekend", accent: "#ffd23f", art: hudMark(rule.icon, 72) });
+      this.read({ title: rule.name, body: rule.says, over: "Wild Weekend", colour: "#ffd23f", art: hudMark(rule.icon, 72) },
+        () => this.beginTurn());
       return;
     }
     this.beginTurn();
@@ -777,8 +768,9 @@ export class MatchScreen {
     this.clearTimers();
     this.clearWatch();
     if (this.endTimer) { clearTimeout(this.endTimer); this.endTimer = null; }
-    if (this.castTimer) { clearTimeout(this.castTimer); this.castTimer = null; }
-    this.afterCard = null;                   // a torn-down screen hands no turn over
+    if (this.soundTimer) { clearTimeout(this.soundTimer); this.soundTimer = null; }
+    this.shut?.();
+    this.blocks.destroy();
     if (this.introTimer) { clearTimeout(this.introTimer); this.introTimer = null; }
     if (this.lineTimer) { clearTimeout(this.lineTimer); this.lineTimer = null; }
     if (this.verdictTimer) { clearTimeout(this.verdictTimer); this.verdictTimer = null; }
@@ -808,10 +800,6 @@ export class MatchScreen {
     // it is live while the colonies are still growing in — and End turn during the opening
     // would hand the first turn over before the match had visibly started.
     const acting = (): boolean => {
-      // NOTHING IS PRESSABLE WHILE THE CARD IS UP, and a press does not skip it either:
-      // the card is on screen precisely because the player is meant to read it, and a tap
-      // that dismissed it would be the accidental press this is here to prevent.
-      if (this.casting) return false;
       if (!this.introTimer) return true;
       this.openMatch();
       return false;
@@ -853,110 +841,46 @@ export class MatchScreen {
     if (!events.length) {
       return;
     }
-    this.cue("ability");
     this.opts.onAbilityCast?.(ability.kind);
     this.consume(events);
-    this.showSpellCard(ability, "you");
     this.clearSelection();
     this.refreshHUD();
     if (s.over) this.finish();
   }
 
-  /**
-   * The ability card: slides in, holds, slides out — and HOLDS THE MATCH STILL while it is
-   * up. It was purely decorative, which made it two faults at once: the turn clock ran
-   * down behind three seconds of animation nobody could play through, and the card covers
-   * the middle of the board, so a tap aimed at what is under it landed on a tile the
-   * player could not see. Reading what your own ability just did must not cost the turn,
-   * and must not take a move you did not mean to make — the same rule a tutorial step
-   * follows (§10a).
-   *
-   * THE CLOCK IS PAUSED, NEVER RESTARTED (`runClock(false)`). Handing the turn's full
-   * length back would make casting an ability a way to buy another thirty seconds.
-   */
-  private showSpellCard(ability: Ability, who: Player): void {
-    const painted = abilityArtFor(ability);
-    let art: HTMLImageElement | null = null;
-    if (painted) {
-      art = document.createElement("img");
-      art.src = painted;
-      art.alt = "";                         // the name is the line under it
-      art.setAttribute("aria-hidden", "true");
-      art.decoding = "async";
-    }
-    // WHOSE CAST IT IS. The card was the player's only, so it never had to say — and the
-    // moment the enemy gets one too, an unattributed "Venom Rain" over the board reads as
-    // something you did.
-    this.showCard({
-      title: ability.name, body: ability.desc, art, painted: !!painted,
+  /** What an ability does, for a tap on either side's block. */
+  private readAbility(who: Player): void {
+    const ability = speciesOf(this.state.species[who]).ability, painted = abilityArtFor(ability);
+    const art = painted ? el("img") : null;
+    if (art && painted) { art.src = painted; art.alt = ""; }
+    this.read({
+      title: ability.name, body: ability.desc, art,
       over: this.opts.plates?.[who]?.name ?? (who === "you" ? "You" : "Enemy"),
-      accent: who === "you" ? "var(--you)" : "var(--ai)",
+      colour: who === "you" ? "var(--you-glow)" : "var(--ai-glow)",
     });
   }
 
-  /** Something the player is meant to read, over the board, with the match held under it. */
-  private showCard(says: {
-    title: string; body: string; over: string; accent: string; art: Node | null; painted?: boolean;
-  }): void {
-    const card = this.root.querySelector<HTMLElement>("#spellCard");
-    if (!card) return;
-    for (const [at, text] of [[".sc-cast", says.over], [".sc-title", says.title], [".sc-desc", says.body]] as const) {
-      const line = card.querySelector(at);
-      if (line) line.textContent = text;
-    }
-    card.style.setProperty("--sc-accent", says.accent);
-    // Empty, it is the legacy build's plate (§10).
-    const frame = card.querySelector<HTMLElement>(".sc-img");
-    frame?.replaceChildren(...(says.art ? [says.art] : []));
-    frame?.classList.toggle("painted", !!says.painted);
-    card.classList.remove("show");
-    void card.offsetWidth;                  // restart the CSS animation
-    card.classList.add("show");
-    this.holdFor(card);
-  }
-
   /**
-   * Hold the screen until the card has finished playing.
-   *
-   * THE CSS OWNS THE LENGTH, so `animationend` is what releases it — a number here would
-   * be the animation's duration written down in a second place, and the one that goes
-   * stale. `CARD_WATCHDOG_MS` is NOT that number: it is far longer than any card, and it
-   * is there because a screen left inert for ever by an event that never arrived is a far
-   * worse fault than the one this fixes. (jsdom has no animations at all, so in a test the
-   * watchdog is always what releases it.)
-   *
-   * A SECOND CAST RESTARTS THE HOLD rather than stacking one on another, and the sequence
-   * number is what makes the first card's listener harmless when it finally fires.
+   * Something to read, in the middle of the screen, until it is put away. The clock waits for
+   * it, and picks up where it was: only a person across the board is not kept waiting.
    */
-  private holdFor(card: HTMLElement): void {
-    const seq = ++this.castSeq;
-    const release = (): void => { if (seq === this.castSeq) this.release(); };
-    if (this.castTimer !== null) clearTimeout(this.castTimer);
-    this.castTimer = window.setTimeout(release, CARD_WATCHDOG_MS);
-    this.root.classList.add("casting");
-    card.addEventListener("animationend", release, { once: true });
-    // The watchdog is armed FIRST, so `casting` is already true here and this STOPS the
-    // clock at `runClock`'s own guard rather than reaching past it to `stopTimer`. One
-    // function decides whether the clock may run (§7), and a `startTimer` that lands
-    // during a hold is refused by the same line rather than quietly un-pausing it.
+  private read(said: Said, then: () => void = () => this.runClock(false)): void {
+    this.shut?.();
+    const shut = say(this.root, said, () => { this.shut = null; then(); });
+    this.shut = () => { this.shut = null; shut(); };
     this.runClock(false);
   }
 
-  /** The card is done: the screen takes taps again and the clock picks up where it was. */
-  private release(): void {
-    if (this.castTimer !== null) { clearTimeout(this.castTimer); this.castTimer = null; }
-    this.castSeq++;                          // nothing from the finished hold may speak again
-    this.root.classList.remove("casting");
-    // A turn held open for the OPPONENT's card hands over HERE, and does not resume a
-    // clock it is about to reset: `handOver` runs `beginTurn`, which starts a fresh one.
-    const held = this.afterCard;
-    this.afterCard = null;
-    if (held) { held(); return; }
-    this.runClock(false);
+  /** Where the free ground is, on each side of the board, for the blocks to stand on. */
+  private placeBlocks(board: { top: number; bottom: number }): void {
+    const box = (at: string): DOMRect | undefined => this.root.querySelector(at)?.getBoundingClientRect();
+    const main = box("main"), clock = box("#timeBand"), row = box(".brow4");
+    if (!main || !clock || !row || row.height <= 0) return;
+    this.blocks.place({
+      ai: { top: clock.bottom - main.top, bottom: board.top },
+      you: { top: board.bottom, bottom: row.top - main.top },
+    });
   }
-
-  /** True while an ability card is on screen. */
-  private get casting(): boolean { return this.castTimer !== null; }
 
   private get state(): GameState { return this.opts.state; }
 
@@ -1035,7 +959,6 @@ export class MatchScreen {
     this.remember(false, ...thought.moves);
     const events = thought.events;
     this.consume(events);
-    this.showOpponentCast(thought.moves);
     this.refreshHUD();
     // Let the reveal finish before handing over — flipping the turn mid-sweep cuts the
     // animation off. A turn that CAST and then marched plays for a beat longer, because the
@@ -1043,9 +966,6 @@ export class MatchScreen {
     // wait with it or the second half is cut off exactly where it matters.
     const play = events.length ? watchMs(events) : 200;
     this.aiTimer = window.setTimeout(() => {
-      // The card plays OVER the board, so it overlaps the move rather than following it —
-      // but the turn may not come back to the player from under one they are reading.
-      if (this.casting) { this.afterCard = this.closeEnemyTurn; return; }
       this.closeEnemyTurn();
     }, play);
   }
@@ -1071,29 +991,6 @@ export class MatchScreen {
     }
     this.beginTurn();
   };
-
-  /**
-   * BOTH SIDES SEE THE SAME CAST.
-   *
-   * The card was raised from `onAbility` — the PLAYER's own button — so an ability the
-   * opponent used simply happened: tiles changed and nothing said what had hit them. Two
-   * players have to be watching the same match from two chairs, and that is the test to
-   * apply to anything on this screen long before there is a server to make it literal.
-   *
-   * It is read off the MOVES the turn landed with, never off the opponent being an AI. A
-   * remote turn arrives through this same function (`ui/opponent.ts` is one landing path
-   * for both), so a real opponent's cast raises the same card with no second route.
-   *
-   * TUNNELLING STILL SHOWS NONE, on either side. It is cast from a target tap and spends
-   * the turn (§4.10), so there is no card for the player either; showing one here would
-   * be the two sides disagreeing in the other direction.
-   */
-  private showOpponentCast(moves: readonly Move[]): void {
-    if (!moves.some((m) => m.do === "ability")) return;
-    const ability = speciesOf(this.state.species.ai).ability;
-    if (abilitySpendsTurn(ability.kind)) return;
-    this.showSpellCard(ability, "ai");
-  }
 
   /**
    * The match is over.
@@ -1123,6 +1020,7 @@ export class MatchScreen {
       return;
     }
     this.finishing = true;
+    this.shut?.();
     this.endedAt = performance.now();
     this.clearTimers();
     this.renderer.setSelection(null, []);
@@ -1163,7 +1061,6 @@ export class MatchScreen {
     this.thinking.abort();
     this.thinking = new AbortController();
     this.clearTimers();
-    this.afterCard = null;
     adopt(this.state, state);
     this.moves = [...moves];
     this.opts.onProgress?.();
@@ -1211,6 +1108,19 @@ export class MatchScreen {
     this.finish();
   }
 
+  /** An ability is heard as it is seen, and a march behind it when its turn comes. */
+  private hear(events: readonly EngineEvent[]): void {
+    const wait = actGapOf(events);
+    for (const e of events) {
+      if (e.type !== "abilityCast") continue;
+      this.blocks.show(e.owner);
+      this.cue(`cast-${e.kind}`);
+      if (!wait) return;                     // whatever else is in it, the ability did
+    }
+    if (!wait) { this.cue(loudestOf(events)); return; }
+    this.soundTimer = window.setTimeout(() => { this.soundTimer = null; this.cue(loudestOf(events)); }, wait);
+  }
+
   /** Mark a moment, if there is anything to mark it with. */
   private cue(c: Cue | null): void {
     if (c) this.opts.feedback?.play(c);
@@ -1221,7 +1131,6 @@ export class MatchScreen {
   private onPointerDown = (e: PointerEvent): void => {
     // A tap during the opening skips it. Sitting through the same opening every match is
     // the fastest way to make an animation hated.
-    if (this.casting) return;                // the card covers the middle of the board
     if (this.introTimer) { this.openMatch(); return; }
     if (this.state.over || this.state.current !== "you") return;
     const at = this.renderer.hit(e.clientX, e.clientY);
@@ -1409,9 +1318,8 @@ export class MatchScreen {
     if (this.state.over) { this.updateTimerUI(); return; }
     // A tutorial step holds the match still: reading one must never cost the turn.
     if (this.touring) { this.updateTimerUI(); return; }
-    // And so does an ability card, for the same reason (`showSpellCard`).
-    if (this.casting) { this.updateTimerUI(); return; }
     if (restart) this.timeLeft = MOVE_SECONDS;
+    if (this.shut && !this.opts.live) { this.updateTimerUI(); return; }
     this.updateTimerUI();
     this.timerId = window.setInterval(() => {
       this.timeLeft--;
@@ -1513,21 +1421,10 @@ export class MatchScreen {
   private consume(events: readonly EngineEvent[]): void {
     for (const e of events) if (e.type === "gameOver") this.endReason = e.reason;
     this.renderer.consume(events as EngineEvent[]);
-    this.cue(loudestOf(events));
+    this.hear(events);
     this.opts.onEvents?.(events);
     this.tourSignals(events);
   }
-}
-
-/**
- * How long a batch of events wants to be watched for.
- *
- * The same arithmetic the AI's hand-over waits on: a flat beat for the reveal to finish,
- * plus whatever the second act of a two-part turn is held back by (`actGapOf`). One
- * function, because a second copy is the one that stops matching `render/animate.ts`.
- */
-function watchMs(events: readonly EngineEvent[]): number {
-  return events.length ? 700 + actGapOf(events) : 0;
 }
 
 /** The lessons the enemy answers — every one but the last (see `tourWatch`). */
@@ -1594,12 +1491,6 @@ const MARKUP = `
       <button class="btn surr" id="bSurr" title="Surrender" aria-label="Surrender"><span class="ic" data-ic="surrender"></span><span class="lb">Surrender</span></button>
     </div>
   </footer>
-  <div class="spellcard" id="spellCard" aria-hidden="true">
-    <div class="sc-img" id="scImg"></div>
-    <div class="sc-title" id="scTitle"></div>
-    <div class="sc-desc" id="scDesc"></div>
-    <div class="sc-cast" id="scCast"></div>
-  </div>
 `;
 
 export type { SpeciesId };

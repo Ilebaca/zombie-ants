@@ -34,6 +34,8 @@ function gemBloom(offset: number): number {
 }
 
 export interface Scene {
+  /** Whether an ability is still on its way to this tile, and has not changed it yet. */
+  holding?: (at: Coord) => boolean;
   ctx: CanvasRenderingContext2D;
   layout: Layout;
   state: GameState;
@@ -522,7 +524,7 @@ export function drawLeafWalls(scene: Scene): void {
   const { ctx, layout, state } = scene;
   const s = layout.ts;
   for (const e of state.effects) {
-    if (e.kind !== "leaf") continue;
+    if (e.kind !== "leaf" || scene.holding?.(e)) continue;
     const { twin, tone } = tones(state, e.owner);
     const x = layout.x0(e.c), y = layout.y0(e.r);
     ctx.save();
@@ -542,6 +544,7 @@ export function drawLeafWalls(scene: Scene): void {
 }
 
 export function drawTileEffects(scene: Scene, t: Tile): void {
+  if (scene.holding?.(t)) return;
   const { ctx, layout, state } = scene;
   const ts = layout.ts;
   const x = layout.x0(t.c), y = layout.y0(t.r), s = ts, now = performance.now();
@@ -579,7 +582,7 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
     const { twin, tone } = tones(state, e.owner);
     let fill: string;
     if (e.kind === "fire") fill = tone(200, 60, 20, twin ? 0.8 : 0.55);
-    else if (e.kind === "venom") fill = tone(120, 40, 190, twin ? 0.8 : 0.5);
+    else if (e.kind === "venom") fill = tone(150, 205, 20, twin ? 0.85 : 0.62);
     else continue;
 
     ctx.save();
@@ -600,7 +603,7 @@ export function drawTileEffects(scene: Scene, t: Tile): void {
       }
     }
     if (e.kind === "venom") {
-      ctx.fillStyle = tone(190, 120, 255, 0.9);
+      ctx.fillStyle = tone(236, 255, 150, 0.95);
       for (let i = 0; i < 3; i++) {
         const dy = (now / 260 + i * 0.4) % 1;
         ctx.beginPath();
