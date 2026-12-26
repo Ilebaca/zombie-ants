@@ -1,5 +1,4 @@
 import type { SpeciesId } from "../engine";
-import { winnings } from "./colony";
 
 /**
  * Daily quests and the colony level, ported from the legacy build.
@@ -33,14 +32,10 @@ export interface QuestReward {
   /** One lucky hatch. The rarest thing a day can pay, so only a couple of the pool do. */
   larva?: number;
   /**
-   * TROOPS, AS A SHARE OF WHAT A WIN PAYS — never a flat number.
-   *
-   * Asked for directly: "very little units (expanding based on player unit count)". A
-   * flat +10 is most of a young colony and invisible at five million, and it would have
-   * to be retuned every time the win curve moved; a share of `winnings()` inherits §8a's
-   * taper for free and stays "a little" at every size.
+   * TROOPS, AS A PERCENTAGE OF THE COLONY, and written on the card as one: "put troops
+   * reward in challenges to be percentage based".
    */
-  troopShare?: number;
+  troopPct?: number;
 }
 
 export interface QuestDef {
@@ -120,66 +115,61 @@ export interface QuestState {
  * makes the list feel like a day's work instead of a chore to clear in one match.
  *
  * EACH PAYS XP AND EXACTLY ONE OTHER THING. Mycelium is the common one, pheromone the
- * next, and a handful pay the two that are not currencies you grind: a LARVA (one lucky
- * hatch, the rarest thing a day can pay) and TROOPS, as a share of what a win is worth
- * so it stays "a little" at forty and at five million (§8a's taper, inherited).
+ * next, and a handful pay the two that are not currencies you grind: LARVA (the rarest thing
+ * a day can pay) and TROOPS, as a percentage of the colony.
  *
- * THE BUDGET IS THE BASELINE, measured rather than guessed. Three quests and a sweep
- * paid **31.4 mycelium and 10.2 pheromone a day**; ten quests pay about the same, which
- * is why nothing here is the 9-to-34 the old pool handed out. More objectives is more to
- * DO, not more to earn — §8c holds that no single faucet may carry this economy, and
- * tripling the number of them without dividing the payout is exactly how one would.
+ * DOUBLED ONCE, asked for directly. `npm run economy` says what that does to the pacing.
  */
 export const QUEST_POOL: readonly QuestDef[] = [
   // ---------------------------------------------------------------- TURN UP
   // The floor: cleared by playing at all. Something to tick on the way to the rest.
-  { id: "play3", icon: "flag", text: "Play 3 matches", kind: "play", goal: 3, xp: 24, reward: { mycel: 7 } },
-  { id: "play5", icon: "flag", text: "Play 5 matches", kind: "play", goal: 5, xp: 36, reward: { pheromone: 6 } },
-  { id: "turns80", icon: "clock", text: "Play 80 turns", kind: "turns", goal: 80, xp: 22, reward: { pheromone: 4 } },
-  { id: "turns120", icon: "clock", text: "Play 120 turns", kind: "turns", goal: 120, xp: 30, reward: { mycel: 8 } },
-  { id: "abil5", icon: "spark", text: "Use 5 abilities", kind: "ability", goal: 5, xp: 20, reward: { mycel: 5 } },
-  { id: "abil8", icon: "spark", text: "Use 8 abilities", kind: "ability", goal: 8, xp: 30, reward: { pheromone: 5 } },
+  { id: "play3", icon: "flag", text: "Play 3 matches", kind: "play", goal: 3, xp: 48, reward: { mycel: 14 } },
+  { id: "play5", icon: "flag", text: "Play 5 matches", kind: "play", goal: 5, xp: 72, reward: { pheromone: 12 } },
+  { id: "turns80", icon: "clock", text: "Play 80 turns", kind: "turns", goal: 80, xp: 44, reward: { pheromone: 8 } },
+  { id: "turns120", icon: "clock", text: "Play 120 turns", kind: "turns", goal: 120, xp: 60, reward: { mycel: 16 } },
+  { id: "abil5", icon: "spark", text: "Use 5 abilities", kind: "ability", goal: 5, xp: 40, reward: { mycel: 10 } },
+  { id: "abil8", icon: "spark", text: "Use 8 abilities", kind: "ability", goal: 8, xp: 60, reward: { pheromone: 10 } },
 
   // ------------------------------------------------------------------- WIN
   // A result rather than time at the board, and the only bucket that can be refused.
-  { id: "win1", icon: "trophy", text: "Win a match", kind: "win", goal: 1, xp: 22, reward: { pheromone: 4 } },
-  { id: "win2", icon: "trophy", text: "Win 2 matches", kind: "win", goal: 2, xp: 30, reward: { mycel: 8 } },
-  { id: "win3", icon: "trophy", text: "Win 3 matches", kind: "win", goal: 3, xp: 40, reward: { larva: 1 } },
-  { id: "win5", icon: "trophy", text: "Win 5 matches", kind: "win", goal: 5, xp: 55, reward: { troopShare: 0.25 } },
-  { id: "nest1", icon: "anthill", text: "Win by taking the enemy nest", kind: "nest", goal: 1, xp: 34, reward: { mycel: 9 } },
-  { id: "fast35", icon: "clock", text: "Win a match in 35 turns or fewer", kind: "fast", goal: 1, within: 35, xp: 38, reward: { troopShare: 0.15 } },
+  { id: "win1", icon: "trophy", text: "Win a match", kind: "win", goal: 1, xp: 44, reward: { pheromone: 8 } },
+  { id: "win2", icon: "trophy", text: "Win 2 matches", kind: "win", goal: 2, xp: 60, reward: { mycel: 16 } },
+  { id: "win3", icon: "trophy", text: "Win 3 matches", kind: "win", goal: 3, xp: 80, reward: { larva: 2 } },
+  { id: "win5", icon: "trophy", text: "Win 5 matches", kind: "win", goal: 5, xp: 110, reward: { troopPct: 5 } },
+  { id: "nest1", icon: "anthill", text: "Win by taking the enemy nest", kind: "nest", goal: 1, xp: 68, reward: { mycel: 18 } },
+  { id: "fast35", icon: "clock", text: "Win a match in 35 turns or fewer", kind: "fast", goal: 1, within: 35, xp: 76, reward: { troopPct: 3 } },
 
   // ---------------------------------------------------------------- GROUND
   // What the game is actually played for: tiles taken, tiles held, and what stands on them.
-  { id: "conq25", icon: "antarium", text: "Conquer 25 enemy tiles", kind: "conquered", goal: 25, xp: 22, reward: { mycel: 6 } },
-  { id: "conq35", icon: "antarium", text: "Conquer 35 enemy tiles", kind: "conquered", goal: 35, xp: 30, reward: { pheromone: 5 } },
-  { id: "conq50", icon: "antarium", text: "Conquer 50 enemy tiles", kind: "conquered", goal: 50, xp: 40, reward: { mycel: 10 } },
-  { id: "tiles45", icon: "board", text: "Control 45 tiles across your matches", kind: "tiles", goal: 45, xp: 22, reward: { pheromone: 4 } },
-  { id: "tiles90", icon: "board", text: "Control 90 tiles across your matches", kind: "tiles", goal: 90, xp: 34, reward: { mycel: 9 } },
-  { id: "army70", icon: "swords", text: "Finish a match with an army of 70", kind: "army", goal: 70, xp: 28, reward: { mycel: 7 } },
-  { id: "seams2", icon: "mycel", text: "Finish a match holding 2 gem seams", kind: "seams", goal: 2, xp: 26, reward: { pheromone: 5 } },
+  { id: "conq25", icon: "antarium", text: "Conquer 25 enemy tiles", kind: "conquered", goal: 25, xp: 44, reward: { mycel: 12 } },
+  { id: "conq35", icon: "antarium", text: "Conquer 35 enemy tiles", kind: "conquered", goal: 35, xp: 60, reward: { pheromone: 10 } },
+  { id: "conq50", icon: "antarium", text: "Conquer 50 enemy tiles", kind: "conquered", goal: 50, xp: 80, reward: { mycel: 20 } },
+  { id: "tiles45", icon: "board", text: "Control 45 tiles across your matches", kind: "tiles", goal: 45, xp: 44, reward: { pheromone: 8 } },
+  { id: "tiles90", icon: "board", text: "Control 90 tiles across your matches", kind: "tiles", goal: 90, xp: 68, reward: { mycel: 18 } },
+  { id: "army70", icon: "swords", text: "Finish a match with an army of 70", kind: "army", goal: 70, xp: 56, reward: { mycel: 14 } },
+  { id: "seams2", icon: "mycel", text: "Finish a match holding 2 gem seams", kind: "seams", goal: 2, xp: 52, reward: { pheromone: 10 } },
 
   // ------------------------------------------------------------------ HIVE
   // The wild queen in the middle. The one thing on the board both colonies want.
-  { id: "queen1", icon: "crown", text: "Take the Hive queen", kind: "queen", goal: 1, xp: 28, reward: { mycel: 7 } },
-  { id: "queen2", icon: "crown", text: "Take 2 Hive queens", kind: "queen", goal: 2, xp: 38, reward: { larva: 1 } },
-  { id: "queen3", icon: "crown", text: "Take 3 Hive queens", kind: "queen", goal: 3, xp: 50, reward: { troopShare: 0.25 } },
+  { id: "queen1", icon: "crown", text: "Take the Hive queen", kind: "queen", goal: 1, xp: 56, reward: { mycel: 14 } },
+  { id: "queen2", icon: "crown", text: "Take 2 Hive queens", kind: "queen", goal: 2, xp: 76, reward: { larva: 2 } },
+  { id: "queen3", icon: "crown", text: "Take 3 Hive queens", kind: "queen", goal: 3, xp: 100, reward: { troopPct: 5 } },
 
   // --------------------------------------------------------------- TUNNELS
   // Only rolled for a colony that can dig, or it is a day's objective nobody can clear.
-  { id: "tunnel2", icon: "granary", text: "Dig 2 galleries", kind: "tunnel", goal: 2, xp: 26, reward: { mycel: 7 } },
-  { id: "tunnel3", icon: "granary", text: "Dig 3 galleries", kind: "tunnel", goal: 3, xp: 34, reward: { pheromone: 5 } },
+  { id: "tunnel2", icon: "granary", text: "Dig 2 galleries", kind: "tunnel", goal: 2, xp: 52, reward: { mycel: 14 } },
+  { id: "tunnel3", icon: "granary", text: "Dig 3 galleries", kind: "tunnel", goal: 3, xp: 68, reward: { pheromone: 10 } },
 
   // -------------------------------------------------------------- COLONIES
   // "Play 5 matches with <race name>", asked for by name. Only ever drawn for a colony
   // the player OWNS — an objective naming a colony they cannot field is one they cannot
   // clear, which is the one thing a daily list must never contain.
-  { id: "asGhost", icon: "antarium", text: "Play 3 matches as the Ghost Ant", kind: "playAs", species: "ghost", goal: 3, xp: 30, reward: { mycel: 8 } },
-  { id: "asPharaoh", icon: "antarium", text: "Play 3 matches as the Pharaoh Ant", kind: "playAs", species: "pharaoh", goal: 3, xp: 30, reward: { pheromone: 5 } },
-  { id: "asLeaf", icon: "antarium", text: "Play 3 matches as the Leafcutter Ant", kind: "playAs", species: "leafcutter", goal: 3, xp: 30, reward: { mycel: 8 } },
-  { id: "asFire", icon: "antarium", text: "Play 3 matches as the Fire Ant", kind: "playAs", species: "fire", goal: 3, xp: 30, reward: { pheromone: 5 } },
-  { id: "winArmy", icon: "trophy", text: "Win a match as the Army Ant", kind: "winAs", species: "army", goal: 1, xp: 34, reward: { mycel: 9 } },
-  { id: "winCarpenter", icon: "trophy", text: "Win a match as the Carpenter Ant", kind: "winAs", species: "carpenter", goal: 1, xp: 34, reward: { troopShare: 0.15 } },
+  { id: "asGhost", icon: "antarium", text: "Play 3 matches as the Ghost Ant", kind: "playAs", species: "ghost", goal: 3, xp: 60, reward: { mycel: 16 } },
+  { id: "asPharaoh", icon: "antarium", text: "Play 3 matches as the Pharaoh Ant", kind: "playAs", species: "pharaoh", goal: 3, xp: 60, reward: { pheromone: 10 } },
+  { id: "asLeaf", icon: "antarium", text: "Play 3 matches as the Leafcutter Ant", kind: "playAs", species: "leafcutter", goal: 3, xp: 60, reward: { mycel: 16 } },
+  { id: "asFire", icon: "antarium", text: "Play 3 matches as the Fire Ant", kind: "playAs", species: "fire", goal: 3, xp: 60, reward: { pheromone: 10 } },
+  { id: "winArmy", icon: "trophy", text: "Win a match as the Army Ant", kind: "winAs", species: "army", goal: 1, xp: 68, reward: { mycel: 18 } },
+  { id: "winCarpenter", icon: "trophy", text: "Win a match as the Carpenter Ant", kind: "winAs", species: "carpenter", goal: 1, xp: 68, reward: { troopPct: 3 } },
 ];
 
 /**
@@ -206,28 +196,16 @@ const BUCKETS: readonly { kinds: readonly QuestKind[]; take: number }[] = [
  * priced against the sink now, like everything else — and clearing TEN is a real day's
  * play rather than the three it used to sit on top of.
  */
-export const QUEST_SWEEP_BONUS = { mycel: 24 } as const;
+export const QUEST_SWEEP_BONUS = { mycel: 48 } as const;
 
 export const QUESTS_PER_DAY = 10;
 
 export const questDef = (id: string): QuestDef | undefined =>
   QUEST_POOL.find((q) => q.id === id);
 
-/**
- * TROOPS, AS A SHARE OF WHAT A WIN PAYS AT THIS COLONY SIZE.
- *
- * Asked for directly: "very little units (expanding based on player unit count)". A flat
- * number cannot be both — +10 is a quarter of a starting colony and invisible at five
- * million — and it would have to be retuned every time the win curve moved. A share of
- * `winnings()` inherits §8a's taper for free: about a sixth of a win, which is a few
- * troops early and a few thousand late, and "a little" at every size in between.
- *
- * The FLOOR is one: a share that rounds to nothing is an objective that paid nothing,
- * and the card would be announcing a reward the save never took.
- */
-export function questTroops(colony: number, share: number | undefined): number {
-  if (!share || share <= 0) return 0;
-  return Math.max(1, Math.round(winnings(colony) * share));
+/** What a percentage of a colony this size comes to. At least one: the card promised something. */
+export function questTroops(colony: number, pct: number | undefined): number {
+  return pct && pct > 0 ? Math.max(1, Math.round((colony * pct) / 100)) : 0;
 }
 
 /** Local-day index. Local, not UTC: the player's midnight is the one they experience. */

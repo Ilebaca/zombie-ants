@@ -361,7 +361,7 @@ export const HATCH_COST = 1;
  * (PROJECT_GUIDE.md §8c) that is roughly a hatch a day: a mythic at one in a hundred is about
  * three months of play, and every tier below it arrives while that runs.
  */
-export const WIN_LARVA = 1;
+export const WIN_LARVA = 2;
 
 /**
  * One pull: a trait, and a tier for it.

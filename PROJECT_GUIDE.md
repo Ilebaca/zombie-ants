@@ -1127,13 +1127,13 @@ each day."
   different rewards, some player xp, some resources, very little units (expanding based on
   player unit count) some give larva." Exactly one, because a card shows its reward on a
   line that is one line tall.
-  - **TROOPS ARE A SHARE OF WHAT A WIN PAYS, never a flat number** (`questTroops`). A flat
-    +10 is a quarter of a starting colony and invisible at five million, and it would have
-    to be retuned every time the win curve moved; a share of `winnings()` inherits §8a's
-    taper for free. Floored at one, or an objective announces a reward the save never took.
+  - **TROOPS ARE A PERCENTAGE OF THE COLONY** (`troopPct`, `questTroops`), and the card says
+    the percentage. Floored at one, or an objective announces a reward the save never took.
   - **LARVA AND TROOPS ARE DELIBERATELY RARE** — two and three of the thirty. They are the
     two things a player does not grind for, and a tested spread holds the counts.
-- **THE BUDGET IS THE MEASURED BASELINE.** Three objectives and a sweep paid **31.4
+- **EVERYTHING HERE WAS DOUBLED ONCE, asked for directly**, and so was everything a win pays
+  (`WIN_PAYS`, `MATCH_MYCEL`, `WIN_LARVA`, `matchXp`). The figures below are from before it.
+- **THE BUDGET WAS THE MEASURED BASELINE.** Three objectives and a sweep paid **31.4
   mycelium and 10.2 pheromone a day**; ten pay about the same — which is why nothing here
   is the 9-to-34 the old pool handed out. **More objectives is more to DO, not more to
   earn**, and tripling the count without dividing the payout is exactly how §8c's "no
@@ -1762,10 +1762,9 @@ provisional and say so if asked.
   are 180°-symmetric and tested to be — so this is the move order, not the ground. Which is
   why **it is a coin now** (§4.11): the player used to have it in every match ever played.
   Whether to compensate the second player beyond that is still an open design question.
-- The colony: a win pays **a share of itself that tapers as it grows** — 20% of a young
-  colony, 7% of a thousand, about 1% of five million (at least +8) — and a loss costs
-  **36% of what a win there pays**, so an even record still gains about a third of a win
-  every match. A defeat ALWAYS takes troops, below the starting 100 too (§8a). Not comparable to the flat +30/−15
+- The colony: a win pays **a share of itself that tapers as it grows** — 28% of a young
+  colony, 17% of a thousand, about 2.6% of five million — and a loss costs 36% of
+  a STANDARD win (`standardWin`, half of what a win pays). A defeat ALWAYS takes troops, below the starting 100 too (§8a). Not comparable to the flat +30/−15
   trophy count it replaced.
 
 **8c. THE ECONOMY IS MODELLED AGAINST A REAL PLAYER** (`platform/__tests__/economy.test.ts`).
@@ -1824,7 +1823,7 @@ ever — which is a reward that has stopped being one, and is exactly how it was
   `LARVA_MYCEL`. **Pheromone is DEPTH** (research makes one colony better), so its endless
   sink is making what you hold better: `fuse()`, three spares of one tier into one of the
   next.
-- **PLAYING STAYS THE MAIN FAUCET.** A win pays a larva outright — 1.25 a day at two and a
+- **PLAYING STAYS THE MAIN FAUCET.** A win pays two larva outright — 2.5 a day at two and a
   half matches on an even record — and the mycelium surplus (about 64 a day) adds a
   quarter of one at 250 each. At 150 it added nearly half again, which starts to read as
   the way to GET larva rather than as somewhere for the leftovers to go. It also has to
@@ -1870,8 +1869,9 @@ ceiling — only a curve that flattens.
   compounding ran away from a road with a hundred rungs on it: the last chapter paid a
   hundred and thirty-six BILLION troops for one victory, which is not a reward, it is a
   number that has stopped meaning anything. Raising the colony to a power below one
-  (`COLONY_TAPER`, 0.78) makes the growth polynomial instead: a win pays 20% of a young
-  colony, 7% of a thousand, 2.5% of a hundred thousand and 1% of five million. That is the
+  (`COLONY_TAPER`, 0.78) makes the growth polynomial instead: a win pays 28% of a young
+  colony, 17% of a thousand, 6% of a hundred thousand and 2.6% of five million (`WIN_PAYS`
+  is the 2 in all of them; the granary and a defeat are priced without it). That is the
   one number to turn if the late road feels wrong, and it moves the whole curve rather
   than one end of it.
   - **Those four figures are HELD BY A TEST** (`colony.test.ts`), because they were wrong
@@ -2979,7 +2979,7 @@ is a control competing with it.
 - **SPENDING AND ROLLING ARE ONE CALL** (`ProfileStore.hatch`). A hatch that spent and did
   not roll takes something for nothing; one that rolled and did not spend is free traits
   for ever. The screen owns only the drama.
-- **A WIN PAYS ONE LARVA, so the hatch is played for rather than bought.** Until it did,
+- **A WIN PAYS TWO LARVA (one until rewards were doubled), so the hatch is played for rather than bought.** Until it did,
   larva was purchase-only and the whole collection — fifty slots across ten benches — was
   shut to a player who never spent money, which is the one thing a feature built on
   finding things must not be. One per win and no more: at two or three matches a day

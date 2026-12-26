@@ -1870,10 +1870,8 @@ export class ProfileStore {
     const state = this.profile.quests.find((q) => q.id === id);
     const def = questDef(id);
     if (!state || !def || !isClaimable(state)) return false;
-    // THE TROOPS ARE WORKED OUT BEFORE THE WRITE, against the colony as it stands. A
-    // share of what a win pays rather than a flat number, so it is "a little" at forty
-    // and at five million (§8a's taper, inherited rather than restated).
-    const troops = questTroops(this.profile.colony, def.reward.troopShare);
+    // Worked out before the write, against the colony as it stands.
+    const troops = questTroops(this.profile.colony, def.reward.troopPct);
     this.update((p) => {
       const q = p.quests.find((x) => x.id === id);
       if (!q) return;
@@ -1921,11 +1919,11 @@ export class ProfileStore {
  * — chambers, research and species. Pheromone comes from quests and the Colony Road only,
  * which is why a match pays none of it.
  */
-export const MATCH_MYCEL = { win: 25, loss: 8 } as const;
+export const MATCH_MYCEL = { win: 50, loss: 8 } as const;
 
 /** XP a finished match pays. Long games are worth a little more, capped at +30. */
 export const matchXp = (won: boolean, turns: number): number =>
-  (won ? 90 : 35) + Math.min(30, Math.max(0, Math.floor(turns)));
+  (won ? 180 : 35) + Math.min(30, Math.max(0, Math.floor(turns)));
 
 /** The shop's once-a-day free handout. */
 export const DAILY_GIFT = { mycel: 60, pheromone: 100 } as const;

@@ -4,7 +4,7 @@
  * tests of their own.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryStore, OnlineClient, ProfileStore, TOUR_VERSION, liveKey, suspendKey } from "../../src/platform";
+import { MemoryStore, OnlineClient, ProfileStore, TOUR_VERSION, WIN_LARVA, liveKey, suspendKey } from "../../src/platform";
 import type { Socket } from "../../src/platform/online/client";
 import { readClient } from "../../src/platform/online/wire";
 import { DISCONNECT_MS } from "../../src/platform/suspend";
@@ -147,7 +147,7 @@ describe("a match between two people", () => {
     await surrender(quits);
     expect(quits.read(".result, #resultCard, .overlay")).toContain("You surrendered");
     expect(wins.read(".result, #resultCard, .overlay")).toContain("The enemy surrendered");
-    expect(wins.saved.larva).toBe(1);
+    expect(wins.saved.larva).toBe(WIN_LARVA);
     expect(quits.saved.larva).toBe(0);
     expect(quits.saved.colony).toBeLessThan(before[both.indexOf(quits)]!);
     expect(wins.saved.colony).toBeGreaterThan(before[both.indexOf(wins)]!);
@@ -211,7 +211,7 @@ describe("a match between two people", () => {
     goes.kill();
     await wait(DISCONNECT_MS + 6000);
     expect(stays.read(".overlay, #resultCard")).toContain("left the match");
-    expect(stays.saved.larva).toBe(1);
+    expect(stays.saved.larva).toBe(WIN_LARVA);
     expect(goes.saved.colony, "charged before anybody knew").toBe(had);
     goes.launch();
     await wait(6000);

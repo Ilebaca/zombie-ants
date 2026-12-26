@@ -109,10 +109,8 @@ describe("the day's list", () => {
           "a larva reward drew no mark").toBeTruthy();
         expect(meta.textContent).toContain(`+${def.reward.larva}`);
       }
-      if (def.reward.troopShare) {
-        expect(meta.textContent, "a share was printed instead of a number of troops")
-          .toMatch(/\+\d+/);
-        expect(meta.textContent).not.toContain("0.");
+      if (def.reward.troopPct) {
+        expect(meta.textContent, "troops are paid as a percentage").toContain(`+${def.reward.troopPct}%`);
       }
       if (def.reward.mycel) expect(meta.textContent).toContain(`+${def.reward.mycel}`);
       if (def.reward.pheromone) expect(meta.textContent).toContain(`+${def.reward.pheromone}`);

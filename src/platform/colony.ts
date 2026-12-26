@@ -33,7 +33,7 @@
  */
 export const COLONY_START = 100;
 
-/** The share of itself a colony THIS SIZE gains on a win. The share falls from here. */
+/** The share of itself a starting colony gains on a standard win. The share falls from here. */
 export const COLONY_WIN = 0.14;
 
 /**
@@ -61,7 +61,7 @@ export const COLONY_TAPER = 0.78;
  */
 
 /**
- * A loss costs this much of what a win at the same size PAYS — not a share of the colony.
+ * A loss costs this much of a standard win at the same size — not a share of the colony.
  *
  * Tying the two together is what keeps the ladder climbable at every size: with a flat
  * percentage off for a defeat, a colony big enough for the win share to have tapered below
@@ -70,16 +70,24 @@ export const COLONY_TAPER = 0.78;
  */
 export const COLONY_LOSS_SHARE = 0.36;
 
-/** What a win pays a colony this size. */
-export function winnings(colony: number): number {
+/**
+ * The measure the ladder is built in: the share above, at this size. A defeat and an hour of
+ * foraging (granary.ts) are priced in it too, so doubling what a win pays moved neither.
+ */
+export function standardWin(colony: number): number {
   const from = Math.max(COLONY_START, Math.round(colony));
-  const paid = COLONY_WIN * COLONY_START * (from / COLONY_START) ** COLONY_TAPER;
-  return Math.round(paid);
+  return Math.round(COLONY_WIN * COLONY_START * (from / COLONY_START) ** COLONY_TAPER);
 }
+
+/** "Double rewards from winning a game", asked for directly. */
+export const WIN_PAYS = 2;
+
+/** What a win pays a colony this size. */
+export const winnings = (colony: number): number => standardWin(colony) * WIN_PAYS;
 
 /** What a defeat costs a colony this size. */
 export const losses = (colony: number): number =>
-  Math.round(winnings(colony) * COLONY_LOSS_SHARE);
+  Math.round(standardWin(colony) * COLONY_LOSS_SHARE);
 
 /** The least a colony can be: the queen herself. */
 export const COLONY_LEAST = 1;

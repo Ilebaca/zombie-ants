@@ -3,7 +3,7 @@ import { MemoryStore } from "../storage";
 import { ProfileStore, normalise } from "../profile";
 import {
   QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, dayIndex, isClaimable, msUntilRollover,
-  questDef, rollQuests,
+  questDef, questTroops, rollQuests,
 } from "../quests";
 
 /** A profile with nothing banked, so reward assertions start from zero. */
@@ -62,7 +62,7 @@ describe("quest rolling", () => {
       expect(q.xp, q.id).toBeGreaterThan(0);
       expect(q.text.length, q.id).toBeGreaterThan(0);
       expect(q.icon.length, q.id).toBeGreaterThan(0);
-      const paid = [q.reward.mycel, q.reward.pheromone, q.reward.larva, q.reward.troopShare]
+      const paid = [q.reward.mycel, q.reward.pheromone, q.reward.larva, q.reward.troopPct]
         .filter((v) => (v ?? 0) > 0);
       expect(paid.length, `${q.id} pays ${paid.length} things besides xp`).toBe(1);
     }
@@ -77,8 +77,14 @@ describe("quest rolling", () => {
     // Larva and troops are the two that are not ground for, so they are deliberately rare.
     expect(count((q) => q.reward.larva), "nothing pays a larva").toBeGreaterThan(0);
     expect(count((q) => q.reward.larva)).toBeLessThan(4);
-    expect(count((q) => q.reward.troopShare), "nothing pays troops").toBeGreaterThan(0);
-    expect(count((q) => q.reward.troopShare)).toBeLessThan(5);
+    expect(count((q) => q.reward.troopPct), "nothing pays troops").toBeGreaterThan(0);
+    expect(count((q) => q.reward.troopPct)).toBeLessThan(5);
+  });
+
+  it("pays troops as a percentage of the colony, at every size", () => {
+    for (const size of [100, 366, 50_000, 5_000_000]) expect(questTroops(size, 5)).toBe(Math.round(size / 20));
+    expect(questTroops(1, 3), "a promise of nothing").toBe(1);
+    expect(questTroops(500, undefined)).toBe(0);
   });
 
   it("counts down to the next local midnight", () => {

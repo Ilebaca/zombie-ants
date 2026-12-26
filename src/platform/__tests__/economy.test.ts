@@ -47,8 +47,9 @@ describe("progress at three daily matches and an even record", () => {
     expect(regular.chambersMaxDay).toBeLessThan(210);
     expect(regular.freeResearchMaxDay).toBeGreaterThan(240);
     expect(regular.freeResearchMaxDay).toBeLessThan(540);
-    expect(regular.roadCompleteDay).toBeGreaterThan(180);
-    expect(regular.roadCompleteDay).toBeLessThan(540);
+    // About four months since wins and challenges were doubled, asked for directly.
+    expect(regular.roadCompleteDay).toBeGreaterThan(90);
+    expect(regular.roadCompleteDay).toBeLessThan(270);
   });
 
   it("counts all income without double counting gifts, matches or road re-crossings", () => {
@@ -165,7 +166,7 @@ describe("the granary is a top-up, not a rival", () => {
         .toBeLessThan(fromPlaying);
     }
     // ...and the first level still has to be worth opening the app for.
-    expect(perDay(1)).toBeGreaterThan(fromPlaying * 0.2);
+    expect(perDay(1)).toBeGreaterThan(fromPlaying * 0.08);
   });
 
   /**
@@ -254,6 +255,6 @@ describe("the collection remains an ongoing goal", () => {
     }
     expect(cost / perDay.pheromone).toBeGreaterThan(20);
     // Optimistic lower bound: all common rolls become traits, ignoring avatar substitution.
-    expect(fuel / (GAMES_PER_DAY * WIN_RATE * WIN_LARVA * .6)).toBeGreaterThan(60);
+    expect(fuel / (GAMES_PER_DAY * WIN_RATE * WIN_LARVA * .6)).toBeGreaterThan(40);
   });
 });

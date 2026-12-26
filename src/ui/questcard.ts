@@ -26,7 +26,7 @@
  * being an argument the moment the design is deliberately not that one.
  */
 import { collecting } from "./collect";
-import { isClaimable, isComplete, msUntilRollover, questDef, questTroops } from "../platform";
+import { isClaimable, isComplete, msUntilRollover, questDef } from "../platform";
 import type { ProfileStore, QuestDef, QuestState } from "../platform";
 import { el, resourceMark } from "./chrome";
 import { icon } from "./icons";
@@ -34,12 +34,10 @@ import { icon } from "./icons";
 /**
  * WHAT AN OBJECTIVE PAYS — the loudest thing on the tile after its name.
  *
- * Every one pays XP and exactly one other thing (the pool holds that), so this is one
- * row rather than a list — and the TROOPS are resolved against the colony as it stands,
- * because a share means nothing on a card. A player reading "+0.15 of a win" has been
- * told the arithmetic instead of the reward.
+ * Every one pays XP and exactly one other thing (the pool holds that), so this is one row
+ * rather than a list. Troops are the percentage they are paid as.
  */
-export function rewardLine(def: QuestDef, colony: number): HTMLElement {
+export function rewardLine(def: QuestDef): HTMLElement {
   const line = el("div", "dqc-pay");
   const add = (mark: string, text: string): void => {
     const chip = el("span", "dqc-chip");
@@ -53,10 +51,9 @@ export function rewardLine(def: QuestDef, colony: number): HTMLElement {
   // the one currency on this card in a different family — `hud.test.ts` sweeps the whole
   // app for exactly that, and it sweeps the raw text, comments included.
   if (def.reward.larva) add("brood", `+${def.reward.larva}`);
-  const troops = questTroops(colony, def.reward.troopShare);
-  if (troops > 0) {
+  if (def.reward.troopPct) {
     const chip = el("span", "dqc-chip");
-    chip.append(icon("swords", 18), el("span", undefined, `+${troops}`));
+    chip.append(icon("swords", 18), el("span", undefined, `+${def.reward.troopPct}%`));
     line.appendChild(chip);
   }
   // The XP rides at the end, quieter: it is what every objective pays, so it is the part
@@ -141,7 +138,7 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
    */
   card.appendChild(state.claimed
     ? el("div", "dqc-reset", resetsIn())
-    : rewardLine(def, opts.store.get().colony));
+    : rewardLine(def));
 
   /*
    * AND THE RED EXCLAMATION IS THE WHOLE "there is something here".
