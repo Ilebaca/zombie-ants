@@ -2330,3 +2330,11 @@ describe("buttons on an older iPhone", () => {
     expect(rulesFor(code(read("skin.css")), ":where(button)")).toMatch(/align-items:\s*normal/);
   });
 });
+
+/** "Keep going should be same size as end now." */
+it("gives both answers in a question the same size", () => {
+  const rule = rulesFor(code(read("skin.css")), "#app .buyask-row > button");
+  for (const said of ["flex: 1 1 0", "height: var(--primary-action-height)", "min-height: 0", "font-size: var(--fs-title)"]) {
+    expect(rule).toContain(said);
+  }
+});

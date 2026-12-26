@@ -3296,7 +3296,17 @@ button:not(.playbtn):active,
   font-size: var(--fs-title);
 }
 .buyask-row { display: flex; gap: 10px; }
-.buyask-row > * { flex: 1; }
+/* Two answers of one size: the plain button brings a taller shape of its own from the match bar. */
+#app .buyask-row > button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: var(--primary-action-height);
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  font-size: var(--fs-title);
+}
 .coverhead { width: 160px; height: 160px; opacity: .85; }
 
 .setupfoot {
