@@ -81,6 +81,12 @@ describe("quest rolling", () => {
     expect(count((q) => q.reward.troopPct)).toBeLessThan(5);
   });
 
+  it("pays larva only for winning", () => {
+    for (const q of QUEST_POOL.filter((quest) => quest.reward.larva)) {
+      expect(["win", "winAs", "nest", "fast"], `${q.id} can be finished in a defeat`).toContain(q.kind);
+    }
+  });
+
   it("pays troops as a percentage of the colony, at every size", () => {
     for (const size of [100, 366, 50_000, 5_000_000]) expect(questTroops(size, 5)).toBe(Math.round(size / 20));
     expect(questTroops(1, 3), "a promise of nothing").toBe(1);

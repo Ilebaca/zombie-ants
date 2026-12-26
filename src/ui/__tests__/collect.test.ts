@@ -65,6 +65,18 @@ describe("taking resources", () => {
     expect(host.querySelectorAll(".collect .home-gain-unit").length).toBeGreaterThan(0);
   });
 
+  it("gives a figure the room it needs as it grows", () => {
+    for (const real of Array.from(host.querySelectorAll<HTMLElement>("#home .tn-num"))) real.style.width = "9px";
+    takeGift();
+    step(0);
+    const copies = Array.from(host.querySelectorAll<HTMLElement>(".collect .tn-num"));
+    expect(copies).toHaveLength(2);
+    for (const copy of copies) {
+      expect(copy.style.width, "held at the width of the shorter number").toBe("");
+      expect(copy.style.overflow).toBe("visible");
+    }
+  });
+
   it("is put away by going somewhere else, with nothing lost", () => {
     takeGift();
     step(0);

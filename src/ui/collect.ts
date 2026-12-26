@@ -42,6 +42,19 @@ export function collecting(owner: HTMLElement, store: ProfileStore): (from: Orig
   };
 }
 
+/**
+ * The figure was as wide as what it said, and the copy froze it there: counting from 98 to 146
+ * showed "1...". It takes the room it needs, and so does everything around it.
+ */
+function giveRoom(number: HTMLElement | null, field: HTMLElement): void {
+  for (let at = number; at && at !== field; at = at.parentElement) {
+    for (const side of ["width", "inline-size", "max-width", "max-inline-size"]) at.style.removeProperty(side);
+    at.style.overflow = "visible";
+    at.style.textOverflow = "clip";
+    at.style.flexShrink = "0";
+  }
+}
+
 /** Home's own copy of a control, as it looks there, to stand on a screen whose styles are not Home's. */
 function lift(real: HTMLElement): HTMLElement {
   const copy = real.cloneNode(true) as HTMLElement;
@@ -82,6 +95,8 @@ function fly(host: HTMLElement, before: Record<Purse, number>, after: Record<Pur
       width: `${box.width}px`, height: `${box.height}px`,
     });
     layer.appendChild(field);
+    const number = figure ? field.querySelector<HTMLElement>(figure) : null;
+    giveRoom(number, field);
     // They land on the mark, which is the same thing they are.
     const spot = (real.querySelector<HTMLElement>("img, svg") ?? real).getBoundingClientRect();
     const start = from(purse), amount = after[purse] - before[purse];
@@ -92,8 +107,7 @@ function fly(host: HTMLElement, before: Record<Purse, number>, after: Record<Pur
       return flyer;
     });
     return [{
-      purse, field, amount, flyers,
-      number: figure ? field.querySelector<HTMLElement>(figure) : null,
+      purse, field, amount, flyers, number,
       start: start && start.width > 0
         ? { x: start.left + start.width / 2 - glass.left, y: start.top + start.height / 2 - glass.top }
         : { x: glass.width / 2, y: glass.height / 2 },

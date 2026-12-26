@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  COLONY_LOSS_SHARE, COLONY_START, COLONY_WIN, WIN_PAYS, standardWin, compact, exact, grownColony,
+  COLONY_LOSS_SHARE, COLONY_START, COLONY_WIN, compact, exact, grownColony,
   losses, winnings,
 } from "../colony";
 import { ROAD_LAST } from "../road";
@@ -32,17 +32,16 @@ describe("colony growth", () => {
    * troops, and the floor that used to carry a colony of forty through its opening
    * matches could never fire again (colony.ts).
    */
-  it("pays twice the ordinary share on the very first win", () => {
-    expect(WIN_PAYS).toBe(2);
-    expect(winnings(COLONY_START)).toBe(28);
+  it("pays the ordinary share on the very first win", () => {
+    expect(winnings(COLONY_START)).toBe(Math.round(COLONY_START * COLONY_WIN));
     expect(grownColony(COLONY_START, true))
-      .toBe(COLONY_START + WIN_PAYS * Math.round(COLONY_START * COLONY_WIN));
+      .toBe(COLONY_START + Math.round(COLONY_START * COLONY_WIN));
   });
 
   it("pays and charges what winnings() and losses() say", () => {
     expect(grownColony(1e6, true)).toBe(1e6 + winnings(1e6));
     expect(grownColony(1e6, false)).toBe(1e6 - losses(1e6));
-    expect(losses(1e6)).toBe(Math.round(standardWin(1e6) * COLONY_LOSS_SHARE));
+    expect(losses(1e6)).toBe(Math.round(winnings(1e6) * COLONY_LOSS_SHARE));
   });
 
   /**
@@ -73,7 +72,7 @@ describe("colony growth", () => {
    */
   it("pays the share the documents say it does", () => {
     const pct = (c: number): number => (winnings(c) / c) * 100;
-    const published: [number, number][] = [[100, 28], [1e3, 16.8], [1e5, 6.1], [5e6, 2.6]];
+    const published: [number, number][] = [[100, 14], [1e3, 8.4], [1e5, 3], [5e6, 1.3]];
     for (const [colony, said] of published) {
       expect(pct(colony), `a win at ${colony} pays ${pct(colony).toFixed(1)}%, not ${said}%`)
         .toBeCloseTo(said, 0);
@@ -112,12 +111,12 @@ describe("colony growth", () => {
    * alone is what let the road be tuned to "two hundred-odd wins" while an actual player
    * finished it in under three months.
    */
-  it("is a hundred and sixty-odd wins long, end to end", () => {
+  it("is four hundred-odd wins long, end to end", () => {
     let colony = COLONY_START;
     let wins = 0;
     while (colony < ROAD_LAST && wins < 5000) { colony = grownColony(colony, true); wins++; }
-    expect(wins, "the road is short enough to sprint").toBeGreaterThan(120);
-    expect(wins, "the road is too long to ever finish").toBeLessThan(250);
+    expect(wins, "the road is short enough to sprint").toBeGreaterThan(300);
+    expect(wins, "the road is too long to ever finish").toBeLessThan(600);
   });
 });
 

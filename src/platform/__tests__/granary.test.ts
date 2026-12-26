@@ -11,7 +11,7 @@ import {
   GRANARY_LEVELS, GRANARY_MAX, GRANARY_STORE, granaryFillsIn, granaryFull, granaryLevel, granaryNext,
   granaryRate, granaryStored,
 } from "../granary";
-import { COLONY_START, standardWin } from "../colony";
+import { COLONY_START, winnings } from "../colony";
 import { chapterOf, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, stopColony } from "../road";
 import { MemoryStore, ProfileStore } from "../index";
 
@@ -22,11 +22,11 @@ describe("the granary rate", () => {
   // The whole point of pricing it in wins: a flat troops-per-hour would be generous at
   // forty and invisible at five million, and would need retuning whenever the win curve
   // moves. A day of level-1 foraging is one win, at EVERY size.
-  it("pays one standard win per its own hours, at any colony size", () => {
+  it("pays one win per its own hours, at any colony size", () => {
     for (const colony of [COLONY_START, 500, 12_000, 1e6, 5e6]) {
       for (const lv of GRANARY_LEVELS) {
         const day = granaryRate(colony, lv.level) * lv.hours;
-        expect(day).toBeCloseTo(standardWin(colony), 6);
+        expect(day).toBeCloseTo(winnings(colony), 6);
       }
     }
   });

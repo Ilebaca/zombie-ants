@@ -10,7 +10,7 @@
  * THE RATE IS PRICED IN WINS, NEVER IN TROOPS. A flat "+40 an hour" is generous at forty
  * troops and invisible at five million, and any fixed figure has to be retuned every time
  * the win curve moves. So a level says how many HOURS of foraging add up to one victory at
- * the same colony size, and tapers with `standardWin()` (colony.ts) for free.
+ * the same colony size, and tapers with `winnings()` (colony.ts) for free.
  *
  * THE STORE HOLDS A TENTH OF THE COLONY, whatever the level, asked for directly: "limit on
  * passive unit production is too low. Should be 10% of total units count." That is days of
@@ -24,7 +24,7 @@
  * Pure arithmetic — no storage, no clock of its own. `ProfileStore` owns the timestamp and
  * is the only thing that pays out.
  */
-import { standardWin } from "./colony";
+import { winnings } from "./colony";
 
 export interface GranaryLevel {
   /** 1-based. LEVEL 0 is the undug granary, and it is not in the table below. */
@@ -92,7 +92,7 @@ export function granaryNext(level: number): GranaryLevel | null {
  * branch here that every caller would have to remember.
  */
 export function granaryRate(colony: number, level: number): number {
-  return standardWin(colony) / granaryLevel(level).hours;
+  return winnings(colony) / granaryLevel(level).hours;
 }
 
 /**

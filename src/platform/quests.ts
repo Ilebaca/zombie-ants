@@ -29,7 +29,7 @@ export type QuestKind =
 export interface QuestReward {
   mycel?: number;
   pheromone?: number;
-  /** One lucky hatch. The rarest thing a day can pay, so only a couple of the pool do. */
+  /** One lucky hatch, and only ever for winning: no objective a defeat can finish may pay it. */
   larva?: number;
   /**
    * TROOPS, AS A PERCENTAGE OF THE COLONY, and written on the card as one: "put troops
@@ -152,7 +152,7 @@ export const QUEST_POOL: readonly QuestDef[] = [
   // ------------------------------------------------------------------ HIVE
   // The wild queen in the middle. The one thing on the board both colonies want.
   { id: "queen1", icon: "crown", text: "Take the Hive queen", kind: "queen", goal: 1, xp: 56, reward: { mycel: 14 } },
-  { id: "queen2", icon: "crown", text: "Take 2 Hive queens", kind: "queen", goal: 2, xp: 76, reward: { larva: 2 } },
+  { id: "queen2", icon: "crown", text: "Take 2 Hive queens", kind: "queen", goal: 2, xp: 76, reward: { pheromone: 14 } },
   { id: "queen3", icon: "crown", text: "Take 3 Hive queens", kind: "queen", goal: 3, xp: 100, reward: { troopPct: 5 } },
 
   // --------------------------------------------------------------- TUNNELS
