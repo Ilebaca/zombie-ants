@@ -85,10 +85,11 @@ export function serve(lobby: Lobby, port: number, heartbeat = HEARTBEAT_MS, stat
       counted = now;
       if (--allowance < 0) { line.close("busy"); return; }
       const message = readClient(String(data));
-      if (!message || (!player && message.t !== "hello")) { line.close("bad-message"); return; }
+      if (!message || (!player && message.t !== "hello" && message.t !== "names")) { line.close("bad-message"); return; }
       try {
         if (!player && message.t === "hello") player = lobby.enter(line, message);
         else if (player) lobby.hear(player, message);
+        else if (message.t === "names") lobby.names(line, message.names);
       } catch (error) {
         // One player's message must never take everybody else's match down with it.
         console.error("message failed", message.t, error);

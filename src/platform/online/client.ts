@@ -49,6 +49,8 @@ export class OnlineClient {
   state: LineState = "off";
   /** This player's id on the server, once it has said hello back. */
   id: string | null = null;
+  /** What the server calls this player. Null until it has said, and from one too old to. */
+  name: string | null = null;
   /** Why the server will not have this phone, if it will not. */
   refused: TurnedAway | null = null;
   /** A match is on, so a dropped line is put back as fast as it can be. */
@@ -86,6 +88,7 @@ export class OnlineClient {
     this.stop();
     this.refused = null;
     this.id = null;
+    this.name = null;
     this.tries = 0;
     this.start();
   }
@@ -129,7 +132,37 @@ export class OnlineClient {
     this.connect();
   }
 
+  /**
+   * One question before there is a colony to say hello with, on a line of its own. Null when
+   * there is no answer: no signal, no server, or one that does not know the question.
+   */
+  askFirst(question: ClientMessage, ms: number): Promise<ServerMessage | null> {
+    if (!this.possible) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      let socket: Socket | null = null;
+      const done = (answer: ServerMessage | null): void => {
+        clearTimeout(timer);
+        resolve(answer);
+        const open = socket;
+        socket = null;
+        open?.close();
+      };
+      const timer = setTimeout(() => done(null), ms);
+      try { socket = this.dial(); } catch { done(null); return; }
+      const line = socket;
+      line.onopen = () => line.send(JSON.stringify(question));
+      line.onclose = () => { if (socket) done(null); };
+      line.onmessage = (event) => {
+        let answer: ServerMessage;
+        try { answer = JSON.parse(String(event.data)) as ServerMessage; } catch { return; }
+        done(answer.t === "turned-away" ? null : answer);
+      };
+    });
+  }
+
   /* --------------------------------------------------------------------- THE SOCKET */
+
+  private dial(): Socket { return this.opts.open?.(this.url) ?? (new WebSocket(this.url) as unknown as Socket); }
 
   private connect(): void {
     this.clearTimers();
@@ -138,7 +171,7 @@ export class OnlineClient {
     this.set("connecting");
     let socket: Socket;
     try {
-      socket = this.opts.open?.(this.url) ?? (new WebSocket(this.url) as unknown as Socket);
+      socket = this.dial();
     } catch { this.dropped(); return; }
     this.socket = socket;
     socket.onopen = () => {
@@ -153,7 +186,7 @@ export class OnlineClient {
     let message: ServerMessage;
     try { message = JSON.parse(text) as ServerMessage; } catch { return; }
     this.listenForLife();
-    if (message.t === "welcome") { this.id = message.id; this.tries = 0; this.refused = null; this.set("up"); return; }
+    if (message.t === "welcome") { this.id = message.id; this.name = message.name ?? null; this.tries = 0; this.refused = null; this.set("up"); return; }
     if (message.t === "turned-away") {
       // "Busy" is a matter of time, and so is an update. Nothing else is.
       if (message.why !== "busy") this.refused = message.why;

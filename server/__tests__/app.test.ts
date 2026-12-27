@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryStore, OnlineClient, ProfileStore, TOUR_VERSION, WIN_LARVA, liveKey, suspendKey } from "../../src/platform";
 import type { Socket } from "../../src/platform/online/client";
 import { readClient } from "../../src/platform/online/wire";
+import { rivalNames } from "../../src/platform/standings";
 import { DISCONNECT_MS } from "../../src/platform/suspend";
 import { App } from "../../src/ui/app";
 import { avatarArt } from "../../src/ui/avatars";
@@ -17,10 +18,13 @@ HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getC
 
 let lobby: Lobby;
 const phones: Phone[] = [];
+/** The server is from before names were anybody's, and hangs up on a question about one. */
+let olderServer = false;
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.replaceChildren();
   lobby = new Lobby();
+  olderServer = false;
 });
 afterEach(() => {
   for (const p of phones.splice(0)) p.app.destroy();
@@ -66,7 +70,10 @@ class Phone {
     const at = lobby;
     let player: Player | null = null, open = true;
     const line: Line = {
-      send: (m) => { if (open) setTimeout(() => { if (open) socket.onmessage?.({ data: JSON.stringify(m) }); }, 20); },
+      send: (said) => {
+        const m = olderServer && said.t === "welcome" ? { t: said.t, id: said.id } : said;
+        if (open) setTimeout(() => { if (open) socket.onmessage?.({ data: JSON.stringify(m) }); }, 20);
+      },
       close: (why) => { line.send({ t: "turned-away", why }); setTimeout(hang, 30); },
     };
     const hang = (): void => {
@@ -78,8 +85,10 @@ class Phone {
     socket.close = hang;
     socket.send = (text) => setTimeout(() => {
       const m = readClient(text);
+      if (olderServer && (m?.t === "name" || m?.t === "names")) { line.close("bad-message"); return; }
       if (!open || !m || at !== lobby) return;
       if (m.t === "hello") player = lobby.enter(line, m); else if (player) lobby.hear(player, m);
+      else if (m.t === "names") lobby.names(line, m.names);
     }, 20);
     this.hang = hang;
     setTimeout(() => { if (this.signal) socket.onopen?.(); else hang(); }, 10);
@@ -467,6 +476,116 @@ describe("friends", () => {
     await wait(100);
     expect(a.read(".frhint")).toContain("Connecting");
     expect(a.see(".frrow")).toBeNull();
+  });
+});
+
+describe("a colony's name", () => {
+  const rename = async (p: Phone, name: string, ms = 200): Promise<string> => {
+    if (!p.see("#setName")) (p.app as unknown as { show(id: string): void }).show("settings");
+    const field = p.see("#setName") as HTMLInputElement;
+    field.value = name; field.dispatchEvent(new Event("blur"));
+    await wait(ms);
+    expect(field.value, "the field says one thing and the save another").toBe(p.saved.name);
+    return p.saved.name;
+  };
+
+  it("cannot be another player's, and is free once they give it up", async () => {
+    const a = new Phone("Ada"), b = new Phone("Bobby");
+    await wait(100);
+    expect(await rename(b, "ada")).toBe("Bobby");
+    expect(b.read(".screentoast")).toContain("ada is taken");
+    expect(await rename(b, "sh1t")).toBe("Bobby");
+    expect(await rename(a, "Zed")).toBe("Zed");
+    expect(await rename(b, "Ada")).toBe("Ada");
+    a.lose();
+    await wait(100);
+    expect(await rename(a, "Nobody has this", 3500), "given out with nobody to ask").toBe("Zed");
+    expect(a.read(".screentoast")).toContain("online");
+  });
+
+  it("can still be changed, and everything else still works, on a server that has not been updated", async () => {
+    olderServer = true;
+    const a = new Phone("Ada");
+    await wait(100);
+    expect(await rename(a, "Zed")).toBe("Zed");
+    (a.app as unknown as { show(id: string): void }).show("home");
+    await a.play();
+    await wait(16_000);
+    expect(a.store.get(suspendKey(a.profile.slot.key)), "no opponent sat down").toContain('"human":false');
+    expect((a.app as unknown as { online: { up: boolean } }).online.up, "the server hung up").toBe(true);
+  });
+
+  it("gets a number when the phone turns up with one that is taken, and the player is told", async () => {
+    const a = new Phone("Ada"), b = new Phone("ada");
+    await wait(200);
+    expect(a.saved.name).toBe("Ada");
+    expect(b.saved.name).toMatch(/^ada\d{3}$/);
+    expect(b.read(".screentoast")).toContain("ada is taken");
+  });
+
+  it("is refused before the colony is started", async () => {
+    new Phone("Ada");
+    localStorage.clear();
+    const c = new Phone("Cleo");
+    await wait(100);
+    const host = document.body.appendChild(document.createElement("div"));
+    const app = new App(host);
+    const online = (c.app as unknown as { online: { client: OnlineClient } }).online.client;
+    (app as unknown as { online: unknown }).online = (c.app as unknown as { online: unknown }).online;
+    expect(online.possible).toBe(true);
+    app.start();
+    const field = (): HTMLInputElement => host.querySelector("#signinName")!, go = (): void => host.querySelector<HTMLElement>("#signinGo")!.click();
+    field().value = "ADA"; go();
+    await wait(200);
+    expect(host.querySelector(".si-taken")!.textContent).toContain("ADA is taken");
+    expect([host.querySelector(".si-taken")!.matches("[hidden]"), field().disabled]).toEqual([false, false]);
+    field().value = "Dora"; go();
+    await wait(200);
+    expect(host.querySelector("#signinName")).toBeNull();
+    expect((app as unknown as { profile: ProfileStore }).profile.get().name).toBe("Dora");
+    app.destroy();
+    localStorage.clear();
+  });
+
+  it("is a new default one after a reset, and the server is told", async () => {
+    const a = new Phone("Ada");
+    await wait(100);
+    (a.app as unknown as { show(id: string): void }).show("settings");
+    await a.press("#setReset"); await a.press("#setReset");
+    await wait(300);
+    expect(a.saved.name).toMatch(/^Commander\d{5}$/);
+    const b = new Phone("Bobby");
+    await wait(100);
+    expect(await rename(b, "Ada")).toBe("Ada");
+  });
+
+  it("is asked about before a computer opponent sits down with it", async () => {
+    const a = new Phone("Ada");
+    await wait(100);
+    const asked = vi.spyOn(lobby, "names").mockImplementation((line, names) => line.send({ t: "names", names, taken: names.slice(0, -1) }));
+    await a.play();
+    await wait(16_000);
+    const names = asked.mock.calls[0]![1];
+    expect(names).toHaveLength(8);
+    const saved = a.store.get(suspendKey(a.profile.slot.key)) ?? "";
+    expect(saved).toContain(`"${names.at(-1)}"`);
+    expect(saved).not.toContain(`"${names[0]}"`);
+  });
+
+  it("is never the computer's when it is a player's", async () => {
+    const rival = rivalNames()[0]!;
+    const a = new Phone("Ada");
+    await wait(100);
+    await a.press(".boardfab");
+    const names = (): string[] => Array.from(a.host.querySelectorAll(".lb-name"), (e) => e.textContent!.toLowerCase());
+    expect(names()).toContain(rival.toLowerCase());
+    const b = new Phone("Bobby");
+    await wait(100);
+    expect(await rename(b, rival)).toBe(rival);
+    b.kill();
+    await a.press('[data-period="all"]');
+    await wait(200);
+    expect(names().filter((n) => n === rival.toLowerCase())).toHaveLength(1);
   });
 });
 

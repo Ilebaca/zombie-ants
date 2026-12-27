@@ -9,7 +9,8 @@
  * WHAT IT DOES NOT DO. There is no password (platform/accounts.ts: there is nothing local
  * to protect a save from, and a password is a way to LOSE a colony), no email, and no
  * confirmation step. The name is the one field, and even that is not required — an empty
- * one falls back rather than blocking somebody who has not seen the game yet.
+ * one falls back to a name with a number in it rather than blocking somebody who has not seen
+ * the game yet. The one thing it can be told is that somebody else has that name already.
  *
  * THE COLONIES ON THIS DEVICE ARE ROWS, AND THERE IS NO CODE FIELD. One was built and
  * removed: every account is local, so the roster already lists every colony a code could
@@ -22,7 +23,8 @@
  * What DOES move a colony to another phone is the save code in Settings, so the note under
  * the name field says that rather than leaving somebody hunting for a field to paste into.
  */
-import { compact } from "../platform";
+import { compact, defaultName, isNamed } from "../platform";
+import { plainName } from "../platform/online/loadout";
 import type { Account, AccountService } from "../platform";
 import { antPortrait, el } from "./chrome";
 import { icon } from "./icons";
@@ -30,6 +32,8 @@ import { icon } from "./icons";
 export interface SignInOptions {
   /** The account to open. The shell swaps its profile store and shows home. */
   onEnter: (account: Account) => void;
+  /** Whether another player has this name. Left out where there is nobody else. */
+  nameTaken?: (name: string) => Promise<boolean>;
 }
 
 export function buildSignIn(accounts: AccountService, opts: SignInOptions): HTMLElement {
@@ -107,7 +111,9 @@ export function buildSignIn(accounts: AccountService, opts: SignInOptions): HTML
     field.id = "signinName";
     field.type = "text";
     field.maxLength = 18;
-    field.placeholder = "Commander";
+    // What the colony is called if nothing is typed, shown where it would be.
+    const spare = defaultName();
+    field.placeholder = spare;
     field.setAttribute("aria-label", "Colony name");
 
     const go = el("button", "si-go") as HTMLButtonElement;
@@ -116,9 +122,28 @@ export function buildSignIn(accounts: AccountService, opts: SignInOptions): HTML
     go.textContent = "Start";
     // Never disabled on an empty field: the name has a fallback, and a Start button that
     // does nothing until something is typed is the screen refusing to begin the game.
-    go.onclick = () => opts.onEnter(accounts.create(field.value));
+    const says = el("p", "si-note si-taken");
+    says.setAttribute("role", "alert");
+    says.hidden = true;
+    const refuse = (why: string): void => { says.textContent = why; says.hidden = false; };
+    const start = (name: string): void => opts.onEnter(accounts.create(name));
+    go.onclick = () => {
+      if (!field.value.trim()) { start(spare); return; }
+      const name = plainName(field.value);
+      if (!isNamed(name)) { refuse("That name cannot be used. Try another one."); return; }
+      if (!opts.nameTaken) { start(name); return; }
+      go.disabled = field.disabled = true;
+      void opts.nameTaken(name).then((taken) => {
+        if (!box.isConnected) return;
+        if (!taken) { start(name); return; }
+        go.disabled = field.disabled = false;
+        refuse(`${name} is taken. Try another one.`);
+        field.focus();
+      });
+    };
+    field.oninput = () => { says.hidden = true; };
 
-    box.append(field, go);
+    box.append(field, says, go);
     box.appendChild(el("p", "si-note",
       "This names your colony and keeps your progress on this device. You can rename it, "
       + "or move it to another phone with the save code, in Settings."));

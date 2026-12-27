@@ -5881,6 +5881,7 @@ button:not(.playbtn):active,
   cursor: pointer;
 }
 .si-go:active { transform: translateY(1px); }
+.si-note.si-taken { color: #ff8a70; }
 .si-note { font-size: var(--fs-small); font-weight: 700; line-height: 1.45; color: var(--muted); margin: 0; }
 /* A quiet second option, never a second Start: one green button per screen. */
 .si-alt {

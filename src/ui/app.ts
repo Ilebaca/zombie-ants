@@ -10,7 +10,7 @@ import type { MatchSetup, Player, SpeciesId, WeekendRule } from "../engine";
 import type { ShapeId } from "../engine";
 import {
   DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
-  SEARCH_MS, SKINS, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  SEARCH_MS, SKINS, isNamed, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
@@ -303,6 +303,7 @@ export class App {
     });
     let asked = false;
     online.subscribe(() => {
+      if (online.up) this.answerTo(client.name);
       if (!online.up) asked = false;
       // The server speaks first about a match this phone was closed on. If it said nothing,
       // either it has forgotten or the result was already collected.
@@ -314,6 +315,14 @@ export class App {
       this.badgeFriends();
     });
     return online;
+  }
+
+  /** The server knows this colony by another name: somebody else already had the one it came with. */
+  private answerTo(name: string | null): void {
+    const was = this.profile.get().name;
+    if (!name || name === was) return;
+    this.profile.update((p) => { p.name = name; });
+    if (isNamed(was)) toast(this.host, `${was} is taken, so you are ${name}. Change it in Settings.`, "bad");
   }
 
   /** The app was closed on a match that is still being played: straight back to the board. */
@@ -647,6 +656,7 @@ export class App {
     this.clearAccountView();
     this.host.appendChild(buildSignIn(this.accounts, {
       onEnter: (account: Account) => this.enter(account),
+      ...(this.online.client.possible ? { nameTaken: (name: string) => this.online.nameTaken(name) } : {}),
     }));
   }
 
@@ -1509,6 +1519,7 @@ export class App {
       return buildSettings({
         profile: this.profile,
         onBack: () => this.show("home"),
+        onRename: (name) => this.online.rename(name),
         onHowToPlay: () => this.show("rules"),
         // The switch writes the profile; this is what makes the live device agree with it
         // without waiting for a reload.
@@ -1523,6 +1534,7 @@ export class App {
         onReset: () => {
           this.profile.reset();
           this.adoptProfile();
+          this.online.signedIn();
           this.show("home");
         },
         // A restored save is a different colony: the difficulty, the map and the sound
@@ -1913,7 +1925,9 @@ export class App {
     // However long that took comes off the wait, so nobody pays for two searches. And no
     // two searches take the same time: people turn up when they turn up.
     const wait = SEARCH_MS * (0.5 + 0.5 * Math.random());
-    return new LocalMatchmaker(Math.max(0, wait - (Date.now() - began))).find(colony, signal, this.profile.history);
+    // The computer never goes by the name of a real player, this one included.
+    const taken = async (names: string[]): Promise<string[]> => [...await this.online.taken(names), this.profile.get().name];
+    return new LocalMatchmaker(Math.max(0, wait - (Date.now() - began)), Math.random, taken).find(colony, signal, this.profile.history);
   }
 
   /** Hold a match somebody was found for until the board opens on it. */

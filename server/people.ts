@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import type { DatabaseSync } from "node:sqlite";
 import { FORM, FRIEND_MAX, FRIEND_RESULTS } from "../src/platform/friends";
 import type { Person, Rivalry } from "../src/platform/friends";
-import { BOARD_SIZE, weekOf } from "../src/platform/standings";
+import { isNamed, nameKey, spareName } from "../src/platform/names";
+import { BOARD_SIZE, rivalNames, weekOf } from "../src/platform/standings";
 import type { Board, Period, RealStandings } from "../src/platform/standings";
 import type { SpeciesId } from "../src/engine";
 import type { Scores } from "../src/platform/online/loadout";
@@ -80,18 +81,61 @@ export class People {
       CREATE INDEX IF NOT EXISTS people_joined ON people (joined);
       CREATE INDEX IF NOT EXISTS people_week ON people (week);
     `);
+    if (!columns.some((c) => c.name === "name_key")) this.settleNames();
+    this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS people_name_key ON people (name_key)");
     this.stats = new Stats(this.db);
   }
 
-  save(person: Person, scores: Scores = NO_SCORES): void {
+  /** From before names were anybody's: whoever was here first keeps theirs, and the rest get a number. */
+  private settleNames(): void {
+    this.db.exec("BEGIN; ALTER TABLE people ADD COLUMN name_key TEXT");
+    const rows = this.db.prepare("SELECT id, name FROM people ORDER BY rowid").all() as unknown as Array<{ id: string; name: string }>;
+    const everybody = new Set(rows.map((r) => nameKey(r.name))), given = new Set<string>();
+    const set = this.db.prepare("UPDATE people SET name = ?, name_key = ? WHERE id = ?");
+    for (const row of rows) {
+      const theirs = isNamed(row.name) && !given.has(nameKey(row.name));
+      // Not one that somebody further down the list is about to keep.
+      const name = theirs ? row.name : spareName(row.name, (n) => given.has(nameKey(n)) || everybody.has(nameKey(n)));
+      given.add(nameKey(name));
+      set.run(name, nameKey(name), row.id);
+    }
+    this.db.exec("COMMIT");
+  }
+
+  /** Whose name it is, or null while it is nobody's. */
+  private holder(name: string): string | null {
+    return (this.db.prepare("SELECT id FROM people WHERE name_key = ?").get(nameKey(name)) as { id: string } | undefined)?.id ?? null;
+  }
+
+  /** What `id` is called when they would like to be `wanted`: that, or what they were, or near it. */
+  private nameFor(id: string, wanted: string): string {
+    const holder = this.holder(wanted);
+    if (isNamed(wanted) && (holder === null || holder === id)) return wanted;
+    return this.get(id)?.name ?? spareName(wanted, (n) => this.holder(n) !== null);
+  }
+
+  /** Call them this from now on. False when somebody else is. */
+  rename(id: string, name: string): boolean {
+    if (this.nameFor(id, name) !== name) return false;
+    this.db.prepare("UPDATE people SET name = ?, name_key = ? WHERE id = ?").run(name, nameKey(name), id);
+    return true;
+  }
+
+  /** The ones of these that cannot be had, because somebody has them. */
+  taken(names: readonly string[]): string[] { return names.filter((n) => !isNamed(n) || this.holder(n) !== null); }
+
+  /** Everything about them, today. Gives back the name they have, which may not be the one they asked for. */
+  save(person: Person, scores: Scores = NO_SCORES): string {
+    const name = this.nameFor(person.id, person.name);
     this.db.prepare(`
-      INSERT INTO people (id, name, colony, species, avatar, climb, week, week_colony, week_climb, seen, joined)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (id) DO UPDATE SET name = excluded.name, colony = excluded.colony,
+      INSERT INTO people (id, name, name_key, colony, species, avatar, climb, week, week_colony, week_climb, seen, joined)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, name_key = excluded.name_key, colony = excluded.colony,
         species = excluded.species, avatar = excluded.avatar, climb = excluded.climb, week = excluded.week,
         week_colony = excluded.week_colony, week_climb = excluded.week_climb, seen = excluded.seen
-    `).run(person.id, person.name, person.colony, person.species, person.avatar ?? null,
+    `).run(person.id, name, nameKey(name), person.colony, person.species, person.avatar ?? null,
       scores.climb, scores.week, scores.weekColony, scores.weekClimb, Date.now(), today());
+    return name;
   }
 
   get(id: string): Person | null {
@@ -121,7 +165,7 @@ export class People {
     ).all(0, BOARD_SIZE) as unknown as Array<Row & { score: number }>;
     const mine = this.db.prepare(`SELECT ${score} AS score FROM people WHERE id = ? AND ${on}`).get(me, 0) as { score: number } | undefined;
     return {
-      board, period, total: count(0), above: count(mine?.score ?? 0),
+      board, period, total: count(0), above: count(mine?.score ?? 0), taken: this.taken(rivalNames()),
       top: rows.map((r) => ({ id: r.id, name: r.name, species: r.species as SpeciesId, avatar: r.avatar, score: r.score })),
     };
   }

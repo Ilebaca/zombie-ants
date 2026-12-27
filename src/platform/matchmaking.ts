@@ -12,6 +12,7 @@ import { SPECIES_ORDER, tierOf } from "./catalogue";
 import { COLONY_START } from "./colony";
 import type { MatchLog } from "./history";
 import { REGION_CHAPTERS, chapterOf } from "./road";
+import { nameKey } from "./names";
 import { rivalName } from "./rival";
 
 /** Who is across the board: what the plate says, and what the board is dressed in. */
@@ -95,14 +96,28 @@ export function reelOf(colony: number, rand: () => number = Math.random): Oppone
   return [...passing.values()];
 }
 
-/** Seats a computer opponent once the wait is over. `signal` is the player walking away from it. */
+/** How many are made up when somebody can say which of their names are real players'. */
+const SPARES = 8;
+
+/**
+ * Seats a computer opponent once the wait is over. `signal` is the player walking away from it.
+ * `taken` says which names belong to people: the computer never goes by one of those.
+ */
 export class LocalMatchmaker {
-  constructor(private wait = SEARCH_MS, private rand: () => number = Math.random) {}
+  constructor(
+    private wait = SEARCH_MS, private rand: () => number = Math.random,
+    private taken?: (names: string[]) => Promise<readonly string[]>,
+  ) {}
 
   find(colony: number, signal?: AbortSignal, met: readonly Met[] = []): Promise<Opponent> {
-    const rival = makeRival(colony, met, this.rand);
+    const rivals = Array.from({ length: this.taken ? SPARES : 1 }, () => makeRival(colony, met, this.rand));
+    const asked = this.taken?.(rivals.map((r) => r.name)) ?? Promise.resolve([]);
+    const free = asked.then((names) => {
+      const people = new Set(names.map(nameKey));
+      return rivals.find((r) => !people.has(nameKey(r.name))) ?? rivals[0] as Opponent;
+    });
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => resolve(rival), this.wait);
+      const timer = setTimeout(() => { void free.then(resolve); }, this.wait);
       signal?.addEventListener("abort", () => {
         clearTimeout(timer);
         reject(new DOMException("search cancelled", "AbortError"));

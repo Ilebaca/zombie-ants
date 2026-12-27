@@ -10,6 +10,7 @@ import { seeded } from "../engine";
 import type { SpeciesId } from "../engine";
 import { winnings } from "./colony";
 import { makeRival } from "./matchmaking";
+import { nameKey } from "./names";
 
 export type Board = "colony" | "climb";
 /** Everything there ever was, or only this week: troops gained, and the best run, since Monday. */
@@ -58,6 +59,8 @@ export interface RealStandings {
   /** How many real players are on this board at all, and how many are above whoever asked. */
   total: number;
   above: number;
+  /** The names of rivals that real players have since taken. Those rivals are gone. */
+  taken?: string[];
 }
 
 export interface Placed extends Standing { rank: number; me: boolean }
@@ -102,6 +105,9 @@ function rivals(): readonly Rival[] {
   return made;
 }
 
+/** What the rivals are called, for whoever knows which of those names a real player has. */
+export const rivalNames = (): string[] => rivals().map((r) => r.name);
+
 /** How far through the week `at` it is, a few hours at a time. */
 const through = (at: number, now: number): number => Math.min(1, Math.max(0, Math.floor((now - at) / (DAY / 8)) / 56));
 
@@ -132,7 +138,8 @@ function scoreOf(rival: Rival, board: Board, period: Period, now: number): numbe
 export function placesOn(
   board: Board, period: Period, me: Standing, real: RealStandings | null, now: number = Date.now(),
 ): { list: Placed[]; mine: Placed | null } {
-  const held = rivals().slice(0, Math.max(0, RIVALS - (real?.total ?? 0)))
+  const people = new Set([me.name, ...(real?.taken ?? []), ...(real?.top ?? []).map((p) => p.name)].map(nameKey));
+  const held = rivals().filter((r) => !people.has(nameKey(r.name))).slice(0, Math.max(0, RIVALS - (real?.total ?? 0)))
     .map((r): Standing => ({ id: r.id, name: r.name, species: r.species, avatar: r.avatar, score: scoreOf(r, board, period, now) }))
     .filter((r) => r.score > 0);
   const others = [...held, ...(real?.top ?? []).filter((p) => p.id !== me.id)];

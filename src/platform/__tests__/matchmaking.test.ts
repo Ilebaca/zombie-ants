@@ -113,6 +113,18 @@ describe("the offline matchmaker", () => {
     vi.useRealTimers();
   });
 
+  it("never goes by the name of a real player", async () => {
+    vi.useFakeTimers();
+    for (let i = 0; i < 20; i++) {
+      let people: string[] = [];
+      const found = new LocalMatchmaker(10, seeded(i), async (names) => (people = names.slice(0, -1).map((n) => n.toUpperCase()))).find(500);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(people).toHaveLength(7);
+      expect(people).not.toContain((await found).name.toUpperCase());
+    }
+    vi.useRealTimers();
+  });
+
   it("remembers who was met last", async () => {
     vi.useFakeTimers();
     for (let i = 0; i < 30; i++) {

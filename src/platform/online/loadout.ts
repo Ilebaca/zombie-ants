@@ -67,7 +67,7 @@ const BARRED = /nigg|fagg|kike|spic\b|chink|retard|rapist|hitler|nazi|cunt|whore
  * Look-alike digits are read as the letters they stand for before the check.
  */
 export function plainName(name: string): string {
-  const shown = name.normalize("NFKC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 18);
+  const shown = name.normalize("NFKC").replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 18).trim();
   const read = shown.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")
     .replace(/[013457@$]/g, (d) => ({ 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" })[d] ?? d);
   return !shown || BARRED.test(read) ? "Commander" : shown;

@@ -25,6 +25,7 @@
  */
 import { defaultStore, readJson, writeJson, type KeyValueStore } from "./storage";
 import { liveKey, suspendKey } from "./suspend";
+import { defaultName, isNamed } from "./names";
 import { PROFILE_KEY, ProfileStore } from "./profile";
 
 /** Where the roster lives. The saves themselves sit under `PROFILE_KEY:<id>`. */
@@ -211,12 +212,14 @@ export class LocalAccounts implements AccountService {
  * Trimmed, capped at the same eighteen characters `normalise` caps the save's own name to
  * — two different limits would let an account be created under a name the profile then
  * shortened, so the roster and the save would disagree on the first screen that showed
- * both. An empty one falls back rather than being refused: the name is the only thing this
+ * both. An empty one falls back to a name with a number in it rather than being refused: the name is the only thing this
  * screen asks for, and refusing a blank field is a dead end a player has to solve before
  * they have seen the game.
  */
-export const cleanName = (name: string): string =>
-  name.trim().slice(0, 18) || "Commander";
+export const cleanName = (name: string): string => {
+  const typed = name.trim().slice(0, 18);
+  return isNamed(typed) ? typed : defaultName();
+};
 
 function isAccount(a: unknown): a is Account {
   const it = a as Account;

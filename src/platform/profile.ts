@@ -11,6 +11,7 @@ import {
   DIFFICULTIES, opponentModifiers, CHAMBER_MAX, MAPS, RESEARCH_MAX, SPECIES_LEVEL_MAX, SPECIES, speciesLevel, basicLook, chamberCost, lookById,
   looksFor, researchCost, combatPower,
 } from "../engine";
+import { defaultName, isNamed } from "./names";
 import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId, WeekendRule } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
@@ -852,6 +853,8 @@ export class ProfileStore {
         p.newsSeen = newsLatestAt();
       });
     }
+    // Nor is anybody left with the name everybody starts from.
+    if (!isNamed(this.profile.name)) this.update((p) => { p.name = defaultName(); });
   }
 
   get(): Readonly<Profile> { return this.profile; }
@@ -921,7 +924,7 @@ export class ProfileStore {
   reset(): Readonly<Profile> {
     // Nor is who they ARE: their code, and the key their friends know them by.
     const { tourSeen, playerId, onlineKey } = this.profile;
-    this.profile = { ...defaultProfile(), tourSeen, playerId, onlineKey };
+    this.profile = { ...defaultProfile(), name: defaultName(), tourSeen, playerId, onlineKey };
     writeJson(this.store, this.key, this.profile);
     return this.profile;
   }

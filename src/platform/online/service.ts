@@ -7,6 +7,7 @@
  */
 import { FRIEND_RESULTS } from "../friends";
 import type { Person } from "../friends";
+import { nameKey } from "../names";
 import type { Board, Period, RealStandings } from "../standings";
 import type { SpeciesId } from "../../engine";
 import type { OnlineClient } from "./client";
@@ -162,28 +163,56 @@ export class Online {
     this.client.send({ t: "leave" });
   }
 
+  /* ------------------------------------------------------------------------ NAMES */
+
+  /**
+   * Take a name. "offline" is an answer too: nobody else can be asked whose it is, so it is not
+   * given out. A build with no server has nobody to share names with.
+   */
+  async rename(name: string): Promise<"ok" | "taken" | "offline"> {
+    if (!this.client.possible) return "ok";
+    if (!(await this.client.ready(LINE_MS))) return "offline";
+    // A server from before names were anybody's. It would hang up on the question.
+    if (this.client.name === null) return "ok";
+    const answer = await this.reply({ t: "name", name }, (m) => m.t === "named" && m.asked === name ? m : null);
+    if (answer?.ok) this.client.name = name;
+    return answer ? (answer.ok ? "ok" : "taken") : "offline";
+  }
+
+  /** Whether somebody has this name, asked before there is a colony to be. False if nobody can say. */
+  async nameTaken(name: string): Promise<boolean> {
+    const answer = await this.client.askFirst({ t: "names", names: [name] }, REPLY_MS);
+    return answer?.t === "names" && answer.taken.length > 0;
+  }
+
+  /** Which of these names belong to real players, as far as anybody can say. */
+  async taken(names: string[]): Promise<string[]> {
+    if (this.client.name === null) return [];
+    const asked = names.map(nameKey).join();
+    return (await this.reply({ t: "names", names }, (m) => m.t === "names" && m.names.map(nameKey).join() === asked ? m : null))?.taken ?? [];
+  }
+
+  /** Ask, and wait a moment for the one message that answers. */
+  private reply<T>(ask: ClientMessage, read: (m: ServerMessage) => T | null): Promise<T | null> {
+    return new Promise((resolve) => {
+      const done = (answer: T | null): void => { clearTimeout(timer); drop(); resolve(answer); };
+      const timer = setTimeout(() => done(null), REPLY_MS);
+      const drop = this.client.listen((m) => { const answer = read(m); if (answer) done(answer); });
+      if (!this.client.send(ask)) done(null);
+    });
+  }
+
   /* ---------------------------------------------------------------------- FRIENDS */
 
   /** Players whose name has this in it, or null when the server cannot be asked. */
   search(q: string): Promise<Person[] | null> {
-    return new Promise((resolve) => {
-      const done = (found: Person[] | null): void => { clearTimeout(timer); drop(); resolve(found); };
-      const timer = setTimeout(() => done(null), REPLY_MS);
-      const drop = this.client.listen((m) => {
-        if (m.t === "people" && m.q === q) done(m.found.slice(0, FRIEND_RESULTS));
-      });
-      if (!this.client.send({ t: "people", q })) done(null);
-    });
+    return this.reply({ t: "people", q }, (m) => m.t === "people" && m.q === q ? m.found.slice(0, FRIEND_RESULTS) : null);
   }
 
   /** The real players on a leaderboard, or null when the server cannot be asked. */
   standings(board: Board, period: Period, as: { species: SpeciesId; loadout: Loadout }): Promise<RealStandings | null> {
-    return new Promise((resolve) => {
-      const done = (found: RealStandings | null): void => { clearTimeout(timer); drop(); resolve(found); };
-      const timer = setTimeout(() => done(null), REPLY_MS);
-      const drop = this.client.listen((m) => { if (m.t === "standings" && m.standings.board === board && m.standings.period === period) done(m.standings); });
-      if (!this.client.send({ t: "standings", board, period, ...as })) done(null);
-    });
+    return this.reply({ t: "standings", board, period, ...as },
+      (m) => m.t === "standings" && m.standings.board === board && m.standings.period === period ? m.standings : null);
   }
 
   ask(to: string): boolean { return this.client.send({ t: "ask", to }); }

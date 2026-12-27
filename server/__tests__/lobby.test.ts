@@ -47,6 +47,15 @@ describe("finding somebody", () => {
     expect(lobby.matches).toBe(1);
   });
 
+  it("shows the name that is theirs, whatever the phone says", () => {
+    const a = guest("Ada"), b = new Guest({ ...profileOf("Bo") });
+    b.say({ t: "find", entry: entryOf(profileOf("Ada")) });
+    a.find();
+    expect(a.match?.foe).toMatchObject({ id: b.id, name: "Bo" });
+    b.say({ t: "name", name: "sh1t" });
+    expect(b.last("named")).toMatchObject({ ok: false });
+  });
+
   it("plays one of those matches to its end and hands both the same result", () => {
     for (let round = 0; round < 6; round++) {
       const [a, b] = pair();

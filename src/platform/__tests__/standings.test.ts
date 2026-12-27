@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLONY_START, winnings } from "../colony";
 import { MemoryStore } from "../storage";
 import { ProfileStore } from "../profile";
-import { BOARD_SIZE, RIVALS, placesOn, scoreFor, weekLeft, weekOf } from "../standings";
+import { BOARD_SIZE, RIVALS, placesOn, rivalNames, scoreFor, weekLeft, weekOf } from "../standings";
 import type { Board, RealStandings, Standing } from "../standings";
 
 const NOW = Date.UTC(2026, 11, 28), DAY = 86_400_000;
@@ -66,6 +66,19 @@ describe("a leaderboard", () => {
     expect(far.list).toHaveLength(BOARD_SIZE);
     expect(far.list.some((p) => p.me)).toBe(false);
     expect(far.mine!.rank).toBe(9000);
+  });
+});
+
+describe("a rival whose name a real player has", () => {
+  it("is gone, wherever that player is on the board, and nobody else with it", () => {
+    const [one, two, three] = rivalNames().slice(0, 3) as [string, string, string];
+    const names = (r: RealStandings | null, who = me(500)): string[] => placesOn("colony", "all", who, r, NOW).list.map((p) => p.name);
+    const before = names(null);
+    expect(before).toEqual(expect.arrayContaining([one, two, three]));
+    const after = names(real({ taken: [one.toUpperCase()] }));
+    expect(before.filter((n) => !after.includes(n))).toEqual([one]);
+    expect(names(null, { ...me(500), name: two }).filter((n) => n === two), "the player's own").toHaveLength(1);
+    expect(names(real({ top: [{ ...me(9), id: "x", name: three }], total: 1 })).filter((n) => n === three)).toHaveLength(1);
   });
 });
 

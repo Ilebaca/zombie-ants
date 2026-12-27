@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FORM, FRIEND_MAX } from "../../src/platform/friends";
-import { weekOf } from "../../src/platform/standings";
+import { rivalNames, weekOf } from "../../src/platform/standings";
 import { People } from "../people";
 
 const person = (id: string, name = id, colony = 100) => ({ id, name, colony, species: "fire" as const, avatar: null });
@@ -81,6 +81,73 @@ describe("people", () => {
     expect(people.friendsOf("me")).toHaveLength(FRIEND_MAX);
     people.ask("me", "nobody"); people.ask("me", "me");
     expect(people.asksFrom("me").every((p) => ids.includes(p.id))).toBe(true);
+  });
+});
+
+describe("a name", () => {
+  it("belongs to one player, whatever its capitals and spaces", () => {
+    const people = stocked("Milan", "Ada");
+    expect(people.taken(["milan", " MIL AN", "Milan2", "Commander"])).toEqual(["milan", " MIL AN", "Commander"]);
+    expect(people.rename("Ada", "milan")).toBe(false);
+    expect(people.get("Ada")?.name).toBe("Ada");
+    // Their own is theirs to write another way, and what they were called is free again.
+    expect(people.rename("Milan", "MILAN")).toBe(true);
+    expect(people.rename("Milan", "Zed")).toBe(true);
+    expect(people.rename("Ada", "Milan")).toBe(true);
+    expect(people.taken(["Ada", "Zed", "Milan"])).toEqual(["Zed", "Milan"]);
+  });
+
+  it("is given with a number to somebody new who asks for one that is gone, and never taken from its owner", () => {
+    const people = stocked("Milan");
+    const got = people.save(person("x", "milan"));
+    expect(got).toMatch(/^milan\d{3}$/);
+    expect(people.save(person("x", "Milan")), "a second visit gave them another").toBe(got);
+    expect(people.save(person("x", "Bo"))).toBe("Bo");
+    expect(people.save(person("x", "Milan")), "they lost the one they had").toBe("Bo");
+    expect(people.get("Milan")?.name).toBe("Milan");
+    expect(people.save(person("long", "a".repeat(18))) + people.save(person("long2", "a".repeat(18)))).toMatch(/^a{18}a{15}\d{3}$/);
+  });
+
+  it("is Commander and a number for everybody who has not chosen one", () => {
+    const people = new People();
+    const names = Array.from({ length: 50 }, (_, i) => people.save(person(`p${i}`, "Commander")));
+    for (const name of names) expect(name).toMatch(/^Commander\d{5}$/);
+    expect(new Set(names).size).toBe(50);
+  });
+
+  it("is taken off a rival on every board, whether or not that player is on it", () => {
+    const rival = rivalNames()[3]!, people = stocked("a");
+    people.save(person("b", rival, 50));
+    expect(people.standings("climb", "week", "a").taken).toEqual([rival]);
+  });
+
+  it("goes back to nobody with a deleted account", () => {
+    const people = stocked("Milan");
+    people.forget("Milan");
+    expect(people.taken(["Milan"])).toEqual([]);
+  });
+
+  it("is settled once for the players of an older server: the first keeps it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ants-")), path = join(dir, "people.db");
+    try {
+      const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+      const old = new DatabaseSync(path);
+      old.exec("CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT NOT NULL, colony INTEGER NOT NULL, species TEXT NOT NULL, avatar TEXT, seen INTEGER NOT NULL)");
+      for (const [id, name] of [["c", "Milan"], ["b", "milan"], ["a", "Commander"], ["d", "Commander"], ["e", "Ada"]]) {
+        old.prepare("INSERT INTO people VALUES (?, ?, 100, 'fire', NULL, 1)").run(id!, name!);
+      }
+      old.close();
+      for (let visit = 0; visit < 2; visit++) {
+        const people = new People(path);
+        const [first, second, x, y, ada] = ["c", "b", "a", "d", "e"].map((id) => people.get(id)!.name);
+        expect([first, ada]).toEqual(["Milan", "Ada"]);
+        expect(second).toMatch(/^milan\d{3}$/);
+        expect(x).toMatch(/^Commander\d{5}$/);
+        expect(y).toMatch(/^Commander\d{5}$/);
+        expect(people.save(person("b", "milan"))).toBe(second);
+        people.close();
+      }
+    } finally { rmSync(dir, { recursive: true }); }
   });
 });
 

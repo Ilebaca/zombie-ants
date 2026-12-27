@@ -10,7 +10,7 @@ import { WIRE_VERSION } from "../src/platform/online/wire";
 import type {
   Circle, ClientMessage, Entry, Foe, Guest, MatchOver, Seat, ServerMessage, TurnedAway,
 } from "../src/platform/online/wire";
-import { readLoadout } from "../src/platform/online/loadout";
+import { plainName, readLoadout } from "../src/platform/online/loadout";
 import type { Status } from "../src/platform/friends";
 import type { Fighter } from "../src/platform/online/loadout";
 import { People } from "./people";
@@ -85,7 +85,7 @@ export class Lobby {
     const id = idOf(hello.token);
     const fighter = readLoadout(hello.loadout, hello.species);
     if (!fighter) { line.close("bad-message"); return null; }
-    this.people.save({ id, ...fighter.person }, fighter.scores);
+    const name = this.people.save({ id, ...fighter.person }, fighter.scores);
 
     this.people.stats.visit(id, hello.device ?? "web");
 
@@ -97,7 +97,7 @@ export class Lobby {
     this.people.stats.crowd(this.online);
     if (before) { this.unqueue(player); before.close("elsewhere"); }
 
-    line.send({ t: "welcome", id });
+    line.send({ t: "welcome", id, name });
     if (player.room) {
       const seat = player.room.seatFor(id);
       player.room.arrive(seat);
@@ -109,6 +109,9 @@ export class Lobby {
     this.tellFriends(id);
     return player;
   }
+
+  /** Which of these names somebody has. Anybody may ask, even before they are anybody. */
+  names(line: Line, names: string[]): void { line.send({ t: "names", names, taken: this.people.taken(names) }); }
 
   /** Their connection has gone. A newer one may already have taken over. */
   drop(player: Player, line: Line): void {
@@ -135,6 +138,14 @@ export class Lobby {
     switch (m.t) {
       case "hello": return;                               // once is enough
       case "ping": player.line?.send({ t: "pong" }); return;
+      case "name": {
+        // A name nobody should have to read is not theirs to take either.
+        const ok = plainName(m.name) === m.name && this.people.rename(id, m.name);
+        player.line?.send({ t: "named", asked: m.name, ok });
+        if (ok) this.tellFriends(id);
+        return;
+      }
+      case "names": if (player.line) this.names(player.line, m.names); return;
       case "away": room?.leave(room.seatFor(id)); return;
       case "back": room?.arrive(room.seatFor(id)); return;
       case "played": this.people.stats.count(m.mode); return;
@@ -182,13 +193,16 @@ export class Lobby {
 
   /* -------------------------------------------------------------------- PAIRING */
 
-  private ready(entry: Entry): Ready | null {
+  private ready(player: Player, entry: Entry): Ready | null {
     const fighter = readLoadout(entry.loadout, entry.species);
-    return fighter && { fighter, entry };
+    if (!fighter) return null;
+    // The name on the plate is the one that is theirs, whatever their phone says it is.
+    fighter.person.name = this.people.get(player.id)?.name ?? fighter.person.name;
+    return { fighter, entry };
   }
 
   private find(player: Player, entry: Entry): void {
-    const ready = this.ready(entry);
+    const ready = this.ready(player, entry);
     if (!ready || player.room) return;
     this.leaveParty(player);
     this.unqueue(player);
@@ -266,7 +280,7 @@ export class Lobby {
 
   /** Open a room and ask a friend in, or ask again from the room already open. */
   private invite(from: Player, to: string, entry: Entry): void {
-    const mine = this.ready(entry);
+    const mine = this.ready(from, entry);
     const them = this.players.get(to);
     if (!mine || from.room || !this.people.areFriends(from.id, to) || !them?.line) { this.sendParty(from); return; }
     const open = from.party;
@@ -286,7 +300,7 @@ export class Lobby {
   }
 
   private join(player: Player, id: string, entry: Entry): void {
-    const party = this.parties.get(id), mine = this.ready(entry);
+    const party = this.parties.get(id), mine = this.ready(player, entry);
     if (!party || party.asked !== player.id || party.answer !== "invited" || !mine || player.room) { this.sendParty(player); return; }
     this.leaveParty(player);
     this.unqueue(player);
@@ -308,7 +322,7 @@ export class Lobby {
 
   /** What somebody is bringing. With both of them sure of it, the match begins. */
   private setReady(player: Player, entry: Entry, ready: boolean): void {
-    const { party } = player, mine = this.ready(entry);
+    const { party } = player, mine = this.ready(player, entry);
     const me = party && this.memberOf(party, player);
     if (!party || !me || !mine || player.room) return;
     Object.assign(me, mine, { ready });

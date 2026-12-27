@@ -112,6 +112,10 @@ export type Mode = (typeof MODES)[number];
 export type ClientMessage =
   | { t: "hello"; wire: number; rules: string; token: string; loadout: Loadout; species: SpeciesId; device?: Device }
   | { t: "ping" }
+  /** Be called this from now on, if nobody else is. */
+  | { t: "name"; name: string }
+  /** Which of these belong to somebody. The one thing that may be asked before saying hello. */
+  | { t: "names"; names: string[] }
   /** The app went off screen, or came back to it. */
   | { t: "away" } | { t: "back" }
   /** A match or a run began on this phone. */
@@ -137,7 +141,10 @@ export type ClientMessage =
   | { t: "forget" };
 
 export type ServerMessage =
-  | { t: "welcome"; id: string }
+  /** The name is the one this player HAS, which is not always the one their phone said. */
+  | { t: "welcome"; id: string; name?: string }
+  | { t: "named"; asked: string; ok: boolean }
+  | { t: "names"; names: string[]; taken: string[] }
   | { t: "turned-away"; why: TurnedAway }
   | { t: "pong" }
   | { t: "start"; match: MatchStart }
@@ -160,6 +167,8 @@ export type ServerMessage =
 
 /** The longest message a phone has any reason to send. */
 export const MAX_MESSAGE = 16_384;
+/** The most names one question may be about. */
+export const NAMES_MAX = 20;
 
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -213,6 +222,10 @@ export function readClient(text: string): ClientMessage | null {
         ? { t: "hello", wire: m.wire, rules: m.rules, token: m.token, species: m.species,
           loadout: m.loadout as unknown as Loadout, device: DEVICES.find((d) => d === m.device) ?? "web" }
         : null;
+    case "name": return isText(m.name, 40) ? { t: "name", name: m.name } : null;
+    case "names":
+      return Array.isArray(m.names) && m.names.length <= NAMES_MAX && m.names.every((n) => isText(n, 40))
+        ? { t: "names", names: m.names as string[] } : null;
     case "played": {
       const mode = MODES.find((one) => one === m.mode);
       return mode ? { t: "played", mode } : null;

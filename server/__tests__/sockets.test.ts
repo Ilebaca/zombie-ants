@@ -58,6 +58,16 @@ describe("the door", () => {
     expect((await b.get("foe")).away).toBeGreaterThan(0);
   });
 
+  it("says whether a name is taken to somebody who is nobody yet", async () => {
+    const a = await call(), b = await call();
+    a.say(helloOf(profileOf("Ada")));
+    expect((await a.get("welcome")).name).toBe("Ada");
+    b.say({ t: "names", names: ["ada", "Bo"] });
+    expect((await b.get("names")).taken).toEqual(["ada"]);
+    b.say({ t: "names", names: Array(21).fill("x") });
+    expect((await b.get("turned-away")).why).toBe("bad-message");
+  });
+
   it.each([
     ["nonsense", "not json"],
     ["a move before hello", JSON.stringify({ t: "ping" })],

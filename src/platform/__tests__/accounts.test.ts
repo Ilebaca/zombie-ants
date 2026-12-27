@@ -40,7 +40,8 @@ describe("creating one", () => {
   });
 
   it("falls back rather than refusing an empty name", () => {
-    expect(cleanName("   ")).toBe("Commander");
+    expect(cleanName("   ")).toMatch(/^Commander\d{5}$/);
+    expect(cleanName("commander")).toMatch(/^Commander\d{5}$/);
     expect(cleanName("a".repeat(40)).length).toBe(18);
   });
 

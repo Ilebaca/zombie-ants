@@ -61,7 +61,8 @@ describe("a device with nothing on it", () => {
     const { root, entered } = build(accounts);
     tap(root, "signinGo");
     expect(entered.length).toBe(1);
-    expect(entered[0]?.name).toBe("Commander");
+    expect(entered[0]?.name).toMatch(/^Commander\d{5}$/);
+    expect(entered[0]?.name, "not the one it showed").toBe(root.querySelector<HTMLInputElement>("#signinName")?.placeholder);
   });
 });
 

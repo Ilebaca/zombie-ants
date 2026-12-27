@@ -65,6 +65,7 @@ export type { Cue, Feedback, Track } from "./feedback";
 export {
   FUSE_COST, FUSE_DEALS, FUSE_FUEL, LARVA_MYCEL, fuseDeal, nextTier,
 } from "./exchange";
+export { defaultName, isNamed, nameKey } from "./names";
 export { LEGACY_ID, LocalAccounts, cleanName, keyFor } from "./accounts";
 export {
   askToPersist, installSteps, isInstalled, isIos, saveRisk, storageIsDurable,

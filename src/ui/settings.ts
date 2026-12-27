@@ -2,7 +2,8 @@
  * Confirmation labels and feedback stay with the controls that need them.
  */
 import { groupSections } from "./groups";
-import { BUILD, importProfile } from "../platform";
+import { BUILD, importProfile, isNamed } from "../platform";
+import { plainName } from "../platform/online/loadout";
 import type { ForcedUpdate } from "../platform/live";
 import type { ProfileStore } from "../platform";
 import { el, screenEl, screenHeader, toast } from "./chrome";
@@ -13,6 +14,8 @@ import { codeCopy, codeField, codePanel } from "./backupcode";
 export interface SettingsOptions {
   profile: ProfileStore;
   onBack: () => void;
+  /** Ask for a name. Nobody has to be asked where there is nobody to share names with. */
+  onRename?: (name: string) => Promise<"ok" | "taken" | "offline">;
   onHowToPlay: () => void;
   /** Flipping a switch writes the profile AND tells the live device — see `App`. */
   onFeedbackChanged: () => void;
@@ -47,7 +50,7 @@ export function buildSettings(opts: SettingsOptions): HTMLElement {
 
   scroll.append(
     el("div", "secthead", "Your colony"),
-    nameRow(opts.profile, root),
+    nameRow(opts, root),
     goRow({
       mark: "friends",
       title: "Sign out",
@@ -309,7 +312,7 @@ function deleteRow(onDelete: () => void): HTMLElement {
  * Saved on blur and on Enter rather than per keystroke — a write per character is a write
  * per character, and the profile is normalised and persisted on every one.
  */
-function nameRow(store: ProfileStore, root: HTMLElement): HTMLElement {
+function nameRow({ profile: store, onRename }: SettingsOptions, root: HTMLElement): HTMLElement {
   const row = shell({
     mark: "crown",
     title: "Name",
@@ -323,15 +326,25 @@ function nameRow(store: ProfileStore, root: HTMLElement): HTMLElement {
   field.value = store.get().name;
   field.setAttribute("aria-label", "Colony name");
 
-  const save = (): void => {
-    const typed = field.value.trim();
-    const saved = store.update((p) => { p.name = typed || p.name; }).name;
-    // The store is the authority: it clamps the length and refuses an empty name, so the
-    // field is put back to whatever was actually kept rather than to what was typed.
-    field.value = saved;
-    toast(root, `Name → ${saved}`, "hive");
+  const save = async (): Promise<void> => {
+    const was = store.get().name, typed = plainName(field.value);
+    // Nothing typed, or nothing new: the field goes back to what the colony is called.
+    if (!field.value.trim() || typed === was) { field.value = was; return; }
+    if (!isNamed(typed)) {
+      field.value = was;
+      toast(root, "That name cannot be used", "bad");
+      return;
+    }
+    // A name belongs to one player, and it is the server that knows whose (server/people.ts).
+    field.disabled = true;
+    const answer = onRename ? await onRename(typed) : "ok";
+    field.disabled = false;
+    if (answer === "ok") store.update((p) => { p.name = typed; });
+    field.value = store.get().name;
+    if (answer === "ok") toast(root, `Name → ${field.value}`, "hive");
+    else toast(root, answer === "taken" ? `${typed} is taken` : "You need to be online to change your name", "bad");
   };
-  field.onblur = save;
+  field.onblur = () => { void save(); };
   field.onkeydown = (e: KeyboardEvent): void => { if (e.key === "Enter") field.blur(); };
 
   row.appendChild(field);

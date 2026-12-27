@@ -6539,6 +6539,26 @@ between two people, with "no pop ups everywhere", one designated area.
 - **The score** is every match between the two that was ever finished, a stranger's match before
   they were friends included (`battles` in `server/people.ts`). It goes with a deleted account.
 
+## Names (27 December 2026)
+
+Every colony name belongs to one player. "Ada", "ada" and "A da" are one name (`nameKey` in
+`platform/names.ts`).
+
+- **The server decides** (`people.name_key`, unique, in `server/people.ts`). Settings asks for a
+  name (`name` in `online/wire.ts`) and keeps it only on a yes; with no line to the server the
+  name cannot be changed. The first screen asks before there is a colony (`names`, the only
+  message allowed before `hello`). A name is free again when its player renames or deletes.
+- **`welcome` says what the player is called.** Somebody who turns up with a name that is taken
+  keeps the one they had, or gets it with a number, and is told. So no route around the
+  question ends in two of one name, and match plates use the server's name, not the phone's.
+- **Nobody is plain "Commander".** Whoever has not chosen a name is Commander and five digits.
+- **The computer gives way.** A rival on the leaderboard whose name a real player takes is gone
+  (`RealStandings.taken`), and a computer opponent is made up eight times over so that one with
+  a free name can sit down (`LocalMatchmaker`).
+- **An older server's players** are settled once, when it is updated: whoever came first keeps
+  the name. `WIRE_VERSION` did not change, so the game and an older server still talk; names are
+  simply not checked until the server is updated.
+
 ## Leaderboards (27 December 2026)
 
 The trophy on Home: the biggest colonies, and at a tap the best scores in Infinite
