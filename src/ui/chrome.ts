@@ -800,20 +800,6 @@ export function toast(host: HTMLElement, msg: string, kind: ToastKind = "good"):
   while (box.children.length > 3) box.removeChild(box.firstChild as ChildNode);
 }
 
-/**
- * Where you are in the three steps before a match.
- *
- * The flow gave no sign it WAS a flow: three screens, each with a back arrow and a quiet
- * "Next", and nothing saying how many more there were.
- */
-export function setupSteps(current: number, total = 2): HTMLElement {
-  const row = el("div", "setupsteps");
-  for (let i = 0; i < total; i++) {
-    row.appendChild(el("span", "sstep" + (i === current ? " on" : i < current ? " done" : "")));
-  }
-  return row;
-}
-
 /** A mark in a wrapper, so the flex row can size it without the SVG shrinking. */
 /**
  * A colony's face: its painted icon where there is one, and its drawn head where there

@@ -1449,23 +1449,7 @@ body,
 .amt.reward b { font-weight: 900; }
 
 /* --------------------------------------------------------------- SETUP
-   Three screens that never said they were three screens. Dots at the top,
-   and the "Next" that is the only action on the screen looks like it. */
-.setupsteps {
-  display: flex;
-  justify-content: center;
-  gap: 7px;
-  margin: 2px 0 6px;
-}
-.sstep {
-  width: 22px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .12);
-}
-.sstep.done { background: var(--grass-edge); }
-.sstep.on { width: 30px; background: var(--grass-glow); }
-
+   The "Next" that is the only action on the screen looks like it. */
 #mapNext, #toFormation {
   background: var(--grass);
   color: #10300c;
@@ -9414,14 +9398,6 @@ body,
   background: var(--hud-well);
   box-shadow: none !important;
 }
-
-/* THE SETUP SCREEN'S HEAD NEEDED A PLATE ONE LEVEL OUT while there was a
-   plate at all: `setupSteps` is appended BESIDE `screenHeader` rather than
-   inside it, so a card on `.screentop` left the two step dots just outside
-   its bottom edge, reading as clipped. With the title standing alone there is
-   nothing for them to fall out of, and all that is left is the gap between
-   the title and the rail under it. */
-#formation .setupsteps { margin-top: var(--inrow); }
 
 /* AND THE SAME STROKE WAS ON EVERYTHING ELSE THE FIRST LANGUAGE OUTLINES.
    The card and well lists above are the blocks; this is every other surface

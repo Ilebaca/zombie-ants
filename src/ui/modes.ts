@@ -88,7 +88,11 @@ const TAP_PX = 8, SWIPE = 0.18;
 function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLElement[] {
   const box = el("div", "modeslide"), rail = el("div", "moderail");
   rail.append(...modes.map((m) => m.card));
-  box.appendChild(rail);
+  // How many there are to swipe through, and which one this is.
+  const lines = el("div", "modelines");
+  lines.setAttribute("aria-hidden", "true");
+  lines.append(...modes.map(() => el("i")));
+  box.append(rail, lines);
   let at = 0, dragged = false;
   let from: { id: number; x: number; y: number } | null = null;
 
@@ -102,7 +106,10 @@ function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLEl
   };
   const settle = (to: number): void => {
     at = Math.max(0, Math.min(modes.length - 1, to));
-    for (const [i, m] of modes.entries()) m.card.classList.toggle("on", i === at);
+    for (const [i, m] of modes.entries()) {
+      m.card.classList.toggle("on", i === at);
+      lines.children[i]?.classList.toggle("on", i === at);
+    }
     box.classList.remove("held");
     show(at);
   };

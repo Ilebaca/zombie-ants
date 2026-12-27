@@ -2511,11 +2511,6 @@ in-game] screens and try to keep it clean".
     declaration — a box-shadow is one property, so an armed state that forgot would
     quietly flatten the button it is marking.
   - **AND END TURN IS THE ONE BRIGHT THING**, the rule home follows with PLAY.
-- **THE SETUP SCREEN'S BLOCK IS ONE LEVEL OUT.** `setupSteps` is appended BESIDE
-  `screenHeader` rather than inside it, so a plate on `.screentop` left the two step dots
-  just below the card's bottom edge, reading as clipped by it. The plate is on
-  `.setuptop`, which is the title AND its rail — and they belong together: the rail says
-  which of the two steps the title is naming.
 - **AND THE INVITATION IS IN THE FLOW.** It was `position: absolute; top: 0` with the
   header reserving a hand-measured 78px for it — two numbers that have to agree, and the
   day the bar became a card with the shared padding they stopped. As a block in the
@@ -6475,7 +6470,8 @@ offline precache, existing cover fit, timing, fade and failure watchdog.
 ## Infinite (26 December 2026)
 
 A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`), on a slider that always
-opens on the 9×9 with the other smaller beside it; names only, and the best score on the picture, and the 9×9 is
+opens on the 9×9 with the other smaller beside it; names only, the best score on the picture, and a line under
+them for each there is to swipe through (the two step lines the setup screens had at the top are gone), and the 9×9 is
 exactly as it was. During the guided tour Play still goes straight to the formation.
 
 **What it is.** One group of ants on a board seven tiles across that never ends. Each turn

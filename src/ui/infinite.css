@@ -6,11 +6,11 @@
 /* One card in the middle and the edge of the other beside it. Both are laid out at full size,
    and the one that is away from the middle is drawn smaller. */
 #modes .modeslide {
-  --card: min(72%, 380px);
+  --card: min(72%, 380px, calc(38 * var(--game-vh)));
   flex: 1;
   min-height: 0;
   display: grid;
-  align-items: center;
+  align-content: center;
   width: 100%;
   overflow: hidden;
   touch-action: pan-y;
@@ -71,7 +71,11 @@
   color: #ffd23f;
   font: 400 var(--fs-body)/1 var(--font-display);
 }
-@media (prefers-reduced-motion: reduce) { #app #modes .mode-card { transition: none; } }
+/* A line for each there is to swipe through, the longer green one being this one. */
+#modes .modelines { display: flex; justify-content: center; gap: 8px; padding-top: 20px; }
+#modes .modelines i { width: 24px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .2); transition: width 200ms ease, background 200ms ease; }
+#modes .modelines i.on { width: 36px; background: var(--hud-go); }
+@media (prefers-reduced-motion: reduce) { #app #modes .mode-card, #modes .modelines i { transition: none; } }
 
 /* What the ant's ability does up there, under its name. */
 #app .setupclimb {

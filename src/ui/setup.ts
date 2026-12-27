@@ -28,7 +28,7 @@ import type { ProfileStore } from "../platform";
 import { groundFor } from "./regions";
 import { antHead, drawSnapshot, groundReady, lookCol, setFactionColor } from "../render";
 import { cutCoverFor } from "./covers";
-import { el, hudMark, resourcePrice, screenEl, screenHeader, setupSteps } from "./chrome";
+import { el, hudMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { showRewardReveal } from "./reward-reveal";
 import { icon } from "./icons";
 import { powerTag, updatePowerTag } from "./power-tag";
@@ -214,7 +214,6 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       onBack: () => (step === "shape" || o.climb ? o.onBack() : back()),
       backId: "setupBack",
     });
-    if (!o.climb) head.appendChild(setupSteps(step === "shape" ? 0 : 1));
     climbs.textContent = o.climb?.(o.choices.species) ?? "";
 
     label.replaceChildren();

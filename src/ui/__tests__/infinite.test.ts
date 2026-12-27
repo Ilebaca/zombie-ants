@@ -55,7 +55,6 @@ describe("getting to it", () => {
     $("#goPlay")!.click();
     infinite();
     expect($("#climbers .screenh")!.textContent).toBe("Colony");
-    expect($("#climbers .setupsteps")).toBeNull();
     expect(Object.values(CLIMB_ABILITY)).toContain($("#climbers .setupclimb")!.textContent);
     $("#climbers #setupBack")!.click();
     expect($("#modes")!.classList.contains("hidden")).toBe(false);
@@ -110,6 +109,14 @@ describe("the slider", () => {
     expect([middle(), $("#formation")]).toEqual(["modeBoard", null]);
     $("#modeBoard")!.click();
     expect($("#formation")).toBeTruthy();
+  });
+
+  it("shows a line for each one under it, and which one this is", () => {
+    $("#goPlay")!.click();
+    const lines = (): boolean[] => Array.from($(".modelines")!.children, (l) => l.classList.contains("on"));
+    expect(lines()).toEqual([true, false]);
+    swipe(-150);
+    expect(lines()).toEqual([false, true]);
   });
 
   it("has a Next under it, for whichever is in the middle", () => {

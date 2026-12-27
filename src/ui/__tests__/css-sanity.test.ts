@@ -2003,24 +2003,6 @@ describe("every block is padded the same", () => {
 });
 
 /**
- * AND THE SETUP SCREEN'S HEAD IS A BLOCK ONE LEVEL OUT.
- *
- * `setupSteps` is appended BESIDE `screenHeader` rather than inside it, so a plate on
- * `.screentop` leaves the two step dots just below the card's bottom edge, reading as
- * clipped by it. Nothing a jsdom test can see would notice: the markup is identical and
- * only the cascade decides which box the plate lands on.
- */
-describe("the setup screen's head is one block", () => {
-  const whole = read("skin.css");
-  const pad = designBlock(whole, "A TITLE IS A BLOCK, AND EVERY BLOCK IS PADDED THE SAME");
-
-  it("plates neither the head nor the title, and spaces the rail under it", () => {
-    expect(pad, "the setup head is plated again").not.toContain("#formation .setuptop {");
-    expect(ruleFor(pad, "#formation .setupsteps")).toMatch(/margin-top:\s*var\(--inrow\)/);
-  });
-});
-
-/**
  * NO OUTLINE ON A BLOCK, AND A STANDALONE TITLE.
  *
  * Three reports against the build before it, each the opposite of a decision that had
