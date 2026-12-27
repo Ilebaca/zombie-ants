@@ -38,6 +38,7 @@ import {
   slotChapter, slotsOpen, totalsOf, traitDef,
 } from "./traits";
 import type { TraitItem, TraitScope, TraitTier, TraitTotals } from "./traits";
+import { SKINS } from "./skins";
 import { weekOf } from "./standings";
 import type { PlayedWeek } from "./standings";
 import { faceOf, isAvatar, isFreeAvatar, rollHatchAvatar } from "./avatars";
@@ -1084,7 +1085,7 @@ export class ProfileStore {
    */
   lookFor(species: SpeciesId): Look {
     const id = this.profile.look[species];
-    const worn = id ? lookById(id) : null;
+    const worn = SKINS.on && id ? lookById(id) : null;
     return worn && worn.species === species && this.hasSkin(id as string)
       ? worn
       : basicLook(species);

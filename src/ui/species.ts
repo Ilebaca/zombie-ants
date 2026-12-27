@@ -7,6 +7,7 @@ import {
 import type { Look, SpeciesId } from "../engine";
 import {
   SPECIES_NOTES, tierOf,
+  SKINS,
 } from "../platform";
 import type { ProfileStore, TraitKind } from "../platform";
 import { antPortrait, buyButton, el, redraw, screenEl, screenHeader, toast } from "./chrome";
@@ -92,7 +93,7 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
     skins.setAttribute("aria-expanded", "false");
     skins.setAttribute("aria-controls", "speciesSkinsPicker");
     skins.appendChild(skinsIcon());
-    tagActions.append(rarity, skins);
+    tagActions.append(rarity, ...(SKINS.on ? [skins] : []));
     tags.append(tagActions, rating);
     main.prepend(tags);
     main.appendChild(upgrade);

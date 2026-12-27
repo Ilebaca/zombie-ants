@@ -2688,6 +2688,10 @@ twice. A rarity is a promise about how hard something is to get; it has to mean 
   renumbered — renumbering is exactly how a rung ends up meaning two things again. A test
   holds that no colony has taken it.
 
+**SKINS ARE TURNED OFF** (`SKINS.on` in `platform/skins.ts`, 27 December 2026: "we won't be
+having those in a while"). Nothing offers them and nothing draws one, on this phone or the
+other player's; what a save has found is kept. The rest of this is how they work when they are on.
+
 **SKINS — WHAT A COLONY LOOKS LIKE** (`engine/skins.ts`, `platform/skins.ts`, the picker in
 `ui/species.ts`). Every colony has THREE looks: the one it is born with and two that are
 found. A look changes nothing about the game — no stat, no rule, no number that reaches

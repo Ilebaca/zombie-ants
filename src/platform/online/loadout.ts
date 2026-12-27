@@ -12,6 +12,7 @@ import type { PlayerMods, SpeciesId } from "../../engine";
 import { modsFrom, normalise } from "../profile";
 import type { Profile } from "../profile";
 import type { Person } from "../friends";
+import { SKINS } from "../skins";
 import { scoreFor } from "../standings";
 
 export type Loadout = Pick<Profile,
@@ -54,7 +55,7 @@ export function readLoadout(raw: unknown, species: SpeciesId): Fighter | null {
     person: { name: plainName(profile.name), avatar: profile.avatar, colony: profile.colony, species },
     scores: { climb: profile.climb.best, week: profile.week.at, weekColony: scoreFor("colony", "week", profile), weekClimb: scoreFor("climb", "week", profile) },
     mods, power: combatPower(species, mods).total, level: mods.researchLevel ?? 0,
-    look: worn && profile.skins.includes(worn) && lookById(worn)?.species === species ? worn : null,
+    look: SKINS.on && worn && profile.skins.includes(worn) && lookById(worn)?.species === species ? worn : null,
   };
 }
 

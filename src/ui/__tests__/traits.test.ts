@@ -8,9 +8,9 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, beforeEach } from "vitest";
 import { ProfileStore, TRAITS, TRAIT_SLOTS, TRAIT_TIER, effectFigure, scopeName } from "../../platform";
-import { MemoryStore } from "../../platform";
+import { MemoryStore, SKINS } from "../../platform";
 import { buildInventory, buildTraitSlots } from "../traits";
 import { dismissTraitPopups } from "../trait-popovers";
 import { buildSpeciesPage } from "../species";
@@ -513,6 +513,14 @@ describe("inline species loadouts", () => {
  * on this screen is three cards and a tap.
  */
 describe("choosing a colony's look", () => {
+  beforeEach(() => { SKINS.on = true; });
+  afterEach(() => { SKINS.on = false; });
+
+  it("is not offered while there are no skins", () => {
+    SKINS.on = false;
+    expect(page(grown()).querySelector("#spgSkinsToggle, .skincard")).toBeNull();
+  });
+
   const grown = (): ProfileStore => {
     const s = new ProfileStore(new MemoryStore());
     s.update((p) => { p.colony = 2_000_000; });

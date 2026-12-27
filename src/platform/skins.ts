@@ -2,6 +2,14 @@
 import { UNLOCKABLE_LOOKS, looksFor } from "../engine";
 import type { Look, SpeciesId, TierId } from "../engine";
 
+/**
+ * WHETHER THERE ARE SKINS AT ALL. "We have to turn off skins for now, we won't be having those
+ * in a while." Off, no screen offers them and every colony is drawn in the look it was born
+ * with, in every match and on both phones. What a save has found and chosen is kept as it is,
+ * so turning this back on is all it takes.
+ */
+export const SKINS = { on: false };
+
 /** Cosmetic rarity metadata; independent of the hatch reward table. */
 export const SKIN_TIERS: readonly TierId[] =
   [...new Set(UNLOCKABLE_LOOKS.map((l) => l.tier).filter((t): t is TierId => !!t))];

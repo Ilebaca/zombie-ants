@@ -10,7 +10,7 @@ import type { MatchSetup, Player, SpeciesId, WeekendRule } from "../engine";
 import type { ShapeId } from "../engine";
 import {
   DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
-  SEARCH_MS, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  SEARCH_MS, SKINS, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
@@ -2079,7 +2079,7 @@ export class App {
     // The one across the board is remembered with the match, so a name and a colony size
     // on the soil do not change under the player between two sittings.
     const seated: Opponent | undefined = live ? { ...live.foe, human: true } : resume?.foe ?? foe;
-    const foeLook = seated?.look ? lookById(seated.look) : null;
+    const foeLook = SKINS.on && seated?.look ? lookById(seated.look) : null;
     // The skin's palette is part of the colony (engine/skins.ts), so the whole UI takes
     // it — the board, the chips, the buttons. The opponent always fields the basic look:
     // a colony has to read as the species it is, and the one wearing something found is

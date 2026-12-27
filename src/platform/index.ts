@@ -97,7 +97,7 @@ export {
   SLOT_STEP, slotChapter, slotOpen, slotsOpen,
   byRarity,
 } from "./traits";
-export { SKIN_TIERS, lockedLooks, rollSkin, skinProgress, skinTier } from "./skins";
+export { SKINS, SKIN_TIERS, lockedLooks, rollSkin, skinProgress, skinTier } from "./skins";
 export {
   AVATAR_IDS, HATCH_AVATAR_TIERS, HATCH_AVATAR_CHANCE, hatchAvatarTier, rollHatchAvatar, DEFAULT_AVATAR, FREE_AVATARS, HATCH_AVATARS, ROAD_AVATARS,
   avatarName, avatarProgress, avatarTier, faceOf, isAvatar, isFreeAvatar, lockedAvatars, roadAvatar,

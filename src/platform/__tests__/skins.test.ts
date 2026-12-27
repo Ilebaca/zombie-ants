@@ -6,7 +6,7 @@
  * no bag and no slot, finding one twice is finding it once, and a colony can only ever
  * wear one of its own.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   LOOKS, TIERS, TIER_LADDER, UNLOCKABLE_LOOKS, basicLook, lookById, looksFor,
 } from "../../engine";
@@ -15,7 +15,27 @@ import { TRAIT_TIER } from "../traits";
 import { SPECIES } from "../../engine";
 import type { SpeciesId } from "../../engine";
 import { MemoryStore, ProfileStore, defaultProfile, normalise } from "../index";
-import { SKIN_TIERS, lockedLooks, rollSkin, skinProgress, skinTier } from "../skins";
+import { loadoutFrom, readLoadout } from "../online/loadout";
+import { SKINS, SKIN_TIERS, lockedLooks, rollSkin, skinProgress, skinTier } from "../skins";
+
+// They are off in the game for now, and everything here is what they do when they are not.
+beforeEach(() => { SKINS.on = true; });
+afterEach(() => { SKINS.on = false; });
+
+describe("while they are turned off", () => {
+  it("draws every colony as it was born, on both phones, and forgets nothing", () => {
+    const s = new ProfileStore(new MemoryStore()), look = looksFor("fire")[2]!;
+    s.findSkin(look.id);
+    s.wearSkin("fire", look.id);
+    expect(readLoadout(loadoutFrom(s.get(), "fire"), "fire")?.look).toBe(look.id);
+    SKINS.on = false;
+    expect(s.lookFor("fire")).toBe(basicLook("fire"));
+    expect(readLoadout(loadoutFrom(s.get(), "fire"), "fire")?.look).toBeNull();
+    s.update((p) => { p.colony += 1; });
+    SKINS.on = true;
+    expect(s.lookFor("fire")).toBe(look);
+  });
+});
 
 const ALL = Object.keys(SPECIES) as SpeciesId[];
 
