@@ -278,7 +278,8 @@ describe("friends", () => {
     // The player is not a friend of their own.
     expect(Array.from(a.host.querySelectorAll("#friends .frname"), (e) => e.textContent)).toEqual(["Bobby"]);
     expect(a.see("#friends .secthead")).toBeNull();
-    expect([a.read(".frtitle"), a.read(".frhere"), a.read(".frrow .frsquare")]).toEqual(["1 friend", "1 online", "Challenge"]);
+    expect([a.read(".frtitle"), a.read(".frhere"), a.see(".frrow .frsquare")!.getAttribute("aria-label")]).toEqual(["1 friend", "1 online", "Challenge Bobby"]);
+    expect(a.see(".frrow .frsquare")!.childElementCount, "the swords are the label").toBe(1);
     return [a, b];
   }
 

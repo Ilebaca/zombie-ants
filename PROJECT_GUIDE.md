@@ -6523,7 +6523,7 @@ between two people, with "no pop ups everywhere", one designated area.
   standing on a band with the count, who is online and Add, then compact rows, then one wide
   Invite friends. Adding somebody is a page of its own behind that button.
 - **A row** is a face, a name over its troops, Won and Lost against them, and a button:
-  Challenge when they are online, Info when not. The player is not in their own list. A row opens that friend's page: when they were last here, the
+  crossed swords (a challenge) when they are online, Info when not. The player is not in their own list. A row opens that friend's page: when they were last here, the
   score between you, the last ten, and removing them, which is asked in place.
 - **Invite friends** hands the game's address to the phone's own share sheet, or copies it where
   there is none. Nothing is sent by the game.

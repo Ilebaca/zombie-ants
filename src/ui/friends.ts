@@ -188,8 +188,12 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
     const opener = el("button", "fropen");
     opener.setAttribute("aria-label", [friend.name, statusOf(friend), scoreline(friend)].filter(Boolean).join(", "));
     opener.onclick = page;
-    const act = friend.status === "online" ? button("Challenge", "frbtn frsquare", () => onInvite(friend))
-      : button("Info", "frbtn frghost frsquare", page);
+    const here = friend.status === "online";
+    const act = here ? button("", "frbtn frsquare", () => onInvite(friend)) : button("Info", "frbtn frghost frsquare", page);
+    if (here) {
+      act.appendChild(hudMark("swords", 28));
+      act.setAttribute("aria-label", `Challenge ${friend.name}`);
+    }
     row.append(tally("Won", friend.won), tally("Lost", friend.lost), opener, act);
     return row;
   };
