@@ -1,21 +1,4 @@
-/* PRACTICE on the 9x9: how hard, the two buttons only it has, and what a tip says. */
-#practice .setupfoot { flex-basis: auto; }
-#practice .setupfoot .cta { margin-top: 10px; }
-#app .setuplevels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: var(--setup-width); }
-#app .setuplevels[hidden] { display: none; }
-#app .setuplevel {
-  min-height: var(--tap);
-  border: var(--action-stroke) solid var(--action-frame);
-  border-radius: var(--action-radius);
-  background: var(--hud-card);
-  color: var(--hud-dim);
-  font: 400 var(--fs-title)/1 var(--font-display);
-  cursor: pointer;
-}
-#app .setuplevel:not([aria-pressed="true"]) { box-shadow: 0 var(--action-depth) 0 var(--action-frame) !important; }
-#app .setuplevels .setuplevel[aria-pressed="true"] { background: #fff; color: #14181a; }
-#app .setuplevel:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
-
+/* PRACTICE on the 9x9: the buttons only it has, and what a tip says. */
 /* Beside the white flag, and the same button in the ink of something harmless. */
 .match .brow.surrow { display: flex; gap: 8px; }
 .match .brow .btn.surr.m-pause { color: var(--hud-ink); }
@@ -23,14 +6,7 @@
 /* Under the clock, at the left: who is being played, and the tip. */
 .match .timeband:has(.m-corner) { position: relative; z-index: 3; }
 .match .m-corner { position: absolute; top: calc(100% + 10px); left: 0; z-index: 3; display: flex; align-items: center; gap: 8px; pointer-events: none; }
-.match .m-level {
-  padding: 9px 12px;
-  border-radius: var(--action-radius);
-  background: var(--hud-card);
-  color: var(--hud-ink);
-  font: 400 var(--fs-body)/1 var(--font-display);
-}
-#app .match .timeband .btn.m-ask {
+#app .match .timeband .btn:is(.m-ask, .m-level) {
   flex: none;
   display: flex;
   flex-direction: row;
@@ -40,11 +16,14 @@
   min-height: 34px;
   padding: 0 12px;
   background: var(--hud-card);
-  color: #ffd23f !important;            /* the action bar's own ink is a grey */
+  color: var(--hud-ink) !important;     /* the action bar's own ink is a grey */
   font: 400 var(--fs-body)/1 var(--font-display);
   pointer-events: auto;
 }
-#app .match .btn.m-ask::after { content: ""; position: absolute; inset: -6px; }
+#app .match .timeband .btn.m-ask { color: #ffd23f !important; }
+/* As wide as the longest of the three, so nothing moves as it is pressed. */
+#app .match .timeband .btn.m-level { min-width: 84px; justify-content: center; }
+#app .match .btn:is(.m-ask, .m-level)::after { content: ""; position: absolute; inset: -6px; }
 #app .match .btn.m-ask.thinking svg { animation: tip-think 700ms ease-in-out infinite alternate; }
 @keyframes tip-think { to { opacity: .3; transform: scale(.85); } }
 .match .m-tip {

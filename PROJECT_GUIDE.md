@@ -6546,7 +6546,9 @@ The third card on the mode slider: the 9×9 against the computer, always, and it
 when there are servers. `App.startPractice` never looks for anybody and goes straight to
 `startMatch` with a level.
 
-- **Easy, Normal or Hard** is asked under the ant and kept in `profile.difficulty`. They are the
+- **Easy, Normal or Hard** is changed on the board and nowhere else: the button under the clock
+  goes round the three, takes effect from the computer's next turn (`AiOpponent.difficulty`) and
+  is kept in `profile.difficulty` (`ui/practice.ts`). They are the
   three measured levels of §4a, by name and not the campaign's policy; the opponent is equipped
   like the player, as everywhere else (`computer`).
 - **It can be paused at any moment**, by the button beside the white flag, and is paused by

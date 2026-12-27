@@ -46,7 +46,9 @@ import { updateHomeArtwork } from "./home-art";
 import { Arrival, chapterShown } from "./arrival";
 import { groundFor } from "./regions";
 import { buildRules } from "./rules";
-import { PRACTICE_LEVELS, buildSetup, practiceLevel, rollAISpecies, rollShape } from "./setup";
+import { PRACTICE_LEVELS, practiceLevel } from "./practice";
+import type { PracticeLevel } from "./practice";
+import { buildSetup, rollAISpecies, rollShape } from "./setup";
 import { InfiniteScreen, buildClimbResult, climbAbilityOf } from "./infinite";
 import { buildModes } from "./modes";
 import { inviteBar } from "./duel";
@@ -59,7 +61,7 @@ import { askToPersist, defaultStore, majorSince, onAwake, onHardwareBack, saveRi
 import type { Resumed, SuspendDifficulty } from "../platform";
 import type { SaveRisk } from "../platform";
 import { buildKeepSafe } from "./keepsafe";
-import type { Choices, PracticeLevel, SetupOptions } from "./setup";
+import type { Choices, SetupOptions } from "./setup";
 import { buildPracticeResult, buildResultCard } from "./result";
 import { MatchmakingScreen } from "./matchmaking";
 import type { MatchmakingOptions } from "./matchmaking";
@@ -2276,7 +2278,9 @@ export class App {
       tour: this.tour,
       tourFrom: this.metaSteps().length,
       onTutorialDone: () => this.tutorialSeen(),
-      ...(practice ? { practice: { level: PRACTICE_LEVELS[practice] } } : {}),
+      ...(practice ? { practice: {
+        level: practice, onLevel: (level: PracticeLevel) => this.profile.update((p) => { p.difficulty = level; }),
+      } } : {}),
       onAbilityCast: (kind) => {
         if (practice) return;
         this.profile.update((p) => {
@@ -2297,7 +2301,7 @@ export class App {
       onExit: (winner, reason, played) => {
         if (practice) {
           const recap = { turns: state.turn, played, youArmy: armyOf(state, "you"), species: mySpecies, reason };
-          this.overlay = this.host.appendChild(buildPracticeResult(winner, recap, PRACTICE_LEVELS[practice], {
+          this.overlay = this.host.appendChild(buildPracticeResult(winner, recap, PRACTICE_LEVELS[practiceLevel(this.profile)], {
             onAgain: () => { this.clearOverlay(); this.startPractice(); },
             onChangeColony: () => { this.clearOverlay(); this.show("practice"); },
             onHome: () => { this.clearOverlay(); this.show("home"); },

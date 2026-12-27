@@ -59,7 +59,7 @@ export const NEWS: readonly NewsPost[] = [
     at: Date.UTC(2026, 11, 27, 1),
     art: { kind: "mark", icon: "bulb", col: "#ffd23f" },
     body: [
-      "Press Play and swipe to Practice. Choose Easy, Normal or Hard and play a full match against the computer.",
+      "Press Play and swipe to Practice. It is a full match against the computer. Tap the level at the top to change it to Easy, Normal or Hard, whenever you like.",
       "Pause whenever you like, on either side's turn. Not sure what to do? Press the bulb and it shows you the move the strongest opponent would make.",
       "Nothing is won or lost, so it is the place to try something new.",
     ],

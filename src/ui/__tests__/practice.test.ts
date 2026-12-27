@@ -39,10 +39,10 @@ const pick = (): void => {
   $("#modesNext")!.click();
 };
 /** Into a match, on the player's own turn. */
-const open = async (level = "normal"): Promise<void> => {
+const open = async (level?: "easy" | "normal" | "hard"): Promise<void> => {
+  if (level) store.update((p) => { p.difficulty = level; });
   pick();
   $("#practice #setupGo")!.click();
-  $(`#practice [data-level="${level}"]`)!.click();
   $("#practice #setupGo")!.click();
   await wait(4000);
   for (let i = 0; i < 60 && state().current !== "you"; i++) await wait(200);
@@ -50,28 +50,22 @@ const open = async (level = "normal"): Promise<void> => {
 };
 
 describe("getting to it", () => {
-  it("asks for a formation, an ant and how hard, and remembers how hard", () => {
+  it("asks for a formation and an ant, exactly as the 9x9 does", () => {
     pick();
     expect($("#practice .screenh")!.textContent).toBe("Formation");
-    expect($("#practice .setuplevels")!.hidden).toBe(true);
     $("#practice #setupGo")!.click();
-    expect($("#practice .setuplevels")!.hidden).toBe(false);
-    const on = (): string[] => Array.from(host.querySelectorAll("#practice [aria-pressed=true]"), (b) => b.textContent!);
-    expect(on()).toEqual(["Normal"]);
-    $('#practice [data-level="hard"]')!.click();
-    expect(on()).toEqual(["Hard"]);
-    expect(store.get().difficulty).toBe("hard");
+    expect($("#practice .screenh")!.textContent).toBe("Colony");
+    expect($("#practice")!.textContent).not.toMatch(/Easy|Normal|Hard/);
   });
 
-  it("offers a save that held a harder level the hardest there is here", () => {
+  it("offers a save that held a harder level the hardest there is here", async () => {
     store.update((p) => { p.difficulty = "impossible"; });
-    pick();
-    $("#practice #setupGo")!.click();
-    expect($("#practice [aria-pressed=true]")!.textContent).toBe("Hard");
+    await open();
+    expect($("#practiceLevel")!.textContent).toBe("Hard");
   });
 
   it("goes straight to the board, looking for nobody, against that level", async () => {
-    for (const level of ["easy", "normal", "hard"]) {
+    for (const level of ["easy", "normal", "hard"] as const) {
       const look = vi.spyOn(app as unknown as { findOpponent(): void }, "findOpponent");
       await open(level);
       expect(look).not.toHaveBeenCalled();
@@ -93,6 +87,31 @@ describe("getting to it", () => {
     expect($("#bTip")).toBeNull();
     match().pause();
     expect($("#timeLabel")!.textContent).not.toContain("Paused");
+  });
+});
+
+describe("how hard", () => {
+  it("is changed on the board, round and round, and is there next time", async () => {
+    await open();
+    const plays = (): string => (match() as unknown as { opponent: { difficulty: string } }).opponent.difficulty;
+    const seen = [$("#practiceLevel")!.textContent];
+    for (let i = 0; i < 3; i++) {
+      $("#practiceLevel")!.click();
+      seen.push($("#practiceLevel")!.textContent);
+      expect(plays(), "the button changed and the computer did not").toBe(seen.at(-1)!.toLowerCase());
+    }
+    expect(seen).toEqual(["Normal", "Hard", "Easy", "Normal"]);
+    expect(state().current, "it cost the turn").toBe("you");
+    $("#bPause")!.click();
+    $("#practiceLevel")!.click();
+    expect(plays()).toBe("hard");
+    expect(store.get().difficulty).toBe("hard");
+    $("#bPause")!.click();
+    $("#bSurr")!.click(); $("#bSurr")!.click();
+    await wait(9000);
+    expect($("#overLevel")!.textContent).toBe("Practice · Hard");
+    $("#again")!.click();
+    expect($("#practiceLevel")!.textContent).toBe("Hard");
   });
 });
 

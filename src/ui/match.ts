@@ -33,6 +33,8 @@ import { AbilityBlocks } from "./ability-blocks";
 import { abilityArtFor } from "./abilityart";
 import { say } from "./says";
 import type { Said } from "./says";
+import { PRACTICE_LEVELS, nextLevel } from "./practice";
+import type { PracticeLevel } from "./practice";
 import "./practice.css";
 
 /** Seconds a player gets per move before the turn passes automatically. */
@@ -179,7 +181,7 @@ export interface MatchOptions {
    * PRACTICE (`App.startPractice`): the same match against the computer, which can be stopped
    * at any moment and asked what it would do. Nothing else in the game can be paused.
    */
-  practice?: { level: string };
+  practice?: { level: PracticeLevel; onLevel: (level: PracticeLevel) => void };
 }
 
 export class MatchScreen {
@@ -836,7 +838,8 @@ export class MatchScreen {
 
   /** A pause beside the white flag, and at the top left who is being played and a tip. */
   private bindPractice(): void {
-    const { level } = this.opts.practice ?? { level: "" };
+    const { practice } = this.opts;
+    if (!practice) return;
     this.pauseButton.id = "bPause";
     this.pauseButton.onclick = () => { if (this.paused) this.unpause(); else this.pause(); };
     this.markPause();
@@ -846,8 +849,21 @@ export class MatchScreen {
     tip.id = "bTip";
     tip.append(icon("bulb", 18), el("span", undefined, "Tip"));
     tip.onclick = () => void this.advise();
-    const who = el("span", "m-level", level);
+    // A press makes it harder, and after the hardest it is easy again.
+    const who = el("button", "btn m-level");
     who.id = "practiceLevel";
+    let { level } = practice;
+    const name = (): void => {
+      who.textContent = PRACTICE_LEVELS[level];
+      who.setAttribute("aria-label", `Computer plays ${PRACTICE_LEVELS[level]}. Press to change`);
+    };
+    name();
+    who.onclick = () => {
+      level = nextLevel(level);
+      if (this.opponent instanceof AiOpponent) this.opponent.difficulty = level;
+      practice.onLevel(level);
+      name();
+    };
     const says = el("div", "m-tip");
     says.id = "tipSays";
     says.setAttribute("role", "status");

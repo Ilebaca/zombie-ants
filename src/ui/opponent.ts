@@ -38,7 +38,8 @@ export class AiOpponent implements OpponentSource {
 
   constructor(
     private me: Player,
-    private difficulty: Difficulty,
+    /** Practice changes it in the middle of a match; it is read afresh every turn. */
+    public difficulty: Difficulty,
     private ctx: ActionContext,
     private control?: AdaptiveControl,
   ) {}
