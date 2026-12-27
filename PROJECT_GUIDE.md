@@ -1925,6 +1925,8 @@ war, and the store is emptied into the colony from the home screen.
   **But that is OUR reference, and it never reaches the screen.** The player is told troops
   per hour and what a full store carries in. Pricing one thing the game gives them in
   another is not an explanation, and a test greps the whole room for the word.
+- **Tapping Home's garrison** collects when troops are waiting. Empty, it opens the Anthill
+  if the room can be dug or upgraded right now, and does nothing otherwise (`granaryPill`).
 - **The store holds 5% OF THE COLONY at every level** (`GRANARY_STORE`), asked for
   directly: "correct limit of collection passive troops production to 5%". That is days of foraging, so a level buys
   speed and nothing else, and no two levels may print the same rate. The rate alone keeps

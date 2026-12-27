@@ -486,7 +486,7 @@ export function updateColonyBanner(
  */
 export function granaryPill(
   store: ProfileStore, onCollected: (got: number) => void, onCollecting?: () => void,
-  onUndug?: () => void,
+  onUpgrade?: () => void,
 ): HTMLElement {
   const pill = el("button", "granpill");
   pill.id = "granaryPill";
@@ -545,9 +545,11 @@ export function granaryPill(
   };
 
   pill.onclick = (): void => {
-    // Nothing to collect from a hole: the tap goes where the hole gets dug.
-    if (store.granary().level <= 0) { onUndug?.(); return; }
-    if (store.granary().stored >= 1) onCollecting?.();
+    const { level, stored } = store.granary();
+    // Troops waiting always come first. With none, the tap goes where the room is dug,
+    // or dug deeper when the blue arrow says it can be.
+    if (stored < 1 && (level <= 0 || store.canUpgradeGranary())) { onUpgrade?.(); return; }
+    if (stored >= 1) onCollecting?.();
     const got = store.collectGranary();
     draw();
     if (got > 0) onCollected(got);

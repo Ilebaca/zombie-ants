@@ -1989,6 +1989,28 @@ describe("the granary pill", () => {
   });
 
   /*
+   * AN EMPTY STORE WITH AN UPGRADE WAITING LEADS TO IT — "if you click on it while it's
+   * empty and there is an upgrade available it should take you to anthill."
+   */
+  it("goes to the Anthill when it is empty and can be upgraded, and only then", () => {
+    const s = dug(10_000);
+    let sent = 0, collected = 0;
+    const pill = granaryPill(s, () => { collected += 1; }, undefined, () => { sent += 1; });
+
+    s.update((p) => { p.mycel = 1e6; p.granaryAt = Date.now() - 6 * HOUR; });
+    expect(s.canUpgradeGranary(), "the fixture has no upgrade to offer").toBe(true);
+    pill.click();
+    expect([collected, sent], "waiting troops were passed over").toEqual([1, 0]);
+    expect(s.granary().stored).toBeLessThan(1);
+    pill.click();
+    expect([collected, sent], "the empty store went nowhere").toEqual([1, 1]);
+
+    s.update((p) => { p.mycel = 0; });
+    pill.click();
+    expect([collected, sent], "left Home with nothing to buy").toEqual([1, 1]);
+  });
+
+  /*
    * A HOLE IS STILL A ROW. "I know it's not unlocked but we need to still have it for the
    * ui, just to show it as locked or unavailable or resting or just being 0."
    *

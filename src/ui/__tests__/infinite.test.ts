@@ -21,6 +21,8 @@ beforeEach(() => {
     now: new Date(2026, 11, 29, 12).getTime(),
     toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance", "requestAnimationFrame", "cancelAnimationFrame"],
   });
+  // The same map every time: on a random one the tile ahead is now and then too strong to take.
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   slot = new MemoryStore();
   store = new ProfileStore(slot);
   store.update((p) => { p.tourSeen = TOUR_VERSION; p.newsSeen = 9e15; p.chapterSeen = 50; });
@@ -30,7 +32,7 @@ beforeEach(() => {
   app = new App(host, store);
   app.start();
 });
-afterEach(() => { app.destroy(); vi.useRealTimers(); });
+afterEach(() => { app.destroy(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 /** Bring it to the middle, and then play it. */
 const infinite = (): void => { $("#modeInfinite")!.click(); $("#modeInfinite")!.click(); };
