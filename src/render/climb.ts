@@ -108,6 +108,10 @@ export class ClimbView {
   private beats: Beat[] = [];
   private busyUntil = 0;
   private sunk = 0;
+  /** The lava while it is frozen: turns left, turns it began with, and when that last changed. */
+  private ice = { left: 0, of: 0, t: -1e9 };
+  /** The lava's own clock, in seconds, which stands still with it. */
+  private flow = { at: 0, seen: 0 };
   /** The run as the picture has it, for telling a fight they would lose. */
   private judge: ClimbState;
 
@@ -169,7 +173,7 @@ export class ClimbView {
       } else if (e.type === "over") {
         on(t, e, () => { this.sunk = boardNow(); this.impact.shake(0.16, 700); });
         t += SINK_MS;
-      } else on(t, e, () => {});
+      } else on(t, e, () => { if (e.type === "surprise" && e.kind === "cool") this.freeze(); });
     }
     on(t, null, () => this.sync());
     this.busyUntil = t;
@@ -248,6 +252,20 @@ export class ClimbView {
   private sync(): void {
     this.rows = new Map([...this.state.rows].map(([r, row]) => [r, row.map((t) => ({ ...t, sides: { ...t.sides } }))]));
     this.troops = this.state.troops;
+    this.freeze();
+  }
+
+  /** Frozen for as long as the run says, counted from the turn it froze. */
+  private freeze(): void {
+    const left = this.state.cool, { ice } = this;
+    if (left === ice.left) return;
+    this.ice = { left, of: left > ice.left ? left : ice.of, t: boardNow() };
+  }
+
+  /** How broken the ice is, from 0 as it freezes to 1 on its last turn. */
+  get cracked(): number {
+    const { left, of } = this.ice;
+    return left > 0 && of > 1 ? (of - left) / (of - 1) : 0;
   }
 
   private count(to: number): void {
@@ -463,28 +481,95 @@ export class ClimbView {
 
   /** The lava, from its edge down to the foot of the screen, controls and all. */
   private molten(ctx: CanvasRenderingContext2D, now: number): void {
-    const { layout } = this, { ts, width: w, height: h } = layout;
-    const top = layout.y0(this.lavaNow()), time = this.reduced ? 0 : now / 1000, cold = this.state.cool > 0;
+    const { layout, flow, ice } = this, { ts, width: w, height: h } = layout, top = layout.y0(this.lavaNow());
+    const cold = ice.left > 0;
+    // Frozen is frozen: it stops where it was, and goes on from there when it melts.
+    if (!cold && !this.reduced) flow.at += Math.min(0.1, Math.max(0, (now - flow.seen) / 1000));
+    flow.seen = now;
+    const time = flow.at;
     const edge = (lift: number, phase: number): void => {
       ctx.beginPath(); ctx.moveTo(-ts, h + ts);
-      for (let x = -ts; x <= w + ts; x += ts / 4) {
-        ctx.lineTo(x, top + lift + Math.sin(x / ts * 1.9 + time * 1.7 + phase) * ts * 0.09 + Math.sin(x / ts * 0.7 - time + phase) * ts * 0.08);
-      }
+      for (let x = -ts; x <= w + ts; x += ts / 4) ctx.lineTo(x, top + lift + this.wave(x, phase));
       ctx.lineTo(w + ts, h + ts); ctx.closePath();
     };
     const heat = ctx.createLinearGradient(0, top - ts * 1.5, 0, top);
-    heat.addColorStop(0, "rgba(255,110,20,0)"); heat.addColorStop(1, cold ? "rgba(120,200,235,.4)" : "rgba(255,110,20,.55)");
+    heat.addColorStop(0, cold ? "rgba(120,200,235,0)" : "rgba(255,110,20,0)");
+    heat.addColorStop(1, cold ? "rgba(120,200,235,.4)" : "rgba(255,110,20,.55)");
     ctx.fillStyle = heat; ctx.fillRect(-ts, top - ts * 1.5, w + 2 * ts, ts * 1.6);
-    const [rim, body, deep] = cold ? ["#d9f6ff", "#5d9fbb", "#26506a"] : ["#ffe27a", "#ff7a1c", "#8f1d08"];
+    const [rim, body, deep] = cold ? ["#ffffff", "#c4e8f6", "#5b9fc2"] : ["#ffe27a", "#ff7a1c", "#8f1d08"];
     edge(0, 0); ctx.fillStyle = rim ?? ""; ctx.fill();
     const down = ctx.createLinearGradient(0, top, 0, Math.max(top + ts, h));
     down.addColorStop(0, body ?? ""); down.addColorStop(1, deep ?? "");
     edge(ts * 0.11, 0.25); ctx.fillStyle = down; ctx.fill();
+    if (cold) {
+      // Inside the ice and nowhere else.
+      ctx.save(); ctx.clip(); this.cracks(ctx, now, top); ctx.restore();
+    }
+    else {
+      for (let i = 0; i < 12; i++) {
+        const roll = seeded(i * 97 + 3), life = (time * (0.25 + roll() * 0.3) + roll()) % 1;
+        const bx = roll() * w, by = top + ts * (0.35 + roll() * 2.2), size = ts * (0.07 + 0.12 * roll()) * Math.sin(life * Math.PI);
+        ctx.fillStyle = hexA("#ffd257", 0.75);
+        ctx.beginPath(); ctx.ellipse(bx, by, size * 1.5, size * 0.8, 0, 0, TAU); ctx.fill();
+      }
+    }
+    // The moment it freezes, or gives way.
+    const flash = 1 - (now - ice.t) / 420;
+    if (!this.reduced && flash > 0 && (!cold || ice.left === ice.of)) {
+      edge(0, 0); ctx.fillStyle = `rgba(255,255,255,${(flash * 0.8).toFixed(3)})`; ctx.fill();
+    }
+  }
+
+  /** How far the lava's edge stands off its row at one place along it. */
+  private wave(x: number, phase: number): number {
+    const { ts } = this.layout, time = this.flow.at;
+    return Math.sin(x / ts * 1.9 + time * 1.7 + phase) * ts * 0.09 + Math.sin(x / ts * 0.7 - time + phase) * ts * 0.08;
+  }
+
+  /** Light caught in the ice, and the cracks in it: more of them, and hotter, every turn. */
+  private cracks(ctx: CanvasRenderingContext2D, now: number, top: number): void {
+    const { layout } = this, { ts, width: w } = layout, { left, of, t } = this.ice, broken = this.cracked;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    // Plates of ice, some catching the light and some not.
     for (let i = 0; i < 12; i++) {
-      const roll = seeded(i * 97 + 3), life = (time * (0.25 + roll() * 0.3) + roll()) % 1;
-      const bx = roll() * w, by = top + ts * (0.35 + roll() * 2.2), size = ts * (0.07 + 0.12 * roll()) * Math.sin(life * Math.PI);
-      ctx.fillStyle = cold ? "rgba(217,246,255,.5)" : hexA("#ffd257", 0.75);
-      ctx.beginPath(); ctx.ellipse(bx, by, size * 1.5, size * 0.8, 0, 0, TAU); ctx.fill();
+      const roll = seeded(i * 61 + 5), x = (i + roll() - 0.5) * w / 11, y = top + ts * (0.1 + roll() * 1.5), size = ts * (0.35 + roll() * 0.5);
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,.3)" : "rgba(40,110,150,.14)";
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + size * (0.7 + roll() * 0.5), y - size * roll() * 0.5);
+      ctx.lineTo(x + size * (0.9 + roll() * 0.4), y + size * (0.4 + roll() * 0.4));
+      ctx.lineTo(x + size * roll() * 0.4, y + size * (0.6 + roll() * 0.5));
+      ctx.closePath(); ctx.fill();
+    }
+    const most = 13, before = of > 1 ? Math.max(0, of - left - 1) / (of - 1) : 0;
+    const old = Math.round(most * before), count = Math.round(most * broken);
+    const grown = this.reduced ? 1 : Math.min(1, (now - t) / 450);
+    for (let i = 0; i < count; i++) {
+      // Spread over the whole width in an order that never looks like one.
+      const roll = seeded(i * 41 + 11), long = i < old ? 1 : grown;
+      let x = ((i * 5) % most + 0.2 + roll() * 0.6) * w / most, y = top + this.wave(x, 0);
+      // It wanders down, and thins out as it goes; a branch leaves it on the way.
+      const limbs: [number, number, number, number, number][] = [];
+      let slant = (roll() - 0.5) * 1.4;
+      for (let n = 0; n < 6; n++) {
+        const nx = x + slant * ts * 0.24 * long, ny = y + ts * (0.12 + roll() * 0.26) * long, thin = 1 - n / 7;
+        limbs.push([x, y, nx, ny, thin]);
+        if (n === 1 + (i % 3)) {
+          const lean = slant > 0 ? -1 : 1, mx = nx + lean * ts * 0.24 * long, my = ny + ts * 0.13 * long;
+          limbs.push([nx, ny, mx, my, thin * 0.7], [mx, my, mx + lean * ts * 0.1 * long, my + ts * 0.2 * long, thin * 0.45]);
+        }
+        x = nx; y = ny; slant = -slant * 0.6 + (roll() - 0.5) * 2;
+      }
+      const draw = (ink: string, thick: number): void => {
+        ctx.strokeStyle = ink;
+        for (const [ax, ay, bx, by, thin] of limbs) {
+          ctx.lineWidth = ts * thick * thin;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        }
+      };
+      draw("#2f6f91", 0.07 + 0.05 * broken);
+      // What is under it shows through, and by the end it is nearly out.
+      draw("#ff6a14", 0.03 + 0.06 * broken);
+      if (broken === 1) draw("#ffd257", 0.03);
     }
   }
 

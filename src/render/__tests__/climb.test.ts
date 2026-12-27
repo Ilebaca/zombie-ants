@@ -74,6 +74,42 @@ describe("a turn, played back", () => {
   });
 });
 
+it("stops the lava dead while it is frozen, and breaks the ice a little more each turn", () => {
+  /** The outline of the lava, which is nothing but where its line goes. */
+  const edge = (): string => {
+    rec.calls.length = 0;
+    view.frame();
+    return JSON.stringify(rec.of("lineTo").slice(0, 25).map((c) => c.args));
+  };
+  let was = edge();
+  pass(400);
+  expect(edge(), "the lava was not moving to begin with").not.toBe(was);
+
+  state.cool = 3;
+  view.play([]);
+  pass(600);
+  was = edge();
+  pass(900);
+  expect(edge()).toBe(was);
+  expect(view.cracked).toBe(0);
+
+  const lines: number[] = [rec.of("stroke").length];
+  for (const broken of [0.5, 1]) {
+    pass(view.play(idle(state)) + 700);
+    expect(view.cracked).toBe(broken);
+    edge();
+    lines.push(rec.of("stroke").length);
+  }
+  expect(lines[1]).toBeGreaterThan(lines[0]!);
+  expect(lines[2]).toBeGreaterThan(lines[1]!);
+
+  pass(view.play(idle(state)) + 700);
+  expect(view.cracked).toBe(0);
+  was = edge();
+  pass(400);
+  expect(edge(), "it never started again").not.toBe(was);
+});
+
 it("draws where they have been as a trail and not as ground they hold", () => {
   pass(view.play(climb(state, { c: 3, r: 3 })!) + 40);
   rec.calls.length = 0;

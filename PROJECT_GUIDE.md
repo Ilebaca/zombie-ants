@@ -6517,6 +6517,9 @@ map as you made it". Colony ground in one piece with its edge and its number, a 
 guard on open ground, the same nest, the same Hive queen (`drawHiveCount`), the same dashed
 circles for where to go. No ants and no faces on tiles.
 
+**Frozen lava does not move.** It stops where it was, as ice, and cracks: none as it freezes,
+more and hotter each turn, all of them on its last (`ClimbView.cracked`).
+
 `render/climb.ts` draws it from the ten regions' own paintings, cell by cell (`ART_GRID`),
 changing region every forty rows. It plays a turn back from its events and shows nothing
 before its moment, like the board.
