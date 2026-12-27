@@ -526,7 +526,7 @@ export class ClimbView {
     return Math.sin(x / ts * 1.9 + time * 1.7 + phase) * ts * 0.09 + Math.sin(x / ts * 0.7 - time + phase) * ts * 0.08;
   }
 
-  /** Light caught in the ice, and the cracks in it: more of them, and hotter, every turn. */
+  /** Light caught in the ice, and the cracks in it: hairlines, and more of them every turn. */
   private cracks(ctx: CanvasRenderingContext2D, now: number, top: number): void {
     const { layout } = this, { ts, width: w } = layout, { left, of, t } = this.ice, broken = this.cracked;
     ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -540,36 +540,32 @@ export class ClimbView {
       ctx.lineTo(x + size * roll() * 0.4, y + size * (0.6 + roll() * 0.5));
       ctx.closePath(); ctx.fill();
     }
-    const most = 13, before = of > 1 ? Math.max(0, of - left - 1) / (of - 1) : 0;
+    const most = 14, before = of > 1 ? Math.max(0, of - left - 1) / (of - 1) : 0;
     const old = Math.round(most * before), count = Math.round(most * broken);
     const grown = this.reduced ? 1 : Math.min(1, (now - t) / 450);
     for (let i = 0; i < count; i++) {
-      // Spread over the whole width in an order that never looks like one.
       const roll = seeded(i * 41 + 11), long = i < old ? 1 : grown;
-      let x = ((i * 5) % most + 0.2 + roll() * 0.6) * w / most, y = top + this.wave(x, 0);
-      // It wanders down, and thins out as it goes; a branch leaves it on the way.
-      const limbs: [number, number, number, number, number][] = [];
-      let slant = (roll() - 0.5) * 1.4;
-      for (let n = 0; n < 6; n++) {
-        const nx = x + slant * ts * 0.24 * long, ny = y + ts * (0.12 + roll() * 0.26) * long, thin = 1 - n / 7;
-        limbs.push([x, y, nx, ny, thin]);
-        if (n === 1 + (i % 3)) {
-          const lean = slant > 0 ? -1 : 1, mx = nx + lean * ts * 0.24 * long, my = ny + ts * 0.13 * long;
-          limbs.push([nx, ny, mx, my, thin * 0.7], [mx, my, mx + lean * ts * 0.1 * long, my + ts * 0.2 * long, thin * 0.45]);
-        }
-        x = nx; y = ny; slant = -slant * 0.6 + (roll() - 0.5) * 2;
-      }
-      const draw = (ink: string, thick: number): void => {
-        ctx.strokeStyle = ink;
-        for (const [ax, ay, bx, by, thin] of limbs) {
-          ctx.lineWidth = ts * thick * thin;
-          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      // Spread over the whole width in an order that never looks like one. Each runs its own
+      // way through the ice, nearly straight, and splits as it goes.
+      const lines: [number, number, number, number, number][] = [];
+      const run = (x: number, y: number, way: number, joints: number, thin: number): void => {
+        for (let n = 0; n < joints; n++) {
+          const step = ts * (0.16 + roll() * 0.34) * long, nx = x + Math.cos(way) * step, ny = y + Math.sin(way) * step;
+          lines.push([x, y, nx, ny, thin * (1 - 0.6 * n / joints)]);
+          x = nx; y = ny; way += (roll() - 0.5) * 0.8;
+          if (thin > 0.6 && roll() < 0.45) run(x, y, way + (roll() < 0.5 ? -1 : 1) * (0.5 + roll() * 0.6), 2 + Math.floor(roll() * 2), thin * 0.6);
         }
       };
-      draw("#2f6f91", 0.07 + 0.05 * broken);
-      // What is under it shows through, and by the end it is nearly out.
-      draw("#ff6a14", 0.03 + 0.06 * broken);
-      if (broken === 1) draw("#ffd257", 0.03);
+      run(((i * 5) % most + roll()) * w / most, top + ts * (0.1 + roll() * 1.1), (roll() - 0.5) * 2.4 + (roll() < 0.5 ? 0 : Math.PI), 4 + Math.floor(roll() * 3), 1);
+      const draw = (ink: string, off: number): void => {
+        ctx.strokeStyle = ink;
+        for (const [ax, ay, bx, by, thin] of lines) {
+          ctx.lineWidth = Math.max(0.6, ts * 0.022 * thin);
+          ctx.beginPath(); ctx.moveTo(ax, ay + off); ctx.lineTo(bx, by + off); ctx.stroke();
+        }
+      };
+      draw("rgba(70,130,165,.2)", Math.max(0.7, ts * 0.018));   // the edge that is in shadow
+      draw("rgba(255,255,255,.6)", 0);
     }
   }
 

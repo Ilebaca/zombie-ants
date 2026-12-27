@@ -102,11 +102,25 @@ describe("a move", () => {
     expect(to(s).filter((at) => Number(at.split(",")[1]) > 0)).toEqual(["3,1"]);
   });
 
-  it("never carries them through a bad surprise they did not ask for", () => {
+  it("runs over a bad surprise on a long move, which sets it off on the way", () => {
+    for (const kind of ["storm", "quake"] as const) {
+      const s = bare();
+      for (let c = 0; c < W; c++) put(s, c, 1, c === 3 ? kind : "rock");
+      expect(to(s)).toContain("3,3");
+      expect(types(climb(s, { c: 3, r: 3 }))).toContain("surprise");
+      expect(s.r).toBe(3);
+      expect(s[kind], kind).toBeGreaterThan(0);
+    }
+  });
+
+  it("goes round one when that is no further, even for food", () => {
     const s = bare();
-    for (let c = 0; c < W; c++) put(s, c, 1, c === 3 ? "storm" : "rock");
-    expect(to(s)).toContain("3,1");
-    expect(to(s)).not.toContain("3,2");
+    put(s, 3, 1, "storm");
+    expect(climbMoves(s).find((m) => m.to.c === 4 && m.to.r === 1)!.path[0]).toEqual({ c: 4, r: 0 });
+    put(s, 3, 1, "open"); put(s, 4, 0, "quake"); put(s, 5, 0, "food", 0, 9);
+    const way = climbMoves(s).find((m) => m.to.c === 5 && m.to.r === 1)!;
+    expect(way.path[0]).toEqual({ c: 3, r: 1 });
+    expect(way.left).toBe(INFINITE.start);
   });
 
   it("takes whichever of the short ways leaves most of them", () => {

@@ -330,14 +330,18 @@ export interface ClimbMove {
   left: number;
 }
 
-/** Ground a long move may cross. Enemies stop it, and a bad surprise is only ever walked onto by choice. */
-const free = (t: ClimbTile): boolean => !hostile(t) && t.kind !== "rock" && t.kind !== "storm" && t.kind !== "quake";
+/** Ground a long move may cross: everything but rocks and enemies. */
+const free = (t: ClimbTile): boolean => !hostile(t) && t.kind !== "rock";
+
+/** Bad surprises on a way, each of which goes off as it is run over. */
+const snags = (s: ClimbState, path: readonly At[]): number =>
+  path.filter((at) => ["storm", "quake"].includes(climbTile(s, at)?.kind ?? "")).length;
 
 /**
  * EVERYWHERE THEY CAN GO, BY THE 9x9'S OWN RULE (`moveTargets` and `travelTargets`): any
  * tile beside them, to walk onto or to fight for, and any tile up to four steps away round
  * any corner there is, as long as the way there is free. Of the shortest ways to a tile they
- * take the one that leaves most of them. Not down to a row the lava is about to have.
+ * take the one over the fewest bad surprises, and then the one that leaves most of them. Not down to a row the lava is about to have.
  */
 export function climbMoves(s: ClimbState): ClimbMove[] {
   if (s.over) return [];
@@ -363,7 +367,8 @@ export function climbMoves(s: ClimbState): ClimbMove[] {
         if (!t || t.kind === "rock" || seen.has(at) || (to.r < s.r && to.r <= floor)) continue;
         if (step > 0 && hostile(t)) continue;
         const left = arrive(s, from.left, t), best = found.get(at);
-        if (!best || left > best.left) found.set(at, { to, path: [...from.path, to], left });
+        const path = [...from.path, to], snag = snags(s, path) - (best ? snags(s, best.path) : 0);
+        if (!best || snag < 0 || (snag === 0 && left > best.left)) found.set(at, { to, path, left });
       }
     }
     for (const at of found.keys()) seen.add(at);

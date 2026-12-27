@@ -6497,7 +6497,8 @@ screen can show.
   a way up straight ahead or one tile to the side from everywhere (further along a walled row
   and the lava has them first, however well they play); a test walks 12,500 rows of it. The
   bend in the cheap way is mostly clear, which is what long moves round corners are for.
-- A long move never crosses a bad surprise: that is only ever stepped onto by choice.
+- Surprises are run over, good and bad ("they should be the ones you can run over"), and go off
+  on the way. Between two ways as short, a move takes the one over fewer bad ones.
 - Everything grows 1.2% a row and enemies pull ahead of food a little faster, gently at
   first and then not, so there is no row that stops everybody and nobody climbs for ever.
 - A move that would finish them is refused while any other would not (`climb`), and a red
@@ -6518,7 +6519,7 @@ guard on open ground, the same nest, the same Hive queen (`drawHiveCount`), the 
 circles for where to go. No ants and no faces on tiles.
 
 **Frozen lava does not move.** It stops where it was, as ice, and cracks: none as it freezes,
-more and hotter each turn, all of them on its last (`ClimbView.cracked`).
+white hairlines, barely there, more of them each turn (`ClimbView.cracked`).
 
 `render/climb.ts` draws it from the ten regions' own paintings, cell by cell (`ART_GRID`),
 changing region every forty rows. It plays a turn back from its events and shows nothing
