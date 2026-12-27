@@ -22,7 +22,7 @@
  * time — a copy handed back at the end would lose a choice the moment a step navigated.
  */
 import { SPECIES, START_SHAPES, createGame, razeTile } from "../engine";
-import type { Look, MapId, ShapeId, SpeciesId } from "../engine";
+import type { GameState, Look, MapId, ShapeId, SpeciesId } from "../engine";
 import { SPECIES_ORDER, SPECIES_UNLOCK, chapterOf, productForSpecies } from "../platform";
 import type { ProfileStore } from "../platform";
 import { groundFor } from "./regions";
@@ -403,6 +403,38 @@ export function buildSetup(o: SetupOptions): HTMLElement {
 /** "zigzag" → "Zigzag". The ids are the names; there is no second table to keep in step. */
 export const shapeName = (id: ShapeId): string => id.charAt(0).toUpperCase() + id.slice(1);
 
+/** The board as it opens with this formation on it, and the enemy only if they are wanted. */
+export function openingFor(shape: ShapeId, species: SpeciesId, enemy = false): GameState {
+  const state = createGame({
+    map: "small",
+    species: { you: species, ai: species },
+    shape: START_SHAPES[shape],
+    // Seeded on nothing that moves, so stepping through twelve formations does not
+    // reshuffle the ground under them.
+    seed: 0x5eed,
+  });
+  for (const row of state.grid) {
+    for (const t of row) {
+      if (t.owner !== "ai" || enemy) continue;
+      razeTile(t);
+      t.guard = 0;
+    }
+  }
+  return state;
+}
+
+/** How much of the board a small picture of a formation shows: the player's own corner. */
+export const CORNER = 5;
+
+/** A FORMATION ON ITS OWN, for where the picture is small: the corner it stands in and no more. */
+export function drawFormation(canvas: HTMLCanvasElement, shape: ShapeId, species: SpeciesId, art: string): void {
+  const state = openingFor(shape, species);
+  drawSnapshot(canvas, state, {
+    tile: 24, terrain: true, art, padTiles: 0, fluid: true, hideCounts: true,
+    view: { c: 0, r: state.size - CORNER, cols: CORNER, rows: CORNER },
+  });
+}
+
 /**
  * THE BOARD, AS THE MATCH WILL DRAW IT — with the player's five tiles and nobody else's.
  *
@@ -416,21 +448,7 @@ export function drawBoard(
   /** The other side as well, and a move pointed at: what practice looks like. */
   practising = false,
 ): void {
-  const state = createGame({
-    map: "small",
-    species: { you: species, ai: species },
-    shape: START_SHAPES[shape],
-    // Seeded on nothing that moves, so stepping through twelve formations does not
-    // reshuffle the ground under them.
-    seed: 0x5eed,
-  });
-  for (const row of state.grid) {
-    for (const t of row) {
-      if (t.owner !== "ai" || practising) continue;
-      razeTile(t);
-      t.guard = 0;
-    }
-  }
+  const state = openingFor(shape, species, practising);
   const w = window.innerWidth || 390;
   const h = window.innerHeight || 780;
   // The picture is the middle of the screen, and it is sized against what is ACTUALLY

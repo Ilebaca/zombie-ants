@@ -116,7 +116,7 @@ export function drawSnapshot(
   canvas: HTMLCanvasElement, state: GameState, opts: SnapshotOptions = {},
 ): boolean {
   const ts = opts.tile ?? 34;
-  const pad = opts.padTiles ? Math.round(ts * opts.padTiles) : Math.round(ts * 0.18);
+  const pad = opts.padTiles !== undefined ? Math.round(ts * opts.padTiles) : Math.round(ts * 0.18);
   const padX = opts.padTilesX === undefined ? pad : Math.round(ts * opts.padTilesX);
   const view = opts.view ?? { c: 0, r: 0, cols: state.size, rows: state.size };
   const w = ts * view.cols + padX * 2;

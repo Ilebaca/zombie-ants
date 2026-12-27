@@ -22,7 +22,7 @@
 .rm-picked > div { display: grid; min-width: 0; }
 .rm-picked span { color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; }
 .rm-picked b { overflow: hidden; color: var(--hud-ink); font-size: var(--fs-title); font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
-.rm-board { flex: none; width: 52px !important; height: 52px !important; border-radius: var(--r-btn); object-fit: contain; }
+.rm-board { flex: none; width: 60px; height: 60px; border-radius: var(--r-btn); object-fit: contain; }
 .rm-says { margin: var(--inrow) 0; min-height: 2.6em; color: var(--hud-dim); font-size: var(--fs-body); font-weight: 800; text-align: center; }
 #room #roomGo { width: 100%; }
 /* A short phone keeps both choices on the page by giving the ants less of it. */
@@ -31,6 +31,6 @@
   .rm-ant { height: 52px; }
   .rm-score { margin: 4px 0; }
   .rm-pick { margin-bottom: 6px; padding: 4px 8px 8px; }
-  .rm-board { width: 40px !important; height: 40px !important; }
+  .rm-board { width: 48px; height: 48px; }
   .rm-says { margin: 2px 0 6px; min-height: 0; font-size: var(--fs-small); }
 }

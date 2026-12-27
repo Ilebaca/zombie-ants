@@ -9,12 +9,13 @@
 import { SPECIES, START_SHAPES } from "../engine";
 import type { ShapeId, SpeciesId } from "../engine";
 import { SPECIES_ORDER, chapterOf, faceOf } from "../platform";
+import { groundReady, setFactionColor } from "../render";
 import type { Online, Party, Person, ProfileStore } from "../platform";
 import { avatarFace, el, redraw, screenEl, screenHeader } from "./chrome";
 import { cutCoverFor } from "./covers";
 import { scoreline } from "./friends";
 import { groundFor } from "./regions";
-import { arrow, drawBoard, shapeName } from "./setup";
+import { arrow, drawFormation, shapeName } from "./setup";
 import type { Choices } from "./setup";
 import "./room.css";
 
@@ -101,7 +102,13 @@ export function buildRoom(o: RoomOptions): HTMLElement {
     const change = (to: () => void) => (): void => { to(); o.onBring(false); render(); };
     const species = mine.indexOf(choices.species), shape = Math.max(0, SHAPES.indexOf(choices.shape));
     const board = el("canvas", "rm-board");
-    drawBoard(board, choices.shape, choices.species, groundFor(chapterOf(me.colony)));
+    const ground = groundFor(chapterOf(me.colony)), { shape: picked, species: fielded } = choices;
+    const paint = (): void => drawFormation(board, picked, fielded, ground);
+    // The troops in it are the colour of the ant that was picked, as they will be on the board.
+    setFactionColor("you", fielded, profile.lookFor(fielded));
+    paint();
+    // The ground is a picture that may land a beat later.
+    void groundReady(ground).then(() => { if (board.isConnected) paint(); });
     const ant = el("img", "rm-board"), cover = cutCoverFor(choices.species);
     if (cover) ant.src = cover;
     ant.alt = "";

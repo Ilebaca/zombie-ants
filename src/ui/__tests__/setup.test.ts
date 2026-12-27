@@ -27,7 +27,7 @@ vi.mock("../../render", async (real) => {
 import { MAPS, SPECIES, START_SHAPES } from "../../engine";
 import type { ShapeId, SpeciesId } from "../../engine";
 import { MemoryStore, ProfileStore, SPECIES_ORDER, SPECIES_UNLOCK } from "../../platform";
-import { MAP_PAD_TILES, buildSetup, rollAISpecies, shapeName } from "../setup";
+import { CORNER, MAP_PAD_TILES, buildSetup, openingFor, rollAISpecies, shapeName } from "../setup";
 import { App } from "../app";
 import { TOUR_VERSION, chapterOf } from "../../platform";
 import { groundFor } from "../regions";
@@ -618,4 +618,16 @@ describe("the ends of the picker", () => {
     expect(arrows(root).prev.disabled).toBe(false);
     expect(arrows(root).next.disabled).toBe(false);
   });
+});
+
+it("shows every formation whole in the small picture of it, and nobody else's troops", () => {
+  for (const shape of Object.keys(START_SHAPES) as ShapeId[]) {
+    const state = openingFor(shape, "fire"), held = state.grid.flat().filter((t) => t.owner);
+    expect(held.length, shape).toBe(5);
+    for (const t of held) {
+      expect(t.owner).toBe("you");
+      expect(t.c, shape).toBeLessThan(CORNER);
+      expect(t.r, shape).toBeGreaterThanOrEqual(state.size - CORNER);
+    }
+  }
 });
