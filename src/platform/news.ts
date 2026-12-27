@@ -61,6 +61,7 @@ export const NEWS: readonly NewsPost[] = [
     body: [
       "Press the trophy on Home to see where your colony stands. Every win brings the next place closer.",
       "Tap Infinite for the other board: your best score there is your place on it.",
+      "Tap This week to see who is having the best one. It starts again every Monday.",
     ],
   },
   {

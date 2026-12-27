@@ -12,7 +12,7 @@ import { MAPS, START_SHAPES, SPECIES } from "../../engine";
 import type { Coord, GameOverReason, MatchSetup, Move, ShapeId, SpeciesId } from "../../engine";
 import type { Loadout } from "./loadout";
 import type { Friend, Person } from "../friends";
-import type { Board, RealStandings } from "../standings";
+import type { Board, Period, RealStandings } from "../standings";
 
 /** Bumped when a message changes shape. Either end refuses the other's old one. */
 export const WIRE_VERSION = 1;
@@ -102,7 +102,7 @@ export type ClientMessage =
   | { t: "seen"; match: string }
   | { t: "people"; q: string }
   /** Who is on a leaderboard, asked with the numbers this player is on it with. */
-  | { t: "standings"; board: Board; species: SpeciesId; loadout: Loadout }
+  | { t: "standings"; board: Board; period: Period; species: SpeciesId; loadout: Loadout }
   | { t: "ask"; to: string } | { t: "answer-ask"; from: string; yes: boolean } | { t: "unfriend"; id: string }
   | { t: "challenge"; to: string; entry: Entry } | { t: "answer-challenge"; id: string; entry: Entry | null }
   /** Delete everything the server holds about this player. */
@@ -199,8 +199,8 @@ export function readClient(text: string): ClientMessage | null {
     case "sync": case "resign": case "seen": return match === null ? null : { t: m.t, match };
     case "people": return typeof m.q === "string" ? { t: "people", q: m.q.slice(0, 18) } : null;
     case "standings":
-      return (m.board === "colony" || m.board === "climb") && isSpecies(m.species) && isObject(m.loadout)
-        ? { t: "standings", board: m.board, species: m.species, loadout: m.loadout as unknown as Loadout } : null;
+      return (m.board === "colony" || m.board === "climb") && (m.period === "all" || m.period === "week") && isSpecies(m.species) && isObject(m.loadout)
+        ? { t: "standings", board: m.board, period: m.period, species: m.species, loadout: m.loadout as unknown as Loadout } : null;
     case "ask": return isText(m.to, 40) ? { t: "ask", to: m.to } : null;
     case "answer-ask":
       return isText(m.from, 40) && typeof m.yes === "boolean" ? { t: "answer-ask", from: m.from, yes: m.yes } : null;

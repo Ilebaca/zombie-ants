@@ -6551,6 +6551,11 @@ The trophy on Home: the biggest colonies, and at a tap the best scores in Infini
   (`standings` in `online/wire.ts`), so the server has today's numbers, and gets back the best
   hundred, how many there are and how many are above it (`People.standings`). The numbers are
   the phone's word, held inside what a save can say; nothing proves they were earned.
+- **All time, or this week** (Monday to Sunday, UTC, the same for everybody). A week is troops
+  gained since it began and the best run in it; `ProfileStore.update` notes what the colony was
+  before the first change of a new week. A rival's weekly gains are what its all time grows by.
+- **The server was measured**, before anybody was on it. One process with every player in a
+  match: 4,500 took a quarter of a core and 160 MB, about 12,000 is where lines began to drop.
 - **Rival colonies hold the rest of the places** (`platform/standings.ts`): ninety, asked for so
   that the first players are not alone on an empty page. They are the computer's, the same on
   every phone, and grow a little every day. EVERY REAL PLAYER TAKES ONE OF THEIR PLACES, and at
@@ -6599,6 +6604,8 @@ when there are servers. `App.startPractice` never looks for anybody and goes str
   ending wins. `impossible` used to give the tips and lost to late campaign opponents.
   `tools/coach.ts` measures it against any other player; `tools/coach-train.ts` lets the quick
   player play itself and keeps the values that win. Pricing in the enemy's best answers to each
-  finalist was tried and won no more.
+  finalist was tried and won no more, and neither did a judge learned from finished games, wider
+  and bolder quick players, or playing the finalists out five times over: each looked better in
+  a first set of matches and was even or worse in a second. Always run the second.
 - **It pays nothing and costs nothing**: no troops, resources, stats, quests, history or
   suspended match. Otherwise beating Easy would be the fastest way through the game.

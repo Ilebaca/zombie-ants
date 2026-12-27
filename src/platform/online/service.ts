@@ -7,7 +7,7 @@
  */
 import { FRIEND_RESULTS } from "../friends";
 import type { Person } from "../friends";
-import type { Board, RealStandings } from "../standings";
+import type { Board, Period, RealStandings } from "../standings";
 import type { SpeciesId } from "../../engine";
 import type { OnlineClient } from "./client";
 import type { Loadout } from "./loadout";
@@ -184,12 +184,12 @@ export class Online {
   }
 
   /** The real players on a leaderboard, or null when the server cannot be asked. */
-  standings(board: Board, as: { species: SpeciesId; loadout: Loadout }): Promise<RealStandings | null> {
+  standings(board: Board, period: Period, as: { species: SpeciesId; loadout: Loadout }): Promise<RealStandings | null> {
     return new Promise((resolve) => {
       const done = (found: RealStandings | null): void => { clearTimeout(timer); drop(); resolve(found); };
       const timer = setTimeout(() => done(null), REPLY_MS);
-      const drop = this.client.listen((m) => { if (m.t === "standings" && m.standings.board === board) done(m.standings); });
-      if (!this.client.send({ t: "standings", board, ...as })) done(null);
+      const drop = this.client.listen((m) => { if (m.t === "standings" && m.standings.board === board && m.standings.period === period) done(m.standings); });
+      if (!this.client.send({ t: "standings", board, period, ...as })) done(null);
     });
   }
 

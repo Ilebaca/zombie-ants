@@ -2,6 +2,21 @@
 #home .homefabs .boardfab svg { color: #ffd23f; }
 /* The chosen tab is a pressed one, and sits lower. */
 #leaderboard .frtabs { flex: none; margin: 0 0 var(--block); padding-bottom: calc(2px + var(--action-depth, 4px)); }
+.lb-span { display: flex; flex: none; align-items: center; gap: 8px; margin-bottom: var(--block); }
+.lb-chip {
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: var(--hud-card);
+  color: var(--hud-dim);
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: 900;
+  cursor: pointer;
+}
+.lb-chip.on { background: var(--hud-ink); color: #14181a; }
+.lb-left { margin-left: auto; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; white-space: nowrap; }
 #leaderboard .lb-list { display: grid; gap: var(--inrow); width: 100%; }
 .lb-row {
   display: grid;
@@ -26,3 +41,5 @@
 .lb-row.me .lb-rank { color: inherit; }
 .lb-mine { position: sticky; bottom: calc(-1 * var(--safe-bottom, 0px)); z-index: 2; flex: none; padding: var(--inrow) 0 max(12px, var(--safe-bottom, 0px)); background: var(--hud-face); }
 .lb-none { margin: 0; padding: 18px; border-radius: var(--r-card); background: var(--hud-card); color: var(--hud-dim); font-size: var(--fs-body); font-weight: 800; text-align: center; }
+/* Pressed-in is for the tabs above. These light up where they are. */
+#leaderboard .lb-chip.on { translate: 0 0; }

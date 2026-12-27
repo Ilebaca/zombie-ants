@@ -70,7 +70,7 @@ export class Lobby {
     const id = idOf(hello.token);
     const fighter = readLoadout(hello.loadout, hello.species);
     if (!fighter) { line.close("bad-message"); return null; }
-    this.people.save({ id, ...fighter.person, climb: fighter.climb });
+    this.people.save({ id, ...fighter.person }, fighter.scores);
 
     this.people.stats.visit(id, hello.device ?? "web");
 
@@ -142,8 +142,8 @@ export class Lobby {
       case "standings": {
         const fighter = readLoadout(m.loadout, m.species);
         if (!fighter) return;
-        this.people.save({ id, ...fighter.person, climb: fighter.climb });
-        player.line?.send({ t: "standings", standings: this.people.standings(m.board, id) });
+        this.people.save({ id, ...fighter.person }, fighter.scores);
+        player.line?.send({ t: "standings", standings: this.people.standings(m.board, m.period, id) });
         return;
       }
       case "ask": this.people.ask(id, m.to); this.sendCircles(id, m.to); return;

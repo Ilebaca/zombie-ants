@@ -22,8 +22,8 @@ export {
 export type { NewsArt, NewsPost, NewsTag } from "./news";
 export { FRIEND_MAX } from "./friends";
 export type { Friend, Person } from "./friends";
-export { placesOn } from "./standings";
-export type { Board, Placed, RealStandings, Standing } from "./standings";
+export { placesOn, scoreFor, weekLeft, weekOf } from "./standings";
+export type { Board, Period, Placed, PlayedWeek, RealStandings, Standing } from "./standings";
 export { OnlineClient } from "./online/client";
 export { LiveMatch } from "./online/live-match";
 export { loadoutFrom } from "./online/loadout";

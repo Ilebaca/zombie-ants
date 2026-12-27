@@ -1,7 +1,7 @@
 /** The leaderboard on the screen: the way in, the two boards, and what the server adds. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryStore, ProfileStore, TOUR_VERSION, compact, exact } from "../../platform";
-import type { Board, RealStandings } from "../../platform";
+import type { Board, Period, RealStandings } from "../../platform";
 import { App } from "../app";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -11,7 +11,7 @@ const $ = <T extends HTMLElement>(at: string): T | null => host.querySelector<T>
 const texts = (at: string): (string | null)[] => Array.from(host.querySelectorAll(at), (n) => n.textContent);
 beforeEach(() => {
   store = new ProfileStore(new MemoryStore());
-  store.update((p) => { p.name = "Zed"; p.tourSeen = TOUR_VERSION; p.newsSeen = 9e15; p.chapterSeen = 50; p.colony = 12_345; });
+  store.update((p) => { p.name = "Zed"; p.tourSeen = TOUR_VERSION; p.newsSeen = 9e15; p.chapterSeen = 50; p.colony = 12_345; p.week.from = 12_345; });
   host = document.createElement("div");
   host.id = "app";
   document.body.replaceChildren(host);
@@ -20,9 +20,9 @@ beforeEach(() => {
 });
 afterEach(() => { app.destroy(); vi.restoreAllMocks(); });
 
-const answer = (make: (board: Board) => RealStandings): void => {
-  const { online } = app as unknown as { online: { standings(board: Board): Promise<RealStandings | null> } };
-  vi.spyOn(online, "standings").mockImplementation((board) => Promise.resolve(make(board)));
+const answer = (make: (board: Board, period: Period) => RealStandings): void => {
+  const { online } = app as unknown as { online: { standings(board: Board, period: Period): Promise<RealStandings | null> } };
+  vi.spyOn(online, "standings").mockImplementation((board, period) => Promise.resolve(make(board, period)));
 };
 
 describe("the leaderboard", () => {
@@ -51,12 +51,32 @@ describe("the leaderboard", () => {
   });
 
   it("puts real players on it when the server answers, each on their own board", async () => {
-    answer((board) => ({ board, total: 1, above: 1, top: [{ id: "x", name: `Best ${board}`, species: "fire", avatar: null, score: 9e8 }] }));
+    answer((board, period) => ({ board, period, total: 1, above: 1, top: [{ id: "x", name: `Best ${board} ${period}`, species: "fire", avatar: null, score: 9e8 }] }));
     $(".boardfab")!.click();
     await Promise.resolve(); await Promise.resolve();
-    expect(texts(".lb-list .lb-name")[0]).toBe("Best colony");
+    expect(texts(".lb-list .lb-name")[0]).toBe("Best colony all");
     $('[data-board="climb"]')!.click();
     await Promise.resolve(); await Promise.resolve();
-    expect(texts(".lb-list .lb-name")[0]).toBe("Best climb");
+    expect(texts(".lb-list .lb-name")[0]).toBe("Best climb all");
+    $('[data-period="week"]')!.click();
+    await Promise.resolve(); await Promise.resolve();
+    expect(texts(".lb-list .lb-name")[0]).toBe("Best climb week");
+  });
+
+  it("is of all time until this week is asked for, and stays on it from one board to the other", () => {
+    $(".boardfab")!.click();
+    expect(texts(".lb-chip.on")).toEqual(["All time"]);
+    expect($(".lb-left")).toBeNull();
+    $('[data-period="week"]')!.click();
+    expect(texts(".lb-chip.on")).toEqual(["This week"]);
+    expect($(".lb-left")!.textContent).toMatch(/left$/);
+    expect($(".lb-mine")!.textContent).toBe("Win a match to get a place here.");
+    store.update((p) => { p.colony += 250; });
+    $('[data-period="week"]')!.click();
+    expect(texts(".lb-mine .lb-score")).toEqual(["+250"]);
+    $('[data-board="climb"]')!.click();
+    expect(texts(".lb-chip.on")).toEqual(["This week"]);
+    $('[data-period="all"]')!.click();
+    expect($(".lb-left")).toBeNull();
   });
 });

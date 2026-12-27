@@ -8,9 +8,38 @@
  */
 import { seeded } from "../engine";
 import type { SpeciesId } from "../engine";
+import { winnings } from "./colony";
 import { makeRival } from "./matchmaking";
 
 export type Board = "colony" | "climb";
+/** Everything there ever was, or only this week: troops gained, and the best run, since Monday. */
+export type Period = "all" | "week";
+
+const DAY = 86_400_000, WEEK = 7 * DAY;
+/** A Monday. A week is the same one everywhere, so it turns over at midnight UTC. */
+const MONDAY = Date.UTC(2026, 11, 21);
+/** When the week that `now` is in began. */
+export const weekOf = (now: number = Date.now()): number => MONDAY + Math.floor((now - MONDAY) / WEEK) * WEEK;
+/** Milliseconds of it left. */
+export const weekLeft = (now: number = Date.now()): number => weekOf(now) + WEEK - now;
+
+/** What a save keeps of the week it was last played in. */
+export interface PlayedWeek {
+  at: number;
+  /** The colony when the week began. */
+  from: number;
+  /** The best run of Infinite in it. */
+  climb: number;
+}
+
+/** What a player has to show on a board. Last week's numbers are nothing this week. */
+export function scoreFor(
+  board: Board, period: Period, p: { colony: number; climb: { best: number }; week: PlayedWeek }, now: number = Date.now(),
+): number {
+  if (period === "all") return board === "colony" ? p.colony : p.climb.best;
+  if (p.week.at !== weekOf(now)) return 0;
+  return board === "colony" ? Math.max(0, p.colony - p.week.from) : p.week.climb;
+}
 
 export interface Standing {
   id: string;
@@ -23,6 +52,7 @@ export interface Standing {
 /** What the server says about one board, for the player who asked. */
 export interface RealStandings {
   board: Board;
+  period: Period;
   /** The best real players, best first. The player who asked may be one of them. */
   top: Standing[];
   /** How many real players are on this board at all, and how many are above whoever asked. */
@@ -37,17 +67,15 @@ export const BOARD_SIZE = 100;
 /** How many rivals there are while nobody else is. */
 export const RIVALS = 90;
 
-const DAY = 86_400_000;
-/** The day the rivals' colonies below were counted. */
-const COUNTED = Date.UTC(2026, 11, 27);
 const SMALLEST = 130, BIGGEST = 3_200_000;
-const FURTHEST = 2600, CLIMB_MOST = 3200;
+const FURTHEST = 2600;
 
 interface Rival extends Omit<Standing, "score"> {
   colony: number;
   climb: number;
-  /** How much of what it was it puts on in a day. Some have all but stopped playing. */
-  growth: number;
+  /** Wins a day it comes out ahead by. Some have all but stopped playing. */
+  pace: number;
+  seed: number;
 }
 
 let made: Rival[] | null = null;
@@ -66,7 +94,7 @@ function rivals(): readonly Rival[] {
       id: `rival-${i}`, name: one.name, species: one.species, avatar: one.avatar ?? null,
       colony: Math.round(about * (0.93 + rand() * 0.14)),
       climb: rand() < 0.75 ? Math.round(30 + FURTHEST * skill ** 1.7) : 0,
-      growth: rand() < 0.35 ? 0 : 0.0005 + rand() * 0.002,
+      pace: rand() < 0.35 ? 0 : 0.05 + rand() * 0.45, seed: i,
       stays: rand(),
     });
   }
@@ -74,20 +102,38 @@ function rivals(): readonly Rival[] {
   return made;
 }
 
-/** One rival's score today. It moves every few hours, a little, and never goes down. */
-function scoreOf(rival: Rival, board: Board, now: number): number {
-  const days = Math.max(0, Math.floor((now - COUNTED) / (DAY / 8)) / 8);
-  if (board === "colony") return Math.round(rival.colony * (1 + rival.growth * days));
-  if (!rival.climb) return 0;
-  return Math.min(CLIMB_MOST, rival.climb + Math.floor(days * rival.growth * 12) * 11);
+/** How far through the week `at` it is, a few hours at a time. */
+const through = (at: number, now: number): number => Math.min(1, Math.max(0, Math.floor((now - at) / (DAY / 8)) / 56));
+
+/** What a rival's colony puts on in a week, up to now. No two weeks are alike. */
+function gained(rival: Rival, at: number, now: number): number {
+  if (at < MONDAY) return 0;
+  const rand = seeded(rival.seed * 131 + (at - MONDAY) / WEEK * 7907 + 5);
+  return Math.round(winnings(rival.colony) * 7 * rival.pace * (0.3 + rand() * 1.4) * through(at, now));
+}
+
+/** A rival's best run this week, once the day it was made on has come. */
+function ran(rival: Rival, at: number, now: number): number {
+  const rand = seeded(rival.seed * 389 + (at - MONDAY) / WEEK * 6133 + 11), day = rand();
+  return rand() < 0.7 && day * 0.85 < through(at, now) ? Math.round(rival.climb * (0.35 + rand() * 0.65)) : 0;
+}
+
+/** One rival's score. All time is what it was counted at and every week since, so the two agree. */
+function scoreOf(rival: Rival, board: Board, period: Period, now: number): number {
+  const at = weekOf(now);
+  if (board === "climb") return period === "all" ? rival.climb : ran(rival, at, now);
+  if (period === "week") return gained(rival, at, now);
+  let colony = rival.colony;
+  for (let week = MONDAY; week <= at; week += WEEK) colony += gained(rival, week, now);
+  return colony;
 }
 
 /** A board as it stands: the places on it, and the player's own, on it or below it. */
 export function placesOn(
-  board: Board, me: Standing, real: RealStandings | null, now: number = Date.now(),
+  board: Board, period: Period, me: Standing, real: RealStandings | null, now: number = Date.now(),
 ): { list: Placed[]; mine: Placed | null } {
   const held = rivals().slice(0, Math.max(0, RIVALS - (real?.total ?? 0)))
-    .map((r): Standing => ({ id: r.id, name: r.name, species: r.species, avatar: r.avatar, score: scoreOf(r, board, now) }))
+    .map((r): Standing => ({ id: r.id, name: r.name, species: r.species, avatar: r.avatar, score: scoreOf(r, board, period, now) }))
     .filter((r) => r.score > 0);
   const others = [...held, ...(real?.top ?? []).filter((p) => p.id !== me.id)];
   const playing = me.score > 0;
