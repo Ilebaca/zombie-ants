@@ -1,9 +1,11 @@
 /**
  * FRIENDS: who they are, how you stand against each of them, and the way into a match.
  *
- * Three tabs: the list, the requests, and finding somebody. Whoever can be played right now is
- * at the top of the list with one button on the row, and above everybody is a friend who has a
- * room open and is waiting. A row opens that friend's page: the score between the two of you,
+ * Two folder tabs, the list and the requests, open onto one band that counts who is here and has
+ * the way to add somebody. Each row is a face, a name over its troops, the matches won and lost
+ * against them, and one square button. The player's own row comes first and is the lit one, with
+ * the same two numbers added up; whoever can be played right now is next, and above everybody is
+ * a friend who has a room open and is waiting. A row opens that friend's page: the score between the two of you,
  * how the last few went, and the quieter things like removing them. The match itself is set up
  * in a room of its own (room.ts). Nothing here ever comes up over another screen.
  *
@@ -13,21 +15,22 @@
  * there is nobody to show, and it says so.
  */
 import { FRIEND_MAX, compact, faceOf } from "../platform";
-import type { Friend, Invite, Online, Person, Rivalry } from "../platform";
-import { avatarFace, el, redraw, screenEl, screenHeader, toast } from "./chrome";
+import type { Friend, Invite, Online, Person, ProfileStore, Rivalry } from "../platform";
+import { avatarFace, el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
 import "./friends.css";
 
 type Tab = "list" | "requests" | "find";
 
-const TABS: readonly { id: Tab; label: string }[] = [
+const TABS: readonly { id: Exclude<Tab, "find">; label: string }[] = [
   { id: "list", label: "Friends" },
   { id: "requests", label: "Requests" },
-  { id: "find", label: "Add" },
 ];
 
 export interface FriendsOptions {
   online: Online;
+  /** Whose list it is: their own row stands with the others. */
+  profile: ProfileStore;
   onBack: () => void;
   /** Open a room and ask them into it. */
   onInvite: (friend: Friend) => void;
@@ -35,7 +38,7 @@ export interface FriendsOptions {
   onJoin: (invite: Invite) => void;
 }
 
-/** The two sides of it, for a row or a page: "3 – 2", or nothing while there is nothing. */
+/** The two sides of it in one breath: "3 – 2", or nothing while there is nothing. */
 export const scoreline = (r: Rivalry): string => (r.won + r.lost ? `${r.won} – ${r.lost}` : "");
 
 /** How long ago, as short as it can be said. */
@@ -47,7 +50,7 @@ export function since(at: number, now: number = Date.now()): string {
   return `${Math.floor(minutes / 1440)}d ago`;
 }
 
-export function buildFriends({ online, onBack, onInvite, onJoin }: FriendsOptions): HTMLElement {
+export function buildFriends({ online, profile, onBack, onInvite, onJoin }: FriendsOptions): HTMLElement {
   const root = screenEl("friends");
   let tab: Tab = "list";
   let query = "";
@@ -63,21 +66,9 @@ export function buildFriends({ online, onBack, onInvite, onJoin }: FriendsOption
     const friend = online.circle.friends.find((f) => f.id === open);
     if (friend && online.up) { page(friend); return; }
     open = null;
-    screenHeader(root, { title: "Friends", onBack });
+    if (tab === "find") screenHeader(root, { title: "Add a friend", onBack: () => { tab = "list"; render(); } });
+    else root.append(folders(), band());
     const body = el("div", "screenbody sb-top frbody");
-
-    const bar = el("div", "frtabs");
-    for (const t of TABS) {
-      const btn = el("button", "frtab" + (t.id === tab ? " on" : ""), t.label);
-      btn.dataset.tab = t.id;
-      // The count goes on the tab: a request waiting is the reason to open this screen.
-      if (t.id === "requests" && online.circle.asks.length) {
-        btn.appendChild(el("span", "frbadge", String(online.circle.asks.length)));
-      }
-      btn.onclick = () => { tab = t.id; render(); };
-      bar.appendChild(btn);
-    }
-    body.appendChild(bar);
 
     const panel = el("div", "frpanel");
     if (!online.up) {
@@ -87,6 +78,10 @@ export function buildFriends({ online, onBack, onInvite, onJoin }: FriendsOption
     } else if (tab === "list") listPanel(panel);
     else if (tab === "requests") requestPanel(panel);
     else findPanel(panel);
+    if (tab === "list") {
+      const invite = button("Invite friends", "cta frshare", () => { void share(); });
+      panel.appendChild(invite);
+    }
     body.appendChild(panel);
     root.appendChild(body);
     if (typing) {
@@ -96,30 +91,96 @@ export function buildFriends({ online, onBack, onInvite, onJoin }: FriendsOption
     }
   };
 
+  /* ---------------------------------------------------------------------- THE TOP */
+
+  /** The way back and the two lists, standing on the band like folder tabs. */
+  const folders = (): HTMLElement => {
+    const top = el("div", "screentop frtop");
+    const back = el("button", "backbtn");
+    back.appendChild(icon("back", 20));
+    back.setAttribute("aria-label", "Back");
+    back.onclick = onBack;
+    top.appendChild(back);
+    for (const t of TABS) {
+      const btn = el("button", "frfold" + (t.id === tab ? " on" : ""), t.label);
+      btn.dataset.tab = t.id;
+      if (t.id === tab) btn.setAttribute("aria-current", "page");
+      // The count goes on the tab: a request waiting is the reason to open this screen.
+      if (t.id === "requests" && online.circle.asks.length) {
+        btn.appendChild(el("span", "frbadge", String(online.circle.asks.length)));
+      }
+      btn.onclick = () => { tab = t.id; render(); };
+      top.appendChild(btn);
+    }
+    return top;
+  };
+
+  const band = (): HTMLElement => {
+    const { friends } = online.circle;
+    const strip = el("div", "frband");
+    const mark = el("span", "frcrest");
+    mark.appendChild(hudMark("friends", 34));
+    const mid = el("div", "frmid");
+    const n = online.up ? friends.length : 0;
+    mid.appendChild(el("div", "frtitle", n ? `${n} ${n === 1 ? "friend" : "friends"}` : "Friends"));
+    const here = friends.filter((f) => f.status !== "offline").length;
+    if (online.up) {
+      const pill = el("span", "frpill frhere" + (here ? " on" : ""));
+      pill.append(el("i"), el("b", undefined, `${here} online`));
+      mid.appendChild(pill);
+    }
+    strip.append(mark, mid);
+    if (online.up) strip.appendChild(button("Add", "frbtn fradd", () => { tab = "find"; render(); }));
+    return strip;
+  };
+
+  /** The game's own address, by whatever the phone sends things with. */
+  const share = async (): Promise<void> => {
+    const url = location.origin + location.pathname;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Zombie Ants", text: `Play Zombie Ants with me. Add me as ${profile.get().name}.`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast(root, "Link copied", "hive");
+    } catch (e) {
+      // Closing the phone's own sheet is an answer, not a failure.
+      if ((e as Error).name !== "AbortError") toast(root, "The link could not be copied", "bad");
+    }
+  };
+
   /* --------------------------------------------------------------------- THE LIST */
 
   const listPanel = (panel: HTMLElement): void => {
-    const { invites } = online.circle;
-    // Whoever is waiting is up there with a way in to them, and is not here as well.
-    const friends = online.circle.friends.filter((f) => !invites.some((i) => i.from.id === f.id));
+    const { invites, friends } = online.circle;
     if (invites.length) panel.append(el("div", "secthead", "Wants to play"), rows(invites, inviteRow));
-    if (!online.circle.friends.length) {
+    // Whoever is waiting is up there with a way in to them, and is not here as well.
+    const rest = friends.filter((f) => !invites.some((i) => i.from.id === f.id))
+      // Whoever can be played this minute, then whoever is busy, then whoever was here last.
+      .sort((a, b) => RANK[a.status] - RANK[b.status]
+        || (a.status === "offline" ? b.seen - a.seen : b.colony - a.colony));
+    const list = rows(rest, friendRow);
+    list.prepend(myRow());
+    panel.appendChild(list);
+    if (!friends.length) {
       panel.appendChild(hint("No friends yet. Add a player by name, and they show up here once "
         + "they accept."));
-      const add = button("Add a friend", "cta frgoadd", () => { tab = "find"; render(); });
-      panel.appendChild(add);
-      return;
     }
-    const here = friends.filter((f) => f.status !== "offline")
-      // Whoever can be played this minute comes before whoever is busy.
-      .sort((a, b) => Number(b.status === "online") - Number(a.status === "online") || b.colony - a.colony);
-    const away = friends.filter((f) => f.status === "offline").sort((a, b) => b.seen - a.seen);
-    if (here.length) panel.append(el("div", "secthead", `Online · ${here.length}`), rows(here, friendRow));
-    if (away.length) panel.append(el("div", "secthead", `Offline · ${away.length}`), rows(away, friendRow));
+  };
+
+  /** The player among them, with what they have won and lost against everybody here. */
+  const myRow = (): HTMLElement => {
+    const saved = profile.get(), { friends } = online.circle;
+    const sum = (pick: (f: Friend) => number): number => friends.reduce((n, f) => n + pick(f), 0);
+    const row = personRow({ id: "me", name: saved.name, colony: saved.colony, avatar: profile.avatar });
+    row.classList.add("frme", "frscored");
+    row.append(tally("Won", sum((f) => f.won)), tally("Lost", sum((f) => f.lost)), el("span", "fryou", "You"));
+    return row;
   };
 
   const inviteRow = (invite: Invite): HTMLElement => {
-    const row = personRow(invite.from, "is waiting for you");
+    const row = personRow(invite.from);
     row.classList.add("frinvite");
     const pair = el("div", "frpair");
     pair.append(
@@ -131,21 +192,16 @@ export function buildFriends({ online, onBack, onInvite, onJoin }: FriendsOption
   };
 
   const friendRow = (friend: Friend): HTMLElement => {
-    const row = personRow(friend, statusOf(friend), friend.status);
+    const row = personRow(friend, friend.status);
+    row.classList.add("frscored");
     // The whole row opens their page, except the button on it.
+    const page = (): void => { open = friend.id; render(); };
     const opener = el("button", "fropen");
-    opener.setAttribute("aria-label", `${friend.name}, ${statusOf(friend)}`);
-    opener.onclick = () => { open = friend.id; render(); };
-    row.appendChild(opener);
-    const end = el("div", "frpair");
-    if (scoreline(friend)) {
-      const score = el("span", "frscore", scoreline(friend));
-      score.title = "You and them";
-      end.appendChild(score);
-    }
-    if (friend.status === "online") end.appendChild(button("Play", "frbtn", () => onInvite(friend)));
-    else end.appendChild(icon("next", 16));
-    row.appendChild(end);
+    opener.setAttribute("aria-label", [friend.name, statusOf(friend), scoreline(friend)].filter(Boolean).join(", "));
+    opener.onclick = page;
+    const act = friend.status === "online" ? button("Play", "frbtn frsquare", () => onInvite(friend))
+      : button("Info", "frbtn frghost frsquare", page);
+    row.append(tally("Won", friend.won), tally("Lost", friend.lost), opener, act);
     return row;
   };
 
@@ -296,21 +352,34 @@ const statusOf = (f: Friend): string =>
   f.status === "online" ? "Online" : f.status === "playing" ? "In a match" : `Here ${since(f.seen)}`;
 
 /** Their picture, with a light on it if they are here. */
-function face(person: Person, status: Friend["status"] | null, size: number): HTMLElement {
+function face(person: Pick<Person, "avatar">, status: Friend["status"] | null, size: number): HTMLElement {
   const box = el("div", "frface" + (status ? ` is-${status}` : ""));
   box.appendChild(avatarFace(faceOf(person.avatar), size));
   if (status && status !== "offline") box.appendChild(el("span", "fronline"));
   return box;
 }
 
-/** The shell every row shares: a face, a name and a line about them, then whatever acts. */
-function personRow(person: Person, line = `${compact(person.colony)} troops`, status: Friend["status"] | null = null): HTMLElement {
+/** Who comes first in the list. */
+const RANK: Record<Friend["status"], number> = { online: 0, playing: 1, offline: 2 };
+
+/** The shell every row shares: a face, a name over their troops, then whatever acts. */
+function personRow(person: Omit<Person, "species">, status: Friend["status"] | null = null): HTMLElement {
   const row = el("div", "frrow");
   row.dataset.person = person.id;
   const mid = el("div", "frmid");
-  mid.append(el("div", "frname", person.name), el("div", "frsub" + (status ? ` is-${status}` : ""), line));
+  const troops = el("span", "frpill frtroops");
+  troops.append(hudMark("swords", 13), el("b", undefined, compact(person.colony)));
+  troops.title = "Troops";
+  mid.append(el("div", "frname", person.name), troops);
   row.append(face(person, status, 88), mid);
   return row;
+}
+
+/** One number against them, under its own word. */
+function tally(word: "Won" | "Lost", n: number): HTMLElement {
+  const box = el("div", `frtally is-${word.toLowerCase()}`);
+  box.append(el("span", undefined, word), el("b", "frpill", compact(n)));
+  return box;
 }
 
 function button(label: string, cls: string, press: () => void): HTMLButtonElement {

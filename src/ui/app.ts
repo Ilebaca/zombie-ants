@@ -1478,7 +1478,7 @@ export class App {
     if (id === "news") return buildNews(this.profile, () => this.show("home"));
     if (id === "friends") {
       return buildFriends({
-        online: this.online, onBack: () => this.show("home"),
+        online: this.online, profile: this.profile, onBack: () => this.show("home"),
         onInvite: (friend) => this.openRoom(friend, () => this.online.invite(friend.id, this.entry())),
         onJoin: (invite) => this.openRoom(invite.from, () => this.online.join(invite.id, this.entry())),
       });

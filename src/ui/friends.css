@@ -1,4 +1,45 @@
 /* FRIENDS: the lists, and the page about one of them. */
+
+/* ---- the top: folder tabs standing on the band they open */
+#app .screentop.frtop {
+  grid-template-columns: var(--tap) minmax(0, 1fr) minmax(0, 1fr);
+  /* The way back has an edge under it, which stands clear of the band. */
+  grid-template-rows: calc(var(--tap) + 10px);
+  grid-template-areas: none;
+  align-items: end;
+  column-gap: 6px;
+  min-height: 0;
+  padding-bottom: 0;
+}
+#app .screentop.frtop > .backbtn { grid-area: auto; align-self: start; }
+.frfold {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; height: 100%; padding: 0 6px; border: 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  background: var(--hud-well); color: var(--hud-mute);
+  font-family: var(--font); font-size: var(--fs-title); font-weight: 900; white-space: nowrap; cursor: pointer;
+}
+.frfold.on { background: var(--hud-card); color: var(--hud-ink); }
+.frfold .frbadge { margin: 0; background: var(--hud-go); }
+.frfold:focus-visible { outline: 2px solid var(--hud-ink); outline-offset: -3px; }
+.frband {
+  display: grid; flex: none; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 12px 0; background: var(--hud-card);
+  /* Out to both edges of the glass, whatever gutter the screen is keeping. */
+  border-image: conic-gradient(var(--hud-card) 0 0) fill 0 / 0 / 0 100vw;
+}
+.frcrest { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--r-btn); background: var(--hud-well); color: var(--hud-ink); }
+.frtitle { overflow: hidden; color: var(--hud-ink); font-size: var(--fs-head); font-weight: 900; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* A number and what it is of, in a dark well. */
+.frpill {
+  display: inline-flex; align-items: center; justify-content: center; justify-self: start; gap: 5px;
+  min-height: calc(20 * var(--u)); padding: 0 8px; border-radius: 99px;
+  background: var(--hud-well); color: var(--hud-ink);
+  font-size: var(--fs-small); font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.frhere i { width: 8px; height: 8px; border-radius: 50%; background: var(--hud-mute); }
+.frhere.on i { background: var(--hud-go); }
+
 .frpanel { display: grid; gap: var(--stack); padding-bottom: 12px; }
 .frpanel .secthead { margin: 12px 0 0; }
 .frpanel .secthead:first-child { margin-top: 0; }
@@ -6,40 +47,51 @@
 .frrow {
   position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   min-height: 64px;
-  padding: 10px 12px;
+  padding: 8px;
   border-radius: var(--r-card);
   background: var(--hud-card);
 }
 /* Somebody is waiting on an answer, which is the one thing here that will not wait. */
-.frrow.frinvite { background: #21451a; }
-.frface { position: relative; width: 44px; height: 44px; }
+#app #friends .frrow.frinvite { outline-color: var(--hud-go) !important; box-shadow: 0 var(--action-depth) 0 var(--hud-go) !important; }
+/* Two numbers between the name and the button, in columns that line up down the list. */
+.frrow.frscored { grid-template-columns: 48px minmax(0, 1fr) calc(38 * var(--u)) calc(38 * var(--u)) calc(54 * var(--u)); }
+/* The player's own row is the lit one. */
+#app .frrow.frme { background: #21451a; }
+.fryou { color: #7be04a; font-size: var(--fs-body); font-weight: 900; text-align: center; }
+.frtally { display: grid; justify-items: center; gap: 4px; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; }
+.frtally .frpill { justify-self: stretch; padding: 0 4px; }
+.frtally.is-won .frpill { color: #7be04a; }
+.frtally.is-lost .frpill { color: #ff8a70; }
+.frface { position: relative; width: 48px; height: 48px; }
 .frface :is(img, canvas) { display: block; width: 100%; height: 100%; border-radius: var(--r-btn); }
 .frface.is-offline :is(img, canvas) { filter: grayscale(1) brightness(.75); }
-.fronline { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border: 3px solid var(--hud-card); border-radius: 50%; background: var(--hud-go); }
+.fronline { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border: 3px solid var(--hud-card); border-radius: 50%; background: var(--hud-go); }
 .is-playing .fronline { background: #ffd23f; }
-.frmid { display: grid; gap: 2px; min-width: 0; }
-.frname { overflow: hidden; color: var(--hud-ink); font-size: var(--fs-body); font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+.frmid { display: grid; gap: 4px; min-width: 0; }
+.frname { overflow: hidden; color: var(--hud-ink); font-size: var(--fs-title); font-weight: 900; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* Beside two columns there is room for a short name on one line and a long one on two. */
+.frscored .frname { display: -webkit-box; font-size: var(--fs-body); overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .frsub { overflow: hidden; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .frsub.is-online { color: #7be04a; }
 .frsub.is-playing { color: #ffd23f; }
 .frpair { display: flex; align-items: center; gap: 8px; color: var(--hud-dim); }
-.frscore { color: var(--hud-ink); font-size: var(--fs-body); font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .frbtn { min-height: var(--tap); padding: 0 16px; border: 0; font-family: var(--font); font-size: var(--fs-small); font-weight: 900; white-space: nowrap; cursor: pointer; }
+.frsquare { position: relative; width: 100%; min-height: 48px; padding: 0; font-size: var(--fs-body); }
 .frmark { display: grid; place-items: center; width: var(--tap); padding: 0; }
 /* The whole row is the way to their page. What acts on the row lies above it. */
 .fropen { position: absolute; inset: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
 .frrow .frpair { position: relative; pointer-events: none; }
 .frrow .frpair button { pointer-events: auto; }
-.frgoadd { width: 100%; }
+#app .frshare { width: 100%; margin-top: 8px; }
 
 /* ---- one friend */
 #friends .frhero { grid-template-columns: 1fr; justify-items: center; gap: 4px; padding: 20px 12px 16px; text-align: center; }
 .frhero .frface { width: 72px; height: 72px; margin-bottom: 8px; }
-.frhero .frname { max-width: 100%; font-size: var(--fs-title); }
+.frhero .frname { max-width: 100%; }
 #friends .frversus { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); justify-items: center; margin-top: var(--block); padding: 16px 12px; }
 .frside { display: grid; justify-items: center; max-width: 100%; min-width: 0; }
 .frside b { font-size: var(--fs-hero); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }

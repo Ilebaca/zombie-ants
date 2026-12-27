@@ -98,7 +98,10 @@ class Phone {
   }
   async friends(tab = "list"): Promise<void> {
     if (!this.see("#friends")) await this.press(".friendsfab");
-    await this.press(`.frtab[data-tab="${tab}"]`);
+    if (tab === "find") { await this.press(".fradd"); return; }
+    // Adding somebody is a page of its own, with the lists behind it.
+    if (this.see("#frQuery")) await this.press("#friends .backbtn");
+    await this.press(`.frfold[data-tab="${tab}"]`);
   }
   /** Formation, then colony, then off. */
   async setUp(): Promise<void> { await this.press("#setupGo"); await this.press("#setupGo"); }
@@ -272,8 +275,9 @@ describe("friends", () => {
     expect(b.read(".frbadge")).toBe("1");
     await b.press(".frrow .frbtn");
     await a.friends("list");
-    expect(a.read(".frname")).toBe("Bobby");
-    expect(a.read(".frsub")).toBe("Online");
+    expect(a.read(".frme .frname")).toBe("Ada");
+    expect(a.read(".frrow:not(.frme) .frname")).toBe("Bobby");
+    expect([a.read(".frtitle"), a.read(".frhere"), a.read(".frrow .frsquare")]).toEqual(["1 friend", "1 online", "Play"]);
     return [a, b];
   }
 
@@ -389,6 +393,11 @@ describe("friends", () => {
     for (const p of [a, b]) { await p.press("#overHome"); await p.friends("list"); await p.press(".fropen"); }
     expect(a.read("#friends .screenh")).toBe("Bobby");
     expect(loser.read(".frversus > .frside b")).toBe("0");
+    await loser.press("#friends .backbtn");
+    // The row and the player's own say the same score: one lost, none won.
+    expect(Array.from(loser.host.querySelectorAll(".frscored .frtally"), (e) => e.textContent))
+      .toEqual(["Won0", "Lost1", "Won0", "Lost1"]);
+    await loser.press(".fropen");
     expect(loser.read(".frform")).toBe("L");
     expect(a.see("#frInvite")!.matches(":disabled")).toBe(false);
     b.lose(); await wait(100);
@@ -409,12 +418,29 @@ describe("friends", () => {
     expect(b.read(".frhint")).toContain("No friends yet");
   });
 
+  it("send the game's link, by the phone's own sheet or by copying it", async () => {
+    const [a] = await friends();
+    const sent: { url?: string; text?: string }[] = [], copied: string[] = [];
+    const link = location.origin + location.pathname;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => { copied.push(t); } } });
+    await a.press(".frshare");
+    expect([copied, a.read(".screentoast")]).toEqual([[link], "Link copied"]);
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (d: { url?: string; text?: string }) => { sent.push(d); } });
+    try {
+      await a.press(".frshare");
+      expect([sent[0]?.url, sent[0]?.text?.includes("Ada"), copied.length]).toEqual([link, true, 1]);
+    } finally {
+      delete (navigator as { share?: unknown }).share;
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
   it("cannot be asked while they are away, and the page says when there is no line", async () => {
     const [a, b] = await friends();
     b.lose();
     await wait(100);
-    expect(a.see(".frrow .frbtn")).toBeNull();
-    expect(a.read(".frsub")).toBe("Here just now");
+    expect([a.read(".frhere"), a.read(".frrow .frsquare")]).toEqual(["0 online", "Info"]);
+    expect(a.see(".fropen")!.getAttribute("aria-label")).toBe("Bobby, Here just now");
     a.lose();
     await wait(100);
     expect(a.read(".frhint")).toContain("Connecting");

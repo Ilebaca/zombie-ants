@@ -6519,9 +6519,15 @@ already spent (`spent`).
 Asked for whole: see friends, add, remove, invite, meet somewhere and start, and keep the score
 between two people, with "no pop ups everywhere", one designated area.
 
-- **The list** has whoever can be played now at the top, with one button; the rest say when they
-  were last here. A row opens that friend's page: the score between you, the last ten, and
-  removing them, which is asked in place.
+- **The layout** follows a team screen sent as a reference: two folder tabs (Friends, Requests)
+  standing on a band with the count, who is online and Add, then compact rows, then one wide
+  Invite friends. Adding somebody is a page of its own behind that button.
+- **A row** is a face, a name over its troops, Won and Lost against them, and a square button:
+  Play when they are online, Info when not. The player's own row is first and green, with every
+  friend's two numbers added up. A row opens that friend's page: when they were last here, the
+  score between you, the last ten, and removing them, which is asked in place.
+- **Invite friends** hands the game's address to the phone's own share sheet, or copies it where
+  there is none. Nothing is sent by the game.
 - **An invitation is a number on the Friends button** (and on the Home tab from elsewhere in the
   deck), and a row at the top of the list. It is never shown over another screen.
 - **The match room** (`ui/room.ts`, `Party` in `online/wire.ts`): both seats, both ants, both
