@@ -6530,3 +6530,14 @@ Change a figure and run it. Rows climbed, the middle run of many: random taps ab
 move at a time about 41, three moves ahead about 89 and five about 100; the three-ahead
 player with half the upgrades about 134 and with all of them about 171; and the eight ants
 between about 126 and 158.
+
+
+## The turn passes after the action is seen (27 December 2026)
+
+"The calculation is in my turn and during my turn when I'm attacking, and then after the
+calculation, then it switches to his turn." The rules always worked a fight out at the tap, but
+the screen ended the turn in the same instant, so the troops fell under "Enemy turn" with the
+enemy's new ones already added. Now `MatchScreen.passTurn` holds the turn for `watchMs` of what
+the player did, as `playAI` always has for the enemy. Nothing else can be done meanwhile
+(`mine`), the clock runs on, and a match put down in that moment is picked up with the turn
+already spent (`spent`).

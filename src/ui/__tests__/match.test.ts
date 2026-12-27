@@ -14,7 +14,7 @@ import { describe, expect, it, vi, beforeAll, afterEach } from "vitest";
 import {
   createGame, defaultContext, NEUTRAL_MODS, SPECIES, seeded, snapshot,
 } from "../../engine";
-import type { EngineEvent, GameState, Move, SpeciesId } from "../../engine";
+import type { EngineEvent, GameState, Move, SpeciesId, Tile } from "../../engine";
 import type { LiveMatch, LiveMatchScreen, Verdict } from "../../platform/online/live-match";
 import type { OpponentSource } from "../opponent";
 import { MatchScreen, loudestOf, thinkingTime } from "../match";
@@ -44,6 +44,7 @@ interface Watch {
 function watch(
   seat?: (w: Omit<Watch, "screen">) => OpponentSource,
   species: { you: SpeciesId; ai: SpeciesId } = { you: "fire", ai: "fire" },
+  moves?: Move[],
 ): Watch {
   const state = createGame({ map: "small", species, seed: 11 });
   state.current = "ai";
@@ -61,6 +62,7 @@ function watch(
     mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } },
     ctx: defaultContext(),
     difficulty: "normal",
+    ...(moves ? { resumed: { moves, playedMs: 0 } } : {}),
     map: "small",
     opponent: seat?.(w as Omit<Watch, "screen">),
     onEvents: (events: readonly EngineEvent[]) => {
@@ -462,6 +464,7 @@ describe("the opening", () => {
       seen.push(block(w, "you").classList.contains("in"));
       expect(seen[i], `round ${i}`).toBe(w.state.shield.you > 0);
       w.host.querySelector<HTMLButtonElement>("#bEnd")?.click();
+      for (let t = 0; t < 30 && w.state.current === "you"; t++) await vi.advanceTimersByTimeAsync(100);
       for (let t = 0; t < 100 && w.state.current !== "you"; t++) await vi.advanceTimersByTimeAsync(100);
       await vi.advanceTimersByTimeAsync(SHOWN_MS);
     }
@@ -877,4 +880,82 @@ it("thinks for as long as a person might, and not always the same", () => {
   expect(turns[1000]).toBeGreaterThan(1800);
   expect(turns[1000]).toBeLessThan(2900);
   expect(turns[1900]).toBeGreaterThan(4000);
+});
+
+/**
+ * "The calculation is in my turn and during my turn when I'm attacking, and then after the
+ * calculation, then it switches to his turn."
+ */
+describe("the player's own attack", () => {
+  /** One of theirs beside one of the player's, and it the player's turn. */
+  const facing = async (): Promise<{ w: Watch; hit: () => void; mine: Tile; theirs: Tile }> => {
+    vi.useFakeTimers();
+    const w = watch();
+    w.state.current = "you";
+    w.screen.start();
+    opened(w);
+    await vi.advanceTimersByTimeAsync(4000);
+    const at = (c: number, r: number): Tile => w.state.grid[r]![c]!;
+    const mine = w.state.grid.flat().find((t) => t.owner === "you" && t.soldiers > 1 && t.struct === "stable"
+      && at(t.c, t.r - 1)?.terrain === "ground" && !at(t.c, t.r - 1).owner)!;
+    const theirs = at(mine.c, mine.r - 1);
+    Object.assign(theirs, { owner: "ai", struct: "nest", soldiers: 40, guard: 0 });
+    mine.soldiers = 12;
+    const tap = (t: Tile): void => (w.screen as unknown as { tap(at: Tile): void }).tap(t);
+    return { w, mine, theirs, hit: () => { tap(mine); tap(theirs); } };
+  };
+  const says = (w: Watch): string => w.host.querySelector("#timeLabel")!.textContent!;
+
+  it("is worked out and seen on their turn, and only then is it the enemy's", async () => {
+    const { w, hit, theirs } = await facing();
+    hit();
+    const left = theirs.soldiers;
+    expect(left).toBeLessThan(40);
+    expect(says(w)).toContain("Your turn");
+    await vi.advanceTimersByTimeAsync(620);
+    expect(says(w), "the turn passed while the troops were still falling").toContain("Your turn");
+    expect(theirs.soldiers, "the enemy grew before the turn was theirs").toBe(left);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(says(w)).toContain("Enemy turn");
+    expect(theirs.soldiers).toBeGreaterThan(left);
+    w.screen.destroy();
+  });
+
+  it("is all they get: nothing else can be done while it is seen", async () => {
+    const { w, hit, theirs } = await facing();
+    hit();
+    const left = theirs.soldiers, { turn } = w.state;
+    hit();
+    w.state.cooldown.you = 0;
+    for (const at of ["#bEnd", "#bAbility", "#bEnd"]) w.host.querySelector<HTMLButtonElement>(at)!.click();
+    expect(theirs.soldiers).toBe(left);
+    expect(w.state.cooldown.you).toBe(0);
+    await vi.advanceTimersByTimeAsync(750);
+    expect([w.state.current, w.state.turn - turn]).toEqual(["ai", 0]);
+    w.screen.destroy();
+  });
+
+  it("passes the turn once, even when the clock runs out in the same moment", async () => {
+    const { w, hit } = await facing();
+    (w.screen as unknown as { timeLeft: number }).timeLeft = 1;
+    await vi.advanceTimersByTimeAsync(500);
+    const ends = (): number => (w.screen as unknown as { moves: Move[] }).moves.filter((m) => m.do === "end").length;
+    if (w.state.current === "you") hit();
+    (w.screen as unknown as { passTurn(): void }).passTurn();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ends()).toBe(1);
+    expect(w.state.current).toBe("ai");
+    w.screen.destroy();
+  });
+
+  it("is still spent when the app was closed before the turn had passed", async () => {
+    vi.useFakeTimers();
+    const w = watch(undefined, undefined, [{ do: "move", from: { c: 0, r: 0 }, to: { c: 0, r: 1 } }]);
+    w.state.current = "you";
+    w.screen.start();
+    opened(w);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(w.state.current).toBe("ai");
+    w.screen.destroy();
+  });
 });

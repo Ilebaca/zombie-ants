@@ -806,12 +806,11 @@ export class MatchScreen {
       this.openMatch();
       return false;
     };
-    this.el.bMove.onclick = () => { if (acting()) this.setMode("go"); };
-    this.el.bRally.onclick = () => { if (acting()) this.setMode("rally"); };
+    this.el.bMove.onclick = () => { if (acting() && this.settling === null) this.setMode("go"); };
+    this.el.bRally.onclick = () => { if (acting() && this.settling === null) this.setMode("rally"); };
     this.el.bEnd.onclick = () => {
       if (!acting()) return;
-      if (this.state.over || this.state.current !== "you") return;
-      this.handOver();
+      if (this.mine) this.passTurn();
     };
     this.el.bSurr.onclick = () => { if (acting()) this.onSurrender(); };
 
@@ -825,7 +824,7 @@ export class MatchScreen {
    */
   private onAbility(): void {
     const s = this.state;
-    if (s.over || s.current !== "you") return;
+    if (!this.mine) return;
     const ability = speciesOf(s.species.you).ability;
 
     if (!abilityReady(s, "you")) return;
@@ -844,7 +843,7 @@ export class MatchScreen {
       return;
     }
     this.opts.onAbilityCast?.(ability.kind);
-    this.consume(events);
+    this.act(events);
     this.clearSelection();
     this.refreshHUD();
     if (s.over) this.finish();
@@ -900,10 +899,50 @@ export class MatchScreen {
 
     if (this.state.over) { this.clearTimers(); this.finish(); return; }
 
+    // Put down between acting and the turn passing: it was spent, and is not to be had again.
+    if (this.state.current === "you" && this.spent && !this.touring) { this.handOver(); return; }
+
     this.startTimer();
     // Thinking starts at once and happens off the main thread, so it overlaps the fill the
     // player's own move is still playing out. The beat before the AI MOVES is kept below.
     if (this.state.current === "ai") void this.runAI();
+  }
+
+  /** When the player last did something, and how long it takes to be seen. */
+  private seen = { at: 0, ms: 0 };
+  private settling: number | null = null;
+
+  /** The player may act: it is their turn, and they have not already spent it. */
+  private get mine(): boolean {
+    return !this.state.over && this.state.current === "you" && this.settling === null;
+  }
+
+  /** Something the player did, on their own turn. */
+  private act(events: readonly EngineEvent[]): void {
+    this.seen = { at: Date.now(), ms: watchMs(events) };
+    this.consume(events);
+  }
+
+  /**
+   * THE PLAYER'S TURN ENDS ONCE WHAT THEY DID HAS BEEN SEEN, and not in the same instant.
+   *
+   * "The calculation is in my turn and during my turn when I'm attacking, and then after the
+   * calculation, then it switches to his turn." The fight was always worked out at the tap,
+   * but the turn passed with it: the numbers fell under "Enemy turn", with the troops the
+   * enemy grows at the start of one already added on top. It is what the enemy's own turn has
+   * always done (`playAI`). The clock goes on running; it just has nothing left to end.
+   */
+  private passTurn(): void {
+    if (this.settling !== null) return;
+    const { at, ms } = this.seen, wait = Math.min(ms, at + ms - Date.now());
+    if (wait <= 0 || this.state.over) { this.handOver(); return; }
+    this.settling = window.setTimeout(() => this.handOver(), wait);
+  }
+
+  /** Has the turn being played already had its one action? Only a record can say, after a restart. */
+  private get spent(): boolean {
+    const last = this.moves[this.moves.length - 1];
+    return !!last && (last.do === "move" || last.do === "travel" || last.do === "rally" || (last.do === "ability" && !!last.at));
   }
 
   private handOver(): void {
@@ -1142,7 +1181,7 @@ export class MatchScreen {
     // A tap during the opening skips it. Sitting through the same opening every match is
     // the fastest way to make an animation hated.
     if (this.introTimer) { this.openMatch(); return; }
-    if (this.state.over || this.state.current !== "you") return;
+    if (!this.mine) return;
     const at = this.renderer.hit(e.clientX, e.clientY);
     if (!at) return;
     this.tap(at);
@@ -1163,12 +1202,12 @@ export class MatchScreen {
       }
       this.opts.onAbilityCast?.("tunnel");
       this.remember(true, { do: "ability", at });
-      this.consume(events);
+      this.act(events);
       this.refreshHUD();
       // Tunnelling spends the turn — `abilitySpendsTurn` in the engine owns that rule, and
       // the AI obeys the same one. The walkthrough keeps the turn, as everywhere else here.
       if (!this.touring && abilitySpendsTurn(speciesOf(this.state.species.you).ability.kind)) {
-        this.handOver();
+        this.passTurn();
       }
       return;
     }
@@ -1178,11 +1217,11 @@ export class MatchScreen {
         const events = rally(this.state, at);
         if (events.length) {
           this.remember(true, { do: "rally", to: at });
-          this.consume(events);
+          this.act(events);
           // The walkthrough keeps the turn (see the move branch), so the mode has to come
           // back by itself — `handOver` is what normally resets it.
           if (this.touring) this.setMode("go");
-          else this.handOver();
+          else this.passTurn();
         }
       }
       return;
@@ -1211,13 +1250,13 @@ export class MatchScreen {
       this.clearSelection();
       if (events.length) {
         this.remember(true, { do: adjacent ? "move" : "travel", from, to: at });
-        this.consume(events);
+        this.act(events);
         this.refreshHUD();
         // The step waits for the deed to RESOLVE — `tourSignals`, from the events — so a
         // tap the engine refused leaves it standing, and a long send does not answer the
         // step that asked for a move. The turn is handed over by the walkthrough itself,
         // between one lesson and the next (`enemyReplies`).
-        if (!this.touring) this.handOver();
+        if (!this.touring) this.passTurn();
       }
       return;
     }
@@ -1335,9 +1374,7 @@ export class MatchScreen {
         // The clock goes on ticking under a person's empty turn, because the line above the
         // board counts down how long an absent one has left.
         if (!this.opts.live || this.state.current === "you") this.stopTimer();
-        if (!this.state.over && this.state.current === "you") {
-          this.handOver();
-        }
+        if (!this.state.over && this.state.current === "you") this.passTurn();
       }
     }, 1000);
   }
@@ -1349,6 +1386,7 @@ export class MatchScreen {
   private clearTimers(): void {
     this.stopTimer();
     if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+    if (this.settling !== null) { clearTimeout(this.settling); this.settling = null; }
     if (this.surrenderTimer) { clearTimeout(this.surrenderTimer); this.surrenderTimer = null; }
   }
 
