@@ -6557,9 +6557,16 @@ when there are servers. `App.startPractice` never looks for anybody and goes str
   itself when the app is put away. It is the ONE thing in the game that can: in every other
   match the clock always runs. `MatchScreen.whenRunning` holds whatever comes due meanwhile (the
   opponent's move, a turn changing hands) and `unpause` lets it happen.
-- **Tip**, under the clock beside the level: the strongest level (`impossible`) works out the
-  player's own turn on a copy, off the main thread, and its first move is pointed at in gold.
-  The piece is picked up, so a tap on the place plays it; an ability, a rally or ending the turn
-  marks the button to press. What a fight would come to is tried on a copy and said.
+- **Tip**, under the clock beside the level, works while paused too. The coach (`ai/coach.ts`)
+  works out the player's own turn on a copy, off the main thread, and its first move is pointed
+  at in gold, or the button to press is marked. It takes nothing out of the player's hand: they
+  tap as on any other turn, and the tip goes when they have made a move. What a fight would come
+  to is tried on a copy and said.
+- **The coach plays moves out** instead of judging the board after them: each likely move, then
+  both sides go on for many turns with a quick player in each chair (`QUICK`), and the best
+  ending wins. `impossible` used to give the tips and lost to late campaign opponents.
+  `tools/coach.ts` measures it against any other player; `tools/coach-train.ts` lets the quick
+  player play itself and keeps the values that win. Pricing in the enemy's best answers to each
+  finalist was tried and won no more.
 - **It pays nothing and costs nothing**: no troops, resources, stats, quests, history or
   suspended match. Otherwise beating Easy would be the fastest way through the game.

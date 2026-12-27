@@ -913,28 +913,29 @@ export class MatchScreen {
   }
 
   /**
-   * WHAT WOULD THE BEST PLAYER HERE DO? The strongest opponent there is works out the
-   * player's own turn on a copy of the board, and its first move is pointed at. It is a
-   * suggestion: nothing is played, and the clock goes on.
+   * WHAT WOULD THE BEST PLAYER HERE DO? The coach (ai/coach.ts) works out the player's own
+   * turn on a copy of the board, and its first move is pointed at. It is a suggestion:
+   * nothing is played, and the clock goes on. It can be asked for while the game is paused.
    */
   private async advise(): Promise<void> {
-    if (!this.mine || this.introTimer || this.advising) return;
+    if (!this.yours || this.introTimer || this.advising) return;
     this.advising = true;
     const button = this.root.querySelector("#bTip"), { turn } = this.state, played = this.moves.length;
     button?.classList.add("thinking");
     this.adviser ??= new Thinker();
-    const thought = await this.adviser.think(this.state, "you", "impossible", this.opts.ctx);
+    const thought = await this.adviser.think(this.state, "you", "coach", this.opts.ctx);
     this.advising = false;
     button?.classList.remove("thinking");
     // Whatever has been done since, it is not advice for this board.
-    if (!this.root.isConnected || this.state.over || this.state.current !== "you" || this.settling !== null
-      || this.state.turn !== turn || this.moves.length !== played) return;
+    if (!this.root.isConnected || !this.yours || this.state.turn !== turn || this.moves.length !== played) return;
     this.point(thought.moves[0]);
   }
 
-  /** Say it, and show it: the piece picked up, the place marked, or the button to press. */
+  /**
+   * Say it, and show it: the places marked, or the button to press. It touches nothing the
+   * player has in hand and stays up while they tap around, until they have made a move.
+   */
   private point(move: Move | undefined): void {
-    this.setMode("go");
     this.clearTip();
     const says = this.root.querySelector<HTMLElement>("#tipSays");
     if (!says) return;
@@ -944,14 +945,12 @@ export class MatchScreen {
       const { name } = speciesOf(this.state.species.you).ability;
       press = this.el.bAbility;
       text = move.at ? `${name}: dig here` : `Use ${name} now`;
-      if (move.at) { this.setMode("tunnel"); this.renderer.setTip({ to: move.at }); }
+      if (move.at) this.renderer.setTip({ to: move.at });
     } else if (move.do === "rally") {
-      this.setMode("rally");
       press = this.el.bRally;
       text = "Rally here";
       this.renderer.setTip({ to: move.to });
     } else {
-      this.select(move.from);
       this.renderer.setTip({ from: move.from, to: move.to });
       text = this.outcome(move);
     }
@@ -1074,10 +1073,13 @@ export class MatchScreen {
   private seen = { at: 0, ms: 0 };
   private settling: number | null = null;
 
-  /** The player may act: it is their turn, and they have not already spent it. */
-  private get mine(): boolean {
-    return !this.state.over && this.state.current === "you" && this.settling === null && !this.paused;
+  /** It is the player's turn, and they have not already spent it. */
+  private get yours(): boolean {
+    return !this.state.over && this.state.current === "you" && this.settling === null;
   }
+
+  /** The player may act: that, and the game is running. */
+  private get mine(): boolean { return this.yours && !this.paused; }
 
   /** Something the player did, on their own turn. */
   private act(events: readonly EngineEvent[]): void {
@@ -1349,7 +1351,6 @@ export class MatchScreen {
     const at = this.renderer.hit(e.clientX, e.clientY);
     if (!at) return;
     this.tap(at);
-    this.clearTip();
   };
 
   private tap(at: Coord): void {

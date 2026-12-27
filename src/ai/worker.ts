@@ -11,15 +11,15 @@
  * answer as the original would have, and the mutated copy comes back to be adopted whole.
  */
 /// <reference lib="webworker" />
-import { aiTurn } from "./search";
-import type { AiLevel } from "./search";
+import { takeTurn } from "./coach";
+import type { Thinks } from "./coach";
 import type { ActionContext, EngineEvent, GameState, Move, Player } from "../engine";
 
 export interface ThinkRequest {
   id: number;
   state: GameState;
   me: Player;
-  difficulty: AiLevel;
+  difficulty: Thinks;
   ctx: ActionContext;
 }
 
@@ -36,6 +36,6 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.addEventListener("message", (e: MessageEvent<ThinkRequest>) => {
   const { id, state, me, difficulty, ctx } = e.data;
   const moves: Move[] = [];
-  const events = aiTurn(state, me, difficulty, ctx, moves);
+  const events = takeTurn(state, me, difficulty, ctx, moves);
   scope.postMessage({ id, state, events, moves } satisfies ThinkReply);
 });

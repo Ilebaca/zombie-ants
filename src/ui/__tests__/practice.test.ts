@@ -150,7 +150,7 @@ describe("the pause", () => {
     await open();
     $("#bPause")!.click();
     const before = match().moves.length;
-    for (const at of ["#bEnd", "#bAbility", "#bTip"]) $(at)!.click();
+    for (const at of ["#bEnd", "#bAbility"]) $(at)!.click();
     await wait(3000);
     expect(match().moves).toHaveLength(before);
   });
@@ -196,16 +196,47 @@ describe("a tip", () => {
     expect(applyMove(structuredClone(state()), "you", move!, match().opts.mods, { mods: match().opts.mods }).ok).toBe(true);
   });
 
-  it("picks up the piece, so that a tap on the place it points at plays it", async () => {
+  it("stays up while they tap around, takes nothing out of their hand, and goes with their move", async () => {
     await open();
     const from = state().grid.flat().find((t) => t.owner === "you" && t.soldiers > 1 && state().grid[t.r - 1]?.[t.c]?.owner === null
       && state().grid[t.r - 1]![t.c]!.terrain === "ground" && !state().grid[t.r - 1]![t.c]!.guard)!;
-    const to = { c: from.c, r: from.r - 1 };
-    match().point({ do: "move", from: { c: from.c, r: from.r }, to });
+    const at = { c: from.c, r: from.r }, to = { c: from.c, r: from.r - 1 };
+    match().point({ do: "move", from: at, to });
     expect($("#tipSays")!.textContent).toBe("Take this tile");
-    match().tap(to);
+    const inside = match() as unknown as { renderer: { hit(): unknown }; canvas: HTMLElement };
+    // The first tap picks the troops up, as on any other turn, and the second sends them.
+    vi.spyOn(inside.renderer, "hit").mockReturnValueOnce(at).mockReturnValueOnce(to);
+    const press = (): void => { inside.canvas.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })); };
+    press();
+    expect(state().grid[to.r]![to.c]!.owner).toBe(null);
+    expect($("#tipSays")!.hidden, "a tap took it away").toBe(false);
+    press();
     expect(state().grid[to.r]![to.c]!.owner).toBe("you");
     expect($("#tipSays")!.hidden, "it stayed up after the move").toBe(true);
+  });
+
+  it("leaves what they were doing as it was", async () => {
+    await open();
+    const nest = state().grid.flat().find((t) => t.owner === "you" && t.struct === "nest")!, at = { c: nest.c, r: nest.r };
+    const mode = (): string => (match() as unknown as { mode: string }).mode;
+    match().point({ do: "rally", to: at });
+    expect([mode(), $(".advised")!.id]).toEqual(["go", "bRally"]);
+    $("#bRally")!.click();
+    match().point({ do: "end" });
+    expect(mode()).toBe("rally");
+  });
+
+  it("can be asked for while the game is paused, and is still there on carrying on", async () => {
+    await open();
+    $("#bPause")!.click();
+    $("#bTip")!.click();
+    await wait(3000);
+    expect($("#tipSays")!.hidden).toBe(false);
+    $("#bPause")!.click();
+    expect($("#tipSays")!.hidden, "carrying on took it away").toBe(false);
+    $("#bEnd")!.click();
+    await wait(50);
+    expect($("#tipSays")!.hidden).toBe(true);
   });
 
   it("says what a fight would come to, and which button to press for the rest", async () => {

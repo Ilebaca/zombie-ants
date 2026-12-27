@@ -311,14 +311,17 @@ export interface Decision { move: Candidate | null; value: number; depth: number
 export function chooseMove(
   state: GameState, me: Player, difficulty: AiLevel, ctx: ActionContext,
 ): Decision {
-  const profile = profileFor(difficulty);
   if (difficulty === "impossible") {
-    const decision = planImpossibleTurn(state, me, ctx, profile, true);
+    const decision = planImpossibleTurn(state, me, ctx, PROFILES.impossible, true);
     return {
       move: decision.plan.action ? { action: decision.plan.action, score: decision.value } : null,
       value: decision.value, depth: decision.depth, nodes: decision.nodes,
     };
   }
+  return choose(state, me, profileFor(difficulty), ctx);
+}
+
+function choose(state: GameState, me: Player, profile: Profile, ctx: ActionContext): Decision {
   const march = (profile.march && siege(state, me, ctx, profile.march))
     || (profile.hunts && hunt(state, me, ctx, profile.hunts));
   if (march) return { move: { action: march, score: WIN }, value: WIN, depth: 0, nodes: 0 };
@@ -331,10 +334,10 @@ export function chooseMove(
     return { move: null, value: evaluateWith(state, me, ctx.mods, profile.weights), depth: 0, nodes: 0 };
   }
 
-  // Saved Easy matches retain the original heuristic. A one-ply campaign policy
-  // evaluates the result of its own action, so early chapter awareness still matters.
+  // Easy takes what is in front of it. Any other player who looks one ply ahead looks at
+  // what its own move leaves behind.
   if (profile.depth <= 1) {
-    if (typeof difficulty === "string") {
+    if (profile === PROFILES.easy) {
       return { move: candidates[0] ?? null, value: candidates[0]?.score ?? 0, depth: 1, nodes: 0 };
     }
     let best: Candidate | null = null, value = -Infinity;
@@ -461,7 +464,13 @@ export function aiTurn(
     const decision = planImpossibleTurn(state, me, ctx, PROFILES.impossible);
     return executePlannedTurn(state, me, decision.plan, ctx, into);
   }
-  const profile = profileFor(difficulty);
+  return playTurn(state, me, profileFor(difficulty), ctx, into);
+}
+
+/** One turn by a player who thinks like this: the ability if it is worth it, then the move. */
+export function playTurn(
+  state: GameState, me: Player, profile: Profile, ctx: ActionContext, into?: Move[],
+): EngineEvent[] {
   const events: EngineEvent[] = [];
 
   // An ability is a free extra action, so fire it first and still take a move afterwards —
@@ -480,7 +489,7 @@ export function aiTurn(
     if (cast.length && abilitySpendsTurn(abilityOf(state, me).kind)) return events;
   }
 
-  const decision = chooseMove(state, me, difficulty, ctx);
+  const decision = choose(state, me, profile, ctx);
   if (!decision.move) return events;
   state.current = me;
   const action = decision.move.action;
