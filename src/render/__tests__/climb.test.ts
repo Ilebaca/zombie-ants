@@ -132,6 +132,16 @@ it("draws an enemy's ground as a colony's, and a guard as a shield on open groun
   expect(drawn("guard")).toBe(false);
 });
 
+it("paints both bad surprises red, and nothing on them orange", () => {
+  Object.assign(climbTile(state, { c: 1, r: 2 })!, { kind: "quake" });
+  view.play([]);
+  view.frame();
+  rec.calls.length = 0;
+  view.frame();
+  const inks = rec.of("stroke").map((c) => c.stroke?.toLowerCase());
+  expect(inks.filter((ink) => ink === "#ff4a3d")).toHaveLength(3);
+});
+
 it("writes a number in red when attacking it now would be the end of them", () => {
   Object.assign(climbTile(state, { c: 3, r: 2 })!, { kind: "ants", troops: 21 });
   const ink = (): string | undefined => {

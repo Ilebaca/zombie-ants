@@ -411,7 +411,7 @@ export class ClimbView {
       plate("#4a1512", BAD);
       clockFace(ctx, x, y, ts * 0.23);
     } else if (t.kind === "quake") {
-      plate("#4a1512", "#ff8a2a");
+      plate("#4a1512", BAD);
       risers(ctx, x, y, ts * 0.22);
     }
   }
@@ -617,7 +617,7 @@ function clockFace(ctx: CanvasRenderingContext2D, x: number, y: number, s: numbe
 
 /** The lava coming two at a time. */
 function risers(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): void {
-  ctx.strokeStyle = "#ffb03a"; ctx.lineWidth = Math.max(3, s * 0.36); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = BAD; ctx.lineWidth = Math.max(3, s * 0.36); ctx.lineCap = "round"; ctx.lineJoin = "round";
   for (const dy of [-0.55, 0.35]) {
     ctx.beginPath(); ctx.moveTo(x - s, y + s * (dy + 0.5)); ctx.lineTo(x, y + s * (dy - 0.4)); ctx.lineTo(x + s, y + s * (dy + 0.5)); ctx.stroke();
   }
