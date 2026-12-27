@@ -8,16 +8,17 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 import { START_SHAPES, startsFirst, rulesId } from "../src/engine";
 import { WIRE_VERSION } from "../src/platform/online/wire";
 import type {
-  ChallengeAnswer, Circle, ClientMessage, Entry, Foe, MatchOver, Seat, ServerMessage, TurnedAway,
+  Circle, ClientMessage, Entry, Foe, Guest, MatchOver, Seat, ServerMessage, TurnedAway,
 } from "../src/platform/online/wire";
 import { readLoadout } from "../src/platform/online/loadout";
+import type { Status } from "../src/platform/friends";
 import type { Fighter } from "../src/platform/online/loadout";
 import { People } from "./people";
 import { Room } from "./room";
 import type { Report } from "./stats";
 
-/** How long a friend has to answer: long enough to pick a formation and a colony. */
-export const CHALLENGE_MS = 90_000;
+/** How long a room waits for somebody whose phone has gone quiet. */
+export const PARTY_GRACE_MS = 20_000;
 /** How often the queue is looked at. */
 const PAIR_EVERY_MS = 250;
 
@@ -32,11 +33,25 @@ interface Player {
   id: string;
   line: Line | null;
   room: Room | null;
+  party: Party | null;
   /** Results this player has not said they have banked. */
   unseen: MatchOver[];
 }
 interface Waiting extends Ready { player: Player; since: number }
-interface Challenge extends Ready { id: string; from: Player; to: string; at: number; timer: NodeJS.Timeout }
+
+/** One of the two in a room, with what they would play this minute. */
+interface Member extends Ready { player: Player; ready: boolean }
+/** A room two friends meet in: `Party` in online/wire.ts is what each of them is shown of it. */
+interface Party {
+  id: string;
+  host: Member;
+  /** Who was asked in. They need not be here, and they need not come. */
+  asked: string;
+  guest: Member | null;
+  answer: Guest;
+  /** Counting down on somebody whose line has dropped. */
+  gone: Map<Player, NodeJS.Timeout>;
+}
 
 /** Nobody can work back from an id to the secret that made it. */
 const idOf = (token: string): string => createHash("sha256").update(token).digest("hex").slice(0, 24);
@@ -52,7 +67,7 @@ export class Lobby {
   private readonly players = new Map<string, Player>();
   private readonly queue: Waiting[] = [];
   private readonly rooms = new Map<string, Room>();
-  private readonly challenges = new Map<string, Challenge>();
+  private readonly parties = new Map<string, Party>();
   private readonly pairing = setInterval(() => this.pair(), PAIR_EVERY_MS);
 
   constructor(private readonly people = new People()) {}
@@ -74,7 +89,7 @@ export class Lobby {
 
     this.people.stats.visit(id, hello.device ?? "web");
 
-    const player = this.players.get(id) ?? { id, line: null, room: null, unseen: [] };
+    const player = this.players.get(id) ?? { id, line: null, room: null, party: null, unseen: [] };
     // The same colony on a second phone: the newer one is the one being held.
     const before = player.line;
     player.line = line;
@@ -89,6 +104,7 @@ export class Lobby {
       line.send({ t: "start", match: player.room.view(seat) });
     }
     for (const over of player.unseen) line.send({ t: "over", over });
+    if (player.party) this.back(player.party, player); else this.sendParty(player);
     this.sendCircle(player);
     this.tellFriends(id);
     return player;
@@ -99,7 +115,8 @@ export class Lobby {
     if (player.line !== line) return;
     player.line = null;
     this.unqueue(player);
-    this.withdraw(player);
+    this.people.left(player.id);
+    if (player.party) this.quiet(player.party, player);
     player.room?.leave(player.room.seatFor(player.id));
     this.forget(player);
     this.tellFriends(player.id);
@@ -107,7 +124,7 @@ export class Lobby {
 
   /** Nobody is kept in memory who is neither here, nor playing, nor owed a result. */
   private forget(player: Player): void {
-    if (!player.line && !player.room && !player.unseen.length) this.players.delete(player.id);
+    if (!player.line && !player.room && !player.party && !player.unseen.length) this.players.delete(player.id);
   }
 
   /* ------------------------------------------------------------------ LISTENING */
@@ -124,7 +141,6 @@ export class Lobby {
       case "find": this.find(player, m.entry); return;
       case "cancel":
         this.unqueue(player);
-        this.withdraw(player);
         // Answered, so a phone knows nothing found a moment ago is still on its way.
         player.line?.send({ t: "cancelled" });
         return;
@@ -148,9 +164,12 @@ export class Lobby {
       }
       case "ask": this.people.ask(id, m.to); this.sendCircles(id, m.to); return;
       case "answer-ask": this.people.answer(id, m.from, m.yes); this.sendCircles(id, m.from); return;
-      case "unfriend": this.people.unfriend(id, m.id); this.sendCircles(id, m.id); return;
-      case "challenge": this.challenge(player, m.to, m.entry); return;
-      case "answer-challenge": this.answer(player, m.id, m.entry); return;
+      case "unfriend": this.part(player, m.id); return;
+      case "invite": this.invite(player, m.to, m.entry); return;
+      case "join": this.join(player, m.party, m.entry); return;
+      case "decline": this.decline(player, m.party); return;
+      case "ready": this.setReady(player, m.entry, m.ready); return;
+      case "leave": this.leaveParty(player); return;
       case "forget": this.erase(player); return;
     }
   }
@@ -171,6 +190,7 @@ export class Lobby {
   private find(player: Player, entry: Entry): void {
     const ready = this.ready(entry);
     if (!ready || player.room) return;
+    this.leaveParty(player);
     this.unqueue(player);
     this.queue.push({ ...ready, player, since: Date.now() });
     this.pair();
@@ -199,7 +219,7 @@ export class Lobby {
     }
   }
 
-  private open(one: Ready & { player: Player }, two: Ready & { player: Player }): void {
+  private open(one: Ready & { player: Player }, two: Ready & { player: Player }, party: Party | null = null): void {
     const id = randomUUID();
     const seed = randomInt(2 ** 31);
     // Which chair is which is a coin of its own: neither player ever learns or needs to.
@@ -222,66 +242,166 @@ export class Lobby {
       for (const { player } of [a, b]) {
         player.room = null;
         player.unseen = [...player.unseen, done.over as MatchOver].slice(-5);
+        this.forget(player);
       }
-    });
+      const { winner } = done.over as MatchOver;
+      this.people.beat((winner === 1 ? a : b).player.id, (winner === 1 ? b : a).player.id);
+      if (party) this.settle(party);
+      for (const { player } of [a, b]) { this.sendCircle(player); this.tellFriends(player.id); }
+    }, !!party);
     this.rooms.set(id, room);
     this.people.stats.count("together");
-    for (const { player } of [a, b]) { this.withdraw(player); player.room = room; }
+    for (const { player } of [a, b]) player.room = room;
     room.begin();
+    for (const { player } of [a, b]) this.tellFriends(player.id);
     // Somebody whose phone vanished in the instant they were paired.
     for (const { player } of [a, b]) if (!player.line) room.leave(room.seatFor(player.id));
   }
 
-  /* ----------------------------------------------------------------- CHALLENGES */
+  /* ---------------------------------------------------------------- MATCH ROOMS */
 
-  private challenge(from: Player, to: string, entry: Entry): void {
-    const say = (answer: ChallengeAnswer): void => from.line?.send({ t: "challenge", answer });
-    const ready = this.ready(entry);
+  private memberOf(party: Party, player: Player): Member | null {
+    return party.host.player === player ? party.host : party.guest?.player === player ? party.guest : null;
+  }
+
+  /** Open a room and ask a friend in, or ask again from the room already open. */
+  private invite(from: Player, to: string, entry: Entry): void {
+    const mine = this.ready(entry);
     const them = this.players.get(to);
-    if (!ready || from.room || !this.people.areFriends(from.id, to) || !them?.line) { say("offline"); return; }
-    if (them.room) { say("busy"); return; }
+    if (!mine || from.room || !this.people.areFriends(from.id, to) || !them?.line) { this.sendParty(from); return; }
+    const open = from.party;
+    if (open?.host.player === from && open.asked === to) {
+      if (!open.guest) { open.answer = "invited"; Object.assign(open.host, mine); }
+    } else {
+      this.leaveParty(from);
+      const party: Party = {
+        id: randomUUID(), host: { ...mine, player: from, ready: false }, asked: to, guest: null, answer: "invited", gone: new Map(),
+      };
+      this.parties.set(party.id, party);
+      from.party = party;
+    }
     this.unqueue(from);
-    this.withdraw(from);
-    const id = randomUUID();
-    const timer = setTimeout(() => this.settle(id, "timeout"), CHALLENGE_MS);
-    this.challenges.set(id, { ...ready, id, from, to, at: Date.now(), timer });
+    this.sendParty(from);
     this.sendCircle(them);
   }
 
-  private answer(player: Player, id: string, entry: Entry | null): void {
-    const c = this.challenges.get(id);
-    if (!c || c.to !== player.id) {
-      if (entry) player.line?.send({ t: "challenge", answer: "timeout" });
-      this.sendCircle(player);
+  private join(player: Player, id: string, entry: Entry): void {
+    const party = this.parties.get(id), mine = this.ready(entry);
+    if (!party || party.asked !== player.id || party.answer !== "invited" || !mine || player.room) { this.sendParty(player); return; }
+    this.leaveParty(player);
+    this.unqueue(player);
+    party.guest = { ...mine, player, ready: false };
+    party.answer = "here";
+    player.party = party;
+    this.sendPartyTo(party);
+    this.sendCircle(player);
+  }
+
+  private decline(player: Player, id: string): void {
+    const party = this.parties.get(id);
+    if (party?.asked === player.id && party.answer === "invited") {
+      party.answer = "declined";
+      this.sendPartyTo(party);
+    }
+    this.sendCircle(player);
+  }
+
+  /** What somebody is bringing. With both of them sure of it, the match begins. */
+  private setReady(player: Player, entry: Entry, ready: boolean): void {
+    const { party } = player, mine = this.ready(entry);
+    const me = party && this.memberOf(party, player);
+    if (!party || !me || !mine || player.room) return;
+    Object.assign(me, mine, { ready });
+    const { host, guest } = party;
+    if (guest && host.ready && guest.ready && host.player.line && guest.player.line && !host.player.room && !guest.player.room) {
+      host.ready = guest.ready = false;
+      this.open(host, guest, party);
       return;
     }
-    if (!entry) { this.settle(id, "declined"); return; }
-    const ready = this.ready(entry);
-    if (!ready || player.room) return;
-    this.unqueue(player);
-    this.settle(id, "accepted");
-    this.open({ ...c, player: c.from }, { ...ready, player });
+    this.sendPartyTo(party);
   }
 
-  /** A challenge is over, one way or another, and both people know it. */
-  private settle(id: string, answer: ChallengeAnswer | null): void {
-    const c = this.challenges.get(id);
-    if (!c) return;
-    clearTimeout(c.timer);
-    this.challenges.delete(id);
-    if (answer) c.from.line?.send({ t: "challenge", answer });
-    const them = this.players.get(c.to);
-    if (them) this.sendCircle(them);
+  /** Whoever opened a room takes it with them. A guest leaves it standing. */
+  private leaveParty(player: Player): void {
+    const { party } = player;
+    if (!party) return;
+    clearTimeout(party.gone.get(player));
+    party.gone.delete(player);
+    player.party = null;
+    if (party.host.player === player) {
+      this.parties.delete(party.id);
+      for (const timer of party.gone.values()) clearTimeout(timer);
+      const other = party.guest?.player;
+      if (other) { other.party = null; this.sendParty(other); this.forget(other); }
+      const asked = this.players.get(party.asked);
+      if (asked) this.sendCircle(asked);
+    } else {
+      party.guest = null;
+      party.answer = "left";
+      party.host.ready = false;
+      this.sendPartyTo(party);
+    }
+    this.sendParty(player);
+    this.forget(player);
   }
 
-  /** Take back whatever this player had asked, because they left or started something else. */
-  private withdraw(player: Player): void {
-    for (const c of [...this.challenges.values()]) if (c.from === player) this.settle(c.id, null);
+  /** Somebody's line has dropped. It is often back in a moment, so the room waits one. */
+  private quiet(party: Party, player: Player): void {
+    const me = this.memberOf(party, player);
+    if (me) me.ready = false;
+    clearTimeout(party.gone.get(player));
+    // During a match the match decides, and the room is still here afterwards.
+    if (!player.room) party.gone.set(player, setTimeout(() => this.leaveParty(player), PARTY_GRACE_MS));
+    this.sendPartyTo(party);
+  }
+
+  private back(party: Party, player: Player): void {
+    clearTimeout(party.gone.get(player));
+    party.gone.delete(player);
+    this.sendPartyTo(party);
+  }
+
+  /** Their match is over. Whoever did not see the end of it has the usual moment to come back. */
+  private settle(party: Party): void {
+    for (const member of [party.host, party.guest]) if (member && !member.player.line) this.quiet(party, member.player);
+    if (this.parties.has(party.id)) this.sendPartyTo(party);
+  }
+
+  private sendPartyTo(party: Party): void {
+    this.sendParty(party.host.player);
+    if (party.guest) this.sendParty(party.guest.player);
+  }
+
+  /** The room as this player sees it. */
+  private sendParty(player: Player): void {
+    if (!player.line) return;
+    const { party } = player;
+    if (!party) { player.line.send({ t: "party", party: null }); return; }
+    const host = party.host.player === player;
+    const me = host ? party.host : party.guest, them = host ? party.guest : party.host;
+    const known = them ? null : this.people.get(party.asked);
+    const friend = them
+      ? { id: them.player.id, ...them.fighter.person, power: them.fighter.power, level: them.fighter.level, ready: them.ready }
+      : known && { ...known, power: 0, level: 0, ready: false };
+    if (!friend) return;
+    // Somebody whose line has dropped is on their way back, or on their way out.
+    const guest: Guest = them && !them.player.line ? "left" : host ? party.answer : "here";
+    player.line.send({ t: "party", party: { id: party.id, host, ready: !!me?.ready, friend, guest } });
+  }
+
+  /** They are friends no longer, and no room is left standing between them. */
+  private part(player: Player, id: string): void {
+    this.people.unfriend(player.id, id);
+    const { party } = player, them = this.players.get(id);
+    if (party && (party.asked === id || party.host.player.id === id)) this.leaveParty(player);
+    if (them?.party?.asked === player.id) this.leaveParty(them);
+    this.sendCircles(player.id, id);
   }
 
   /** An account was deleted. The match being played is conceded, and nothing is kept. */
   private erase(player: Player): void {
-    const friends = this.people.friendsOf(player.id).map((f) => f.id);
+    const friends = this.people.friendIds(player.id);
+    this.leaveParty(player);
     player.room?.resign(player.room.seatFor(player.id));
     player.unseen = [];
     this.people.forget(player.id);
@@ -294,13 +414,18 @@ export class Lobby {
   private sendCircle(player: Player): void {
     if (!player.line) return;
     const circle: Circle = {
-      friends: this.people.friendsOf(player.id).map((f) => ({ ...f, online: !!this.players.get(f.id)?.line })),
+      friends: this.people.friendsOf(player.id).map((f) => ({ ...f, status: this.statusOf(f.id) })),
       asks: this.people.asksTo(player.id),
       asked: this.people.asksFrom(player.id),
-      invites: [...this.challenges.values()].filter((c) => c.to === player.id)
-        .map((c) => ({ id: c.id, from: { id: c.from.id, ...c.fighter.person }, at: c.at })),
+      invites: [...this.parties.values()].filter((p) => p.asked === player.id && p.answer === "invited")
+        .map((p) => ({ id: p.id, from: { id: p.host.player.id, ...p.host.fighter.person } })),
     };
     player.line.send({ t: "circle", circle });
+  }
+
+  private statusOf(id: string): Status {
+    const player = this.players.get(id);
+    return !player?.line ? "offline" : player.room ? "playing" : "online";
   }
 
   private sendCircles(...ids: string[]): void {
@@ -310,9 +435,9 @@ export class Lobby {
     }
   }
 
-  /** Somebody came or went, which their friends can see. */
+  /** Somebody came, went, or started or finished a match, which their friends can see. */
   private tellFriends(id: string): void {
-    this.sendCircles(...this.people.friendsOf(id).map((f) => f.id));
+    this.sendCircles(...this.people.friendIds(id));
   }
 
   /* --------------------------------------------------------------------- CLOSING */
@@ -320,7 +445,7 @@ export class Lobby {
   close(): void {
     clearInterval(this.pairing);
     for (const room of this.rooms.values()) room.stop();
-    for (const c of this.challenges.values()) clearTimeout(c.timer);
+    for (const party of this.parties.values()) for (const timer of party.gone.values()) clearTimeout(timer);
     this.people.close();
   }
 }

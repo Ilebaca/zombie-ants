@@ -14,7 +14,7 @@ import {
   scoreQuestEvents,
 } from "../platform";
 import type {
-  CampaignOpponent, ChallengeFailure, Entry, Feedback, Friend, Invite, LiveMatch, MatchLog, MatchOver, Opponent,
+  CampaignOpponent, Entry, Feedback, Person, LiveMatch, MatchLog, MatchOver, Opponent,
   PurchaseGateway, SupportGateway, TraitScope,
 } from "../platform";
 import { setFactionColor, sharePalette } from "../render";
@@ -40,7 +40,8 @@ import { LiveService, Mailbox, watchLiveResume, webUrl } from "../platform/live"
 import { buildInbox, buildUpdatePrompt } from "./live";
 import { buildWhatsNew } from "./whatsnew";
 import { buildLeaderboard } from "./leaderboard";
-import { buildFriends } from "./friends";
+import { buildFriends, scoreline } from "./friends";
+import { buildRoom } from "./room";
 import { buildSupport } from "./support";
 import { buildSettings } from "./settings";
 import { updateHomeArtwork } from "./home-art";
@@ -52,7 +53,6 @@ import type { PracticeLevel } from "./practice";
 import { buildSetup, rollAISpecies, rollShape } from "./setup";
 import { InfiniteScreen, buildClimbResult, climbAbilityOf } from "./infinite";
 import { buildModes } from "./modes";
-import { inviteBar } from "./duel";
 import { ReplayScreen, buildHistory } from "./history";
 import { canReplay } from "../platform";
 import { LocalAccounts } from "../platform";
@@ -63,7 +63,7 @@ import type { Resumed, SuspendDifficulty } from "../platform";
 import type { SaveRisk } from "../platform";
 import { buildKeepSafe } from "./keepsafe";
 import type { Choices, SetupOptions } from "./setup";
-import { buildPracticeResult, buildResultCard } from "./result";
+import { buildFriendlyResult, buildPracticeResult, buildResultCard } from "./result";
 import { MatchmakingScreen } from "./matchmaking";
 import type { MatchmakingOptions } from "./matchmaking";
 import type { Recap } from "./result";
@@ -98,7 +98,7 @@ type ScreenId =
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "shop" | "inventory" | "keepsafe"
-  | "avatars" | "leaderboard" | "inbox" | "weekend" | "modes" | "climbers" | "practice";
+  | "avatars" | "leaderboard" | "room" | "inbox" | "weekend" | "modes" | "climbers" | "practice";
 
 /**
  * Is this press on something that ACTS?
@@ -171,7 +171,6 @@ export class App {
   private seated: LiveMatch | null = null;
   /** The end of a match nobody was watching, held back while another is being played. */
   private late: MatchOver | null = null;
-  private inviteCard: HTMLElement | null = null;
   private readonly support: SupportGateway = new LocalSupportGateway();
   /**
    * Sound and haptics (platform/feedback.ts).
@@ -203,22 +202,8 @@ export class App {
     return new SuspendStore(store, liveKey(key));
   }
 
-  /**
-   * WHAT KIND OF MATCH THE SETUP FLOW IS SETTING UP.
-   *
-   * `null` is the ordinary one, which ends in a search for a stranger. A duel ends at the
-   * board with ONE named person — the friend whose row you pressed the swords on, or the
-   * one who invited you — so the flow has to know before it reaches the end of itself, and
-   * only the shell can know.
-   *
-   * The WHO used to be a screen of its own at the end of the flow, because the way in was
-   * a button on home that said only "a friend". It is chosen before the flow starts now
-   * (the Friends list is that screen), so a challenge always carries its opponent.
-   */
-  private duel:
-    | { host: true; seat: Friend }
-    | { host: false; invite: Invite }
-    | null = null;
+  /** Who the match room is being opened for, or is open with. */
+  private roommate: Person | null = null;
 
   /** The replay on screen, if one is. Torn down by the router like a match is. */
   private replay: ReplayScreen | null = null;
@@ -324,13 +309,19 @@ export class App {
       const held = this.heldLive.peek()?.live;
       if (online.up && !asked && held && !online.current && !this.late) { asked = true; online.askAfter(held); }
       if (client.refused === "outdated") void this.live?.check();
-      this.presentInvite();
+      // A room is only held by somebody standing in it, or playing the match it set up.
+      if (online.party && this.activeScreen !== "room") online.leaveParty();
+      this.badgeFriends();
     });
     return online;
   }
 
   /** The app was closed on a match that is still being played: straight back to the board. */
   private returnTo(live: LiveMatch): void {
+    if (live.friendly && this.heldLive.peek()?.live !== live.id) {
+      this.startMatch({ ...live.foe, human: true }, undefined, live);
+      return;
+    }
     // Nothing here remembers it, so it was found for a search that had been given up on.
     if (this.heldLive.peek()?.live !== live.id) { this.online.abandon(live); return; }
     this.clearOverlay();
@@ -357,22 +348,23 @@ export class App {
   /** The board `startMatch` has just put up, which the compiler cannot see it doing. */
   private get showing(): MatchScreen | null { return this.match; }
 
-  /** A friend is waiting on an answer. Shown over any screen but a match or a search. */
-  private presentInvite(): void {
-    const invite = this.online.circle.invites[0];
-    const free = !this.match && !this.climb && !this.matchmaking && !this.replay && !this.duel && !this.overlay
-      && !this.tour.running;
-    if (this.inviteCard && (!free || this.inviteCard.dataset.invite !== invite?.id)) {
-      this.inviteCard.remove();
-      this.inviteCard = null;
+  /** A friend wants something: a match, or to be one. It is on the way to them and nowhere else. */
+  private badgeFriends(): void {
+    const { waiting } = this.online;
+    const count = (cls: string) => (): HTMLElement => {
+      const tag = el("span", `newtag dailyfab-bang ${cls}`);
+      tag.setAttribute("aria-hidden", "true");
+      return tag;
+    };
+    const fab = this.host.querySelector<HTMLElement>(".friendsfab");
+    if (fab) {
+      setTag(fab, ".frwaiting", waiting > 0, count("frwaiting"));
+      fab.setAttribute("aria-label", waiting ? `Friends, ${waiting} waiting` : "Friends");
     }
-    if (!invite || !free || this.inviteCard) return;
-    this.inviteCard = inviteBar({
-      invite,
-      onAccept: () => { this.duel = { host: false, invite }; this.show("formation"); },
-      onDecline: () => this.online.decline(invite.id),
-    });
-    this.host.appendChild(this.inviteCard);
+    // From anywhere else in the deck, Home is the way there.
+    const home = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="home"]');
+    if (home) setTag(home, ".frwaiting", waiting > 0 && this.activeScreen !== "home", count("frwaiting"));
+    for (const tag of Array.from(this.host.querySelectorAll(".frwaiting:not(.tagout)"))) tag.textContent = String(waiting);
   }
 
   /** Home alone presents winnings, even when the result was left via another screen. */
@@ -1022,12 +1014,14 @@ export class App {
     dismissRewardReveal(this.host);
     cancelCollect();
     if (id !== "home") this.leaveHome();
+    // Walking away from the room is leaving it.
+    if (id !== "room") this.online.leaveParty();
     if (id !== "formation") this.weekendRule = null;
     this.activeScreen = id;
     queueMicrotask(() => {
       this.syncMailBadge();
       this.presentUpdate();
-      this.presentInvite();
+      this.badgeFriends();
       if (this.late && this.activeScreen === "home") this.settleAway(this.late);
     });
     // Asked on the way round the app too, not only when it is opened: an app left open
@@ -1284,7 +1278,6 @@ export class App {
       (id) => { this.closeMenu(); this.show(id as ScreenId); },
       () => this.closeMenu(),
       this.profile.unread(),
-      this.online.waiting,
       this.mailbox.unread(this.live?.messages ?? []),
     );
     this.host.appendChild(this.menu);
@@ -1484,10 +1477,24 @@ export class App {
     });
     if (id === "news") return buildNews(this.profile, () => this.show("home"));
     if (id === "friends") {
-      return buildFriends(
-        this.online, () => this.show("home"),
-        (friend) => this.challengeFriend(friend),
-      );
+      return buildFriends({
+        online: this.online, onBack: () => this.show("home"),
+        onInvite: (friend) => this.openRoom(friend, () => this.online.invite(friend.id, this.entry())),
+        onJoin: (invite) => this.openRoom(invite.from, () => this.online.join(invite.id, this.entry())),
+      });
+    }
+    if (id === "room" && this.roommate) {
+      const { roommate } = this;
+      return buildRoom({
+        online: this.online, profile: this.profile, choices: this.choices, friend: roommate,
+        onBring: (ready) => this.online.bring(this.entry(), ready),
+        onInvite: () => { this.online.invite(roommate.id, this.entry()); },
+        onBack: () => this.show("friends"),
+        onClosed: () => {
+          this.show("friends");
+          toast(this.host, `The room with ${roommate.name} is closed`, "bad");
+        },
+      });
     }
     if (id === "leaderboard") {
       return buildLeaderboard({
@@ -1805,7 +1812,13 @@ export class App {
     board.appendChild(icon("trophy", 26));
     board.onclick = () => this.show("leaderboard");
 
-    fabs.append(settings, board, hatch);
+    const friends = el("button", "dailyfab friendsfab");
+    friends.title = "Friends";
+    friends.setAttribute("aria-label", "Friends");
+    friends.appendChild(hudMark("friends", 36, 26));
+    friends.onclick = () => this.show("friends");
+
+    fabs.append(settings, friends, board, hatch);
     // Only while it is on, or still owes something. The challenges screen has it every day.
     const event = weekendAt(), owed = weekendOwed(this.profile.weekend()).length > 0;
     if (event.live || owed) {
@@ -1845,8 +1858,6 @@ export class App {
       onStep: (step) => { if (this.tour.running) this.tour.signal(step); },
       onShop: () => this.showShop("shopUnlocks"),
       onBegin: () => {
-        // A duel does not go looking for a stranger: it already knows who.
-        if (this.duel) { this.playDuel(this.duel); return; }
         this.findOpponent();
       },
     };
@@ -1930,12 +1941,10 @@ export class App {
         const live = this.seated ?? undefined;
         this.seated = null;
         this.matchmaking = null;
-        this.duel = null;
         this.startMatch(foe, undefined, live);
       },
     });
     this.matchmaking = screen;
-    this.presentInvite();
     return screen;
   }
 
@@ -1964,61 +1973,23 @@ export class App {
     this.replay = null;
   }
 
-  /* ---------------------------------------------------------------- DUELS */
+  /* --------------------------------------------------------------- MATCH ROOMS */
 
-  /**
-   * Play the person, rather than whoever the finder seats: the same screen, because the
-   * moment is the same one, waiting on somebody already named.
-   */
-  private playDuel(duel: NonNullable<App["duel"]>): void {
+  /** Into the room with a friend, whichever of the two of them opened it. */
+  private openRoom(friend: Person, ask: () => boolean): void {
     if (this.mustUpdate) { this.show("home"); return; }
-    const who = duel.host ? duel.seat : duel.invite.from;
-    const entry = this.entry();
-    const screen: MatchmakingScreen = this.openMatchmaking({
-      // Their own friends go past rather than a chapter of strangers.
-      roster: this.online.circle.friends.filter((f) => f.id !== who.id).map((f) => ({ ...f, human: true })),
-      opponentPower: (foe) => foe.power ?? 0,
-      opponentLevel: (foe) => foe.level ?? 0,
-      awaiting: who.name,
-      onCancel: () => this.endDuel(),
-      onFailed: (why) => { this.endDuel(); toast(this.host, why, "bad"); },
-      search: async () => {
-        const out = await (duel.host
-          ? this.online.challenge(who.id, entry, screen.signal)
-          : this.online.accept(duel.invite.id, entry, screen.signal));
-        if (out === null || typeof out === "string") throw new Error(out ? refusal(out, who.name, duel.host) : "");
-        return this.seat(out);
-      },
-    });
-    screen.start();
+    if (!ask()) { toast(this.host, "No connection to the game server", "bad"); return; }
+    this.roommate = friend;
+    this.show("room");
   }
 
-  private endDuel(): void {
-    this.duel = null;
-    this.show("friends");
-  }
-
-  /** Challenge a friend: the ordinary setup, with the opponent already chosen. */
-  private challengeFriend(seat: Friend): void {
-    this.duel = { host: true, seat };
-    this.show("formation");
-  }
-
-  /**
-   * THE SETUP SCREEN IS TWO FLOWS AND THE WAY IN DECIDES WHICH, so the way in has to SAY
-   * so. `challengeFriend` marks the screen as a challenge and nothing unmarked it: backing
-   * out to home and pressing PLAY started a match against whoever was seated last —
-   * the ordinary flow silently still being the one before it.
-   */
   private playOrdinary(): void {
-    this.duel = null;
     // The guided tour and the first match are about the board, and there is nothing to choose.
     this.show(this.tour.running || this.walkthrough ? "formation" : "modes");
   }
 
   /** Leaving the setup screen abandons whatever flow it was opened for. */
   private leaveSetup(): void {
-    this.duel = null;
     this.show(this.weekendRule ? "weekend" : "home");
   }
 
@@ -2102,6 +2073,7 @@ export class App {
     // A resumed match fields exactly the colonies it opened with: the setup is the record
     // (engine/protocol.ts), and a different opponent species would replay a different board.
     const aiSpecies = opening?.species.ai ?? foe?.species ?? rollAISpecies(this.choices.species);
+    const friendly = live?.friendly ?? resume?.friendly ?? false;
     const mySpecies = opening?.species.you ?? this.choices.species;
     const map = opening?.map ?? this.choices.map;
     // The one across the board is remembered with the match, so a name and a colony size
@@ -2221,6 +2193,7 @@ export class App {
       shelf.save({
         setup,
         ...(live ? { live: live.id } : resume?.live ? { live: resume.live } : {}),
+        ...(friendly ? { friendly } : {}),
         moves: [...held.record],
         playedMs: held.playedMs,
         queens: queensTaken,
@@ -2297,7 +2270,7 @@ export class App {
         level: practice, onLevel: (level: PracticeLevel) => this.profile.update((p) => { p.difficulty = level; }),
       } } : {}),
       onAbilityCast: (kind) => {
-        if (practice) return;
+        if (practice || friendly) return;
         this.profile.update((p) => {
           p.stats.abilities++;
           if (kind === "tunnel") p.stats.tunnels++;
@@ -2306,7 +2279,7 @@ export class App {
         if (kind === "tunnel") this.profile.questProgress("tunnel");
       },
       onEvents: (events) => {
-        if (practice) return;
+        if (practice || friendly) return;
         scoreQuestEvents(this.profile, events);
         // The Hive is taken during a match, not at the end of one, so it has to be counted
         // as it happens — by the time the card is up the surge may already have lapsed.
@@ -2329,6 +2302,19 @@ export class App {
         shelf.clear();
         const online = live?.id ?? resume?.live;
         if (online) this.online.seen(online);
+        // Friends could hand each other wins all day, so what they play for is the score between them.
+        if (friendly) {
+          const recap = { turns: state.turn, played, youArmy: armyOf(state, "you"), species: mySpecies, reason };
+          const rival = this.online.circle.friends.find((f) => f.id === live?.foe.id || f.name === seated?.name);
+          const room = !!this.online.party;
+          this.overlay = this.host.appendChild(buildFriendlyResult(winner, recap,
+            rival && scoreline(rival) ? `You ${scoreline(rival)} ${rival.name}` : seated?.name ?? "", {
+              again: room ? "Back to the room" : "Friends",
+              onAgain: () => { this.clearOverlay(); this.show(room && this.online.party ? "room" : "friends"); },
+              onHome: () => { this.clearOverlay(); this.show("home"); },
+            }));
+          return;
+        }
         // The settlement is its own subject and lives in its own file: the career, the
         // match record and the quest progress all move together and in an order that
         // matters (ui/settle.ts). What stays here is putting the card up.
@@ -2367,7 +2353,6 @@ export class App {
     // AND THE AWAY CLOCK IS STOPPED. A resumed match carries the record it was resumed
     // from, leave stamp and all; the player is demonstrably here, so it goes.
     if (!practice) shelf.arrive();
-    this.presentInvite();
     this.match.start();
   }
 
@@ -2444,13 +2429,4 @@ export class App {
  */
 
 /** Why a challenge came to nothing, in a line. */
-function refusal(why: ChallengeFailure, name: string, host: boolean): string {
-  switch (why) {
-    case "declined": return `${name} said no this time`;
-    case "timeout": return host ? `${name} did not answer` : `${name} is no longer waiting`;
-    case "busy": return `${name} is in a match`;
-    case "offline": return `${name} is not online`;
-    case "away": return "No connection to the game server";
-  }
-}
 

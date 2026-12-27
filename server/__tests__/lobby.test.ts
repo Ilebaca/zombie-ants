@@ -4,7 +4,7 @@ import { boardKey, seeded } from "../../src/engine";
 import type { ClientMessage } from "../../src/platform/online/wire";
 import type { Profile } from "../../src/platform/profile";
 import { DISCONNECT_MS } from "../../src/platform/suspend";
-import { CHALLENGE_MS, Lobby, reachAfter } from "../lobby";
+import { PARTY_GRACE_MS, Lobby, reachAfter } from "../lobby";
 import type { Player } from "../lobby";
 import { People } from "../people";
 import { Phone, entryOf, helloOf, profileOf } from "./players";
@@ -178,55 +178,70 @@ describe("friends", () => {
     expect(b.last("circle")?.circle.asks.map((p) => p.name)).toEqual(["Ada"]);
     expect(a.last("circle")?.circle.asked.map((p) => p.name)).toEqual(["Bobby"]);
     b.say({ t: "answer-ask", from: a.id, yes: true });
-    expect(a.last("circle")?.circle).toMatchObject({ asked: [], friends: [{ name: "Bobby", online: true }] });
+    expect(a.last("circle")?.circle).toMatchObject({ asked: [], friends: [{ name: "Bobby", status: "online" }] });
     b.leave();
-    expect(a.last("circle")?.circle.friends[0]?.online).toBe(false);
+    expect(a.last("circle")?.circle.friends[0]?.status).toBe("offline");
     a.say({ t: "unfriend", id: b.id });
     expect(a.last("circle")?.circle.friends).toEqual([]);
   });
 
-  it("starts a match when a challenge is accepted, each with what they chose", () => {
+  /** The two of them in a room of `a`'s. */
+  const together = (a: Guest, b: Guest): void => {
+    a.say({ t: "invite", to: b.id, entry: entryOf(a.profile, "leafcutter") });
+    b.say({ t: "join", party: b.last("circle")!.circle.invites[0]!.id, entry: entryOf(b.profile, "carpenter") });
+  };
+  const ready = (who: Guest, sure = true): void => who.say({ t: "ready", entry: entryOf(who.profile, who.profile.name === "Ada" ? "leafcutter" : "carpenter"), ready: sure });
+
+  it("starts a match when both in a room are ready, each with what they chose, and keeps the score", () => {
     const a = guest("Ada"), b = guest("Bo");
     befriend(a, b);
-    a.say({ t: "challenge", to: b.id, entry: entryOf(a.profile, "leafcutter") });
-    const invite = b.last("circle")?.circle.invites[0];
-    expect(invite?.from.name).toBe("Ada");
-    b.say({ t: "answer-challenge", id: invite!.id, entry: entryOf(b.profile, "carpenter") });
-    expect(a.last("challenge")?.answer).toBe("accepted");
-    expect(a.match?.foe.species).toBe("carpenter");
-    expect(b.match?.foe.species).toBe("leafcutter");
+    together(a, b);
     expect(b.last("circle")?.circle.invites).toEqual([]);
+    expect(a.last("party")?.party).toMatchObject({ host: true, guest: "here", ready: false, friend: { name: "Bo", species: "carpenter", ready: false } });
+    expect(b.last("party")?.party).toMatchObject({ host: false, friend: { name: "Ada", species: "leafcutter" } });
+    ready(a); ready(a, false); ready(b);
+    expect(a.match, "one of them had changed their mind").toBeNull();
+    ready(a);
+    expect([a.match?.foe.species, b.match?.foe.species, a.match?.friendly]).toEqual(["carpenter", "leafcutter", true]);
+    expect(a.last("circle")?.circle.friends[0]?.status).toBe("playing");
+    b.say({ t: "resign", match: b.match!.id });
+    expect(a.last("party")?.party).toMatchObject({ ready: false, guest: "here", friend: { ready: false } });
+    expect(a.last("circle")?.circle.friends[0]).toMatchObject({ status: "online", won: 1, lost: 0, form: [true] });
+    expect(b.last("circle")?.circle.friends[0]).toMatchObject({ won: 0, lost: 1, form: [false] });
   });
 
-  it("says why there will be no match", () => {
+  it("lets nobody into a room who was not asked, and asks nobody who is not a friend or not here", () => {
     const a = guest("Ada"), b = guest("Bo"), c = guest("Cy");
-    const ask = (): void => a.say({ t: "challenge", to: b.id, entry: entryOf(a.profile) });
-    ask();
-    expect(a.last("challenge")?.answer, "a stranger was challenged").toBe("offline");
+    a.say({ t: "invite", to: b.id, entry: entryOf(a.profile) });
+    expect(a.last("party")?.party, "a stranger was asked").toBeNull();
     befriend(a, b);
-    ask();
-    b.say({ t: "answer-challenge", id: b.last("circle")!.circle.invites[0]!.id, entry: null });
-    expect(a.last("challenge")?.answer).toBe("declined");
-    ask();
-    vi.advanceTimersByTime(CHALLENGE_MS);
-    expect(a.last("challenge")?.answer).toBe("timeout");
-    b.find(); c.find();
-    ask();
-    expect(a.last("challenge")?.answer).toBe("busy");
+    a.say({ t: "invite", to: b.id, entry: entryOf(a.profile) });
+    const { id } = b.last("circle")!.circle.invites[0]!;
+    c.say({ t: "join", party: id, entry: entryOf(c.profile) });
+    expect(a.last("party")?.party?.guest).toBe("invited");
+    a.say({ t: "leave" });
+    b.say({ t: "join", party: id, entry: entryOf(b.profile) });
+    expect(b.last("party")?.party, "it had closed").toBeNull();
     b.leave();
-    ask();
-    expect(a.last("challenge")?.answer).toBe("offline");
+    a.say({ t: "invite", to: b.id, entry: entryOf(a.profile) });
+    expect(a.last("party")?.party).toBeNull();
   });
 
-  it("tells somebody who accepts too late that it is too late", () => {
+  it("closes the room between two who stop being friends, and for somebody who goes looking for a stranger", () => {
     const a = guest("Ada"), b = guest("Bo");
     befriend(a, b);
-    a.say({ t: "challenge", to: b.id, entry: entryOf(a.profile) });
-    const { id } = b.last("circle")!.circle.invites[0]!;
-    a.say({ t: "cancel" });
-    b.say({ t: "answer-challenge", id, entry: entryOf(b.profile) });
-    expect(b.last("challenge")?.answer).toBe("timeout");
-    expect(b.match).toBeNull();
+    together(a, b);
+    b.say({ t: "unfriend", id: a.id });
+    expect([a.last("party")?.party, b.last("party")?.party]).toEqual([null, null]);
+    befriend(a, b);
+    together(a, b);
+    a.say({ t: "unfriend", id: b.id });
+    expect([a.last("party")?.party, b.last("party")?.party], "the other one ended it").toEqual([null, null]);
+    befriend(a, b);
+    together(a, b);
+    b.find();
+    expect(a.last("party")?.party?.guest).toBe("left");
+    expect(b.last("party")?.party).toBeNull();
   });
 
   it("deletes a player who asks to be deleted", () => {
@@ -239,11 +254,14 @@ describe("friends", () => {
     expect(b.last("people")?.found).toEqual([]);
   });
 
-  it("takes an invitation back when whoever sent it goes", () => {
+  it("takes an invitation back when whoever sent it has been gone a while", () => {
     const a = guest("Ada"), b = guest("Bo");
     befriend(a, b);
-    a.say({ t: "challenge", to: b.id, entry: entryOf(a.profile) });
+    a.say({ t: "invite", to: b.id, entry: entryOf(a.profile) });
     a.leave();
+    vi.advanceTimersByTime(PARTY_GRACE_MS);
     expect(b.last("circle")?.circle.invites).toEqual([]);
+    expect((lobby as unknown as { parties: Map<string, unknown>; players: Map<string, unknown> }).parties.size).toBe(0);
+    expect((lobby as unknown as { players: Map<string, unknown> }).players.has(a.id)).toBe(false);
   });
 });

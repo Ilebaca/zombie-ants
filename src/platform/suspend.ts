@@ -69,6 +69,8 @@ export interface Suspended {
    * this holds is what that needs, for a result nobody was there to see.
    */
   live?: string;
+  /** It was between friends, and pays nobody. */
+  friendly?: boolean;
   /** When it was put down. Rewritten after every move, so it is the last move's time. */
   at: number;
   /**
@@ -273,6 +275,7 @@ export class SuspendStore {
           : "normal",
         ...(parsed.foe ? { foe: parsed.foe } : {}),
         ...(typeof parsed.live === "string" ? { live: parsed.live } : {}),
+        ...(parsed.friendly === true ? { friendly: true } : {}),
         turn: Number(parsed.turn) || 1,
         at: Number(parsed.at) || 0,
         ...(Number(parsed.leftAt) ? { leftAt: Number(parsed.leftAt) } : {}),

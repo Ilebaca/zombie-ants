@@ -15,11 +15,28 @@ export interface Person {
   avatar?: string | null;
 }
 
-export interface Friend extends Person {
-  since: number;
-  /** Whether they have the game open right now. */
-  online: boolean;
+/** Whether they have the game open right now, and whether they are busy with a match in it. */
+export type Status = "online" | "playing" | "offline";
+
+/** What two players have done to each other, from the chair of whoever is asking. */
+export interface Rivalry {
+  won: number;
+  lost: number;
+  /** The last few, newest first: true is a win. */
+  form: boolean[];
+  /** When the last one ended, or null when there has never been one. */
+  last: number | null;
 }
+
+export interface Friend extends Person, Rivalry {
+  since: number;
+  status: Status;
+  /** When they were last here. */
+  seen: number;
+}
+
+/** How many results a friend's page looks back on. */
+export const FORM = 10;
 
 /** How many a search hands back at once: a page, not a phone book. */
 export const FRIEND_RESULTS = 12;

@@ -15,7 +15,7 @@ import type { Friend, Person } from "../friends";
 import type { Board, Period, RealStandings } from "../standings";
 
 /** Bumped when a message changes shape. Either end refuses the other's old one. */
-export const WIRE_VERSION = 1;
+export const WIRE_VERSION = 2;
 
 /** First seat or second. The first seat is "you" on the server's own board. */
 export type Seat = 1 | 2;
@@ -44,6 +44,8 @@ export interface MatchStart {
   moves: Move[];
   /** Milliseconds left on the turn being played. */
   left: number;
+  /** Between friends who set it up themselves (`Party`): nothing is won or lost but the match. */
+  friendly: boolean;
   /** Milliseconds before a missing opponent forfeits, or null while they are here. */
   foeAway: number | null;
 }
@@ -57,10 +59,31 @@ export interface MatchOver {
   why: Ending;
 }
 
-/** How a challenge to a friend came out. */
-export type ChallengeAnswer = "accepted" | "declined" | "timeout" | "offline" | "busy";
+/** Somebody has a room open and has asked this player into it. The id is the room's. */
+export interface Invite { id: string; from: Person }
 
-export interface Invite { id: string; from: Person; at: number }
+/** What the friend across the room is doing about it. */
+export type Guest = "invited" | "declined" | "left" | "here";
+
+/** Somebody in a room: who they are, what they are bringing, and whether they are ready. */
+export interface Partner extends Person {
+  power: number;
+  level: number;
+  ready: boolean;
+}
+
+/**
+ * A ROOM TWO FRIENDS MEET IN before a match, and come back to after it. Each picks an ant and a
+ * formation, each says when they are ready, and the match starts when both have.
+ */
+export interface Party {
+  id: string;
+  /** Whether this player opened it. */
+  host: boolean;
+  ready: boolean;
+  friend: Partner;
+  guest: Guest;
+}
 
 /** The people this player knows, as the server holds them. */
 export interface Circle {
@@ -104,7 +127,12 @@ export type ClientMessage =
   /** Who is on a leaderboard, asked with the numbers this player is on it with. */
   | { t: "standings"; board: Board; period: Period; species: SpeciesId; loadout: Loadout }
   | { t: "ask"; to: string } | { t: "answer-ask"; from: string; yes: boolean } | { t: "unfriend"; id: string }
-  | { t: "challenge"; to: string; entry: Entry } | { t: "answer-challenge"; id: string; entry: Entry | null }
+  /** Open a room for a friend, or ask them into the one that is open again. */
+  | { t: "invite"; to: string; entry: Entry }
+  | { t: "join"; party: string; entry: Entry } | { t: "decline"; party: string }
+  /** What this player is bringing, and whether that is final. */
+  | { t: "ready"; entry: Entry; ready: boolean }
+  | { t: "leave" }
   /** Delete everything the server holds about this player. */
   | { t: "forget" };
 
@@ -125,7 +153,8 @@ export type ServerMessage =
   | { t: "people"; q: string; found: Person[] }
   | { t: "standings"; standings: RealStandings }
   | { t: "circle"; circle: Circle }
-  | { t: "challenge"; answer: ChallengeAnswer };
+  /** The room this player is in, or null when it has closed or never opened. */
+  | { t: "party"; party: Party | null };
 
 /* ------------------------------------------------------------- READING A STRANGER */
 
@@ -178,7 +207,7 @@ export function readClient(text: string): ClientMessage | null {
 
   const match = isText(m.match, 40) ? m.match : null;
   switch (m.t) {
-    case "ping": case "away": case "back": case "cancel": case "forget": return { t: m.t };
+    case "ping": case "away": case "back": case "cancel": case "leave": case "forget": return { t: m.t };
     case "hello":
       return isCount(m.wire) && isText(m.rules, 40) && isText(m.token, 80) && isObject(m.loadout) && isSpecies(m.species)
         ? { t: "hello", wire: m.wire, rules: m.rules, token: m.token, species: m.species,
@@ -205,14 +234,18 @@ export function readClient(text: string): ClientMessage | null {
     case "answer-ask":
       return isText(m.from, 40) && typeof m.yes === "boolean" ? { t: "answer-ask", from: m.from, yes: m.yes } : null;
     case "unfriend": return isText(m.id, 40) ? { t: "unfriend", id: m.id } : null;
-    case "challenge": {
+    case "invite": {
       const entry = readEntry(m.entry);
-      return entry && isText(m.to, 40) ? { t: "challenge", to: m.to, entry } : null;
+      return entry && isText(m.to, 40) ? { t: "invite", to: m.to, entry } : null;
     }
-    case "answer-challenge": {
-      const entry = m.entry === null ? null : readEntry(m.entry);
-      if (!isText(m.id, 40) || (m.entry !== null && !entry)) return null;
-      return { t: "answer-challenge", id: m.id, entry };
+    case "join": {
+      const entry = readEntry(m.entry);
+      return entry && isText(m.party, 40) ? { t: "join", party: m.party, entry } : null;
+    }
+    case "decline": return isText(m.party, 40) ? { t: "decline", party: m.party } : null;
+    case "ready": {
+      const entry = readEntry(m.entry);
+      return entry && typeof m.ready === "boolean" ? { t: "ready", entry, ready: m.ready } : null;
     }
     default: return null;
   }

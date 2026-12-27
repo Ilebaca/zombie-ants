@@ -65,6 +65,7 @@ export class Room {
     private readonly setup: MatchSetup & { mods: Record<Player, PlayerMods> },
     private readonly chairs: Record<Seat, Chair>,
     private readonly onOver: (room: Room) => void,
+    private readonly friendly = false,
   ) {
     this.mods = setup.mods;
     this.state = openingBoard(setup);
@@ -84,7 +85,7 @@ export class Room {
   view(seat: Seat): MatchStart {
     const gone = this.leaving.get(other(seat));
     return {
-      id: this.id, seat, setup: this.setup, foe: this.chairs[seat].foe, moves: [...this.moves],
+      id: this.id, seat, setup: this.setup, foe: this.chairs[seat].foe, moves: [...this.moves], friendly: this.friendly,
       left: this.thinkingTime(), foeAway: gone ? Math.max(0, gone.at - Date.now()) : null,
     };
   }

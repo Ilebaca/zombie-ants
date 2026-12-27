@@ -10,7 +10,7 @@ import { readClient } from "../../src/platform/online/wire";
 import { DISCONNECT_MS } from "../../src/platform/suspend";
 import { App } from "../../src/ui/app";
 import { avatarArt } from "../../src/ui/avatars";
-import { Lobby } from "../lobby";
+import { Lobby, PARTY_GRACE_MS } from "../lobby";
 import type { Line, Player } from "../lobby";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -97,7 +97,7 @@ class Phone {
     await wait(60);
   }
   async friends(tab = "list"): Promise<void> {
-    if (!this.see("#friends")) { await this.press(".settingsfab"); await this.press('.menuitem[data-go="friends"]'); }
+    if (!this.see("#friends")) await this.press(".friendsfab");
     await this.press(`.frtab[data-tab="${tab}"]`);
   }
   /** Formation, then colony, then off. */
@@ -270,70 +270,151 @@ describe("friends", () => {
     expect(a.read(".frrow .frbtn")).toBe("Asked");
     await b.friends("requests");
     expect(b.read(".frbadge")).toBe("1");
-    await b.press(".frpair .frbtn");
+    await b.press(".frrow .frbtn");
     await a.friends("list");
     expect(a.read(".frname")).toBe("Bobby");
-    expect(a.read(".frsub")).toContain("online");
+    expect(a.read(".frsub")).toBe("Online");
     return [a, b];
   }
 
-  it("are found, asked, accepted, challenged and played", async () => {
+  /** The two of them in one room, neither of them ready. */
+  async function room(): Promise<[Phone, Phone]> {
     const [a, b] = await friends();
-    await a.press(".frfight");
-    await a.setUp();
-    expect(a.read(".mmk-status")).toBe("Waiting for Bobby…");
-    expect(b.read(".invwho")).toBe("Ada");
-    await b.press(".invbtn");
-    expect(b.see(".invbar")).toBeNull();
-    await b.setUp();
-    await wait(8000);
+    await b.friends("list");
+    await a.press(".frrow .frbtn");
+    await b.press(".frinvite .frbtn");
+    return [a, b];
+  }
+  const state = (p: Phone): (string | null)[] => Array.from(p.host.querySelectorAll("#room .rm-state"), (e) => e.textContent);
+  const play = async (a: Phone, b: Phone): Promise<void> => {
+    await a.press("#roomGo"); await b.press("#roomGo");
+    await wait(4000);
+  };
+
+  it("meet in a room, start when both are ready, and are back in it afterwards with the score", async () => {
+    const [a, b] = await friends();
+    await a.press(".frrow .frbtn");
+    expect([a.read(".rm-seat.away .rm-who"), a.see("#roomGo")!.matches(":disabled")]).toEqual(["Bobby", true]);
+    await b.friends("list");
+    expect(b.read(".frinvite .frname")).toBe("Ada");
+    await b.press(".frinvite .frbtn");
+    expect([state(a), state(b)]).toEqual([["Choosing", "Choosing"], ["Choosing", "Choosing"]]);
+    await a.press("#roomGo");
+    expect([state(a), state(b)]).toEqual([["Ready", "Choosing"], ["Choosing", "Ready"]]);
+    expect(b.see("#timeLabel"), "it started with one of them ready").toBeNull();
+    const before = [a, b].map((p) => ({ colony: p.saved.colony, larva: p.saved.larva, games: p.saved.stats.games }));
+    await b.press("#roomGo");
+    await wait(4000);
     expect(a.myTurn).not.toBe(b.myTurn);
+    const [loser, winner] = turn([a, b]);
+    await surrender(loser);
+    const name = (p: Phone): string => p.saved.name;
+    expect(winner.read("#overLevel")).toBe(`You 1 – 0 ${name(loser)}`);
+    expect(loser.read("#overLevel")).toBe(`You 0 – 1 ${name(winner)}`);
+    expect([a, b].map((p) => ({ colony: p.saved.colony, larva: p.saved.larva, games: p.saved.stats.games })), "it paid somebody").toEqual(before);
+    await winner.press("#again"); await loser.press("#again");
+    expect([state(a), state(b)]).toEqual([["Choosing", "Choosing"], ["Choosing", "Choosing"]]);
+    await play(a, b);
     await surrender(turn([a, b])[0]);
-    expect(a.see(".mmk")).toBeNull();
+    expect([a.read("#overLevel"), b.read("#overLevel")].join()).toMatch(/2 – 0|1 – 1/);
   });
 
-  it("can say no, and the one who asked is told", async () => {
-    const [a, b] = await friends();
-    await a.press(".frfight");
-    await a.setUp();
-    await b.press(".invghost");
-    await wait(50);
-    expect(a.see(".mmk")).toBeNull();
-    expect(a.read(".screentoast")).toContain("Bobby said no");
-    expect(b.see(".invbar")).toBeNull();
+  it("see what the other is bringing, and change their own until they are ready", async () => {
+    const [a, b] = await room();
+    const ants = (p: Phone): (string | null)[] => Array.from(p.host.querySelectorAll("#room .rm-species"), (e) => e.textContent);
+    const was = ants(a)[0];
+    await a.press("#rmAnt button:last-child");
+    expect(ants(a)[0]).not.toBe(was);
+    expect(ants(b)[1]).toBe(ants(a)[0]);
+    await a.press("#roomGo");
+    expect(a.see("#rmAnt button:first-child")!.matches(":disabled"), "it was changed after saying ready").toBe(true);
+    await a.press("#roomGo");
+    expect(state(b)).toEqual(["Choosing", "Choosing"]);
   });
 
-  it("are not left with an invitation nobody is behind any more", async () => {
+  it("can say not now, and be asked again", async () => {
     const [a, b] = await friends();
-    await a.press(".frfight");
-    await a.setUp();
-    await a.press(".mmk-cancel");
-    expect(b.see(".invbar")).toBeNull();
-    expect(a.see("#friends")).toBeTruthy();
-    // Backing out of a challenge leaves the ordinary PLAY looking for a stranger.
+    await a.press(".frrow .frbtn");
+    await b.friends("list");
+    await b.press(".frno");
+    expect(b.see(".frinvite")).toBeNull();
+    expect([state(a)[1], a.read("#roomGo")]).toEqual(["Not now", "Invite again"]);
+    await a.press("#roomGo");
+    expect(b.read(".frinvite .frname")).toBe("Ada");
+  });
+
+  it("are never interrupted by an invitation: it is a number on the way to Friends", async () => {
+    const [a, b] = await friends();
+    await b.press(".backbtn");
+    await a.press(".frrow .frbtn");
+    expect(b.read(".friendsfab .frwaiting")).toBe("1");
+    expect(b.see("#home")).toBeTruthy();
+    expect(b.host.querySelectorAll('[role="status"]:not(.hidden *), .overlay')).toHaveLength(0);
     await a.press(".backbtn");
-    await a.play();
-    expect(a.read(".mmk-status")).not.toContain("Bobby");
+    await wait(400);
+    expect(b.see(".friendsfab .frwaiting:not(.tagout)")).toBeNull();
+  });
+
+  it("are told when whoever opened the room leaves it, and a guest who leaves can be asked back", async () => {
+    const [a, b] = await room();
+    await b.press("#room .backbtn");
+    expect([state(a)[1], a.read("#roomGo")]).toEqual(["Away", "Invite again"]);
+    await a.press("#roomGo");
+    await b.friends("list");
+    await b.press(".frinvite .frbtn");
+    await a.press("#room .backbtn");
+    expect(b.see("#room")).toBeNull();
+    expect(b.see("#friends")).toBeTruthy();
+    // ...and the ordinary PLAY still looks for a stranger.
+    await a.press(".backbtn");
+    await a.press(".playbtn");
+    expect(a.see("#modes")).toBeTruthy();
+  });
+
+  it("are both still there after a moment without signal, and not after a long one", async () => {
+    const [a, b] = await room();
+    b.lose(); await wait(1000);
+    expect(b.read(".rm-says")).toContain("No connection");
+    b.signal = true; await wait(8000);
+    expect([state(a)[1], state(b)[1]]).toEqual(["Choosing", "Choosing"]);
+    b.lose(); await wait(PARTY_GRACE_MS + 1000);
+    expect([state(a)[1], a.read("#roomGo")]).toEqual(["Away", "Invite again"]);
+  });
+
+  it("have a page each, with the score and how the last ones went", async () => {
+    const [a, b] = await room();
+    await play(a, b);
+    const [loser] = turn([a, b]);
+    await surrender(loser);
+    for (const p of [a, b]) { await p.press("#overHome"); await p.friends("list"); await p.press(".fropen"); }
+    expect(a.read("#friends .screenh")).toBe("Bobby");
+    expect(loser.read(".frversus > .frside b")).toBe("0");
+    expect(loser.read(".frform")).toBe("L");
+    expect(a.see("#frInvite")!.matches(":disabled")).toBe(false);
+    b.lose(); await wait(100);
+    expect(a.read("#frInvite")).toBe("Offline");
+    expect(a.see("#frInvite")!.matches(":disabled")).toBe(true);
   });
 
   it("are asked about before one is removed, and gone from both lists after", async () => {
     const [a, b] = await friends();
-    await a.press(".frdrop");
+    await a.press(".fropen");
+    await a.press(".frremove");
     await a.press(".frkeep");
-    expect(a.read(".frname")).toBe("Bobby");
-    await a.press(".frdrop");
+    expect(a.read("#friends .screenh")).toBe("Bobby");
+    await a.press(".frremove");
     await a.press(".frdrop.armed");
     expect(a.read(".frhint")).toContain("No friends yet");
     await b.friends("list");
     expect(b.read(".frhint")).toContain("No friends yet");
   });
 
-  it("cannot be challenged while they are away, and the page says when there is no line", async () => {
+  it("cannot be asked while they are away, and the page says when there is no line", async () => {
     const [a, b] = await friends();
     b.lose();
     await wait(100);
-    await a.press(".frfight");
-    expect(a.see("#formation")).toBeNull();
+    expect(a.see(".frrow .frbtn")).toBeNull();
+    expect(a.read(".frsub")).toBe("Here just now");
     a.lose();
     await wait(100);
     expect(a.read(".frhint")).toContain("Connecting");

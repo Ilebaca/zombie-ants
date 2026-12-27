@@ -1,6 +1,6 @@
 /**
- * PLAYING OTHER PEOPLE, as the app sees it: find somebody, challenge a friend, know who is
- * around. The sockets are `client.ts`, one match is `live-match.ts`, and this is the desk
+ * PLAYING OTHER PEOPLE, as the app sees it: find somebody, meet a friend in a room, know who
+ * is around. The sockets are `client.ts`, one match is `live-match.ts`, and this is the desk
  * between them and the screens.
  *
  * Every question has an answer when there is no server: nobody was found, nobody is there.
@@ -13,7 +13,7 @@ import type { OnlineClient } from "./client";
 import type { Loadout } from "./loadout";
 import { LiveMatch } from "./live-match";
 import type {
-  ChallengeAnswer, Circle, ClientMessage, Entry, MatchOver, MatchStart, Mode, ServerMessage,
+  Circle, ClientMessage, Entry, MatchOver, MatchStart, Mode, Party, ServerMessage,
 } from "./wire";
 
 /** How long to look for a person before the search is given to the AI. */
@@ -22,9 +22,6 @@ export const FIND_MS = 10_000;
 const LINE_MS = 3000;
 /** How long the server gets to answer something it answers at once. */
 const REPLY_MS = 3000;
-
-/** Why a challenge came to nothing. "away" is this phone's own line being down. */
-export type ChallengeFailure = Exclude<ChallengeAnswer, "accepted"> | "away";
 
 const NOBODY: Circle = { friends: [], asks: [], asked: [], invites: [] };
 
@@ -39,6 +36,11 @@ export interface Strays {
 
 export class Online {
   circle: Circle = NOBODY;
+  /**
+   * The room this player and a friend are in, if there is one. A dropped line does not close it:
+   * the server says whether it is still there as soon as the line is back.
+   */
+  party: Party | null = null;
   /** The match a screen is showing, or about to. */
   current: LiveMatch | null = null;
   private seat: ((start: MatchStart) => void) | null = null;
@@ -54,6 +56,7 @@ export class Online {
   private hear(m: ServerMessage): void {
     switch (m.t) {
       case "circle": this.circle = m.circle; this.changed(); return;
+      case "party": this.party = m.party; this.changed(); return;
       case "start": {
         if (this.current?.id === m.match.id) return;           // it is listening for itself
         const seat = this.seat;
@@ -69,7 +72,7 @@ export class Online {
     }
   }
 
-  /** Friends, requests or invitations changed, or the line went up or down. */
+  /** Friends, requests, invitations or the room changed, or the line went up or down. */
   subscribe(fn: () => void): () => void {
     this.watchers.add(fn);
     return () => { this.watchers.delete(fn); };
@@ -103,27 +106,7 @@ export class Online {
   /** A match against a person, or null when there is nobody to be had. */
   async find(entry: Entry, signal: AbortSignal): Promise<LiveMatch | null> {
     if (!(await this.client.ready(LINE_MS)) || signal.aborted) return null;
-    const start = await this.wait({ t: "find", entry }, FIND_MS, signal, () => null);
-    return start instanceof LiveMatch ? start : null;
-  }
-
-  /** Ask a friend for a match, and wait for them to pick their colony. */
-  challenge(to: string, entry: Entry, signal: AbortSignal): Promise<LiveMatch | ChallengeFailure | null> {
-    return this.invite({ t: "challenge", to, entry }, 95_000, signal);
-  }
-
-  /** Take somebody up on theirs. */
-  accept(invite: string, entry: Entry, signal: AbortSignal): Promise<LiveMatch | ChallengeFailure | null> {
-    return this.invite({ t: "answer-challenge", id: invite, entry }, REPLY_MS * 2, signal);
-  }
-
-  decline(invite: string): void { this.client.send({ t: "answer-challenge", id: invite, entry: null }); }
-
-  private async invite(ask: ClientMessage, ms: number, signal: AbortSignal): Promise<LiveMatch | ChallengeFailure | null> {
-    if (!(await this.client.ready(LINE_MS))) return "away";
-    if (signal.aborted) return null;
-    return this.wait(ask, ms, signal, (m) =>
-      (m.t === "challenge" && m.answer !== "accepted" ? m.answer : null));
+    return this.wait({ t: "find", entry }, FIND_MS, signal);
   }
 
   /**
@@ -132,11 +115,9 @@ export class Online {
    * Giving up is a question as well: the server may be seating this player at that very
    * moment, so the search is called off and only its answer ends the wait.
    */
-  private wait<F extends string>(
-    ask: ClientMessage, ms: number, signal: AbortSignal, refusal: (m: ServerMessage) => F | null,
-  ): Promise<LiveMatch | F | "timeout" | null> {
+  private wait(ask: ClientMessage, ms: number, signal: AbortSignal): Promise<LiveMatch | null> {
     return new Promise((resolve) => {
-      const done = (answer: LiveMatch | F | "timeout" | null): void => {
+      const done = (answer: LiveMatch | null): void => {
         clearTimeout(timer);
         for (const drop of drops) drop();
         this.seat = null;
@@ -145,15 +126,13 @@ export class Online {
       const give = (): void => {
         clearTimeout(timer);
         // The line is down: the server has already taken this player out of the queue.
-        if (!this.client.send({ t: "cancel" })) { done(signal.aborted ? null : "timeout"); return; }
-        timer = setTimeout(() => done(signal.aborted ? null : "timeout"), REPLY_MS);
+        if (!this.client.send({ t: "cancel" })) { done(null); return; }
+        timer = setTimeout(() => done(null), REPLY_MS);
       };
       let timer = setTimeout(give, ms);
       const drops = [
         this.client.listen((m) => {
-          if (m.t === "cancelled") { done(signal.aborted ? null : "timeout"); return; }
-          const no = refusal(m);
-          if (no) done(no);
+          if (m.t === "cancelled") { done(null); return; }
         }),
         this.client.watch(() => { if (this.up) this.client.send(ask); }),
         () => signal.removeEventListener("abort", give),
@@ -167,6 +146,20 @@ export class Online {
       };
       this.client.send(ask);
     });
+  }
+
+  /* ---------------------------------------------------------------- A ROOM WITH A FRIEND */
+
+  /** Open one and ask them in, or ask again. What comes of it is `party`. */
+  invite(to: string, entry: Entry): boolean { return this.client.send({ t: "invite", to, entry }); }
+  join(party: string, entry: Entry): boolean { return this.client.send({ t: "join", party, entry }); }
+  decline(party: string): void { this.client.send({ t: "decline", party }); }
+  /** What this player would play, and whether they are sure. */
+  bring(entry: Entry, ready: boolean): void { this.client.send({ t: "ready", entry, ready }); }
+  leaveParty(): void {
+    if (!this.party) return;
+    this.party = null;
+    this.client.send({ t: "leave" });
   }
 
   /* ---------------------------------------------------------------------- FRIENDS */
@@ -212,11 +205,13 @@ export class Online {
   /** Another colony was signed in, or this one was renamed out of all recognition. */
   signedIn(): void {
     this.circle = NOBODY;
+    this.party = null;
     this.client.restart();
   }
 
   signedOut(): void {
     this.circle = NOBODY;
+    this.party = null;
     this.client.stop();
   }
 

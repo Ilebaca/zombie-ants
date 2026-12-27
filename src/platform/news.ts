@@ -52,6 +52,19 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "rooms",
+    tag: "update",
+    title: "Play with friends",
+    lead: "Meet in a room, get ready, and keep the score between you.",
+    at: Date.UTC(2026, 11, 27, 16),
+    art: { kind: "mark", icon: "friends", col: "#58c4ff" },
+    body: [
+      "Press Friends on Home to see who is online. Press Play beside somebody and a room opens for the two of you: pick your ant and formation, press Ready, and it starts when you both have.",
+      "Tap a friend to see how many times each of you has won. Matches between friends are only for that score: nobody gains or loses troops.",
+      "Somebody wants to play? There is a number on the Friends button.",
+    ],
+  },
+  {
     id: "leaderboard",
     tag: "update",
     title: "Leaderboards",

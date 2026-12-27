@@ -426,7 +426,7 @@ describe("the app is on one vertical rhythm", () => {
   ];
 
   it("spaces every stacking column by the same step", () => {
-    const css = code(read("skin.css"));
+    const css = code(read("skin.css") + read("friends.css"));
     expect(css, "the step itself is gone").toMatch(/--stack:\s*\d+px/);
     for (const sel of STACKS) {
       expect(ruleFor(css, sel), `${sel} spaces its rows by a number of its own`)
@@ -440,7 +440,7 @@ describe("the app is on one vertical rhythm", () => {
    * separates it from what it introduces.
    */
   it("gives every section heading the same air above it", () => {
-    const css = code(read("skin.css"));
+    const css = code(read("skin.css") + read("friends.css"));
     for (const sel of ["#profileBody > .secthead", ".setwrap .secthead",
       ".frpanel .secthead", ".spwrap .secthead", ".spgwrap .secthead"]) {
       expect(ruleFor(css, sel), `${sel} sets its own heading spacing`)
@@ -2150,7 +2150,7 @@ describe("the pop-ups are in the design", () => {
     const remap = rulesFor(whole, [
       "#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard",
       "#friends, #support, #antup, #traits, #inventory, #history, #replay",
-      "#keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #avatars",
+      "#keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #avatars",
       ".overlay, .tourwrap",
     ].join(",\n"));
     expect(remap, "the pop-ups fell out of the token remap").toMatch(/--panel:\s*var\(--hud-card\)/);

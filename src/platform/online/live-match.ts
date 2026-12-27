@@ -31,6 +31,8 @@ const same = (a: Move | undefined, b: Move): boolean => JSON.stringify(a) === JS
 export class LiveMatch {
   readonly id: string;
   readonly foe: Foe;
+  /** Between friends, from a room of their own: nothing is won or lost but the match. */
+  readonly friendly: boolean;
   /** The opening as this player sees it. */
   readonly setup: MatchSetup;
   /** When a missing opponent forfeits, in epoch milliseconds, or null while they are here. */
@@ -59,6 +61,7 @@ export class LiveMatch {
     this.id = start.id;
     this.seat = start.seat;
     this.foe = start.foe;
+    this.friendly = start.friendly;
     this.setup = this.seat === 1 ? start.setup : turnSetup(start.setup);
     this.setAway(start.foeAway);
     this.board = this.rebuild(start.moves.map((m) => this.turn(m)));

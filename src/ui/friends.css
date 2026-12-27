@@ -1,0 +1,60 @@
+/* FRIENDS: the lists, and the page about one of them. */
+.frpanel { display: grid; gap: var(--stack); padding-bottom: 12px; }
+.frpanel .secthead { margin: 12px 0 0; }
+.frpanel .secthead:first-child { margin-top: 0; }
+.frlist { display: grid; gap: var(--stack); }
+.frrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+}
+/* Somebody is waiting on an answer, which is the one thing here that will not wait. */
+.frrow.frinvite { background: #21451a; }
+.frface { position: relative; width: 44px; height: 44px; }
+.frface :is(img, canvas) { display: block; width: 100%; height: 100%; border-radius: var(--r-btn); }
+.frface.is-offline :is(img, canvas) { filter: grayscale(1) brightness(.75); }
+.fronline { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border: 3px solid var(--hud-card); border-radius: 50%; background: var(--hud-go); }
+.is-playing .fronline { background: #ffd23f; }
+.frmid { display: grid; gap: 2px; min-width: 0; }
+.frname { overflow: hidden; color: var(--hud-ink); font-size: var(--fs-body); font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
+.frsub { overflow: hidden; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.frsub.is-online { color: #7be04a; }
+.frsub.is-playing { color: #ffd23f; }
+.frpair { display: flex; align-items: center; gap: 8px; color: var(--hud-dim); }
+.frscore { color: var(--hud-ink); font-size: var(--fs-body); font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.frbtn { min-height: var(--tap); padding: 0 16px; border: 0; font-family: var(--font); font-size: var(--fs-small); font-weight: 900; white-space: nowrap; cursor: pointer; }
+.frmark { display: grid; place-items: center; width: var(--tap); padding: 0; }
+/* The whole row is the way to their page. What acts on the row lies above it. */
+.fropen { position: absolute; inset: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.frrow .frpair { position: relative; pointer-events: none; }
+.frrow .frpair button { pointer-events: auto; }
+.frgoadd { width: 100%; }
+
+/* ---- one friend */
+#friends .frhero { grid-template-columns: 1fr; justify-items: center; gap: 4px; padding: 20px 12px 16px; text-align: center; }
+.frhero .frface { width: 72px; height: 72px; margin-bottom: 8px; }
+.frhero .frname { max-width: 100%; font-size: var(--fs-title); }
+#friends .frversus { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); justify-items: center; margin-top: var(--block); padding: 16px 12px; }
+.frside { display: grid; justify-items: center; max-width: 100%; min-width: 0; }
+.frside b { font-size: var(--fs-hero); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.frside span { overflow: hidden; max-width: 100%; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.frversus > i { align-self: start; line-height: 1.6; color: var(--hud-dim); font-size: var(--fs-head); font-style: normal; }
+.frbar { grid-column: 1 / -1; width: 100%; height: 10px; overflow: hidden; border-radius: 99px; background: var(--danger); }
+.frbar i { display: block; height: 100%; background: var(--hud-go); }
+.frform { display: flex; grid-column: 1 / -1; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.frform span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--r-btn); font-size: var(--fs-label); font-weight: 900; }
+.frform .won { background: var(--hud-go); color: #0d1a05; }
+.frform .lost { background: var(--danger); color: #2a0a04; }
+.frnote { grid-column: 1 / -1; margin: 0; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; text-align: center; }
+#friends #frInvite { width: 100%; margin-top: var(--block); }
+.frfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 16px 0; }
+.frask { width: 100%; color: var(--hud-ink); font-size: var(--fs-body); font-weight: 900; text-align: center; }
+#app .frfoot .frdrop.armed { --action-fill: var(--danger); color: #2a0a04; }
+/* The way home, when it is the only other way on. */
+#app .resultminor > :only-child { grid-column: 1 / -1; }

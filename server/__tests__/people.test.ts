@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FRIEND_MAX } from "../../src/platform/friends";
+import { FORM, FRIEND_MAX } from "../../src/platform/friends";
 import { weekOf } from "../../src/platform/standings";
 import { People } from "../people";
 
@@ -81,6 +81,24 @@ describe("people", () => {
     expect(people.friendsOf("me")).toHaveLength(FRIEND_MAX);
     people.ask("me", "nobody"); people.ask("me", "me");
     expect(people.asksFrom("me").every((p) => ids.includes(p.id))).toBe(true);
+  });
+});
+
+describe("the score between two players", () => {
+  it("is each one's own way round, newest first, and goes with whoever deletes their account", () => {
+    const people = stocked("a", "b", "c");
+    expect(people.between("a", "b")).toEqual({ won: 0, lost: 0, form: [], last: null });
+    for (let i = 0; i < 12; i++) people.beat("a", "b", 1000 + i);
+    people.beat("b", "a", 2000);
+    people.beat("c", "a", 3000);
+    expect(people.between("a", "b")).toEqual({ won: 12, lost: 1, form: [false, ...Array(FORM - 1).fill(true)], last: 2000 });
+    expect(people.between("b", "a")).toMatchObject({ won: 1, lost: 12 });
+    people.ask("a", "b"); people.answer("b", "a", true);
+    expect(people.friendsOf("a")[0]).toMatchObject({ id: "b", won: 12, lost: 1 });
+    people.forget("b");
+    people.save(person("b"));
+    expect(people.between("a", "b").won).toBe(0);
+    people.beat("a", "nobody");
   });
 });
 

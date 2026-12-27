@@ -21,15 +21,14 @@ export {
 } from "./news";
 export type { NewsArt, NewsPost, NewsTag } from "./news";
 export { FRIEND_MAX } from "./friends";
-export type { Friend, Person } from "./friends";
+export type { Friend, Person, Rivalry } from "./friends";
 export { placesOn, scoreFor, weekLeft, weekOf } from "./standings";
 export type { Board, Period, Placed, PlayedWeek, RealStandings, Standing } from "./standings";
 export { OnlineClient } from "./online/client";
 export { LiveMatch } from "./online/live-match";
 export { loadoutFrom } from "./online/loadout";
 export { Online } from "./online/service";
-export type { ChallengeFailure } from "./online/service";
-export type { Entry, Foe, Invite, MatchOver } from "./online/wire";
+export type { Entry, Foe, Invite, MatchOver, Party } from "./online/wire";
 export {
   FAQ, LocalSupportGateway, SUPPORT_EMAIL, TICKET_KINDS, TICKET_MAX, mailLink,
 } from "./support";

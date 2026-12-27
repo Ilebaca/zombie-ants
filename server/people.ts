@@ -6,8 +6,8 @@
  */
 import { createRequire } from "node:module";
 import type { DatabaseSync } from "node:sqlite";
-import { FRIEND_MAX, FRIEND_RESULTS } from "../src/platform/friends";
-import type { Person } from "../src/platform/friends";
+import { FORM, FRIEND_MAX, FRIEND_RESULTS } from "../src/platform/friends";
+import type { Person, Rivalry } from "../src/platform/friends";
 import { BOARD_SIZE, weekOf } from "../src/platform/standings";
 import type { Board, Period, RealStandings } from "../src/platform/standings";
 import type { SpeciesId } from "../src/engine";
@@ -57,6 +57,13 @@ export class People {
         "to" TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
         at INTEGER NOT NULL, PRIMARY KEY ("from", "to")
       );
+      CREATE TABLE IF NOT EXISTS battles (
+        at INTEGER NOT NULL,
+        winner TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        loser TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS battles_between ON battles (winner, loser, at);
+      CREATE INDEX IF NOT EXISTS battles_lost ON battles (loser);
       CREATE INDEX IF NOT EXISTS asks_to ON asks ("to");
     `);
     // An older database has everybody in it, and none of what has been kept since.
@@ -119,12 +126,36 @@ export class People {
     };
   }
 
-  friendsOf(id: string): Array<Person & { since: number }> {
+  friendsOf(id: string): Array<Person & Rivalry & { since: number; seen: number }> {
     const rows = this.db.prepare(
       "SELECT p.*, f.since FROM friends f JOIN people p ON p.id = f.b WHERE f.a = ? ORDER BY p.colony DESC",
-    ).all(id) as unknown as Array<Row & { since: number }>;
-    return rows.map((row) => ({ ...personOf(row), since: row.since }));
+    ).all(id) as unknown as Array<Row & { since: number; seen: number }>;
+    return rows.map((row) => ({ ...personOf(row), ...this.between(id, row.id), since: row.since, seen: row.seen }));
   }
+
+  /** Who this player's friends are, and nothing else about them. */
+  friendIds(id: string): string[] {
+    return (this.db.prepare("SELECT b FROM friends WHERE a = ?").all(id) as unknown as Array<{ b: string }>).map((row) => row.b);
+  }
+
+  /** One player has beaten another. */
+  beat(winner: string, loser: string, now = Date.now()): void {
+    if (this.get(winner) && this.get(loser)) this.db.prepare("INSERT INTO battles (at, winner, loser) VALUES (?, ?, ?)").run(now, winner, loser);
+  }
+
+  /** Everything `me` and `them` have done to each other. */
+  between(me: string, them: string): Rivalry {
+    const count = this.db.prepare("SELECT COUNT(*) AS n FROM battles WHERE winner = ? AND loser = ?");
+    const wins = (a: string, b: string): number => (count.get(a, b) as { n: number }).n;
+    const last = this.db.prepare(
+      `SELECT at, winner = ? AS won FROM battles WHERE (winner = ? AND loser = ?) OR (winner = ? AND loser = ?)
+       ORDER BY at DESC, rowid DESC LIMIT ?`,
+    ).all(me, me, them, them, me, FORM) as unknown as Array<{ at: number; won: number }>;
+    return { won: wins(me, them), lost: wins(them, me), form: last.map((b) => b.won === 1), last: last[0]?.at ?? null };
+  }
+
+  /** They were here until now. */
+  left(id: string): void { this.db.prepare("UPDATE people SET seen = ? WHERE id = ?").run(Date.now(), id); }
 
   asksTo(id: string): Person[] {
     return (this.db.prepare(
@@ -157,7 +188,7 @@ export class People {
   answer(me: string, from: string, yes: boolean): void {
     const had = this.db.prepare(`DELETE FROM asks WHERE "from" = ? AND "to" = ?`).run(from, me);
     if (!had.changes || !yes) return;
-    const full = (id: string): boolean => this.friendsOf(id).length >= FRIEND_MAX;
+    const full = (id: string): boolean => this.friendIds(id).length >= FRIEND_MAX;
     if (full(me) || full(from)) return;
     const add = this.db.prepare("INSERT OR IGNORE INTO friends (a, b, since) VALUES (?, ?, ?)");
     const now = Date.now();

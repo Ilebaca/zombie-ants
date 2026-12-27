@@ -3723,84 +3723,6 @@ button:not(.playbtn):active,
   font-size: var(--fs-label);
   font-weight: 900;
 }
-.frpanel { display: grid; gap: var(--stack); padding-bottom: 12px; }
-.frpanel .secthead { margin: 12px 0 0; }
-.frpanel .secthead:first-child { margin-top: 0; }
-.frlist { display: grid; gap: var(--stack); }
-.frrow {
-  display: grid;
-  grid-template-columns: 36px 1fr auto;
-  align-items: center;
-  gap: 11px;
-  padding: 9px 12px;
-  border-radius: var(--r-md);
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-/* Drawn at twice the size it is shown at, so it stays sharp on a phone. */
-.frface { display: grid; place-items: center; width: 36px; height: 36px; }
-.frface canvas, .frface img { display: block; width: 36px; height: 36px; }
-.frmid { min-width: 0; display: grid; gap: 1px; }
-.frname {
-  font-size: var(--fs-body);
-  font-weight: 900;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.frsub { font-size: var(--fs-small); font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
-.frpair { display: flex; gap: 6px; }
-.frbtn {
-  padding: 7px 12px;
-  border-radius: 99px;
-  border: 1px solid var(--grass);
-  background: var(--grass);
-  font-family: var(--font);
-  font-size: var(--fs-small);
-  font-weight: 900;
-  color: #06210f;
-  cursor: pointer;
-  white-space: nowrap;
-}
-/* The second choice on a row never competes with the first. */
-.frghost { background: none; border-color: var(--line); color: var(--ink-soft); }
-.frbtn.armed { background: var(--danger); border-color: var(--danger); color: #2a0a04; }
-
-/* A CONTROL THAT IS A MARK. Square with the app's radius rather than a pill — a pill
-   round a single icon reads as a coin — and a full thumb wide, because the row carries
-   two of them side by side and `--tap` is the app's floor for anything pressable. */
-.frmark {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border-radius: var(--r-md);
-}
-/* Playing them is the reason the list exists, so it is the one that carries the colour.
-   Dropping them is the quiet one until it is asked, and then it is the loud one. */
-.frdrop { background: none; border-color: var(--line); color: var(--ink-soft); }
-.frkeep { background: none; border-color: var(--line); color: var(--ink-soft); }
-.frask {
-  align-self: center;
-  padding-right: 2px;
-  font-size: var(--fs-small);
-  font-weight: 900;
-  color: var(--danger);
-  white-space: nowrap;
-}
-/* Whether they have the game open: the one thing that decides if a challenge can land. */
-.frface { position: relative; }
-.fronline {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid var(--hud-card);
-  background: var(--grass);
-}
 .frstate { font-size: var(--fs-small); font-weight: 900; color: var(--muted); }
 .frsearch { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 4px; }
 .frfield {
@@ -4787,72 +4709,6 @@ button:not(.playbtn):active,
 
 
 
-/* ---------------------------------------------------------------- THE INVITATION
-   A card over the top of whatever screen the player is on, because it only
-   waits a minute and a half and cannot be left for them to find. */
-.invbar {
-  position: absolute;
-  inset: calc(var(--safe-top) + var(--sp4)) 0 auto;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(calc(100% - var(--sp8)), var(--page));
-  margin-inline: auto;
-  padding: var(--block);
-  border-radius: var(--r-card);
-  background: var(--hud-card);
-  box-shadow: var(--hud-ledge) !important;
-}
-.invface { width: 34px; height: 34px; flex: 0 0 34px; }
-.invface canvas, .invface img { width: 100%; height: 100%; display: block; }
-.invmid { flex: 1; min-width: 0; }
-/* WHO IT IS, ON ITS OWN LINE. It used to share the line with "challenged you", which
-   was `flex: none` — so the thing that gave way was the NAME, down to a single letter
-   and an ellipsis on a 320px phone. The verb reads on the second line now (`duel.ts`),
-   so this line has the whole bar and only ellipsises for a name that genuinely needs
-   it. */
-.invwho {
-  font-size: var(--fs-small);
-  font-weight: 900;
-  color: var(--ink);
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.invwhat {
-  font-size: var(--fs-label);
-  font-weight: 700;
-  color: var(--ink-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.invbtn {
-  flex: 0 0 auto;
-  min-height: var(--tap);
-  padding: 0 14px;
-  border: none;
-  border-radius: var(--r-pill);
-  background: var(--grass);
-  color: #10240f;
-  font-family: var(--font);
-  font-weight: 900;
-  font-size: var(--fs-body);
-  cursor: pointer;
-}
-.invghost {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border: none;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
 
 /* ============================================================================
    ==  RECENT MATCHES, AND WATCHING ONE BACK  =================================
@@ -9005,7 +8861,7 @@ button:not(.playbtn):active,
    pill button — over a screen that has been charcoal for weeks. */
 #anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
 #friends, #support, #antup, #traits, #inventory, #history, #replay,
-#keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #avatars,
+#keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #avatars,
 .overlay, .tourwrap {
   /* SURFACES. A card is lighter than the chrome it sits on, a well darker
      than both — which is the rule the shared language already states. */
@@ -9052,7 +8908,7 @@ button:not(.playbtn):active,
    writes `13px` as a LITERAL — a token remap reads nothing. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
     .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
     .setrow, .setrow2, .setpanel, .room, .room-open, .chalcard, .chalmore, .chalsum, .newscard, .frrow,
@@ -9095,7 +8951,7 @@ button:not(.playbtn):active,
    of the two radii and the only other one these screens may have. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch)
 :is(.cta, .buybtn, .qbtn, .passbuy, .buybar, .setbtn, .claimchip, .antcta,
     .hbuy, .setval, .frbtn, .hp-go, .ht-go, .replaybtn, .chalplay, .challplay,
     .spsend, .hatchbtn, .ghostbtn, .btn) {
@@ -9133,7 +8989,7 @@ button:not(.playbtn):active,
    named here because the Traits screen uses the same class. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch)
 :is(.sechead h3, .secthead, .tierhead .tname) {
   font-family: var(--font-display);
   font-weight: 400;
@@ -9152,7 +9008,7 @@ button:not(.playbtn):active,
    brought together rather than left to disagree by two pixels. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch) {
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch) {
   --stack: var(--block);
   --gap: var(--block);
   --pad: var(--block);
@@ -9268,7 +9124,7 @@ body,
    round it as well made every question a 146px slab of mostly nothing. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
     .stile, .luckycard, .rbanner, .dhero, .hillcut, .antcell,
     .setrow, .setrow2, .setpanel, .room-open, .chalcard, .chalmore, .chalsum,
@@ -9286,7 +9142,7 @@ body,
    it is not set (§ ONE VERTICAL RHYTHM). */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 :is(.sechead, .tierhead, .secthead) {
   margin: var(--block) 0 0;
 }
@@ -9355,14 +9211,14 @@ body,
    space between two things, never to the thing itself. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 .screenbody {
   padding-top: var(--block);
   padding-bottom: var(--block);
 }
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopwrap, .setwrap, .antscroll, .hillwrap, .challist, .chalwrap, .newswrap,
     .frbody, .spwrap, .spgwrap, .trwrap, .histlist, .kswrap,
     .hatchwrap, .quests) {
@@ -9376,7 +9232,7 @@ body,
    everywhere else in the list. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 :is(.screenbody, .shopwrap, .setwrap, .antscroll, .hillwrap, .challist,
     .chalwrap, .newswrap, .frbody, .spwrap, .spgwrap, .trwrap, .histlist,
     .kswrap, .hatchwrap, .quests) > :first-child {
@@ -9390,7 +9246,7 @@ body,
    already says a disclosure is. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopnote, .testnote, .demo-note, .passnote, .hatchnote) {
   padding: var(--block);
   border: none;
@@ -9412,7 +9268,7 @@ body,
    here, and it only says it while nothing else is wearing one. */
 :is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
-    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
+    #keepsafe, #rules, #formation, #climbers, #practice, #modes, #room, #luckyhatch, #shop, #antarium, #profile)
 *:not(.on):not(.armed):not(.worn):not(.sel):not(.active):not(:focus-visible) {
   border-color: transparent;
 }

@@ -35,7 +35,6 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
   { id: "settings", icon: "gear", label: "Settings" },
   { id: "rules", icon: "book", label: "How to play" },
   { id: "news", icon: "news", label: "News" },
-  { id: "friends", icon: "friends", label: "Friends" },
   { id: "support", icon: "support", label: "Support" },
   // The inventory sits next to the one thing that fills it. Everything found is here,
   // across every bench — the per-bench screens show only what fits THAT bench, so
@@ -50,14 +49,6 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
 
 export function buildMenu(
   onPick: (id: string) => void, onDismiss: () => void, unreadNews = 0,
-  /**
-   * Invitations waiting on an answer.
-   *
-   * It rode a floating button on home while a challenge started there; a challenge starts
-   * on the FRIEND now, so the count belongs on the way to the list — and the drawer is the
-   * only route to it. A badge nowhere is a feature nobody can tell has anything in it.
-   */
-  waitingDuels = 0,
   unreadMail = 0,
 ): HTMLElement {
   const wrap = el("div", "menuwrap");
@@ -78,9 +69,6 @@ export function buildMenu(
     }
     if (entry.id === "inbox" && unreadMail > 0) {
       item.appendChild(el("span", "menudot", String(unreadMail)));
-    }
-    if (entry.id === "friends" && waitingDuels > 0) {
-      item.appendChild(el("span", "menudot", String(waitingDuels)));
     }
     item.onclick = () => onPick(entry.id);
     draw.appendChild(item);

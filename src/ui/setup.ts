@@ -498,7 +498,7 @@ function coverPane(id: SpeciesId, look: Look, locked: boolean): HTMLElement {
 /** How far a drag across the colony has to travel before it counts as a step. */
 const SWIPE_MIN = 40;
 
-function arrow(mark: string, label: string): HTMLButtonElement {
+export function arrow(mark: string, label: string): HTMLButtonElement {
   const b = el("button", "pickarrow");
   b.appendChild(icon(mark, 20));
   b.setAttribute("aria-label", label);

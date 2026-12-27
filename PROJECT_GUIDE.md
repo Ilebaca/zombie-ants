@@ -1415,11 +1415,8 @@ and one line in `App`.
   newest stands open, because a feed that opens collapsed has said nothing. Opening the
   screen marks it read — the badge is about posts not SEEN — and the count rides the
   drawer's News entry, which is the only route to it.
-- **Friends** (`ui/friends.ts`) are real players and the lists are the server's (§9b). Three
-  tabs, because stacking them buries the requests under a list that only grows. A button
-  asks; the page changes when the answer comes back. With no line it says so and shows
-  nobody. A row carries two marks, the swords that challenge and the X that removes, and
-  removing turns the row into the question rather than asking twice on one button.
+- **Friends** (`ui/friends.ts`) are real players and the lists are the server's (§9b). See
+  "Friends and match rooms" for all of it; it is a button on Home, not in the drawer.
 - **Support** (`platform/support.ts`, `ui/support.ts`) leads with the FAQ, because the
   question a player has is usually one somebody has asked; then the composer; then the build
   and the player's code, which whoever reads a message needs and should never have to ask
@@ -1449,39 +1446,7 @@ and one line in `App`.
   setup stage, the replay stage, the news picture), where an `img` selector would match
   nothing.
 
-**CHALLENGING A FRIEND** (`ui/friends.ts`, `ui/duel.ts`, `App.playDuel`). The ordinary
-setup flow, entered from the friend rather than from home:
-
-    challenging   the drawer → Friends → crossed swords → formation → colony → the match
-    invited       the card over any screen → formation → colony → the match
-
-- **BOTH ARE MARKS, NOT WORDS.** Crossed swords to play them, an X to drop them. A row
-  carrying a face, a name, a colony size and two words as well wraps on a 320px phone;
-  neither is unlabelled, because `title` and `aria-label` carry the name (§ EVERY CONTROL
-  SAYS WHAT IT IS).
-- **REMOVING ASKS, AND IT ASKS IN THE ROW.** The question replaces the two marks it is
-  about, so nothing else on that row can be pressed by mistake while it is up, and it can
-  be answered NO — which the old "press the same button twice" version could not. A confirm
-  dialog for one row of a list would be an overlay over the thing it is about.
-- **THE BADGE MOVED WITH THE FLOW.** The count of invitations waiting rode that floating
-  button; it is on the drawer's Friends entry now, which is the only route to the list. A
-  badge nowhere at all is an invitation nobody can be told about.
-- **The invitation is shown over whatever screen the player is on** (`App.presentInvite`).
-  It waits ninety seconds, so it cannot be left somewhere for them to find. Accept and
-  decline are both on it, and it goes by itself when the other player gives up.
-- **A CHALLENGE IS NOT A SEARCH.** It reuses the matchmaking screen, because the moment —
-  between choosing and playing — is the same one; but the reel is the player's own friends
-  and the status names the person (`awaiting`). "Searching for an opponent" over somebody
-  you have just chosen is the screen describing something that is not happening.
-- **Leaving abandons it.** `challenge` takes the screen's abort signal, exactly as the
-  opponent search does, so a promise that resolves after the player walked away cannot
-  start a match behind whatever they went to.
-- **AND ABANDONING THE FLOW ABANDONS IT TOO.** The swords MARK the setup screen as a
-  challenge (`duel`), and nothing unmarked it — so backing out to home and pressing PLAY
-  played whoever was seated last instead of searching: the ordinary flow silently still
-  being the one before it. Both ordinary ways in say which flow they are (`playOrdinary`,
-  `leaveSetup`), because the screen is two flows and the way in is the only thing that can
-  decide.
+**PLAYING A FRIEND** is "Friends and match rooms" below.
 
 **THE CLOCK WARNS IN ITS LAST FIVE SECONDS** (`.low`, `@keyframes timelow`). Asked for
 directly: "when time is low, on the last 5 seconds the whole timer block should blink red
@@ -6544,6 +6509,26 @@ the player did, as `playAI` always has for the enemy. Nothing else can be done m
 (`mine`), the clock runs on, and a match put down in that moment is picked up with the turn
 already spent (`spent`).
 
+
+## Friends and match rooms (27 December 2026)
+
+Asked for whole: see friends, add, remove, invite, meet somewhere and start, and keep the score
+between two people, with "no pop ups everywhere", one designated area.
+
+- **The list** has whoever can be played now at the top, with one button; the rest say when they
+  were last here. A row opens that friend's page: the score between you, the last ten, and
+  removing them, which is asked in place.
+- **An invitation is a number on the Friends button** (and on the Home tab from elsewhere in the
+  deck), and a row at the top of the list. It is never shown over another screen.
+- **The match room** (`ui/room.ts`, `Party` in `online/wire.ts`): both seats, both ants, both
+  powers, a Ready each, and the match starts when both have said so. Changing an ant takes your
+  Ready back. The room is still there after the match. It is held by standing in it: any other
+  screen leaves it, a guest who leaves can be asked again, and when whoever opened it goes it is
+  closed. A dropped line has `PARTY_GRACE_MS` to come back.
+- **A match between friends pays nothing and costs nothing** (`MatchStart.friendly`): no troops,
+  larva, quests or stats, or two friends could hand each other wins up the leaderboard all day.
+- **The score** is every match between the two that was ever finished, a stranger's match before
+  they were friends included (`battles` in `server/people.ts`). It goes with a deleted account.
 
 ## Leaderboards (27 December 2026)
 

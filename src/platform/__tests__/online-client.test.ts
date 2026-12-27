@@ -115,7 +115,7 @@ describe.each([1, 2] as const)("a match from seat %i", (seat) => {
   const mySetup = seat === 1 ? setup : turnSetup(setup);
   const mine = (m: Move): Move => (seat === 1 ? m : turnMove(m, "small"));
   const start = (moves: Move[]): MatchStart => ({
-    id: "m", seat, setup, moves, left: 15_000, foeAway: null,
+    id: "m", seat, setup, moves, friendly: false, left: 15_000, foeAway: null,
     foe: { id: "f", name: "Bo", colony: 1, species: "fire", power: 1, level: 0, look: null },
   });
   const END: Move = { do: "end" };

@@ -301,9 +301,10 @@ const SCREENS = [
   ["road", async (p) => { await p.click("#colonyHero"); }],
   ["profile", async (p) => { await p.click(".tn-id"); }],
   ["hatch", async (p) => { await p.click(".hatchfab"); }],
+  ["friends", async (p) => { await p.click(".friendsfab"); }],
   ["leaderboard", async (p) => { await p.click(".boardfab"); }],
   ["menu", async (p) => { await p.click(".settingsfab"); }],
-  ...["settings", "rules", "news", "inbox", "friends", "support", "inventory"]
+  ...["settings", "rules", "news", "inbox", "support", "inventory"]
     .map((id) => [id, async (p) => {
       await p.click(".settingsfab"); await settle(p, 250);
       await p.click(`.menuitem[data-go="${id}"]`);

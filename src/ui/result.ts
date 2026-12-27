@@ -50,10 +50,13 @@ export interface Recap extends Played {
    */
 }
 
-/** What its three buttons do. The card neither knows nor cares how. */
+/** What its buttons do. The card neither knows nor cares how. */
 export interface ResultActions {
   onAgain: () => void;
-  onChangeColony: () => void;
+  /** Left out where the way on is also where the ant is chosen. */
+  onChangeColony?: () => void;
+  /** What the way on is called, when it is not simply another match. */
+  again?: string;
   onHome: () => void;
 }
 
@@ -62,6 +65,13 @@ export function buildPracticeResult(winner: Player | null, recap: Played, level:
   const against = el("div", "tag", `Practice · ${level}`);
   against.id = "overLevel";
   return resultCard(winner === "you", recap, act, [against]);
+}
+
+/** A match between friends is played for the score between them, so that is what its card has on it. */
+export function buildFriendlyResult(winner: Player | null, recap: Played, score: string, act: ResultActions): HTMLElement {
+  const between = el("div", "tag", score);
+  between.id = "overLevel";
+  return resultCard(winner === "you", recap, act, [between]);
 }
 
 export function buildResultCard(winner: Player | null, recap: Recap, act: ResultActions): HTMLElement {
@@ -108,20 +118,23 @@ function resultCard(won: boolean, recap: Played, act: ResultActions, middle: rea
   card.appendChild(facts);
 
   const acts = el("div", "resultacts");
-  const again = el("button", "cta begin", "Play again");
+  const again = el("button", "cta begin", act.again ?? "Play again");
   again.id = "again";
   again.onclick = act.onAgain;
 
   const minor = el("div", "resultminor");
-  const reSpecies = el("button", "ghostbtn", "Change colony");
-  reSpecies.id = "reSpecies";
-  reSpecies.onclick = act.onChangeColony;
+  if (act.onChangeColony) {
+    const reSpecies = el("button", "ghostbtn", "Change colony");
+    reSpecies.id = "reSpecies";
+    reSpecies.onclick = act.onChangeColony;
+    minor.appendChild(reSpecies);
+  }
 
   const home = el("button", "ghostbtn", "Home");
   home.id = "overHome";
   home.onclick = act.onHome;
 
-  minor.append(reSpecies, home);
+  minor.appendChild(home);
   acts.append(again, minor);
   card.appendChild(acts);
 
