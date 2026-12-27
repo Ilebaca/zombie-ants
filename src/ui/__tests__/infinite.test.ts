@@ -32,9 +32,11 @@ beforeEach(() => {
 });
 afterEach(() => { app.destroy(); vi.useRealTimers(); });
 
+/** Bring it to the middle, and then play it. */
+const infinite = (): void => { $("#modeInfinite")!.click(); $("#modeInfinite")!.click(); };
 const toClimb = (): void => {
   $("#goPlay")!.click();
-  $("#modeInfinite")!.click();
+  infinite();
   $("#setupGo")!.click();
 };
 
@@ -51,13 +53,13 @@ describe("getting to it", () => {
 
   it("asks for the ant and nothing else, and says what its ability does there", () => {
     $("#goPlay")!.click();
-    $("#modeInfinite")!.click();
+    infinite();
     expect($("#climbers .screenh")!.textContent).toBe("Colony");
     expect($("#climbers .setupsteps")).toBeNull();
     expect(Object.values(CLIMB_ABILITY)).toContain($("#climbers .setupclimb")!.textContent);
     $("#climbers #setupBack")!.click();
     expect($("#modes")!.classList.contains("hidden")).toBe(false);
-    $("#modeInfinite")!.click();
+    infinite();
     $("#climbers #setupGo")!.click();
     expect($("#infinite")).toBeTruthy();
     expect($(".navbar")?.classList.contains("hidden") ?? true).toBe(true);
@@ -67,6 +69,54 @@ describe("getting to it", () => {
     $("#goPlay")!.click();
     expect(app.goBack()).toBe(true);
     expect($("#modes")!.classList.contains("hidden")).toBe(true);
+  });
+});
+
+describe("the slider", () => {
+  const swipe = (dx: number, type = "pointerup"): void => {
+    const box = $(".modeslide")!, at = (kind: string, x: number): void => {
+      box.dispatchEvent(new MouseEvent(kind, { bubbles: true, clientX: x, clientY: 300 }));
+    };
+    at("pointerdown", 200); at("pointermove", 200 + dx / 2); at("pointermove", 200 + dx); at(type, 200 + dx);
+  };
+  const middle = (): string => $(".mode-card.on")!.id;
+  const away = (id: string): string => $(id)!.style.getPropertyValue("--away");
+
+  it("opens on the 9x9 every time, with the other one waiting smaller beside it", () => {
+    for (let i = 0; i < 2; i++) {
+      $("#goPlay")!.click();
+      expect([middle(), away("#modeBoard"), away("#modeInfinite")]).toEqual(["modeBoard", "0.000", "1.000"]);
+      swipe(-150);
+      expect([middle(), away("#modeBoard"), away("#modeInfinite")]).toEqual(["modeInfinite", "1.000", "0.000"]);
+      app.goBack();
+    }
+  });
+
+  it("follows the finger, goes back from a small nudge, and stops at both ends", () => {
+    $("#goPlay")!.click();
+    swipe(-30); expect(middle()).toBe("modeBoard");
+    swipe(200); expect(middle()).toBe("modeBoard");
+    swipe(-200, "pointercancel"); expect(middle()).toBe("modeBoard");
+    swipe(-200); swipe(-200); expect(middle()).toBe("modeInfinite");
+    swipe(200); expect(middle()).toBe("modeBoard");
+  });
+
+  it("plays only the one in the middle, and never on the end of a swipe", () => {
+    $("#goPlay")!.click();
+    swipe(-150);
+    $("#modeInfinite")!.click();
+    expect($("#climbers"), "a swipe started a run").toBeNull();
+    $("#modeBoard")!.click();
+    expect([middle(), $("#formation")]).toEqual(["modeBoard", null]);
+    $("#modeBoard")!.click();
+    expect($("#formation")).toBeTruthy();
+  });
+
+  it("says what each is called and nothing more, with the best score on the picture", () => {
+    store.recordClimb(4118, 90);
+    $("#goPlay")!.click();
+    expect(Array.from(host.querySelectorAll(".mode-card"), (c) => c.textContent)).toEqual(["9×9", "4,118Infinite"]);
+    expect($("#modeInfinite .mode-art .mode-best")).toBeTruthy();
   });
 });
 
@@ -153,7 +203,7 @@ describe("the end of one", () => {
     $("#overHome")!.click();
     expect($("#infinite")).toBeNull();
     $("#goPlay")!.click();
-    expect($("#modeInfinite .mode-best")!.textContent).toBe("Best 11");
+    expect($("#modeInfinite .mode-best")!.textContent).toBe("11");
   });
 
   it("never lowers the best, and starts again on a board of its own", () => {

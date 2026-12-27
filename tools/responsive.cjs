@@ -308,9 +308,9 @@ const SCREENS = [
       await p.click(`.menuitem[data-go="${id}"]`);
     }]),
   ["modes", async (p) => { await p.click("#goPlay"); }],
-  ["setup-climber", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); }],
+  ["setup-climber", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); await settle(p, 500); await p.click("#modeInfinite"); }],
   ["infinite", async (p) => {
-    await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); await settle(p); await p.click("#setupGo"); }],
+    await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); await settle(p, 500); await p.click("#modeInfinite"); await settle(p); await p.click("#setupGo"); }],
   ["setup-formation", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); }],
   ["setup-colony", async (p) => {
     await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); await settle(p); await p.click("#setupGo"); }],

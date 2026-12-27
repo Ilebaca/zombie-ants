@@ -6474,7 +6474,8 @@ offline precache, existing cover fit, timing, fade and failure watchdog.
 
 ## Infinite (26 December 2026)
 
-A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`) and the 9×9 is
+A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`), on a slider that always
+opens on the 9×9 with the other smaller beside it; names only, and the best score on the picture, and the 9×9 is
 exactly as it was. During the guided tour Play still goes straight to the formation.
 
 **What it is.** One group of ants on a board seven tiles across that never ends. Each turn
