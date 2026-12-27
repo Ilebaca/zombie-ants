@@ -24,7 +24,10 @@ docker compose version >/dev/null 2>&1 || apt-get install -y -qq docker-compose-
   || stop "Docker is here without 'docker compose'. Install its compose plugin and run this again"
 
 say "2. The game server"
-if [[ -d $home/.git ]]; then git -C "$home" pull --ff-only -q; else git clone -q --depth 1 "$repo" "$home"; fi
+# `main` by name: it is what the game is built from, whatever branch GitHub shows first.
+if [[ ! -d $home/.git ]]; then git clone -q --depth 1 --branch main "$repo" "$home"; fi
+git -C "$home" fetch -q --depth 1 origin main
+git -C "$home" checkout -q --detach FETCH_HEAD
 cd "$home/server/deploy"
 if [[ ! -f .env ]]; then
   if ss -ltn "sport = :$port" | grep -q LISTEN; then stop "port $port is taken. Run it again as: sudo PORT=8792 bash install.sh $domain"; fi
