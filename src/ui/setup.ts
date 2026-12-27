@@ -32,6 +32,7 @@ import { el, hudMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { showRewardReveal } from "./reward-reveal";
 import { icon } from "./icons";
 import { powerTag, updatePowerTag } from "./power-tag";
+import "./practice.css";
 
 /** What a match is built from. The setup screen is the only thing that writes it. */
 export interface Choices {
@@ -58,6 +59,18 @@ export interface SetupOptions {
    * it does on the 9x9 and this is where the ant is being chosen for it.
    */
   climb?: (id: SpeciesId) => string;
+  /** PRACTICE ASKS HOW HARD THE COMPUTER SHOULD PLAY, under the ant, and remembers it. */
+  practice?: boolean;
+}
+
+/** What practice can be played at, and what each is called. */
+export const PRACTICE_LEVELS = { easy: "Easy", normal: "Normal", hard: "Hard" } as const;
+export type PracticeLevel = keyof typeof PRACTICE_LEVELS;
+
+/** The one last chosen, on a save that may hold a harder one from an older build. */
+export function practiceLevel(profile: ProfileStore): PracticeLevel {
+  const { difficulty } = profile.get();
+  return difficulty === "impossible" ? "hard" : difficulty;
 }
 
 /** The two things this screen asks, in the order it asks them. */
@@ -87,7 +100,7 @@ const CHROME_PX = 330;
 const MAX_BOARD_PX = 520;
 
 export function buildSetup(o: SetupOptions): HTMLElement {
-  const root = screenEl(o.climb ? "climbers" : "formation");
+  const root = screenEl(o.climb ? "climbers" : o.practice ? "practice" : "formation");
   let step: Step = o.climb ? "species" : "shape";
 
   /*
@@ -166,7 +179,16 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   go.id = "setupGo";
   const climbs = el("p", "setupclimb");
   climbs.hidden = !o.climb;
-  foot.append(picker, climbs, go);
+  const levels = el("div", "setuplevels");
+  levels.setAttribute("role", "group");
+  levels.setAttribute("aria-label", "How hard the computer plays");
+  for (const [level, name] of Object.entries(PRACTICE_LEVELS) as [PracticeLevel, string][]) {
+    const b = el("button", "setuplevel", name);
+    b.dataset.level = level;
+    b.onclick = () => { o.profile.update((p) => { p.difficulty = level; }); render(); };
+    levels.appendChild(b);
+  }
+  foot.append(picker, climbs, levels, go);
   root.appendChild(foot);
 
   const draw = (): void => {
@@ -215,6 +237,10 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       backId: "setupBack",
     });
     climbs.textContent = o.climb?.(o.choices.species) ?? "";
+    levels.hidden = !o.practice || step === "shape";
+    for (const b of Array.from(levels.children) as HTMLElement[]) {
+      b.setAttribute("aria-pressed", String(b.dataset.level === practiceLevel(o.profile)));
+    }
 
     label.replaceChildren();
     // NO HEAD BESIDE THE NAME. It was there because a colony is a face everywhere else it
@@ -411,6 +437,8 @@ export const shapeName = (id: ShapeId): string => id.charAt(0).toUpperCase() + i
  */
 export function drawBoard(
   canvas: HTMLCanvasElement, shape: ShapeId, species: SpeciesId, art: string,
+  /** The other side as well, and a move pointed at: what practice looks like. */
+  practising = false,
 ): void {
   const state = createGame({
     map: "small",
@@ -422,7 +450,7 @@ export function drawBoard(
   });
   for (const row of state.grid) {
     for (const t of row) {
-      if (t.owner !== "ai") continue;
+      if (t.owner !== "ai" || practising) continue;
       razeTile(t);
       t.guard = 0;
     }
@@ -443,6 +471,7 @@ export function drawBoard(
   )));
   drawSnapshot(canvas, state, {
     tile, terrain: true, art, padTiles: MAP_PAD_TILES, padTilesX: MAP_PAD_INLINE_TILES,
+    ...(practising ? { tip: { from: { c: 2, r: 7 }, to: { c: 4, r: 6 } } } : {}),
   });
 }
 

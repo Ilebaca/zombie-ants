@@ -21,9 +21,9 @@ import { basicLook, type Look } from "./art";
 import { loadColors, setFactionColor, sharePalette } from "./palette";
 import { drawPlates, drawSockets, rowsOf, seamsHeld, type Plate } from "./plates";
 import {
-  drawBackground, drawFillets, drawFlood, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTileBevels,
+  drawBackground, drawFillets, drawFlood, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTip, drawTileBevels,
   drawTrails, seedMotes,
-  type Mote, type Scene,
+  type Mote, type Scene, type Tip,
 } from "./board";
 
 export interface RendererOptions {
@@ -70,6 +70,7 @@ export class BoardRenderer {
   private looks: Record<Player, Look>;
   private selection: Coord | null = null;
   private valid: readonly Coord[] = [];
+  private tip: Tip | null = null;
 
   /** Set during the win-flood finale to hide every soldier count. */
   hideCounts = false;
@@ -323,6 +324,9 @@ export class BoardRenderer {
     this.valid = valid;
   }
 
+  /** Point at a move, or stop pointing. */
+  setTip(tip: Tip | null): void { this.tip = tip; }
+
   /** True while a reveal is still sweeping — the match screen waits before handing over. */
   get animating(): boolean {
     return this.reveal.animating;
@@ -365,6 +369,7 @@ export class BoardRenderer {
         flood: this.flood,
         selection: this.selection,
         valid: this.valid,
+        tip: this.tip,
         current: this.state.current,
         painted: groundPainted(this.opts.ground),
         holding: (at) => this.spells.holding(at),
@@ -387,6 +392,7 @@ export class BoardRenderer {
         drawSurge(scene);
         drawTrails(scene);
         drawSelection(scene);
+        drawTip(scene);
         ctx.restore();
       }
       // On the ground beside each base, and BEFORE the wash: "consumed" takes the whole

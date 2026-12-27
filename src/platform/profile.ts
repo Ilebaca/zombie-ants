@@ -268,7 +268,7 @@ export interface Profile {
   claimedLevels: number[];
   /** Last setup choices, so the pickers open where the player left off. */
   lastSpecies: SpeciesId;
-  /** The difficulty the player last chose. Kept here so it survives a reload. */
+  /** How hard the computer plays in practice, as last chosen. Every other match ignores it. */
   difficulty: Difficulty;
   lastShape: string;
   /**

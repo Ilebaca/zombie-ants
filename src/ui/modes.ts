@@ -1,8 +1,8 @@
 /**
- * WHAT TO PLAY: the 9x9, or Infinite. The first thing Play asks, on a slider that always
+ * WHAT TO PLAY: the 9x9, Infinite, or practice on the 9x9 against the computer. The first thing Play asks, on a slider that always
  * opens on the 9x9: the one in the middle is full size and the other waits beside it, smaller.
  *
- * Both cards show the game itself, drawn by the code that draws it, as every picker here
+ * Every card shows the game itself, drawn by the code that draws it, as every picker here
  * does: a formation on the board a match would open on, and the first rows of a climb.
  */
 import { NEUTRAL_MODS, climb, climbMoves, idle, startClimb } from "../engine";
@@ -22,6 +22,7 @@ export interface ModesOptions {
   onBack: () => void;
   onBoard: () => void;
   onInfinite: () => void;
+  onPractice: () => void;
 }
 
 export function buildModes(o: ModesOptions): HTMLElement {
@@ -38,14 +39,19 @@ export function buildModes(o: ModesOptions): HTMLElement {
   const grounds = REGIONS.map((_, i) => regionArt(i + 1));
   const view = new ClimbView(tall, sample(o), { species, grounds });
   const drawSecond = (): void => { view.resize(360, 620, 0); view.frame(); };
+  const trial = document.createElement("canvas");
   root.append(...slider([
     { card: card("modeBoard", board, "9×9", 0), go: o.onBoard },
     { card: card("modeInfinite", tall, "Infinite", best), go: o.onInfinite },
+    { card: card("modePractice", trial, "Practice", 0), go: o.onPractice },
   ]));
+
+  const drawThird = (): void => drawBoard(trial, shape, species, ground, true);
 
   drawFirst();
   drawSecond();
-  void groundReady(ground).then(() => { if (board.isConnected) drawFirst(); });
+  drawThird();
+  void groundReady(ground).then(() => { if (board.isConnected) { drawFirst(); drawThird(); } });
   void groundReady(regionArt(1)).then(() => { if (tall.isConnected) drawSecond(); });
   return root;
 }

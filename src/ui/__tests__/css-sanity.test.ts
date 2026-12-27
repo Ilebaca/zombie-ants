@@ -2150,7 +2150,7 @@ describe("the pop-ups are in the design", () => {
     const remap = rulesFor(whole, [
       "#anthill, #challenges, #daily, #quests, #settings, #news",
       "#friends, #support, #antup, #traits, #inventory, #history, #replay",
-      "#keepsafe, #rules, #formation, #climbers, #modes, #luckyhatch, #avatars",
+      "#keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #avatars",
       ".overlay, .tourwrap",
     ].join(",\n"));
     expect(remap, "the pop-ups fell out of the token remap").toMatch(/--panel:\s*var\(--hud-card\)/);

@@ -15,7 +15,7 @@ import {
 import type { AbilityKind, ActionContext, Coord, EngineEvent, GameOverReason, GameState, MapId, Move,
   Look, Player, PlayerMods, SpeciesId, Tile,
 } from "../engine";
-import { adopt } from "../ai/thinker";
+import { Thinker, adopt } from "../ai/thinker";
 import type { LiveMatch, Verdict } from "../platform/online/live-match";
 import { AiOpponent, RemoteOpponent } from "./opponent";
 import type { OpponentSource } from "./opponent";
@@ -33,6 +33,7 @@ import { AbilityBlocks } from "./ability-blocks";
 import { abilityArtFor } from "./abilityart";
 import { say } from "./says";
 import type { Said } from "./says";
+import "./practice.css";
 
 /** Seconds a player gets per move before the turn passes automatically. */
 const MOVE_SECONDS = 15;
@@ -133,7 +134,7 @@ export interface MatchOptions {
    * Who is playing, on both sides. The match shows them and nothing else: it does not read
    * the profile (that is the shell's job) and nothing here can change a colony.
    */
-  plates?: Record<Player, Nameplate>;
+  plates?: Partial<Record<Player, Nameplate>>;
   /**
    * What each colony is WEARING (engine/skins.ts). The screen is handed it rather than
    * reading the profile, for the same reason the plates are: this file does not know the
@@ -174,6 +175,11 @@ export interface MatchOptions {
    * is a resume onto a board the player never reached.
    */
   onProgress?: () => void;
+  /**
+   * PRACTICE (`App.startPractice`): the same match against the computer, which can be stopped
+   * at any moment and asked what it would do. Nothing else in the game can be paused.
+   */
+  practice?: { level: string };
 }
 
 export class MatchScreen {
@@ -202,6 +208,13 @@ export class MatchScreen {
   private used: Player | null = null;
   private soundTimer: number | null = null;
   private timerId: number | null = null;
+  /** Practice only: stopped, and what came due meanwhile, to be done on carrying on. */
+  private paused: { at: number; due: (() => void)[] } | null = null;
+  private pausedMs = 0;
+  private readonly pauseButton = el("button", "btn surr m-pause");
+  /** Practice only: what works out a suggestion, once one has been asked for. */
+  private adviser: Thinker | null = null;
+  private advising = false;
   private aiTimer: number | null = null;
   /** Holds the result card back while the winner's wash plays. */
   private endTimer: number | null = null;
@@ -765,6 +778,7 @@ export class MatchScreen {
     this.generation++;
     this.thinking.abort();
     this.opponent.dispose();
+    this.adviser?.dispose();
     this.renderer.stop();
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.clearTimers();
@@ -815,6 +829,137 @@ export class MatchScreen {
     this.el.bSurr.onclick = () => { if (acting()) this.onSurrender(); };
 
     this.el.bAbility.onclick = () => { if (acting()) this.onAbility(); };
+    if (this.opts.practice) this.bindPractice();
+  }
+
+  /* -------------------------------------------------------------------- PRACTICE */
+
+  /** A pause beside the white flag, and at the top left who is being played and a tip. */
+  private bindPractice(): void {
+    const { level } = this.opts.practice ?? { level: "" };
+    this.pauseButton.id = "bPause";
+    this.pauseButton.onclick = () => { if (this.paused) this.unpause(); else this.pause(); };
+    this.markPause();
+    this.el.bSurr.before(this.pauseButton);
+
+    const corner = el("div", "m-corner"), tip = el("button", "btn m-ask");
+    tip.id = "bTip";
+    tip.append(icon("bulb", 18), el("span", undefined, "Tip"));
+    tip.onclick = () => void this.advise();
+    const who = el("span", "m-level", level);
+    who.id = "practiceLevel";
+    const says = el("div", "m-tip");
+    says.id = "tipSays";
+    says.setAttribute("role", "status");
+    says.hidden = true;
+    corner.append(who, tip, says);
+    this.el.timeBand.appendChild(corner);
+  }
+
+  /** It shows what pressing it does: two bars while the game runs, an arrow while it stands. */
+  private markPause(): void {
+    const name = this.paused ? "Resume" : "Pause", face = el("span", "ic");
+    face.appendChild(icon(this.paused ? "play" : "pause", 20));
+    this.pauseButton.replaceChildren(face);
+    this.pauseButton.title = name;
+    this.pauseButton.setAttribute("aria-label", name);
+  }
+
+  get practising(): boolean { return !!this.opts.practice; }
+
+  /** Do it now, or on carrying on if the game is stopped. */
+  private whenRunning(what: () => void): void {
+    if (this.paused) this.paused.due.push(what); else what();
+  }
+
+  /**
+   * STOP, whoever's turn it is: the clock, the opponent, and a turn on its way to changing
+   * hands. Something already moving on the board finishes moving.
+   */
+  pause(): void {
+    if (!this.practising || this.paused || this.state.over) return;
+    this.stopTimer();
+    this.paused = { at: performance.now(), due: [] };
+    this.markPause();
+    this.updateTimerUI();
+  }
+
+  /** Carry on from exactly there. */
+  unpause(): void {
+    const held = this.paused;
+    if (!held) return;
+    this.paused = null;
+    this.markPause();
+    // Only what the match clock was already counting: it may have been stopped before it began.
+    if (this.startedAt) this.pausedMs += performance.now() - Math.max(held.at, this.startedAt);
+    if (held.due.length) for (const what of held.due) what();
+    else if (!this.introTimer) this.runClock(false);
+  }
+
+  /**
+   * WHAT WOULD THE BEST PLAYER HERE DO? The strongest opponent there is works out the
+   * player's own turn on a copy of the board, and its first move is pointed at. It is a
+   * suggestion: nothing is played, and the clock goes on.
+   */
+  private async advise(): Promise<void> {
+    if (!this.mine || this.introTimer || this.advising) return;
+    this.advising = true;
+    const button = this.root.querySelector("#bTip"), { turn } = this.state, played = this.moves.length;
+    button?.classList.add("thinking");
+    this.adviser ??= new Thinker();
+    const thought = await this.adviser.think(this.state, "you", "impossible", this.opts.ctx);
+    this.advising = false;
+    button?.classList.remove("thinking");
+    // Whatever has been done since, it is not advice for this board.
+    if (!this.root.isConnected || this.state.over || this.state.current !== "you" || this.settling !== null
+      || this.state.turn !== turn || this.moves.length !== played) return;
+    this.point(thought.moves[0]);
+  }
+
+  /** Say it, and show it: the piece picked up, the place marked, or the button to press. */
+  private point(move: Move | undefined): void {
+    this.setMode("go");
+    this.clearTip();
+    const says = this.root.querySelector<HTMLElement>("#tipSays");
+    if (!says) return;
+    let press: HTMLElement | null = null, text = "";
+    if (!move || move.do === "end") { press = this.el.bEnd; text = "End your turn"; }
+    else if (move.do === "ability") {
+      const { name } = speciesOf(this.state.species.you).ability;
+      press = this.el.bAbility;
+      text = move.at ? `${name}: dig here` : `Use ${name} now`;
+      if (move.at) { this.setMode("tunnel"); this.renderer.setTip({ to: move.at }); }
+    } else if (move.do === "rally") {
+      this.setMode("rally");
+      press = this.el.bRally;
+      text = "Rally here";
+      this.renderer.setTip({ to: move.to });
+    } else {
+      this.select(move.from);
+      this.renderer.setTip({ from: move.from, to: move.to });
+      text = this.outcome(move);
+    }
+    press?.classList.add("advised");
+    says.textContent = text;
+    says.hidden = false;
+  }
+
+  /** What the suggested move comes to, tried on a copy. */
+  private outcome(move: { do: "move" | "travel"; from: Coord; to: Coord }): string {
+    if (move.do === "travel") return "Send troops here";
+    const t = tileAt(this.state, move.to.c, move.to.r);
+    if (t?.owner === "you") return "Move troops here";
+    const fight = moveOrAttack(structuredClone(this.state), move.from, move.to, this.opts.ctx).find((e) => e.type === "combat");
+    if (fight?.type !== "combat") return "Take this tile";
+    return fight.won ? `Attack: you win with ${fight.survivors} left` : `Attack: it leaves them ${fight.survivors}`;
+  }
+
+  private clearTip(): void {
+    if (!this.opts.practice) return;
+    this.renderer.setTip(null);
+    for (const b of Array.from(this.root.querySelectorAll(".advised"))) b.classList.remove("advised");
+    const says = this.root.querySelector<HTMLElement>("#tipSays");
+    if (says) says.hidden = true;
   }
 
   /**
@@ -891,6 +1036,7 @@ export class MatchScreen {
     this.keepBlocks();
     this.selection = null;
     this.valid = [];
+    this.clearTip();
     this.mode = "go";
     this.syncModeButtons();
     this.disarmSurrender();
@@ -914,12 +1060,13 @@ export class MatchScreen {
 
   /** The player may act: it is their turn, and they have not already spent it. */
   private get mine(): boolean {
-    return !this.state.over && this.state.current === "you" && this.settling === null;
+    return !this.state.over && this.state.current === "you" && this.settling === null && !this.paused;
   }
 
   /** Something the player did, on their own turn. */
   private act(events: readonly EngineEvent[]): void {
     this.seen = { at: Date.now(), ms: watchMs(events) };
+    this.clearTip();
     this.consume(events);
   }
 
@@ -936,7 +1083,7 @@ export class MatchScreen {
     if (this.settling !== null) return;
     const { at, ms } = this.seen, wait = Math.min(ms, at + ms - Date.now());
     if (wait <= 0 || this.state.over) { this.handOver(); return; }
-    this.settling = window.setTimeout(() => this.handOver(), wait);
+    this.settling = window.setTimeout(() => this.whenRunning(() => this.handOver()), wait);
   }
 
   /** Has the turn being played already had its one action? Only a record can say, after a restart. */
@@ -980,7 +1127,7 @@ export class MatchScreen {
     // time. The searched board is NOT adopted yet: it lands with the animation that shows
     // it (see `playAI`).
     const beat = Math.max(0, thinkFor - (performance.now() - started));
-    this.aiTimer = window.setTimeout(() => this.playAI(thought, gen), beat);
+    this.aiTimer = window.setTimeout(() => this.whenRunning(() => this.playAI(thought, gen)), beat);
   }
 
   /**
@@ -1007,9 +1154,7 @@ export class MatchScreen {
     // march waits for the cast to be seen (render/animate.ts), and the hand-over has to
     // wait with it or the second half is cut off exactly where it matters.
     const play = events.length ? watchMs(events) : 200;
-    this.aiTimer = window.setTimeout(() => {
-      this.closeEnemyTurn();
-    }, play);
+    this.aiTimer = window.setTimeout(() => this.whenRunning(this.closeEnemyTurn), play);
   }
 
   /**
@@ -1051,7 +1196,7 @@ export class MatchScreen {
     // resumed for one turn would report itself as a thirty-second game (platform/suspend.ts).
     const before = this.opts.resumed?.playedMs ?? 0;
     if (!this.startedAt) return before;
-    return before + (this.endedAt || performance.now()) - this.startedAt;
+    return before + (this.endedAt || performance.now()) - this.startedAt - this.pausedMs;
   }
 
   private finish(): void {
@@ -1062,6 +1207,9 @@ export class MatchScreen {
       return;
     }
     this.finishing = true;
+    this.paused = null;
+    this.pauseButton.remove();
+    this.root.querySelector(".m-corner")?.remove();
     this.shut?.();
     this.endedAt = performance.now();
     this.clearTimers();
@@ -1185,6 +1333,7 @@ export class MatchScreen {
     const at = this.renderer.hit(e.clientX, e.clientY);
     if (!at) return;
     this.tap(at);
+    this.clearTip();
   };
 
   private tap(at: Coord): void {
@@ -1367,6 +1516,7 @@ export class MatchScreen {
     if (this.touring) { this.updateTimerUI(); return; }
     if (restart) this.timeLeft = MOVE_SECONDS;
     this.updateTimerUI();
+    if (this.paused) return;
     this.timerId = window.setInterval(() => {
       this.timeLeft--;
       this.updateTimerUI();
@@ -1387,6 +1537,7 @@ export class MatchScreen {
     this.stopTimer();
     if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
     if (this.settling !== null) { clearTimeout(this.settling); this.settling = null; }
+    if (this.paused) this.paused.due = [];
     if (this.surrenderTimer) { clearTimeout(this.surrenderTimer); this.surrenderTimer = null; }
   }
 
@@ -1408,7 +1559,7 @@ export class MatchScreen {
     this.el.timeBand.classList.toggle("ai", isAI);
     this.el.timeBand.classList.toggle("low", !isAI && t <= 5);
     this.el.timeLabel.textContent = this.lineTrouble()
-      ?? `${isAI ? "Enemy turn" : "Your turn"} · Turn ${this.state.turn}`;
+      ?? `${this.paused ? "Paused" : isAI ? "Enemy turn" : "Your turn"} · Turn ${this.state.turn}`;
   }
 
   /** What is wrong with the connection, if anything is, in place of whose turn it is. */

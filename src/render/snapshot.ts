@@ -14,9 +14,9 @@
 import type { Coord, GameState, Player } from "../engine";
 import { Layout } from "./layout";
 import {
-  drawFillets, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTileBevels, drawTrails,
+  drawFillets, drawLeafWalls, drawSelection, drawSurge, drawTile, drawTip, drawTileBevels, drawTrails,
 } from "./board";
-import type { Scene } from "./board";
+import type { Scene, Tip } from "./board";
 import { RevealTracker } from "./reveal";
 import { MAP } from "./palette";
 import { drawTerrain, groundPainted } from "./terrain";
@@ -102,6 +102,8 @@ export interface SnapshotOptions {
   /** A tile shown as picked up, and the squares it may act on. */
   selection?: Coord | null;
   valid?: readonly Coord[];
+  /** A move being pointed at. */
+  tip?: Tip;
 }
 
 /**
@@ -190,6 +192,7 @@ export function drawSnapshot(
     flood: null,
     selection: opts.selection ?? null,
     valid: opts.valid ?? [],
+    tip: opts.tip ?? null,
     current: state.current,
     painted: groundPainted(opts.art),
   };
@@ -203,5 +206,6 @@ export function drawSnapshot(
   drawSurge(scene);
   drawTrails(scene);
   drawSelection(scene);
+  drawTip(scene);
   return true;
 }

@@ -52,6 +52,19 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "practice",
+    tag: "update",
+    title: "Practice",
+    lead: "The 9×9 against the computer, at your own pace.",
+    at: Date.UTC(2026, 11, 27, 1),
+    art: { kind: "mark", icon: "bulb", col: "#ffd23f" },
+    body: [
+      "Press Play and swipe to Practice. Choose Easy, Normal or Hard and play a full match against the computer.",
+      "Pause whenever you like, on either side's turn. Not sure what to do? Press the bulb and it shows you the move the strongest opponent would make.",
+      "Nothing is won or lost, so it is the place to try something new.",
+    ],
+  },
+  {
     id: "infinite",
     tag: "update",
     title: "Infinite",

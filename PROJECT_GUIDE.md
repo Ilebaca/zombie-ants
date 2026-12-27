@@ -6538,3 +6538,24 @@ enemy's new ones already added. Now `MatchScreen.passTurn` holds the turn for `w
 the player did, as `playAI` always has for the enemy. Nothing else can be done meanwhile
 (`mine`), the clock runs on, and a match put down in that moment is picked up with the turn
 already spent (`spent`).
+
+
+## Practice (27 December 2026)
+
+The third card on the mode slider: the 9×9 against the computer, always, and it stays that way
+when there are servers. `App.startPractice` never looks for anybody and goes straight to
+`startMatch` with a level.
+
+- **Easy, Normal or Hard** is asked under the ant and kept in `profile.difficulty`. They are the
+  three measured levels of §4a, by name and not the campaign's policy; the opponent is equipped
+  like the player, as everywhere else (`computer`).
+- **It can be paused at any moment**, by the button beside the white flag, and is paused by
+  itself when the app is put away. It is the ONE thing in the game that can: in every other
+  match the clock always runs. `MatchScreen.whenRunning` holds whatever comes due meanwhile (the
+  opponent's move, a turn changing hands) and `unpause` lets it happen.
+- **Tip**, under the clock beside the level: the strongest level (`impossible`) works out the
+  player's own turn on a copy, off the main thread, and its first move is pointed at in gold.
+  The piece is picked up, so a tap on the place plays it; an ability, a rally or ending the turn
+  marks the button to press. What a fight would come to is tried on a copy and said.
+- **It pays nothing and costs nothing**: no troops, resources, stats, quests, history or
+  suspended match. Otherwise beating Easy would be the fastest way through the game.

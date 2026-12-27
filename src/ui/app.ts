@@ -5,7 +5,7 @@
  * match — a match is created from the choices, handed to MatchScreen, and reported back
  * through `onExit`.
  */
-import { START_SHAPES, STYLES, arrangeTutorial, climbScore, createGame, lookById, startsFirst } from "../engine";
+import { START_SHAPES, STYLES, armyOf, arrangeTutorial, climbScore, createGame, lookById, startsFirst } from "../engine";
 import type { MatchSetup, Player, SpeciesId, WeekendRule } from "../engine";
 import type { ShapeId } from "../engine";
 import {
@@ -46,7 +46,7 @@ import { updateHomeArtwork } from "./home-art";
 import { Arrival, chapterShown } from "./arrival";
 import { groundFor } from "./regions";
 import { buildRules } from "./rules";
-import { buildSetup, rollAISpecies, rollShape } from "./setup";
+import { PRACTICE_LEVELS, buildSetup, practiceLevel, rollAISpecies, rollShape } from "./setup";
 import { InfiniteScreen, buildClimbResult, climbAbilityOf } from "./infinite";
 import { buildModes } from "./modes";
 import { inviteBar } from "./duel";
@@ -59,8 +59,8 @@ import { askToPersist, defaultStore, majorSince, onAwake, onHardwareBack, saveRi
 import type { Resumed, SuspendDifficulty } from "../platform";
 import type { SaveRisk } from "../platform";
 import { buildKeepSafe } from "./keepsafe";
-import type { Choices, SetupOptions } from "./setup";
-import { buildResultCard } from "./result";
+import type { Choices, PracticeLevel, SetupOptions } from "./setup";
+import { buildPracticeResult, buildResultCard } from "./result";
 import { MatchmakingScreen } from "./matchmaking";
 import type { MatchmakingOptions } from "./matchmaking";
 import type { Recap } from "./result";
@@ -95,7 +95,7 @@ type ScreenId =
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "shop" | "inventory" | "keepsafe"
-  | "avatars" | "inbox" | "weekend" | "modes" | "climbers";
+  | "avatars" | "inbox" | "weekend" | "modes" | "climbers" | "practice";
 
 /**
  * Is this press on something that ACTS?
@@ -535,6 +535,8 @@ export class App {
       this.online.awake(awake);
       // The phone may never bring the app back, so a run is written down as it is put away.
       if (this.climb && !awake) this.profile.recordClimb(climbScore(this.climb.state), this.climb.state.best);
+      // Practice has nobody waiting, so it waits. It is on no shelf to be forfeited from.
+      if (this.match?.practising) { if (!awake) this.match.pause(); return; }
       // A match against a person is timed by the server, which has just been told.
       if (!this.match || this.online.current) return;
       if (!awake) { this.suspended.leave(); return; }
@@ -970,7 +972,7 @@ export class App {
      * A REPLAY is not a match. It is a recording of one already settled, so there is
      * nothing to lose by leaving it.
      */
-    if (this.match) return true;
+    if (this.match) { if (this.match.practising) this.match.pause(); return true; }
     if (this.climb) { this.climb.askToLeave(); return true; }
     if (this.replay) { this.show("home"); return true; }
 
@@ -1349,6 +1351,15 @@ export class App {
         onBack: () => this.show("home"),
         onBoard: () => this.show("formation"),
         onInfinite: () => this.show("climbers"),
+        onPractice: () => this.show("practice"),
+      });
+    }
+    if (id === "practice") {
+      return buildSetup({
+        choices: this.choices, profile: this.profile, practice: true,
+        onBack: () => this.show("modes"),
+        onShop: () => this.showShop("shopUnlocks"),
+        onBegin: () => this.startPractice(),
       });
     }
     if (id === "climbers") {
@@ -2025,6 +2036,15 @@ export class App {
     });
   }
 
+  /**
+   * PRACTICE: the 9x9 against the computer, always, whoever else could be found. It goes near
+   * no server and is no part of a career: it pays nothing, costs nothing and is not written down.
+   */
+  private startPractice(): void {
+    if (this.mustUpdate) { this.show("home"); return; }
+    this.startMatch(undefined, undefined, undefined, practiceLevel(this.profile));
+  }
+
   private clearMatchmaking(): void {
     this.matchmaking?.destroy();
     this.matchmaking = null;
@@ -2038,7 +2058,7 @@ export class App {
    * Open a board. `live` is a match against a person, which comes with everything about its
    * opening already settled by the server; otherwise it is all decided here.
    */
-  private startMatch(foe?: Opponent, resume?: Resumed, live?: LiveMatch): void {
+  private startMatch(foe?: Opponent, resume?: Resumed, live?: LiveMatch, practice?: PracticeLevel): void {
     if (this.tour.running) this.tour.signal("shape");
     // Whether this match is the tutorial one, decided once: the board is arranged for it
     // and the match screen runs the walkthrough on it. A resumed match is never the
@@ -2094,7 +2114,7 @@ export class App {
     // which is the dead-switch fault this screen has been cleaned of twice already. The
     // field stays on the save (a stored match records the difficulty it was played at,
     // platform/suspend.ts); it is simply no longer what decides a new one.
-    const difficulty: SuspendDifficulty = resume?.difficulty ?? (tutorial ? "easy" : "normal");
+    const difficulty: SuspendDifficulty = resume?.difficulty ?? practice ?? (tutorial ? "easy" : "normal");
     const baseMods = this.profile.modsFor(mySpecies, difficulty);
     // Held rather than inlined: the opponent's nameplate is drawn from it too, and the
     // state's own `rng` has moved on by the time the board is built.
@@ -2129,7 +2149,7 @@ export class App {
     // entry is written from, and what a suspended match is resumed from. A resumed one
     // brings its own back verbatim rather than rebuilding a matching copy: two spellings
     // of one opening is two boards waiting to disagree.
-    const rule = tutorial ? null : this.weekendRule;
+    const rule = tutorial || practice ? null : this.weekendRule;
     const setup: MatchSetup = opening ?? {
       rulesVersion: 2,
       ...(rule ? { rule } : {}),
@@ -2142,7 +2162,8 @@ export class App {
       aiShape: enemyShape,
       mods,
       first,
-      ...(campaign ? { aiControl: { ...campaign.control, style: STYLES[(seed >>> 0) % STYLES.length] } } : {}),
+      // Practice is equipped like any other opponent and plays at the level that was asked for.
+      ...(campaign && !practice ? { aiControl: { ...campaign.control, style: STYLES[(seed >>> 0) % STYLES.length] } } : {}),
     };
     const state = live?.board ?? resume?.state ?? createGame({
       map,
@@ -2163,7 +2184,7 @@ export class App {
     if (!resume) {
       // A NEW MATCH REPLACES THE OLD ONE. Cleared here rather than left to the first move,
       // or an app closed on turn one would reopen offering the match before this one.
-      if (!before) shelf.clear();
+      if (!before && !practice) shelf.clear();
       this.profile.update((p) => {
         p.lastSpecies = this.choices.species;
         p.lastShape = this.choices.shape;
@@ -2177,7 +2198,7 @@ export class App {
     // tutorial is never suspended: it is a walkthrough with an overlay counting through it,
     // and half of one is not something to hand back to anybody.
     const keep = (): void => {
-      if (tutorial) return;
+      if (tutorial || practice) return;
       const held = this.match;
       if (!held) return;
       shelf.save({
@@ -2218,7 +2239,8 @@ export class App {
       // WHO IS ACROSS THE BOARD — the one the search seated, so the plate on the soil is
       // the profile the player just watched the reel stop on. A match with nobody found
       // (the tutorial, a challenge) names no one.
-      plates: seated && {
+      // Practice says who it is against beside the tip, and the computer has no troops to show.
+      plates: practice ? { you: { name: me.name, colony: me.colony } } : seated && {
         you: { name: me.name, colony: me.colony },
         ai: { name: seated.name, colony: seated.colony },
       },
@@ -2254,7 +2276,9 @@ export class App {
       tour: this.tour,
       tourFrom: this.metaSteps().length,
       onTutorialDone: () => this.tutorialSeen(),
+      ...(practice ? { practice: { level: PRACTICE_LEVELS[practice] } } : {}),
       onAbilityCast: (kind) => {
+        if (practice) return;
         this.profile.update((p) => {
           p.stats.abilities++;
           if (kind === "tunnel") p.stats.tunnels++;
@@ -2263,6 +2287,7 @@ export class App {
         if (kind === "tunnel") this.profile.questProgress("tunnel");
       },
       onEvents: (events) => {
+        if (practice) return;
         scoreQuestEvents(this.profile, events);
         // The Hive is taken during a match, not at the end of one, so it has to be counted
         // as it happens — by the time the card is up the surge may already have lapsed.
@@ -2270,6 +2295,15 @@ export class App {
           (e) => e.type === "hiveCaptured" && e.owner === "you").length;
       },
       onExit: (winner, reason, played) => {
+        if (practice) {
+          const recap = { turns: state.turn, played, youArmy: armyOf(state, "you"), species: mySpecies, reason };
+          this.overlay = this.host.appendChild(buildPracticeResult(winner, recap, PRACTICE_LEVELS[practice], {
+            onAgain: () => { this.clearOverlay(); this.startPractice(); },
+            onChangeColony: () => { this.clearOverlay(); this.show("practice"); },
+            onHome: () => { this.clearOverlay(); this.show("home"); },
+          }));
+          return;
+        }
         // A FINISHED MATCH IS NOT A SUSPENDED ONE. Cleared before anything is paid: a
         // settlement that threw would otherwise leave a decided match on the home screen
         // offering to be played again, and it would pay twice.
@@ -2313,7 +2347,7 @@ export class App {
     keep();
     // AND THE AWAY CLOCK IS STOPPED. A resumed match carries the record it was resumed
     // from, leave stamp and all; the player is demonstrably here, so it goes.
-    shelf.arrive();
+    if (!practice) shelf.arrive();
     this.presentInvite();
     this.match.start();
   }

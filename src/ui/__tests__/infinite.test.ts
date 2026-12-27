@@ -96,8 +96,9 @@ describe("the slider", () => {
     swipe(-30); expect(middle()).toBe("modeBoard");
     swipe(200); expect(middle()).toBe("modeBoard");
     swipe(-200, "pointercancel"); expect(middle()).toBe("modeBoard");
-    swipe(-200); swipe(-200); expect(middle()).toBe("modeInfinite");
-    swipe(200); expect(middle()).toBe("modeBoard");
+    swipe(-200); expect(middle()).toBe("modeInfinite");
+    swipe(-200); swipe(-200); expect(middle()).toBe("modePractice");
+    swipe(200); swipe(200); expect(middle()).toBe("modeBoard");
   });
 
   it("plays only the one in the middle, and never on the end of a swipe", () => {
@@ -114,9 +115,9 @@ describe("the slider", () => {
   it("shows a line for each one under it, and which one this is", () => {
     $("#goPlay")!.click();
     const lines = (): boolean[] => Array.from($(".modelines")!.children, (l) => l.classList.contains("on"));
-    expect(lines()).toEqual([true, false]);
+    expect(lines()).toEqual([true, false, false]);
     swipe(-150);
-    expect(lines()).toEqual([false, true]);
+    expect(lines()).toEqual([false, true, false]);
   });
 
   it("has a Next under it, for whichever is in the middle", () => {
@@ -134,7 +135,7 @@ describe("the slider", () => {
   it("says what each is called and nothing more, with the best score on the picture", () => {
     store.recordClimb(4118, 90);
     $("#goPlay")!.click();
-    expect(Array.from(host.querySelectorAll(".mode-card"), (c) => c.textContent)).toEqual(["9×9", "4,118Infinite"]);
+    expect(Array.from(host.querySelectorAll(".mode-card"), (c) => c.textContent)).toEqual(["9×9", "4,118Infinite", "Practice"]);
     expect($("#modeInfinite .mode-art .mode-best")).toBeTruthy();
   });
 });

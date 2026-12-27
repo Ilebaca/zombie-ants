@@ -34,6 +34,9 @@ function gemBloom(offset: number): number {
   return Math.sin((p / SEAM_BLOOM) * Math.PI);
 }
 
+/** A suggestion, for the board to point at. */
+export interface Tip { from?: Coord; to: Coord }
+
 export interface Scene {
   /** Whether an ability is still on its way to this tile, and has not changed it yet. */
   holding?: (at: Coord) => boolean;
@@ -53,6 +56,8 @@ export interface Scene {
   selection: Coord | null;
   /** Legal targets for the current selection/mode. */
   valid: readonly Coord[];
+  /** A move being suggested: where to, and where from if it comes from anywhere. */
+  tip?: Tip | null;
   /** Whose turn it is — drives the target highlight colour. */
   current: Player;
   /**
@@ -906,6 +911,33 @@ export function drawFlood(scene: Scene): void {
 }
 
 /** The white selection ring plus the pulsing dashed rings on every legal target. */
+/** A suggested move: a gold arrow to where it goes, and a gold ring round it. */
+export function drawTip({ ctx, layout, tip }: Scene): void {
+  if (!tip) return;
+  const ts = layout.ts, x = layout.cx(tip.to.c), y = layout.cy(tip.to.r);
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220), gold = "#ffd23f", edge = "rgba(30,20,0,.75)";
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const stroke = (ink: string, width: number, path: () => void): void => {
+    ctx.strokeStyle = ink; ctx.lineWidth = width; ctx.beginPath(); path(); ctx.stroke();
+  };
+  const ring = (): void => ctx.arc(x, y, ts * (0.42 + 0.05 * pulse), 0, TAU);
+  const arrow = (): void => {
+    if (!tip.from) return;
+    const fx = layout.cx(tip.from.c), fy = layout.cy(tip.from.r), way = Math.atan2(y - fy, x - fx), far = Math.hypot(x - fx, y - fy);
+    const at = (along: number): [number, number] => [fx + Math.cos(way) * along, fy + Math.sin(way) * along];
+    const head = far - ts * (0.44 - 0.08 * pulse), barb = ts * 0.24;
+    ctx.moveTo(...at(ts * 0.36)); ctx.lineTo(...at(head));
+    for (const side of [-1, 1]) {
+      const [hx, hy] = at(head);
+      ctx.moveTo(hx, hy); ctx.lineTo(hx - Math.cos(way + side * 0.7) * barb, hy - Math.sin(way + side * 0.7) * barb);
+    }
+  };
+  // A dark edge under both, so it reads on every ground and over every colony.
+  for (const [ink, width] of [[edge, ts * 0.2], [gold, ts * 0.11]] as const) { stroke(ink, width, ring); stroke(ink, width, arrow); }
+  ctx.restore();
+}
+
 export function drawSelection(scene: Scene): void {
   const { ctx, layout, selection, valid } = scene;
   const ts = layout.ts;

@@ -311,6 +311,12 @@ const SCREENS = [
   ["setup-climber", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); await settle(p, 500); await p.click("#modeInfinite"); }],
   ["infinite", async (p) => {
     await p.click("#goPlay"); await settle(p); await p.click("#modeInfinite"); await settle(p, 500); await p.click("#modeInfinite"); await settle(p); await p.click("#setupGo"); }],
+  ...["", "easy"].map((level) => [level ? "practice-match" : "setup-practice", async (p) => {
+    await p.click("#goPlay"); await settle(p);
+    for (const at of ["#modeInfinite", "#modePractice"]) { await p.click(at, { position: { x: 8, y: 80 } }); await settle(p, 500); }
+    await p.click("#modesNext"); await settle(p); await p.click("#setupGo");
+    if (level) { await settle(p); await p.click("#setupGo"); await settle(p, 4500); }
+  }]),
   ["setup-formation", async (p) => { await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); }],
   ["setup-colony", async (p) => {
     await p.click("#goPlay"); await settle(p); await p.click("#modeBoard"); await settle(p); await p.click("#setupGo"); }],
