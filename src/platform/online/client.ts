@@ -10,6 +10,7 @@
  */
 import type { SpeciesId } from "../../engine";
 import { RULES } from "../build";
+import { deviceKind } from "../native";
 import type { Loadout } from "./loadout";
 import { WIRE_VERSION } from "./wire";
 import type { ClientMessage, ServerMessage, TurnedAway } from "./wire";
@@ -141,7 +142,7 @@ export class OnlineClient {
     } catch { this.dropped(); return; }
     this.socket = socket;
     socket.onopen = () => {
-      socket.send(JSON.stringify({ t: "hello", wire: WIRE_VERSION, rules: RULES, ...me } satisfies ClientMessage));
+      socket.send(JSON.stringify({ t: "hello", wire: WIRE_VERSION, rules: RULES, device: deviceKind(), ...me } satisfies ClientMessage));
     };
     socket.onmessage = (event) => { if (this.socket === socket) this.hear(String(event.data)); };
     socket.onclose = () => { if (this.socket === socket) this.dropped(); };

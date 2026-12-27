@@ -6557,6 +6557,23 @@ The trophy on Home: the biggest colonies, and at a tap the best scores in Infini
   ninety there are none. The game never says they are people: do not add a count of players, an
   "online" mark or an Add button to them.
 
+## How many people play (27 December 2026)
+
+`https://<server>/stats`, behind the password `STATS_KEY` (`server/page.ts`): online now, active
+and new players by day, week and month, how many come back, web, Android or iPhone, and what is
+played. `server/stats.ts` counts it in our own database.
+
+- **No tracking company and no SDK, ever.** The phone tells its own server what it runs on
+  (`hello.device`) and that a game began (`played`), and nothing else for this. A day somebody
+  was here goes when they delete their account, and after a year. The privacy page says all of
+  it: a new number there needs a new line in `public/privacy.html`.
+- **Only real players.** Bots and the leaderboard's rivals never connect.
+- **Downloads are the stores' own number** (Play Console, App Store Connect). A new player here
+  is somebody who opened the game and reached the server.
+- **On a machine with other sites on it**, `server/deploy/install.sh <address>`: one container
+  listening to that machine only, one nginx site, a certificate. Then `GAME_SERVER_URL` is
+  `wss://<address>`. The server keeps seven daily copies of its database beside it (`copy-N.db`).
+
 ## Practice (27 December 2026)
 
 The third card on the mode slider: the 9×9 against the computer, always, and it stays that way

@@ -80,11 +80,19 @@ export type TurnedAway =
   | "busy"
   | "bad-message";
 
+/** What the game is running on, and what is played. Both are only ever counted. */
+const DEVICES = ["web", "android", "ios"] as const;
+export type Device = (typeof DEVICES)[number];
+const MODES = ["board", "weekend", "practice", "infinite"] as const;
+export type Mode = (typeof MODES)[number];
+
 export type ClientMessage =
-  | { t: "hello"; wire: number; rules: string; token: string; loadout: Loadout; species: SpeciesId }
+  | { t: "hello"; wire: number; rules: string; token: string; loadout: Loadout; species: SpeciesId; device?: Device }
   | { t: "ping" }
   /** The app went off screen, or came back to it. */
   | { t: "away" } | { t: "back" }
+  /** A match or a run began on this phone. */
+  | { t: "played"; mode: Mode }
   | { t: "find"; entry: Entry } | { t: "cancel" }
   /** The `n`th move of the match, counting from zero. */
   | { t: "move"; match: string; n: number; move: Move }
@@ -174,8 +182,12 @@ export function readClient(text: string): ClientMessage | null {
     case "hello":
       return isCount(m.wire) && isText(m.rules, 40) && isText(m.token, 80) && isObject(m.loadout) && isSpecies(m.species)
         ? { t: "hello", wire: m.wire, rules: m.rules, token: m.token, species: m.species,
-          loadout: m.loadout as unknown as Loadout }
+          loadout: m.loadout as unknown as Loadout, device: DEVICES.find((d) => d === m.device) ?? "web" }
         : null;
+    case "played": {
+      const mode = MODES.find((one) => one === m.mode);
+      return mode ? { t: "played", mode } : null;
+    }
     case "find": {
       const entry = readEntry(m.entry);
       return entry && { t: "find", entry };

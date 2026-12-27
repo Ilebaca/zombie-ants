@@ -8,3 +8,4 @@ src/**/*.png
 src/**/*.webp
 src/**/*.jpg
 **/__tests__
+server/deploy

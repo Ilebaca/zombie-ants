@@ -14,6 +14,7 @@ import type { ServerMessage } from "../src/platform/online/wire";
 import { rulesId } from "../src/engine";
 import { Lobby } from "./lobby";
 import type { Line, Player } from "./lobby";
+import { mayLook, statsPage } from "./page";
 
 /** A line that has not answered one of these by the next is gone. */
 const HEARTBEAT_MS = 10_000;
@@ -28,8 +29,19 @@ const EVERYBODY = 5000;
 
 export interface Running { server: Server; lobby: Lobby; close(): Promise<void> }
 
-export function serve(lobby: Lobby, port: number, heartbeat = HEARTBEAT_MS): Promise<Running> {
+export function serve(lobby: Lobby, port: number, heartbeat = HEARTBEAT_MS, statsKey?: string): Promise<Running> {
   const server = createServer((req, res) => {
+    // Without a password there is no such page.
+    if (req.url === "/stats" && statsKey) {
+      if (!mayLook(req.headers.authorization, statsKey)) {
+        res.writeHead(401, { "www-authenticate": 'Basic realm="Zombie Ants", charset="UTF-8"', "cache-control": "no-store" });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(statsPage(lobby.report(), lobby));
+      return;
+    }
     const ok = req.url === "/health";
     res.writeHead(ok ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(ok

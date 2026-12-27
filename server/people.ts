@@ -11,10 +11,14 @@ import type { Person } from "../src/platform/friends";
 import { BOARD_SIZE } from "../src/platform/standings";
 import type { Board, RealStandings } from "../src/platform/standings";
 import type { SpeciesId } from "../src/engine";
+import { Stats } from "./stats";
 
 // Asked for by name at run time: the test runner's bundler is older than this module and
 // takes the `node:` off the front of an import of it.
 const sqlite = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+
+/** The day somebody first came, in UTC. */
+const today = (now = Date.now()): string => new Date(now).toISOString().slice(0, 10);
 
 interface Row { id: string; name: string; colony: number; species: string; avatar: string | null }
 const personOf = (row: Row): Person => ({
@@ -26,6 +30,7 @@ const ASKS_MAX = 30;
 
 export class People {
   private readonly db: DatabaseSync;
+  readonly stats: Stats;
 
   constructor(path = ":memory:") {
     this.db = new sqlite.DatabaseSync(path);
@@ -35,7 +40,7 @@ export class People {
       CREATE TABLE IF NOT EXISTS people (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, colony INTEGER NOT NULL,
         species TEXT NOT NULL, avatar TEXT, seen INTEGER NOT NULL,
-        climb INTEGER NOT NULL DEFAULT 0
+        climb INTEGER NOT NULL DEFAULT 0, joined TEXT NOT NULL DEFAULT ''
       );
       CREATE INDEX IF NOT EXISTS people_name ON people (name COLLATE NOCASE);
       CREATE TABLE IF NOT EXISTS friends (
@@ -50,21 +55,25 @@ export class People {
       );
       CREATE INDEX IF NOT EXISTS asks_to ON asks ("to");
     `);
-    // A database from before the leaderboards has everybody in it and no Infinite scores.
+    // An older database has everybody in it, and none of what has been kept since.
     const columns = this.db.prepare("PRAGMA table_info(people)").all() as unknown as Array<{ name: string }>;
-    if (!columns.some((c) => c.name === "climb")) this.db.exec("ALTER TABLE people ADD COLUMN climb INTEGER NOT NULL DEFAULT 0");
+    for (const [name, kind] of [["climb", "INTEGER NOT NULL DEFAULT 0"], ["joined", "TEXT NOT NULL DEFAULT ''"]] as const) {
+      if (!columns.some((c) => c.name === name)) this.db.exec(`ALTER TABLE people ADD COLUMN ${name} ${kind}`);
+    }
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS people_colony ON people (colony);
       CREATE INDEX IF NOT EXISTS people_climb ON people (climb);
+      CREATE INDEX IF NOT EXISTS people_joined ON people (joined);
     `);
+    this.stats = new Stats(this.db);
   }
 
   save(person: Person & { climb?: number }): void {
     this.db.prepare(`
-      INSERT INTO people (id, name, colony, species, avatar, climb, seen) VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO people (id, name, colony, species, avatar, climb, seen, joined) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, colony = excluded.colony,
         species = excluded.species, avatar = excluded.avatar, climb = excluded.climb, seen = excluded.seen
-    `).run(person.id, person.name, person.colony, person.species, person.avatar ?? null, person.climb ?? 0, Date.now());
+    `).run(person.id, person.name, person.colony, person.species, person.avatar ?? null, person.climb ?? 0, Date.now(), today());
   }
 
   get(id: string): Person | null {
@@ -152,10 +161,14 @@ export class People {
   /** Let go of everybody who has not been here for a year, which is what the policy promises. */
   prune(now = Date.now()): void {
     this.db.prepare("DELETE FROM people WHERE seen < ?").run(now - 365 * 86_400_000);
+    this.stats.prune(now);
   }
 
   /** Their name, their friends and their requests, all of it. */
   forget(id: string): void { this.db.prepare("DELETE FROM people WHERE id = ?").run(id); }
+
+  /** A whole copy of everything, in a file of its own. It must not exist yet. */
+  copyTo(path: string): void { this.db.prepare("VACUUM INTO ?").run(path); }
 
   close(): void { this.db.close(); }
 }

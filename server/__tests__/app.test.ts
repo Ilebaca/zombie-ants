@@ -356,3 +356,18 @@ describe("the leaderboard", () => {
     expect(b.see(".lb-mine .lb-rank")!.getAttribute("aria-label")).toBe("2");
   });
 });
+
+describe("what the server counts", () => {
+  it("is every kind of game that is started, once", async () => {
+    const a = new Phone("Ada");
+    await wait(100);
+    await a.press(".playbtn"); await a.press("#modeInfinite"); await a.press("#modesNext"); await a.press("#setupGo");
+    a.app.goBack(); await a.press("#infLeave .buyask-yes"); await a.press("#overHome");
+    await a.press(".playbtn"); await a.press("#modePractice"); await a.press("#modesNext"); await a.setUp();
+    await wait(200);
+    expect(lobby.report().played).toEqual({ infinite: 1, practice: 1 });
+    (a.app as unknown as { show(id: string): void }).show("home");
+    await a.play(); await wait(20_000);
+    expect(lobby.report().played).toEqual({ infinite: 1, practice: 1, board: 1 });
+  });
+});

@@ -17,7 +17,7 @@ export const entryOf = (profile: Profile, species: SpeciesId = "fire", shape: Sh
   ({ species, shape, loadout: loadoutFrom(profile, species) });
 
 export const helloOf = (profile: Profile, token = `token-${profile.name}`): Extract<ClientMessage, { t: "hello" }> =>
-  ({ t: "hello", wire: WIRE_VERSION, rules: rulesId(), token, species: "fire", loadout: loadoutFrom(profile, "fire") });
+  ({ t: "hello", wire: WIRE_VERSION, rules: rulesId(), token, species: "fire", loadout: loadoutFrom(profile, "fire"), device: "web" });
 
 /** One end of a line. Everything the server says is kept, and its match is played along with. */
 export class Phone {

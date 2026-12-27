@@ -30,6 +30,12 @@ interface Preferences {
   keys(): Promise<{ keys: string[] }>;
 }
 
+/** What the game is running on: a browser, or one of the two apps. */
+export function deviceKind(): "web" | "android" | "ios" {
+  const kind = (globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+  return kind === "android" || kind === "ios" ? kind : "web";
+}
+
 /** True when the game is running inside a Capacitor shell rather than a browser tab. */
 export function isNative(): boolean {
   try {

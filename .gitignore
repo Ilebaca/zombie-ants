@@ -26,3 +26,6 @@ export/
 dist-server/
 data/
 __pycache__/
+
+# The password install.sh makes on a server.
+server/deploy/.env

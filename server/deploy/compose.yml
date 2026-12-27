@@ -1,0 +1,15 @@
+# The game server on a machine that already serves other things. It listens to that machine
+# only; the web server in front (nginx.conf) is what the world talks to.
+name: zombie-ants
+services:
+  server:
+    build: ../..
+    restart: unless-stopped
+    ports: ["127.0.0.1:${PORT:-8791}:8080"]
+    environment:
+      STATS_KEY: ${STATS_KEY:?run install.sh, which makes one}
+    volumes: ["people:/data"]
+    mem_limit: 768m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+volumes:
+  people:

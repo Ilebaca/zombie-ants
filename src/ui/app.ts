@@ -2034,6 +2034,7 @@ export class App {
     const { species } = this.choices;
     setFactionColor("you", species, this.profile.lookFor(species));
     this.profile.update((p) => { p.lastSpecies = species; });
+    this.online.played("infinite");
     const { best } = this.profile.get().climb;
     this.climb = new InfiniteScreen(this.host, {
       species, mods: this.profile.modsFor(species).you,
@@ -2084,6 +2085,7 @@ export class App {
     // its render loop and timers keep running behind the new one.
     this.clearMatch();
     if (live) this.online.current = live;
+    else if (!resume && !tutorial) this.online.played(practice ? "practice" : this.weekendRule ? "weekend" : "board");
     /** Where this match is written down, and what was written before if it was put down. */
     const shelf = live || resume?.live ? this.heldLive : this.suspended;
     const before = live && shelf.peek()?.live === live.id ? shelf.peek() : resume;

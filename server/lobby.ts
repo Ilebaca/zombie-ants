@@ -14,6 +14,7 @@ import { readLoadout } from "../src/platform/online/loadout";
 import type { Fighter } from "../src/platform/online/loadout";
 import { People } from "./people";
 import { Room } from "./room";
+import type { Report } from "./stats";
 
 /** How long a friend has to answer: long enough to pick a formation and a colony. */
 export const CHALLENGE_MS = 90_000;
@@ -57,6 +58,8 @@ export class Lobby {
   constructor(private readonly people = new People()) {}
 
   get online(): number { return [...this.players.values()].filter((p) => p.line).length; }
+  /** What `page.ts` shows. */
+  report(): Report { return this.people.stats.report(); }
   get matches(): number { return this.rooms.size; }
 
   /* ---------------------------------------------------------------- COMING IN */
@@ -69,11 +72,14 @@ export class Lobby {
     if (!fighter) { line.close("bad-message"); return null; }
     this.people.save({ id, ...fighter.person, climb: fighter.climb });
 
+    this.people.stats.visit(id, hello.device ?? "web");
+
     const player = this.players.get(id) ?? { id, line: null, room: null, unseen: [] };
     // The same colony on a second phone: the newer one is the one being held.
     const before = player.line;
     player.line = line;
     this.players.set(id, player);
+    this.people.stats.crowd(this.online);
     if (before) { this.unqueue(player); before.close("elsewhere"); }
 
     line.send({ t: "welcome", id });
@@ -114,6 +120,7 @@ export class Lobby {
       case "ping": player.line?.send({ t: "pong" }); return;
       case "away": room?.leave(room.seatFor(id)); return;
       case "back": room?.arrive(room.seatFor(id)); return;
+      case "played": this.people.stats.count(m.mode); return;
       case "find": this.find(player, m.entry); return;
       case "cancel":
         this.unqueue(player);
@@ -218,6 +225,7 @@ export class Lobby {
       }
     });
     this.rooms.set(id, room);
+    this.people.stats.count("together");
     for (const { player } of [a, b]) { this.withdraw(player); player.room = room; }
     room.begin();
     // Somebody whose phone vanished in the instant they were paired.

@@ -13,7 +13,7 @@ import type { OnlineClient } from "./client";
 import type { Loadout } from "./loadout";
 import { LiveMatch } from "./live-match";
 import type {
-  ChallengeAnswer, Circle, ClientMessage, Entry, MatchOver, MatchStart, ServerMessage,
+  ChallengeAnswer, Circle, ClientMessage, Entry, MatchOver, MatchStart, Mode, ServerMessage,
 } from "./wire";
 
 /** How long to look for a person before the search is given to the AI. */
@@ -219,6 +219,9 @@ export class Online {
     this.circle = NOBODY;
     this.client.stop();
   }
+
+  /** Something was started. The server counts how many a day, and not whose. */
+  played(mode: Mode): void { this.client.send({ t: "played", mode }); }
 
   /** Delete what the server holds about this player. */
   forget(): void { this.client.send({ t: "forget" }); }
