@@ -2033,8 +2033,11 @@ what happens when nobody is there. Three parts, and only the first is the game:
 - **WHAT IT DOES NOT PROVE.** Progress still lives on the phone. The server holds a loadout to
   what the game allows (`readLoadout`), not to what was earned.
 - **RUNNING IT.** `npm run server`, and `VITE_SERVER_URL=ws://localhost:8080 npm run dev`. Live:
-  the `Dockerfile`, `render.yaml`, and the repository variable `GAME_SERVER_URL`. No variable,
-  no server, and the game is against the computer. One machine only: matches live in memory.
+  `wss://game.zombieants.com`, named in `deploy.yml` (the repository variable `GAME_SERVER_URL`
+  outranks it) and installed by `server/deploy/install.sh`, which is also how it is brought up
+  to date. A build with no address is a game against the computer. One machine only: matches
+  live in memory. WHEN THE RULES OF THE ENGINE CHANGE (`rulesId`) THE SERVER HAS TO BE UPDATED
+  TOO, or it turns every phone away as outdated and the game goes on offline.
 
 **TRAITS — THE COLLECTABLE HALF OF A COLONY** (`platform/traits.ts`, `ui/traits.ts`).
 Chambers and research are BOUGHT: a straight line from mycelium to a number, the same for

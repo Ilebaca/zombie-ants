@@ -65,6 +65,8 @@ else
   say "There is no nginx here. Whatever answers port 443 has to pass $domain, with WebSockets, to http://127.0.0.1:$port"
 fi
 
+# A web server that has just been told takes a moment.
+for _ in 1 2 3 4 5; do answers && break; sleep 3; done
 if ! answers; then stop "the game server runs, but https://$domain does not pass sockets to it yet"; fi
 say "Done. The game's address for it:  wss://$domain"
 say "The numbers:  https://$domain/stats   any name, and the password in $home/server/deploy/.env (STATS_KEY)"

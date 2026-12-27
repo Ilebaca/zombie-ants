@@ -53,10 +53,10 @@ jobs:
       - run: npm test
 
       # Where the game server is (wss://...), set under Settings > Secrets and variables >
-      # Actions > Variables. Unset means no server, and a game against the AI only.
+      # Actions > Variables. Unset, it is the one below.
       - run: npm run build
         env:
-          VITE_SERVER_URL: ${{ vars.GAME_SERVER_URL }}
+          VITE_SERVER_URL: ${{ vars.GAME_SERVER_URL || 'wss://game.zombieants.com' }}
 
       # The server ships from the same commit, so it has to build whenever the game does.
       - run: npm run server:build
