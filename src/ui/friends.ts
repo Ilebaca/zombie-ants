@@ -3,9 +3,8 @@
  *
  * Two folder tabs, the list and the requests, open onto one band that counts who is here and has
  * the way to add somebody. Each row is a face, a name over its troops, the matches won and lost
- * against them, and one square button. The player's own row comes first and is the lit one, with
- * the same two numbers added up; whoever can be played right now is next, and above everybody is
- * a friend who has a room open and is waiting. A row opens that friend's page: the score between the two of you,
+ * against them, and one button. Whoever can be challenged right now comes first. A friend who has
+ * challenged the player and is waiting is above all of that, under a title of their own. A row opens that friend's page: the score between the two of you,
  * how the last few went, and the quieter things like removing them. The match itself is set up
  * in a room of its own (room.ts). Nothing here ever comes up over another screen.
  *
@@ -29,7 +28,7 @@ const TABS: readonly { id: Exclude<Tab, "find">; label: string }[] = [
 
 export interface FriendsOptions {
   online: Online;
-  /** Whose list it is: their own row stands with the others. */
+  /** Whose list it is, for the name that goes out with the link. */
   profile: ProfileStore;
   onBack: () => void;
   /** Open a room and ask them into it. */
@@ -154,29 +153,19 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
 
   const listPanel = (panel: HTMLElement): void => {
     const { invites, friends } = online.circle;
-    if (invites.length) panel.append(el("div", "secthead", "Wants to play"), rows(invites, inviteRow));
+    if (invites.length) panel.append(el("div", "secthead", "Challenges"), rows(invites, inviteRow));
     // Whoever is waiting is up there with a way in to them, and is not here as well.
     const rest = friends.filter((f) => !invites.some((i) => i.from.id === f.id))
       // Whoever can be played this minute, then whoever is busy, then whoever was here last.
       .sort((a, b) => RANK[a.status] - RANK[b.status]
         || (a.status === "offline" ? b.seen - a.seen : b.colony - a.colony));
-    const list = rows(rest, friendRow);
-    list.prepend(myRow());
-    panel.appendChild(list);
+    // The second title is only there to part the two: one list needs no name.
+    if (invites.length && rest.length) panel.appendChild(el("div", "secthead", "Your friends"));
+    if (rest.length) panel.appendChild(rows(rest, friendRow));
     if (!friends.length) {
       panel.appendChild(hint("No friends yet. Add a player by name, and they show up here once "
         + "they accept."));
     }
-  };
-
-  /** The player among them, with what they have won and lost against everybody here. */
-  const myRow = (): HTMLElement => {
-    const saved = profile.get(), { friends } = online.circle;
-    const sum = (pick: (f: Friend) => number): number => friends.reduce((n, f) => n + pick(f), 0);
-    const row = personRow({ id: "me", name: saved.name, colony: saved.colony, avatar: profile.avatar });
-    row.classList.add("frme", "frscored");
-    row.append(tally("Won", sum((f) => f.won)), tally("Lost", sum((f) => f.lost)), el("span", "fryou", "You"));
-    return row;
   };
 
   const inviteRow = (invite: Invite): HTMLElement => {
@@ -199,7 +188,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
     const opener = el("button", "fropen");
     opener.setAttribute("aria-label", [friend.name, statusOf(friend), scoreline(friend)].filter(Boolean).join(", "));
     opener.onclick = page;
-    const act = friend.status === "online" ? button("Play", "frbtn frsquare", () => onInvite(friend))
+    const act = friend.status === "online" ? button("Challenge", "frbtn frsquare", () => onInvite(friend))
       : button("Info", "frbtn frghost frsquare", page);
     row.append(tally("Won", friend.won), tally("Lost", friend.lost), opener, act);
     return row;
@@ -235,7 +224,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
       if (friend.last) score.appendChild(el("p", "frnote", `${games} ${games === 1 ? "match" : "matches"} · last one ${since(friend.last)}`));
     } else score.appendChild(el("p", "frnote", "You have not played each other yet."));
 
-    const act = button(friend.status === "online" ? "Play together" : friend.status === "playing" ? "In a match" : "Offline", "cta",
+    const act = button(friend.status === "online" ? "Challenge" : friend.status === "playing" ? "In a match" : "Offline", "cta",
       () => onInvite(friend));
     act.id = "frInvite";
     act.disabled = friend.status !== "online";

@@ -275,9 +275,10 @@ describe("friends", () => {
     expect(b.read(".frbadge")).toBe("1");
     await b.press(".frrow .frbtn");
     await a.friends("list");
-    expect(a.read(".frme .frname")).toBe("Ada");
-    expect(a.read(".frrow:not(.frme) .frname")).toBe("Bobby");
-    expect([a.read(".frtitle"), a.read(".frhere"), a.read(".frrow .frsquare")]).toEqual(["1 friend", "1 online", "Play"]);
+    // The player is not a friend of their own.
+    expect(Array.from(a.host.querySelectorAll("#friends .frname"), (e) => e.textContent)).toEqual(["Bobby"]);
+    expect(a.see("#friends .secthead")).toBeNull();
+    expect([a.read(".frtitle"), a.read(".frhere"), a.read(".frrow .frsquare")]).toEqual(["1 friend", "1 online", "Challenge"]);
     return [a, b];
   }
 
@@ -301,6 +302,8 @@ describe("friends", () => {
     expect([a.read(".rm-seat.away .rm-who"), a.see("#roomGo")!.matches(":disabled")]).toEqual(["Bobby", true]);
     await b.friends("list");
     expect(b.read(".frinvite .frname")).toBe("Ada");
+    // Under its own title, first, and not in the list below as well.
+    expect(Array.from(b.host.querySelectorAll("#friends .secthead, #friends .frname"), (e) => e.textContent)).toEqual(["Challenges", "Ada"]);
     await b.press(".frinvite .frbtn");
     expect([state(a), state(b)]).toEqual([["Choosing", "Choosing"], ["Choosing", "Choosing"]]);
     await a.press("#roomGo");
@@ -394,9 +397,9 @@ describe("friends", () => {
     expect(a.read("#friends .screenh")).toBe("Bobby");
     expect(loser.read(".frversus > .frside b")).toBe("0");
     await loser.press("#friends .backbtn");
-    // The row and the player's own say the same score: one lost, none won.
+    // The row says the same: none won, one lost.
     expect(Array.from(loser.host.querySelectorAll(".frscored .frtally"), (e) => e.textContent))
-      .toEqual(["Won0", "Lost1", "Won0", "Lost1"]);
+      .toEqual(["Won0", "Lost1"]);
     await loser.press(".fropen");
     expect(loser.read(".frform")).toBe("L");
     expect(a.see("#frInvite")!.matches(":disabled")).toBe(false);
@@ -416,6 +419,24 @@ describe("friends", () => {
     expect(a.read(".frhint")).toContain("No friends yet");
     await b.friends("list");
     expect(b.read(".frhint")).toContain("No friends yet");
+  });
+
+  it("who have challenged you stand apart from the rest of the list", async () => {
+    const [, b] = await friends();
+    const c = new Phone("Cleo");
+    await wait(100);
+    await c.friends("find");
+    const field = c.see("#frQuery") as HTMLInputElement;
+    field.value = "Bobby"; field.oninput?.(new Event("input") as InputEvent);
+    await c.press("#frSearch");
+    await c.press(".frrow .frbtn");
+    await b.friends("requests");
+    await b.press(".frrow .frbtn");
+    await b.friends("list");
+    await c.friends("list");
+    await c.press(".frrow .frsquare");
+    expect(Array.from(b.host.querySelectorAll("#friends .secthead, #friends .frname"), (e) => e.textContent))
+      .toEqual(["Challenges", "Cleo", "Your friends", "Ada"]);
   });
 
   it("send the game's link, by the phone's own sheet or by copying it", async () => {
