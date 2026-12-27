@@ -36,7 +36,18 @@ for _ in $(seq 30); do curl -fsS "http://127.0.0.1:$port/health" >/dev/null 2>&1
 curl -fsS "http://127.0.0.1:$port/health" || stop "it did not start. See: cd $PWD && docker compose logs"
 
 say "3. The address"
-if [[ -d /usr/local/psa || -d /usr/local/cpanel || -d /usr/local/hestia || -d /www/server/panel ]]; then
+# Whether the world reaches the game server through this address, sockets included.
+answers() { [[ $(curl -s -o /dev/null -m 6 -w '%{http_code}' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: YW50cyBhbnRzIGFudHMgYQ==' "https://$domain/") == 101 ]]; }
+if ! getent hosts "$domain" >/dev/null; then stop "$domain does not lead anywhere yet. Add its DNS record, wait a little, and run this again"; fi
+if command -v clpctl >/dev/null; then
+  # CloudPanel makes the site and looks after the certificate. The user it wants is never logged in as.
+  if [[ ! -f /etc/nginx/sites-enabled/$domain.conf ]]; then
+    clpctl site:add:reverse-proxy --domainName="$domain" --reverseProxyUrl="http://127.0.0.1:$port" \
+      --siteUser=zombieants --siteUserPassword="$(openssl rand -hex 16)"
+  fi
+  answers || clpctl lets-encrypt:install:certificate --domainName="$domain" || stop "no certificate yet. See what CloudPanel says above"
+elif [[ -d /usr/local/psa || -d /usr/local/cpanel || -d /usr/local/hestia || -d /www/server/panel ]]; then
   say "This machine has a control panel, so its web server is left alone. In the panel, add $domain with a certificate and pass it, with WebSockets, to http://127.0.0.1:$port"
 elif command -v nginx >/dev/null; then
   site=/etc/nginx/conf.d/zombie-ants.conf
@@ -51,5 +62,6 @@ else
   say "There is no nginx here. Whatever answers port 443 has to pass $domain, with WebSockets, to http://127.0.0.1:$port"
 fi
 
+if ! answers; then stop "the game server runs, but https://$domain does not pass sockets to it yet"; fi
 say "Done. The game's address for it:  wss://$domain"
 say "The numbers:  https://$domain/stats   any name, and the password in $home/server/deploy/.env (STATS_KEY)"

@@ -6571,7 +6571,7 @@ played. `server/stats.ts` counts it in our own database.
 - **Downloads are the stores' own number** (Play Console, App Store Connect). A new player here
   is somebody who opened the game and reached the server.
 - **On a machine with other sites on it**, `server/deploy/install.sh <address>`: one container
-  listening to that machine only, one nginx site, a certificate. Then `GAME_SERVER_URL` is
+  listening to that machine only, one site in its nginx (or its CloudPanel), a certificate. Then `GAME_SERVER_URL` is
   `wss://<address>`. The server keeps seven daily copies of its database beside it (`copy-N.db`).
 
 ## Practice (27 December 2026)
