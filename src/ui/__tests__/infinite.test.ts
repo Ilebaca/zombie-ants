@@ -112,6 +112,18 @@ describe("the slider", () => {
     expect($("#formation")).toBeTruthy();
   });
 
+  it("has a Next under it, for whichever is in the middle", () => {
+    $("#goPlay")!.click();
+    expect($("#modesNext")!.textContent).toBe("Next");
+    $("#modesNext")!.click();
+    expect($("#formation")!.classList.contains("hidden")).toBe(false);
+    $("#setupBack")!.click();
+    $("#goPlay")!.click();
+    swipe(-150);
+    $("#modesNext")!.click();
+    expect($("#climbers")!.classList.contains("hidden")).toBe(false);
+  });
+
   it("says what each is called and nothing more, with the best score on the picture", () => {
     store.recordClimb(4118, 90);
     $("#goPlay")!.click();

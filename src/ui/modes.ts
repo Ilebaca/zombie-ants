@@ -38,7 +38,7 @@ export function buildModes(o: ModesOptions): HTMLElement {
   const grounds = REGIONS.map((_, i) => regionArt(i + 1));
   const view = new ClimbView(tall, sample(o), { species, grounds });
   const drawSecond = (): void => { view.resize(360, 620, 0); view.frame(); };
-  root.appendChild(slider([
+  root.append(...slider([
     { card: card("modeBoard", board, "9×9", 0), go: o.onBoard },
     { card: card("modeInfinite", tall, "Infinite", best), go: o.onInfinite },
   ]));
@@ -80,10 +80,12 @@ function card(id: string, art: HTMLCanvasElement, name: string, best: number): H
 const TAP_PX = 8, SWIPE = 0.18;
 
 /**
+ * The row, and the Next under it, which is for whichever card is in the middle.
+ *
  * The row follows the finger and settles on whichever card is nearer the middle. A tap on the
  * one in the middle plays it, and a tap on the one beside it brings it there.
  */
-function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLElement {
+function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLElement[] {
   const box = el("div", "modeslide"), rail = el("div", "moderail");
   rail.append(...modes.map((m) => m.card));
   box.appendChild(rail);
@@ -136,6 +138,11 @@ function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLEl
       if (i === at) m.go(); else settle(i);
     };
   }
+  // The same button in the same place as on the screens that come after this one.
+  const foot = el("div", "setupfoot"), next = el("button", "cta", "Next");
+  next.id = "modesNext";
+  next.onclick = () => modes[at]?.go();
+  foot.appendChild(next);
   settle(0);
-  return box;
+  return [box, foot];
 }

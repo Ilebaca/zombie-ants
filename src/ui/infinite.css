@@ -1,7 +1,8 @@
 /* INFINITE: the way in, the board, and what is written over it. The board is the screen. */
 
 /* ----------------------------------------------------------- CHOOSING A MODE */
-#app #modes { padding-bottom: calc(var(--safe-bottom, 0px) + 24px); overflow: hidden; }
+#app #modes { overflow: hidden; }
+#modes .setupfoot { flex-basis: auto; min-height: 0; }
 /* One card in the middle and the edge of the other beside it. Both are laid out at full size,
    and the one that is away from the middle is drawn smaller. */
 #modes .modeslide {
