@@ -14,14 +14,14 @@ import type { Profile } from "../profile";
 import type { Person } from "../friends";
 
 export type Loadout = Pick<Profile,
-  "name" | "avatar" | "avatars" | "colony" | "pass" | "unlocked" | "hill" | "research" | "bag" | "wearing" | "look" | "skins">;
+  "name" | "avatar" | "avatars" | "colony" | "climb" | "pass" | "unlocked" | "hill" | "research" | "bag" | "wearing" | "look" | "skins">;
 
 /** The slice of a save that goes with this colony. Spares and other benches stay home. */
 export function loadoutFrom(profile: Readonly<Profile>, species: SpeciesId): Loadout {
   const benches = { hill: profile.wearing.hill ?? [], [species]: profile.wearing[species] ?? [] };
   const worn = new Set(Object.values(benches).flat());
   return {
-    name: profile.name, avatar: profile.avatar, avatars: profile.avatars, colony: profile.colony,
+    name: profile.name, avatar: profile.avatar, avatars: profile.avatars, colony: profile.colony, climb: profile.climb,
     pass: profile.pass, unlocked: profile.unlocked, hill: profile.hill,
     research: profile.research[species] ? { [species]: profile.research[species] } : {},
     bag: profile.bag.filter((item) => worn.has(item.uid)),
@@ -32,6 +32,8 @@ export function loadoutFrom(profile: Readonly<Profile>, species: SpeciesId): Loa
 /** A loadout the server has read for itself. */
 export interface Fighter {
   person: Omit<Person, "id">;
+  /** Their best score in Infinite. */
+  climb: number;
   mods: PlayerMods;
   power: number;
   level: number;
@@ -46,6 +48,7 @@ export function readLoadout(raw: unknown, species: SpeciesId): Fighter | null {
   const worn = profile.look[species];
   return {
     person: { name: plainName(profile.name), avatar: profile.avatar, colony: profile.colony, species },
+    climb: profile.climb.best,
     mods, power: combatPower(species, mods).total, level: mods.researchLevel ?? 0,
     look: worn && profile.skins.includes(worn) && lookById(worn)?.species === species ? worn : null,
   };

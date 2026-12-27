@@ -39,6 +39,7 @@ import { buildNews } from "./news";
 import { LiveService, Mailbox, watchLiveResume, webUrl } from "../platform/live";
 import { buildInbox, buildUpdatePrompt } from "./live";
 import { buildWhatsNew } from "./whatsnew";
+import { buildLeaderboard } from "./leaderboard";
 import { buildFriends } from "./friends";
 import { buildSupport } from "./support";
 import { buildSettings } from "./settings";
@@ -97,7 +98,7 @@ type ScreenId =
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "shop" | "inventory" | "keepsafe"
-  | "avatars" | "inbox" | "weekend" | "modes" | "climbers" | "practice";
+  | "avatars" | "leaderboard" | "inbox" | "weekend" | "modes" | "climbers" | "practice";
 
 /**
  * Is this press on something that ACTS?
@@ -1488,6 +1489,12 @@ export class App {
         (friend) => this.challengeFriend(friend),
       );
     }
+    if (id === "leaderboard") {
+      return buildLeaderboard({
+        profile: this.profile, online: this.online, onBack: () => this.show("home"),
+        entry: () => this.entry(),
+      });
+    }
     if (id === "support") {
       return buildSupport(this.profile, this.support, () => this.show("home"));
     }
@@ -1792,7 +1799,13 @@ export class App {
     }
     hatch.onclick = () => this.show("luckyhatch");
 
-    fabs.append(settings, hatch);
+    const board = el("button", "dailyfab boardfab");
+    board.title = "Leaderboard";
+    board.setAttribute("aria-label", "Leaderboard");
+    board.appendChild(icon("trophy", 26));
+    board.onclick = () => this.show("leaderboard");
+
+    fabs.append(settings, board, hatch);
     // Only while it is on, or still owes something. The challenges screen has it every day.
     const event = weekendAt(), owed = weekendOwed(this.profile.weekend()).length > 0;
     if (event.live || owed) {

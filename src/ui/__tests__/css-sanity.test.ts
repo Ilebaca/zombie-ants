@@ -945,7 +945,7 @@ describe("the home screen's ledge survives the blanket", () => {
    */
   it("reserves no bar room on the screens that no longer show one", () => {
     const rule = rulesFor(css,
-      "#profile, #rules, #achievements, #settings, #news, #friends,\n#support, #luckyhatch");
+      "#profile, #rules, #achievements, #settings, #news, #leaderboard, #friends,\n#support, #luckyhatch");
     expect(rule, "the non-deck screens still reserve room for a bar that is not there")
       .toMatch(/padding-bottom:\s*var\(--safe-bottom\)/);
     expect(rule).not.toMatch(/--navh/);
@@ -2148,7 +2148,7 @@ describe("the pop-ups are in the design", () => {
   /** The remap is ONE list, so a pop-up has to be IN it rather than beside it. */
   it("takes its tokens from the same remap the nineteen screens do", () => {
     const remap = rulesFor(whole, [
-      "#anthill, #challenges, #daily, #quests, #settings, #news",
+      "#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard",
       "#friends, #support, #antup, #traits, #inventory, #history, #replay",
       "#keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #avatars",
       ".overlay, .tourwrap",

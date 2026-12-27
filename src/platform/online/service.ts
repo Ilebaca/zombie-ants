@@ -7,7 +7,10 @@
  */
 import { FRIEND_RESULTS } from "../friends";
 import type { Person } from "../friends";
+import type { Board, RealStandings } from "../standings";
+import type { SpeciesId } from "../../engine";
 import type { OnlineClient } from "./client";
+import type { Loadout } from "./loadout";
 import { LiveMatch } from "./live-match";
 import type {
   ChallengeAnswer, Circle, ClientMessage, Entry, MatchOver, MatchStart, ServerMessage,
@@ -177,6 +180,16 @@ export class Online {
         if (m.t === "people" && m.q === q) done(m.found.slice(0, FRIEND_RESULTS));
       });
       if (!this.client.send({ t: "people", q })) done(null);
+    });
+  }
+
+  /** The real players on a leaderboard, or null when the server cannot be asked. */
+  standings(board: Board, as: { species: SpeciesId; loadout: Loadout }): Promise<RealStandings | null> {
+    return new Promise((resolve) => {
+      const done = (found: RealStandings | null): void => { clearTimeout(timer); drop(); resolve(found); };
+      const timer = setTimeout(() => done(null), REPLY_MS);
+      const drop = this.client.listen((m) => { if (m.t === "standings" && m.standings.board === board) done(m.standings); });
+      if (!this.client.send({ t: "standings", board, ...as })) done(null);
     });
   }
 

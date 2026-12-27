@@ -7750,7 +7750,7 @@ button:not(.playbtn):active,
    list above is the legacy build's, where every one of these showed the bar;
    the bar is the five deck screens only now (§ NAV_SCREENS), so on the other
    eight that padding is a 70px strip of nothing at the foot of the page. */
-#profile, #rules, #achievements, #settings, #news, #friends,
+#profile, #rules, #achievements, #settings, #news, #leaderboard, #friends,
 #support, #luckyhatch {
   padding-bottom: var(--safe-bottom);
 }
@@ -9003,7 +9003,7 @@ button:not(.playbtn):active,
    AND THE TOUR IS A POP-UP TOO. Its bubble is the first thing a new player
    ever sees and it was the app's oldest language — a green panel with a
    pill button — over a screen that has been charcoal for weeks. */
-#anthill, #challenges, #daily, #quests, #settings, #news,
+#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
 #friends, #support, #antup, #traits, #inventory, #history, #replay,
 #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #avatars,
 .overlay, .tourwrap {
@@ -9050,7 +9050,7 @@ button:not(.playbtn):active,
 
    And the radius is set here as well, because the shared card rule above
    writes `13px` as a LITERAL — a token remap reads nothing. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
@@ -9080,7 +9080,7 @@ button:not(.playbtn):active,
    ledge at all, because nothing here stands out of the page. An EMPTY STATE
    is in this group rather than the one above for exactly that reason — a
    raised tile saying "nothing found yet" is a thing to press that is not. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #keepsafe,
     #luckyhatch)
 :is(.qbar, .spgstat-b, .setcode, .frfield, .sptext, .rtrack,
@@ -9093,7 +9093,7 @@ button:not(.playbtn):active,
 
 /* EVERY BUTTON INSIDE A CARD TAKES THE BUTTON'S CORNER, which is the second
    of the two radii and the only other one these screens may have. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch)
 :is(.cta, .buybtn, .qbtn, .passbuy, .buybar, .setbtn, .claimchip, .antcta,
@@ -9131,7 +9131,7 @@ button:not(.playbtn):active,
 
    `.tierhead .tname` is the Antarium's and is settled in its own block; it is
    named here because the Traits screen uses the same class. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch)
 :is(.sechead h3, .secthead, .tierhead .tname) {
@@ -9150,7 +9150,7 @@ button:not(.playbtn):active,
    request that produced the shared language. `--stack` is the older sheet's
    answer to the same question and is 10; the design's is 12, so the two are
    brought together rather than left to disagree by two pixels. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch) {
   --stack: var(--block);
@@ -9266,7 +9266,7 @@ body,
    `.spq` is one of those too and was missed on the first pass — the FAQ's
    question carries its own padding AND the tap floor, so padding the card
    round it as well made every question a 146px slab of mostly nothing. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.card, .metacard, .chcard, .dcard, .qcard, .qhero, .challcard, .dailycard,
@@ -9284,7 +9284,7 @@ body,
    level down. The gap BELOW is the container's own, never a margin of the
    heading's — a margin on the thing itself is a different answer everywhere
    it is not set (§ ONE VERTICAL RHYTHM). */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.sechead, .tierhead, .secthead) {
@@ -9353,14 +9353,14 @@ body,
    owns that gap now and the wrappers inside it own none, which is the rule
    `--stack` is already on record for one level down: a gap belongs to the
    space between two things, never to the thing itself. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 .screenbody {
   padding-top: var(--block);
   padding-bottom: var(--block);
 }
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopwrap, .setwrap, .antscroll, .hillwrap, .challist, .chalwrap, .newswrap,
@@ -9374,7 +9374,7 @@ body,
    of its own, which on the first block is 24px of nobody's gap added to the
    body's 12. Zeroing it where it is FIRST keeps the margin doing its job
    everywhere else in the list. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.screenbody, .shopwrap, .setwrap, .antscroll, .hillwrap, .challist,
@@ -9388,7 +9388,7 @@ body,
    blue over a charcoal page, which reads as a different material rather
    than as a quieter one. Sunk instead of raised, which is what the language
    already says a disclosure is. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 :is(.shopnote, .testnote, .demo-note, .passnote, .hatchnote) {
@@ -9410,7 +9410,7 @@ body,
    WHAT IS EXEMPT IS WHAT A STROKE IS FOR. A control that is ON, armed, worn
    or being chosen keeps its frame — that is the one thing an outline says
    here, and it only says it while nothing else is wearing one. */
-:is(#anthill, #challenges, #daily, #quests, #settings, #news,
+:is(#anthill, #challenges, #daily, #quests, #settings, #news, #leaderboard,
     #friends, #support, #antup, #traits, #inventory, #history, #replay,
     #keepsafe, #rules, #formation, #climbers, #practice, #modes, #luckyhatch, #shop, #antarium, #profile)
 *:not(.on):not(.armed):not(.worn):not(.sel):not(.active):not(:focus-visible) {

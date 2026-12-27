@@ -340,3 +340,19 @@ describe("friends", () => {
     expect(a.see(".frrow")).toBeNull();
   });
 });
+
+describe("the leaderboard", () => {
+  it("has each player on the other's, with what they have now and not when they came", async () => {
+    const a = new Phone("Ada"), b = new Phone("Bo", "av83");
+    await wait(100);
+    for (const [p, best] of [[a, 9_000], [b, 8_000]] as const) {
+      (p.app as unknown as { profile: ProfileStore }).profile.recordClimb(best, 300);
+      await p.press(".boardfab");
+      await p.press('[data-board="climb"]');
+    }
+    await a.press('[data-board="climb"]');
+    for (const p of [a, b]) expect(p.read(".lb-list")).toMatch(/^Ada9,000Bo8,000/);
+    expect(b.read(".lb-mine .lb-rank")).toBe("");
+    expect(b.see(".lb-mine .lb-rank")!.getAttribute("aria-label")).toBe("2");
+  });
+});

@@ -1,4 +1,5 @@
 /** The one thing the server writes down. */
+import { createRequire } from "node:module";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -79,5 +80,34 @@ describe("people", () => {
     expect(people.friendsOf("me")).toHaveLength(FRIEND_MAX);
     people.ask("me", "nobody"); people.ask("me", "me");
     expect(people.asksFrom("me").every((p) => ids.includes(p.id))).toBe(true);
+  });
+});
+
+describe("the leaderboards", () => {
+  it("are best first, count everybody, and leave out whoever has no score", () => {
+    const people = new People();
+    for (const [id, colony, climb] of [["a", 300, 0], ["b", 900, 50], ["c", 500, 80]] as const) people.save({ ...person(id, id, colony), climb });
+    const colony = people.standings("colony", "c"), climb = people.standings("climb", "a");
+    expect(colony.top.map((p) => [p.id, p.score])).toEqual([["b", 900], ["c", 500], ["a", 300]]);
+    expect([colony.total, colony.above]).toEqual([3, 1]);
+    expect(climb.top.map((p) => [p.id, p.score])).toEqual([["c", 80], ["b", 50]]);
+    expect([climb.total, climb.above]).toEqual([2, 2]);
+    people.save({ ...person("a", "a", 300), climb: 200 });
+    expect(people.standings("climb", "a").top[0]!.id).toBe("a");
+  });
+
+  it("open a database from before there were any", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ants-")), at = join(dir, "people.db");
+    try {
+      const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+      const old = new DatabaseSync(at);
+      old.exec("CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT NOT NULL, colony INTEGER NOT NULL, species TEXT NOT NULL, avatar TEXT, seen INTEGER NOT NULL)");
+      old.exec("INSERT INTO people VALUES ('a', 'Ana', 700, 'fire', NULL, 1)");
+      old.close();
+      const people = new People(at);
+      expect(people.standings("colony", "a").top.map((p) => p.name)).toEqual(["Ana"]);
+      expect(people.standings("climb", "a").total).toBe(0);
+      people.close();
+    } finally { rmSync(dir, { recursive: true }); }
   });
 });

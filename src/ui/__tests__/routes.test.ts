@@ -96,14 +96,14 @@ describe("the lucky hatch", () => {
     app.destroy();
   });
 
-  it("is the bottom button of two on home", () => {
+  it("is the bottom button on home, under the menu and the leaderboard", () => {
     const { host, app } = open();
     const fabs = Array.from(host.querySelectorAll<HTMLElement>(".settingsfab, .dailyfab:not(.weekfab)"));
     const hatch = host.querySelector<HTMLButtonElement>(".hatchfab");
     expect(hatch, "the hatch has no button on home").toBeTruthy();
-    // TWO, not three: the daily button went to the bottom bar, where the list already
+    // THREE, not four: the daily button went to the bottom bar, where the list already
     // had a tab. On a stack laid out in DOM order the hatch is the last of them.
-    expect(fabs.length, "a third floating button came back to home").toBe(2);
+    expect(fabs.length, "another floating button came back to home").toBe(3);
     expect(fabs.indexOf(hatch as HTMLElement), "the hatch is not the bottom one")
       .toBe(fabs.length - 1);
     hatch?.click();

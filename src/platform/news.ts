@@ -52,6 +52,18 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "leaderboard",
+    tag: "update",
+    title: "Leaderboards",
+    lead: "The biggest colonies, and the best runs of Infinite.",
+    at: Date.UTC(2026, 11, 27, 13),
+    art: { kind: "mark", icon: "trophy", col: "#ffd23f" },
+    body: [
+      "Press the trophy on Home to see where your colony stands. Every win brings the next place closer.",
+      "Tap Infinite for the other board: your best score there is your place on it.",
+    ],
+  },
+  {
     id: "practice",
     tag: "update",
     title: "Practice",

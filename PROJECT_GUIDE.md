@@ -6542,6 +6542,21 @@ the player did, as `playAI` always has for the enemy. Nothing else can be done m
 already spent (`spent`).
 
 
+## Leaderboards (27 December 2026)
+
+The trophy on Home: the biggest colonies, and at a tap the best scores in Infinite
+(`ui/leaderboard.ts`). The player's own place stands at the foot of the page.
+
+- **Real players come from the server.** The phone sends its loadout with the question
+  (`standings` in `online/wire.ts`), so the server has today's numbers, and gets back the best
+  hundred, how many there are and how many are above it (`People.standings`). The numbers are
+  the phone's word, held inside what a save can say; nothing proves they were earned.
+- **Rival colonies hold the rest of the places** (`platform/standings.ts`): ninety, asked for so
+  that the first players are not alone on an empty page. They are the computer's, the same on
+  every phone, and grow a little every day. EVERY REAL PLAYER TAKES ONE OF THEIR PLACES, and at
+  ninety there are none. The game never says they are people: do not add a count of players, an
+  "online" mark or an Add button to them.
+
 ## Practice (27 December 2026)
 
 The third card on the mode slider: the 9×9 against the computer, always, and it stays that way

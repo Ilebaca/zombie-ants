@@ -1,0 +1,28 @@
+/* THE LEADERBOARD: the page scrolls, and the player's own place stays at its foot. */
+#home .homefabs .boardfab svg { color: #ffd23f; }
+/* The chosen tab is a pressed one, and sits lower. */
+#leaderboard .frtabs { flex: none; margin: 0 0 var(--block); padding-bottom: calc(2px + var(--action-depth, 4px)); }
+#leaderboard .lb-list { display: grid; gap: var(--inrow); width: 100%; }
+.lb-row {
+  display: grid;
+  grid-template-columns: 40px 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 14px 8px 8px;
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  color: var(--hud-ink);
+  font-weight: 900;
+}
+.lb-rank { display: grid; place-items: center; font-size: var(--fs-body); color: var(--hud-dim); font-variant-numeric: tabular-nums; }
+.lb-row.top1 .lb-rank { color: #ffd23f; }
+.lb-row.top2 .lb-rank { color: #d3dbe4; }
+.lb-row.top3 .lb-rank { color: #e39a5c; }
+.lb-face { display: block; width: 40px; height: 40px; border-radius: var(--r-btn); }
+.lb-name { overflow: hidden; font-size: var(--fs-body); text-overflow: ellipsis; white-space: nowrap; }
+.lb-score { font-size: var(--fs-title); font-variant-numeric: tabular-nums; }
+.lb-row.me { background: var(--hud-go); color: #0d1a05; }
+.lb-row.me .lb-rank { color: inherit; }
+.lb-mine { position: sticky; bottom: calc(-1 * var(--safe-bottom, 0px)); z-index: 2; flex: none; padding: var(--inrow) 0 max(12px, var(--safe-bottom, 0px)); background: var(--hud-face); }
+.lb-none { margin: 0; padding: 18px; border-radius: var(--r-card); background: var(--hud-card); color: var(--hud-dim); font-size: var(--fs-body); font-weight: 800; text-align: center; }

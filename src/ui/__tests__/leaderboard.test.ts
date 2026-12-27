@@ -1,0 +1,62 @@
+/** The leaderboard on the screen: the way in, the two boards, and what the server adds. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryStore, ProfileStore, TOUR_VERSION, compact, exact } from "../../platform";
+import type { Board, RealStandings } from "../../platform";
+import { App } from "../app";
+
+HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
+
+let app: App, host: HTMLElement, store: ProfileStore;
+const $ = <T extends HTMLElement>(at: string): T | null => host.querySelector<T>(at);
+const texts = (at: string): (string | null)[] => Array.from(host.querySelectorAll(at), (n) => n.textContent);
+beforeEach(() => {
+  store = new ProfileStore(new MemoryStore());
+  store.update((p) => { p.name = "Zed"; p.tourSeen = TOUR_VERSION; p.newsSeen = 9e15; p.chapterSeen = 50; p.colony = 12_345; });
+  host = document.createElement("div");
+  host.id = "app";
+  document.body.replaceChildren(host);
+  app = new App(host, store);
+  app.start();
+});
+afterEach(() => { app.destroy(); vi.restoreAllMocks(); });
+
+const answer = (make: (board: Board) => RealStandings): void => {
+  const { online } = app as unknown as { online: { standings(board: Board): Promise<RealStandings | null> } };
+  vi.spyOn(online, "standings").mockImplementation((board) => Promise.resolve(make(board)));
+};
+
+describe("the leaderboard", () => {
+  it("opens from Home on the colonies, with the player's own place always in sight, and goes back", () => {
+    $(".boardfab")!.click();
+    expect($("#leaderboard .screenh")!.textContent).toBe("Leaderboard");
+    expect($("#leaderboard .frtab.on")!.textContent).toBe("Colony");
+    expect(texts(".lb-list .me .lb-name")).toEqual(["Zed"]);
+    expect(texts(".lb-mine .lb-name, .lb-mine .lb-score")).toEqual(["Zed", compact(12_345)]);
+    expect($(".lb-mine .lb-rank")!.textContent).toBe($(".lb-list .me .lb-rank")!.textContent);
+    expect(app.goBack()).toBe(true);
+    expect($("#home")).toBeTruthy();
+  });
+
+  it("switches to Infinite, which wants a score first", () => {
+    $(".boardfab")!.click();
+    $('[data-board="climb"]')!.click();
+    expect($("#leaderboard .frtab.on")!.textContent).toBe("Infinite");
+    expect($(".lb-mine")!.textContent).toBe("Play Infinite to get a place here.");
+    expect($(".lb-list .me")).toBeNull();
+    store.recordClimb(1234, 90);
+    $('[data-board="climb"]')!.click();
+    expect(texts(".lb-mine .lb-score")).toEqual([exact(1234)]);
+    $('[data-board="colony"]')!.click();
+    expect(texts(".lb-mine .lb-score")).toEqual([compact(12_345)]);
+  });
+
+  it("puts real players on it when the server answers, each on their own board", async () => {
+    answer((board) => ({ board, total: 1, above: 1, top: [{ id: "x", name: `Best ${board}`, species: "fire", avatar: null, score: 9e8 }] }));
+    $(".boardfab")!.click();
+    await Promise.resolve(); await Promise.resolve();
+    expect(texts(".lb-list .lb-name")[0]).toBe("Best colony");
+    $('[data-board="climb"]')!.click();
+    await Promise.resolve(); await Promise.resolve();
+    expect(texts(".lb-list .lb-name")[0]).toBe("Best climb");
+  });
+});

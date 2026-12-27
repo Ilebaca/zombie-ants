@@ -12,6 +12,7 @@ import { MAPS, START_SHAPES, SPECIES } from "../../engine";
 import type { Coord, GameOverReason, MatchSetup, Move, ShapeId, SpeciesId } from "../../engine";
 import type { Loadout } from "./loadout";
 import type { Friend, Person } from "../friends";
+import type { Board, RealStandings } from "../standings";
 
 /** Bumped when a message changes shape. Either end refuses the other's old one. */
 export const WIRE_VERSION = 1;
@@ -92,6 +93,8 @@ export type ClientMessage =
   /** The result has been banked, so the server can stop offering it. */
   | { t: "seen"; match: string }
   | { t: "people"; q: string }
+  /** Who is on a leaderboard, asked with the numbers this player is on it with. */
+  | { t: "standings"; board: Board; species: SpeciesId; loadout: Loadout }
   | { t: "ask"; to: string } | { t: "answer-ask"; from: string; yes: boolean } | { t: "unfriend"; id: string }
   | { t: "challenge"; to: string; entry: Entry } | { t: "answer-challenge"; id: string; entry: Entry | null }
   /** Delete everything the server holds about this player. */
@@ -112,6 +115,7 @@ export type ServerMessage =
   /** No such match: the server restarted under it. */
   | { t: "gone"; match: string }
   | { t: "people"; q: string; found: Person[] }
+  | { t: "standings"; standings: RealStandings }
   | { t: "circle"; circle: Circle }
   | { t: "challenge"; answer: ChallengeAnswer };
 
@@ -182,6 +186,9 @@ export function readClient(text: string): ClientMessage | null {
     }
     case "sync": case "resign": case "seen": return match === null ? null : { t: m.t, match };
     case "people": return typeof m.q === "string" ? { t: "people", q: m.q.slice(0, 18) } : null;
+    case "standings":
+      return (m.board === "colony" || m.board === "climb") && isSpecies(m.species) && isObject(m.loadout)
+        ? { t: "standings", board: m.board, species: m.species, loadout: m.loadout as unknown as Loadout } : null;
     case "ask": return isText(m.to, 40) ? { t: "ask", to: m.to } : null;
     case "answer-ask":
       return isText(m.from, 40) && typeof m.yes === "boolean" ? { t: "answer-ask", from: m.from, yes: m.yes } : null;

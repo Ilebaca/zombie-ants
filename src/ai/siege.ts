@@ -9,7 +9,7 @@
  */
 import {
   KEEP_TUNNEL, allTiles, attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, distance, endTurn, flatDefence,
-  hiveCells, incomeOf, isConnected, isHiveTerrain, keepOn, key, moveTargets, neighbours, nestTile,
+  hiveCells, incomeOf, isConnected, isHiveTerrain, keepOn, moveTargets, neighbours, nestTile,
   otherPlayer, queenIsTakeable, rallyTargets, restore, snapshot, sparePool, tileAt, travelTargets, tunnelTargets, TRAVEL_RANGE,
 } from "../engine";
 import type { ActionContext, Coord, GameState, Player, Tile } from "../engine";
@@ -33,15 +33,17 @@ export interface March {
 }
 
 /** Steps from the goal by tile. By place, because undoing a move replaces the tiles themselves. */
-type Steps = Map<string, number>;
-const stepsFrom = (steps: Steps, at: Coord): number | undefined => steps.get(key(at.c, at.r));
+type Steps = (number | undefined)[][];
+const stepsFrom = (steps: Steps, at: Coord): number | undefined => steps[at.r]?.[at.c];
 
 /**
  * How many steps every tile is from `goal` for `p`. Ground somebody has to be beaten off
  * counts as a whole turn's worth, because that is what it costs.
  */
 export function marchTo(state: GameState, p: Player, goal: Tile): Steps {
-  const steps: Steps = new Map([[key(goal.c, goal.r), 0]]);
+  const steps: Steps = state.grid.map(() => []);
+  const set = (at: Tile, d: number): void => { const row = steps[at.r]; if (row) row[at.c] = d; };
+  set(goal, 0);
   const queue = [goal];
   for (const at of queue) {
     const open = at === goal || at.owner === p || (!at.owner && at.guard === 0 && !isHiveTerrain(at));
@@ -49,7 +51,7 @@ export function marchTo(state: GameState, p: Player, goal: Tile): Steps {
     for (const n of neighbours(state, at)) {
       if (n.terrain === "blocked" || blockedByEnemyLeaf(state, n, p)) continue;
       if (d >= (stepsFrom(steps, n) ?? Infinity)) continue;
-      steps.set(key(n.c, n.r), d);
+      set(n, d);
       queue.push(n);
     }
   }

@@ -301,6 +301,7 @@ const SCREENS = [
   ["road", async (p) => { await p.click("#colonyHero"); }],
   ["profile", async (p) => { await p.click(".tn-id"); }],
   ["hatch", async (p) => { await p.click(".hatchfab"); }],
+  ["leaderboard", async (p) => { await p.click(".boardfab"); }],
   ["menu", async (p) => { await p.click(".settingsfab"); }],
   ...["settings", "rules", "news", "inbox", "friends", "support", "inventory"]
     .map((id) => [id, async (p) => {

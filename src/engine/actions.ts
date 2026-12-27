@@ -246,12 +246,12 @@ export function rally(state: GameState, to: Coord): EngineEvent[] {
 export function travelTargets(state: GameState, src: Tile): Coord[] {
   if (!src.owner) return [];
   const owner = src.owner;
-  const seen = new Map<string, number>([[key(src.c, src.r), 0]]);
+  // Asked for every tile of every position the computer looks at, so nothing is made of text here.
+  const seen = new Set<Tile | undefined>([tileAt(state, src.c, src.r)]);
   const queue: Array<{ c: number; r: number; d: number }> = [{ c: src.c, r: src.r, d: 0 }];
   const out: Coord[] = [];
 
-  while (queue.length) {
-    const cur = queue.shift() as { c: number; r: number; d: number };
+  for (const cur of queue) {
     const here = tileAt(state, cur.c, cur.r);
     if (here && cur.d > 0 && cur.d <= TRAVEL_RANGE) {
       const emptyLandable = !here.owner && here.guard === 0 && (here.terrain === "ground" || here.terrain === "resource");
@@ -261,14 +261,13 @@ export function travelTargets(state: GameState, src: Tile): Coord[] {
     if (cur.d >= TRAVEL_RANGE || !here) continue;
 
     for (const n of neighbours(state, here)) {
-      const k = key(n.c, n.r);
-      if (seen.has(k)) continue;
+      if (seen.has(n)) continue;
       if (blockedByEnemyLeaf(state, n, owner)) continue;          // walls stop travel
       if (n.owner && n.owner !== owner && n.hidden) continue;      // cloaked tiles block too
       const passable = n.owner === owner
         || (!n.owner && n.guard === 0 && (n.terrain === "ground" || n.terrain === "resource"));
       if (!passable) continue;
-      seen.set(k, cur.d + 1);
+      seen.add(n);
       queue.push({ c: n.c, r: n.r, d: cur.d + 1 });
     }
   }

@@ -67,7 +67,7 @@ export class Lobby {
     const id = idOf(hello.token);
     const fighter = readLoadout(hello.loadout, hello.species);
     if (!fighter) { line.close("bad-message"); return null; }
-    this.people.save({ id, ...fighter.person });
+    this.people.save({ id, ...fighter.person, climb: fighter.climb });
 
     const player = this.players.get(id) ?? { id, line: null, room: null, unseen: [] };
     // The same colony on a second phone: the newer one is the one being held.
@@ -132,6 +132,13 @@ export class Lobby {
       }
       case "seen": player.unseen = player.unseen.filter((o) => o.id !== m.match); return;
       case "people": player.line?.send({ t: "people", q: m.q, found: this.people.search(m.q, id) }); return;
+      case "standings": {
+        const fighter = readLoadout(m.loadout, m.species);
+        if (!fighter) return;
+        this.people.save({ id, ...fighter.person, climb: fighter.climb });
+        player.line?.send({ t: "standings", standings: this.people.standings(m.board, id) });
+        return;
+      }
       case "ask": this.people.ask(id, m.to); this.sendCircles(id, m.to); return;
       case "answer-ask": this.people.answer(id, m.from, m.yes); this.sendCircles(id, m.from); return;
       case "unfriend": this.people.unfriend(id, m.id); this.sendCircles(id, m.id); return;

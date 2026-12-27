@@ -8,6 +8,8 @@ import { createRequire } from "node:module";
 import type { DatabaseSync } from "node:sqlite";
 import { FRIEND_MAX, FRIEND_RESULTS } from "../src/platform/friends";
 import type { Person } from "../src/platform/friends";
+import { BOARD_SIZE } from "../src/platform/standings";
+import type { Board, RealStandings } from "../src/platform/standings";
 import type { SpeciesId } from "../src/engine";
 
 // Asked for by name at run time: the test runner's bundler is older than this module and
@@ -32,7 +34,8 @@ export class People {
       PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS people (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, colony INTEGER NOT NULL,
-        species TEXT NOT NULL, avatar TEXT, seen INTEGER NOT NULL
+        species TEXT NOT NULL, avatar TEXT, seen INTEGER NOT NULL,
+        climb INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS people_name ON people (name COLLATE NOCASE);
       CREATE TABLE IF NOT EXISTS friends (
@@ -47,14 +50,21 @@ export class People {
       );
       CREATE INDEX IF NOT EXISTS asks_to ON asks ("to");
     `);
+    // A database from before the leaderboards has everybody in it and no Infinite scores.
+    const columns = this.db.prepare("PRAGMA table_info(people)").all() as unknown as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === "climb")) this.db.exec("ALTER TABLE people ADD COLUMN climb INTEGER NOT NULL DEFAULT 0");
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS people_colony ON people (colony);
+      CREATE INDEX IF NOT EXISTS people_climb ON people (climb);
+    `);
   }
 
-  save(person: Person): void {
+  save(person: Person & { climb?: number }): void {
     this.db.prepare(`
-      INSERT INTO people (id, name, colony, species, avatar, seen) VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO people (id, name, colony, species, avatar, climb, seen) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, colony = excluded.colony,
-        species = excluded.species, avatar = excluded.avatar, seen = excluded.seen
-    `).run(person.id, person.name, person.colony, person.species, person.avatar ?? null, Date.now());
+        species = excluded.species, avatar = excluded.avatar, climb = excluded.climb, seen = excluded.seen
+    `).run(person.id, person.name, person.colony, person.species, person.avatar ?? null, person.climb ?? 0, Date.now());
   }
 
   get(id: string): Person | null {
@@ -69,6 +79,22 @@ export class People {
       "SELECT * FROM people WHERE id <> ? AND name LIKE ? ESCAPE '\\' ORDER BY seen DESC LIMIT ?",
     ).all(me, like, FRIEND_RESULTS) as unknown as Row[];
     return rows.map(personOf);
+  }
+
+  /** One leaderboard: the best on it, how many there are, and how many are above `me`. */
+  standings(board: Board, me: string): RealStandings {
+    // The column is one of two names of our own, never anything a phone sent.
+    const score = board === "climb" ? "climb" : "colony";
+    const count = (where: string, ...args: number[]): number =>
+      (this.db.prepare(`SELECT COUNT(*) AS n FROM people WHERE ${where}`).get(...args) as { n: number }).n;
+    const rows = this.db.prepare(
+      `SELECT *, ${score} AS score FROM people WHERE ${score} > 0 ORDER BY ${score} DESC, id LIMIT ?`,
+    ).all(BOARD_SIZE) as unknown as Array<Row & { score: number }>;
+    const mine = this.db.prepare(`SELECT ${score} AS score FROM people WHERE id = ?`).get(me) as { score: number } | undefined;
+    return {
+      board, total: count(`${score} > 0`), above: count(`${score} > ?`, mine?.score ?? 0),
+      top: rows.map((r) => ({ id: r.id, name: r.name, species: r.species as SpeciesId, avatar: r.avatar, score: r.score })),
+    };
   }
 
   friendsOf(id: string): Array<Person & { since: number }> {
