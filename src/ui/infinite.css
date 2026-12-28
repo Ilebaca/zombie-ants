@@ -47,7 +47,7 @@
   transition: transform 340ms cubic-bezier(.2, .9, .3, 1);
 }
 #modes .modeslide.held .mode-card { transition: none; }
-#app #modes .mode-card.on:not(#modeRanked):active { filter: brightness(.94); }
+#app #modes .mode-card.on:active { filter: brightness(.94); }
 #app #modes .mode-card:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
 /* The painting is the card. */
 #modes .mode-art { display: block; width: 100%; height: auto; aspect-ratio: 520 / 662; border-radius: inherit; object-fit: cover; pointer-events: none; }

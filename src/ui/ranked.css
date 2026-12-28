@@ -1,0 +1,62 @@
+/* RANKED: a page for each league, side by side, each filling the screen. */
+#app #ranked { display: block; padding: 0; overflow: hidden; overflow: clip; }
+.rktop { position: absolute; z-index: 3; top: max(12px, calc(var(--screen-top, 0px))); left: 16px; }
+.rkrail { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.rkrail::-webkit-scrollbar { display: none; }
+.rkpage {
+  position: relative; box-sizing: border-box;
+  display: grid; flex: 0 0 100%; grid-template-rows: minmax(0, 1fr) auto; justify-items: center;
+  min-width: 0; height: 100%; overflow: hidden;
+  padding-top: max(16px, var(--screen-top, 0px));
+  padding-bottom: max(12px, var(--safe-bottom, 0px));
+  scroll-snap-align: start; scroll-snap-stop: always;
+}
+.rkback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+/* The climb is drawn 360 by 545 and scaled to whatever is left over the buttons. */
+.rkroom { position: relative; container-type: size; width: 100%; height: 100%; }
+.rkstage { --r: min(calc(100cqw / 360), calc(100cqh / 545)); position: absolute; top: 50%; left: 50%; width: calc(360 * var(--r)); height: calc(545 * var(--r)); transform: translate(-50%, -50%); }
+.rkstage > * { position: absolute; }
+.rkmask { user-select: none; }
+.rkstage > .rkmask, .rkstage > .rktitle { left: 50%; transform: translate(-50%, -50%); }
+.rkstage > .rktitle { width: auto; height: calc(27 * var(--r)); }
+.rkglow { top: calc(-60 * var(--r)); left: 50%; width: calc(260 * var(--r)); height: calc(190 * var(--r)); border-radius: 50%; background: rgba(255, 255, 255, .5); filter: blur(calc(26 * var(--r))); transform: translateX(-50%) scale(.6); }
+.rkpole { left: 50%; box-sizing: border-box; width: calc(18 * var(--r)); border: solid #000; border-width: 0 max(1.5px, calc(1.6 * var(--r))); background: #fff6e4; transform: translateX(-50%); }
+.rkpole i { position: absolute; bottom: 0; left: 0; width: 100%; background: #ffd91a; }
+/* The light down one side of it. */
+.rkpole i::after { content: ""; position: absolute; inset: 0 0 0 62%; background: #ffe763; }
+.rkpole.part i { box-sizing: border-box; border-top: max(1.5px, calc(1.6 * var(--r))) solid #000; }
+.rkneed { color: #fff; font: 400 var(--fs-small)/1 var(--font-display); opacity: .75; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); transform: translateY(-50%); }
+.rkflag { --b: max(1.5px, calc(1.6 * var(--r))); padding: calc(5 * var(--r)) calc(12 * var(--r)); border: max(1.5px, calc(1.6 * var(--r))) solid #000; border-radius: calc(4 * var(--r)); background: #ffd91a; color: #fff; font: 400 var(--fs-title)/1 var(--font-display); white-space: nowrap; transform: translateY(-50%); --o: calc(1.5 * var(--r));
+  text-shadow: var(--o) 0 #000, calc(-1 * var(--o)) 0 #000, 0 var(--o) #000, 0 calc(-1 * var(--o)) #000,
+    var(--o) var(--o) #000, calc(-1 * var(--o)) var(--o) #000, var(--o) calc(-1 * var(--o)) #000, calc(-1 * var(--o)) calc(-1 * var(--o)) #000 !important; }
+.rkflag::before { content: ""; position: absolute; top: 50%; right: 100%; width: calc(8 * var(--r)); height: calc(14 * var(--r)); margin-right: calc(var(--b) - 1px); background: #000; clip-path: polygon(100% 0, 0 50%, 100% 100%); transform: translateY(-50%); }
+.rkflag::after { content: ""; position: absolute; top: 50%; right: 100%; width: calc(7 * var(--r)); height: calc(10 * var(--r)); margin-right: -1px; background: #ffd91a; clip-path: polygon(100% 0, 0 50%, 100% 100%); transform: translateY(-50%); }
+.rkfoot { position: relative; display: grid; gap: 14px; width: min(72%, 380px); }
+#app .rkfoot :is(.rkplay, .rkboard) { width: 100%; margin: 0; }
+#app .rkfoot .rkplay { font-size: var(--fs-hero); }
+#app .rkfoot .rkboard { min-height: 48px; background: var(--hud-card) !important; color: var(--hud-ink) !important; font-family: var(--font-display); font-size: var(--fs-title); font-weight: 400; }
+.rkseason { margin: 0; color: #fff; font-size: var(--fs-small); font-weight: 900; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+/* Divine: one mask, its name and a number. */
+.rkstage > .rkmask.rkbig { top: calc(215 * var(--r)); width: calc(190 * var(--r)); height: calc(190 * var(--r)); }
+.rkstage > .rktitle.rkbig { top: calc(338 * var(--r)); height: calc(48 * var(--r)); }
+.rkcount { top: calc(392 * var(--r)); left: 50%; padding: calc(7 * var(--r)) calc(14 * var(--r)); border: max(1.5px, calc(1.6 * var(--r))) solid #2a1016; border-radius: calc(4 * var(--r)); background: #fffaf0; color: #2a1016; font: 400 var(--fs-title)/1 var(--font-display); white-space: nowrap; transform: translate(-50%, -50%); }
+.is-divine .rkseason { color: #4a3550; text-shadow: none; }
+
+/* ---- a rank anywhere else: the mask with its number on it */
+.rkbadge { position: relative; display: block; }
+.rkbadge .rkmask { display: block; width: 100%; height: 100%; }
+.rknum { position: absolute; right: -4%; bottom: -6%; width: auto; height: 38%; }
+#home .homefabs .rankedfab .rkbadge { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+#home .homefabs .rankedfab .rknum { width: auto; height: calc(15 * var(--u)); }
+.rkbar { height: 12px; overflow: hidden; border-radius: 99px; background: var(--hud-well); }
+.rkbar i { display: block; height: 100%; background: #ffd91a; }
+.payouts.two { grid-template-columns: 1fr 1fr; }
+/* On the result card: the rank, and how much of it is behind them. */
+.rkresult { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 4px 12px; margin: 10px 0; padding: 10px 14px 12px 10px; border-radius: var(--r-btn); background: var(--hud-well); text-align: left; }
+.rkresult .rkmask { grid-row: 1 / 3; width: 56px; height: 56px; }
+.rkresult b { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-body); font-weight: 900; color: var(--hud-ink); }
+.rkresult b span { color: var(--hud-dim); font-variant-numeric: tabular-nums; }
+.rkresult .rkbar { background: #000; }
+#leaderboard .lb-row.ranked { grid-template-columns: 40px 40px minmax(0, 1fr) 34px auto; }
+#leaderboard .lb-row .rkmask { width: 34px; height: 34px; }
+.mmk-colony .rkmask { width: 1.7em; height: 1.7em; margin-right: 5px; vertical-align: middle; }

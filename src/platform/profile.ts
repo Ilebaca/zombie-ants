@@ -12,6 +12,8 @@ import {
   looksFor, researchCost, combatPower,
 } from "../engine";
 import { defaultName, isNamed } from "./names";
+import { inSeason, rankedAfter, rankedOf } from "./ranked";
+import type { Ranked } from "./ranked";
 import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId, WeekendRule } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
@@ -98,6 +100,8 @@ export interface MatchFacts {
   queens?: number;
   /** Won by capturing the enemy nest, rather than by surrender or an objective. */
   byNest?: boolean;
+  /** It was a ranked one, against somebody on this many points if they had any. */
+  ranked?: { theirs: number | null };
 }
 
 export interface ClimbBest { best: number; rows: number }
@@ -268,6 +272,8 @@ export interface Profile {
   climb: ClimbBest;
   /** This week, for the weekly leaderboards (standings.ts). */
   week: PlayedWeek;
+  /** Ranked: this season's points, and what is needed to find an even match (ranked.ts). */
+  ranked: Ranked;
   crowns: number;
   /** Colony level: total XP earned, and which level rewards have been taken. */
   xp: number;
@@ -366,6 +372,7 @@ export function defaultProfile(): Profile {
     questStreak: 0,
     weekend: { ...NO_WEEKEND, claimed: [] },
     climb: { best: 0, rows: 0 },
+    ranked: rankedOf(null),
     week: { at: 0, from: 0, climb: 0 },
     crowns: 0,
     xp: 0,
@@ -544,6 +551,7 @@ export function normalise(raw: unknown): Profile {
     weekend: weekendOf(p.weekend),
     climb: { best: int(p.climb?.best, 0, 1e9, 0), rows: int(p.climb?.rows, 0, 1e9, 0) },
     week: { at: int(p.week?.at, 0, 1e14, 0), from: int(p.week?.from, 0, Number.MAX_SAFE_INTEGER, 0), climb: int(p.week?.climb, 0, 1e9, 0) },
+    ranked: rankedOf(p.ranked),
     crowns: int(p.crowns, 0, 1e6, 0),
     xp: int(p.xp, 0, 1e9, 0),
     claimedLevels: Array.isArray(p.claimedLevels)
@@ -764,7 +772,7 @@ function matchLogs(raw: unknown): MatchLog[] {
     && typeof (m as MatchLog).you === "string" && (m as MatchLog).you in SPECIES
     && typeof (m as MatchLog).foe === "string" && (m as MatchLog).foe in SPECIES)
     .slice(0, HISTORY_MAX)
-    .map(({ record, ...m }) => ({
+    .map(({ record, points, ...m }) => ({
       // The record is taken OFF and only put back when it is readable. Spreading it and
       // adding a good one back on top cannot remove a bad one — which left a `record`
       // that was a bare string on the entry, and `canReplay` then read `.moves` off it.
@@ -778,6 +786,7 @@ function matchLogs(raw: unknown): MatchLog[] {
       playedMs: num(m.playedMs, 1e12),
       colonyBefore: num(m.colonyBefore, 1e15),
       colonyAfter: num(m.colonyAfter, 1e15),
+      ...(typeof points === "number" && Number.isFinite(points) ? { points: Math.max(-1000, Math.min(1000, Math.round(points))) } : {}),
       ...(Array.isArray(record?.moves) && record?.setup ? { record:{...record,setup:{...record.setup,rulesVersion:record.setup.rulesVersion ?? 1}} } : {}),
     }));
 }
@@ -896,6 +905,7 @@ export class ProfileStore {
     const beforeCrystals = this.profile.pheromone;
     // A new week is counted from what the colony was before anything happened in it.
     const at = weekOf();
+    this.profile.ranked = inSeason(this.profile.ranked);
     if (this.profile.week.at !== at) this.profile.week = { at, from: this.profile.colony, climb: 0 };
     fn(this.profile);
     this.profile = normalise(this.profile);
@@ -1225,6 +1235,11 @@ export class ProfileStore {
     });
   }
 
+  /** Where they stand in ranked, in the season it is now. */
+  ranked(): Ranked { return inSeason(this.profile.ranked); }
+  /** They have been shown how last season ended. */
+  rankedTold(): void { this.update((p) => { p.ranked = { ...p.ranked, ended: null }; }); }
+
   isUnlocked(id: SpeciesId): boolean { return this.profile.unlocked.includes(id); }
 
   /** Ground taken during a match, folded in once rather than a write per capture. */
@@ -1258,7 +1273,9 @@ export class ProfileStore {
         p.stats.winStreak = 0;
       }
       const beforeColony = p.colony;
-      p.colony = grownColony(beforeColony, won);
+      // One or the other: ranked is played for its own points and leaves the colony alone.
+      if (match.ranked) p.ranked = rankedAfter(p.ranked, won, match.ranked.theirs, beforeColony);
+      else p.colony = grownColony(beforeColony, won);
       const gained = Math.min(1e15, p.colony) - beforeColony;
       if (won && gained > 0) {
         p.pendingHomeGain = {

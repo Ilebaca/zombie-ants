@@ -4,13 +4,14 @@
  * Search cancellation and the seamless roster loop are owned here.
  */
 import type { Opponent } from "../platform";
-import { compact, faceOf } from "../platform";
+import { compact, exact, faceOf, placeOf } from "../platform";
 import { SPECIES, NEUTRAL_MODS, combatPower } from "../engine";
 import type { SpeciesId } from "../engine";
 import { SPECIES_COL } from "../render";
 import { avatarFace, el } from "./chrome";
 import { cutCoverFor } from "./covers";
 import { powerTag } from "./power-tag";
+import { rankMask } from "./ranked";
 
 /** One side's card. The player's is fixed; the opponent's is what the reel lands on. */
 export interface Seat {
@@ -22,6 +23,8 @@ export interface Seat {
   /** Active combat loadout, supplied by the match setup owner. */
   power?: number;
   level?: number;
+  /** Ranked points, shown instead of the troops when that is what is being played for. */
+  points?: number;
 }
 
 export interface MatchmakingOptions {
@@ -187,7 +190,8 @@ function seatCard(seat: Seat): HTMLElement {
    * other; the face is a face. Same shape the species page's name row already uses, and
    * the tag un-absolutes itself the same way.
    */
-  const troops = el("span", "mmk-colony", `${compact(seat.colony)} troops`);
+  const troops = el("span", "mmk-colony", seat.points === undefined ? `${compact(seat.colony)} troops` : exact(seat.points));
+  if (seat.points !== undefined) troops.prepend(rankMask(placeOf(seat.points)));
   troops.style.color = (SPECIES_COL[seat.species] ?? SPECIES_COL.fire)[1] as string;
   const stats = el("div", "mmk-stats");
   stats.append(troops, powerTag(seat.power ?? combatPower(seat.species, NEUTRAL_MODS).total,

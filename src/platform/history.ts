@@ -47,6 +47,8 @@ export interface MatchLog {
   /** What the colony was worth before and after: the number the game is played for. */
   colonyBefore: number;
   colonyAfter: number;
+  /** The ranked points it won or lost, when it was played for those instead. */
+  points?: number;
   /** The moves, when they were short enough to keep. */
   record?: MatchRecord;
 }

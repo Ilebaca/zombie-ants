@@ -10,7 +10,7 @@ import type { MatchSetup, Player, SpeciesId, WeekendRule } from "../engine";
 import type { ShapeId } from "../engine";
 import {
   DemoGateway, LocalMatchmaker, LocalSupportGateway, Online, OnlineClient, ProfileStore,
-  SEARCH_MS, SKINS, isNamed, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
+  SEARCH_MS, SKINS, isNamed, kitOf, placeName, placeOf, rivalPoints, strengthOf, wantsPerson, SuspendStore, WEEKENDS, weekendAt, weekendOwed, isNative, liveKey, loadoutFrom, TOUR_VERSION, reelOf, campaignOpponent, chapterOf, faceOf, makeFeedback,
   scoreQuestEvents,
 } from "../platform";
 import type {
@@ -53,6 +53,7 @@ import type { PracticeLevel } from "./practice";
 import { buildSetup, rollAISpecies, rollShape } from "./setup";
 import { InfiniteScreen, buildClimbResult, climbAbilityOf } from "./infinite";
 import { buildModes, warmModes } from "./modes";
+import { buildRanked, rankBadge, warmRanked } from "./ranked";
 import { ReplayScreen, buildHistory } from "./history";
 import { canReplay } from "../platform";
 import { LocalAccounts } from "../platform";
@@ -98,7 +99,7 @@ type ScreenId =
   | "anthill" | "antarium" | "antup" | "achievements" | "quests" | "profile"
   | "challenges" | "rules" | "settings" | "news" | "friends" | "support"
   | "luckyhatch" | "shop" | "inventory" | "keepsafe"
-  | "avatars" | "leaderboard" | "room" | "inbox" | "weekend" | "modes" | "climbers" | "practice";
+  | "avatars" | "leaderboard" | "room" | "inbox" | "weekend" | "modes" | "climbers" | "practice" | "ranked";
 
 /**
  * Is this press on something that ACTS?
@@ -140,6 +141,8 @@ export class App {
   private climb: InfiniteScreen | null = null;
   /** The weekend rule the next match is for, from pressing Play on the event until leaving it. */
   private weekendRule: WeekendRule | null = null;
+  /** The matches being set up and searched for are for ranked points. */
+  private ranked = false;
   private overlay: HTMLElement | null = null;
   private nav: HTMLElement | null = null;
   /** Which colony the #antup page is showing. */
@@ -167,6 +170,8 @@ export class App {
   private walkthrough = false;
   /** Everybody else (platform/online). Offline until `enableOnline`, and in a build with no server. */
   private online = this.lineTo(new OnlineClient({ me: () => this.me() }));
+  /** What the leaderboard was opened from, which is where its way back goes. */
+  private boardFrom: "home" | "ranked" = "home";
   /** A match a person was found for, until the board opens on it. */
   private seated: LiveMatch | null = null;
   /** The end of a match nobody was watching, held back while another is being played. */
@@ -365,10 +370,10 @@ export class App {
       tag.setAttribute("aria-hidden", "true");
       return tag;
     };
-    const fab = this.host.querySelector<HTMLElement>(".friendsfab");
-    if (fab) {
-      setTag(fab, ".frwaiting", waiting > 0, count("frwaiting"));
-      fab.setAttribute("aria-label", waiting ? `Friends, ${waiting} waiting` : "Friends");
+    const menu = this.host.querySelector<HTMLElement>(".settingsfab");
+    if (menu) {
+      setTag(menu, ".frwaiting", waiting > 0, count("frwaiting"));
+      menu.setAttribute("aria-label", waiting ? `Menu. Friends, ${waiting} waiting` : "Menu");
     }
     // From anywhere else in the deck, Home is the way there.
     const home = this.nav?.querySelector<HTMLElement>('.navitem[data-nav="home"]');
@@ -490,7 +495,7 @@ export class App {
   start(): void {
     this.applyFeedbackPrefs();
     // Once the first screen has had the network to itself.
-    setTimeout(warmModes, 1500);
+    setTimeout(() => { warmModes(); warmRanked(this.profile.ranked().points); }, 1500);
     /*
      * ONE LISTENER FOR EVERY PRESS IN THE APP.
      *
@@ -1028,7 +1033,7 @@ export class App {
     if (id !== "home") this.leaveHome();
     // Walking away from the room is leaving it.
     if (id !== "room") this.online.leaveParty();
-    if (id !== "formation") this.weekendRule = null;
+    if (id !== "formation") { this.weekendRule = null; this.ranked = false; }
     this.activeScreen = id;
     queueMicrotask(() => {
       this.syncMailBadge();
@@ -1291,6 +1296,7 @@ export class App {
       () => this.closeMenu(),
       this.profile.unread(),
       this.mailbox.unread(this.live?.messages ?? []),
+      this.online.waiting,
     );
     this.host.appendChild(this.menu);
     this.menu.classList.remove("hidden");
@@ -1359,7 +1365,15 @@ export class App {
         onBack: () => this.show("home"),
         onBoard: () => this.show("formation"),
         onInfinite: () => this.show("climbers"),
+        onRanked: () => this.show("ranked"),
         onPractice: () => this.show("practice"),
+      });
+    }
+    if (id === "ranked") {
+      return buildRanked({
+        profile: this.profile, onBack: () => this.show("home"),
+        onPlay: () => { this.ranked = true; this.show("formation"); },
+        onBoard: () => { this.boardFrom = "ranked"; this.show("leaderboard"); },
       });
     }
     if (id === "practice") {
@@ -1509,8 +1523,11 @@ export class App {
       });
     }
     if (id === "leaderboard") {
+      const from = this.boardFrom;
+      this.boardFrom = "home";
       return buildLeaderboard({
-        profile: this.profile, online: this.online, onBack: () => this.show("home"),
+        profile: this.profile, online: this.online, onBack: () => this.show(from),
+        ...(from === "ranked" ? { board: "ranked" as const } : {}),
         entry: () => this.entry(),
       });
     }
@@ -1826,13 +1843,14 @@ export class App {
     board.appendChild(icon("trophy", 26));
     board.onclick = () => this.show("leaderboard");
 
-    const friends = el("button", "dailyfab friendsfab");
-    friends.title = "Friends";
-    friends.setAttribute("aria-label", "Friends");
-    friends.appendChild(hudMark("friends", 36, 26));
-    friends.onclick = () => this.show("friends");
+    const place = placeOf(this.profile.ranked().points);
+    const ranked = el("button", "dailyfab rankedfab");
+    ranked.title = "Ranked";
+    ranked.setAttribute("aria-label", `Ranked, ${placeName(place)}`);
+    ranked.appendChild(rankBadge(place));
+    ranked.onclick = () => this.show("ranked");
 
-    fabs.append(settings, friends, board, hatch);
+    fabs.append(settings, ranked, board, hatch);
     // Only while it is on, or still owes something. The challenges screen has it every day.
     const event = weekendAt(), owed = weekendOwed(this.profile.weekend()).length > 0;
     if (event.live || owed) {
@@ -1903,7 +1921,7 @@ export class App {
     const screen: MatchmakingScreen = this.openMatchmaking({
       // Colonies about the player's own size, so the faces going past are ones they could
       // plausibly be seated against.
-      roster: reelOf(me.colony),
+      roster: reelOf(me.colony).map((foe) => this.ranked ? { ...foe, points: rivalPoints(this.profile.ranked().points) } : foe),
       opponentPower: (foe) => foe.human ? foe.power ?? 0 : this.computer(foe).power.total,
       opponentLevel: (foe) => foe.human ? foe.level ?? 0 : this.computer(foe).mods.researchLevel ?? 0,
       search: () => this.seek(me.colony, screen.signal),
@@ -1915,21 +1933,27 @@ export class App {
   /** What a computer opponent has. Asked again about the same one, the answer is the same. */
   private computer(foe: Pick<Opponent, "species" | "name">): CampaignOpponent {
     const who = [...foe.name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
-    return campaignOpponent(chapterOf(this.profile.get().colony), foe.species, this.profile.fielding(this.choices.species), who);
+    const mine = this.profile.fielding(this.choices.species), { colony } = this.profile.get();
+    if (!this.ranked) return campaignOpponent(chapterOf(colony), foe.species, mine, who);
+    // In ranked it is as strong as this player needs, not as their chapter says (platform/ranked.ts).
+    const { chapter, extra } = kitOf(strengthOf(this.profile.ranked(), colony));
+    return campaignOpponent(chapter, foe.species, mine, who, extra);
   }
 
   /** A person if there is one, and the AI if there is not. */
   private async seek(colony: number, signal: AbortSignal): Promise<Opponent> {
     const began = Date.now();
     // The weekend is played against the computer: the server only knows the usual rules.
-    const live = this.weekendRule ? null : await this.online.find(this.entry(), signal);
+    const { ranked } = this, { points } = this.profile.ranked();
+    const live = this.weekendRule || (ranked && !wantsPerson(points)) ? null : await this.online.find(this.entry(), signal, ranked);
     if (live) return this.seat(live);
     // However long that took comes off the wait, so nobody pays for two searches. And no
     // two searches take the same time: people turn up when they turn up.
     const wait = SEARCH_MS * (0.5 + 0.5 * Math.random());
     // The computer never goes by the name of a real player, this one included.
     const taken = async (names: string[]): Promise<string[]> => [...await this.online.taken(names), this.profile.get().name];
-    return new LocalMatchmaker(Math.max(0, wait - (Date.now() - began)), Math.random, taken).find(colony, signal, this.profile.history);
+    const foe = await new LocalMatchmaker(Math.max(0, wait - (Date.now() - began)), Math.random, taken).find(colony, signal, this.profile.history);
+    return ranked ? { ...foe, points: rivalPoints(points) } : foe;
   }
 
   /** Hold a match somebody was found for until the board opens on it. */
@@ -1950,7 +1974,8 @@ export class App {
     const screen = new MatchmakingScreen(this.host, {
       ...opts,
       you: { name: me.name, colony: me.colony, species, avatar: faceOf(me.avatar),
-        power: this.profile.powerFor(species).total, level: me.research[species]?.level ?? 0 },
+        power: this.profile.powerFor(species).total, level: me.research[species]?.level ?? 0,
+        ...(this.ranked ? { points: this.profile.ranked().points } : {}) },
       // The halves are still parting: the match starts under them, so the opening
       // plays through the widening gap rather than after it.
       onFound: (foe) => {
@@ -2006,7 +2031,7 @@ export class App {
 
   /** Leaving the setup screen abandons whatever flow it was opened for. */
   private leaveSetup(): void {
-    this.show(this.weekendRule ? "weekend" : "home");
+    this.show(this.ranked ? "ranked" : this.weekendRule ? "weekend" : "home");
   }
 
   /* ------------------------------------------------------------------- INFINITE */
@@ -2072,7 +2097,7 @@ export class App {
     // its render loop and timers keep running behind the new one.
     this.clearMatch();
     if (live) this.online.current = live;
-    else if (!resume && !tutorial) this.online.played(practice ? "practice" : this.weekendRule ? "weekend" : "board");
+    else if (!resume && !tutorial) this.online.played(practice ? "practice" : this.ranked ? "ranked" : this.weekendRule ? "weekend" : "board");
     /** Where this match is written down, and what was written before if it was put down. */
     const shelf = live || resume?.live ? this.heldLive : this.suspended;
     const before = live && shelf.peek()?.live === live.id ? shelf.peek() : resume;
@@ -2090,6 +2115,10 @@ export class App {
     // (engine/protocol.ts), and a different opponent species would replay a different board.
     const aiSpecies = opening?.species.ai ?? foe?.species ?? rollAISpecies(this.choices.species);
     const friendly = live?.friendly ?? resume?.friendly ?? false;
+    /** Played for ranked points, and what the other side has of them. */
+    const ranked = live ? (live.ranked ? { theirs: live.foe.points ?? null } : null)
+      : resume ? resume.ranked ?? null
+        : this.ranked && !tutorial && !practice ? { theirs: foe?.points ?? null } : null;
     const mySpecies = opening?.species.you ?? this.choices.species;
     const map = opening?.map ?? this.choices.map;
     // The one across the board is remembered with the match, so a name and a colony size
@@ -2210,6 +2239,7 @@ export class App {
         setup,
         ...(live ? { live: live.id } : resume?.live ? { live: resume.live } : {}),
         ...(friendly ? { friendly } : {}),
+        ...(ranked ? { ranked } : {}),
         moves: [...held.record],
         playedMs: held.playedMs,
         queens: queensTaken,
@@ -2343,6 +2373,7 @@ export class App {
           queens: queensTaken,
           map,
           species: mySpecies,
+          ranked: ranked ?? undefined,
           foe: {
             species: aiSpecies,
             name: seated?.name ?? "",
@@ -2353,6 +2384,8 @@ export class App {
             moves: [...(this.match?.record ?? [])],
           },
         });
+        // Another one is another of the same, for a match that was picked back up as well.
+        this.ranked = !!ranked;
         this.showResult(winner, recap);
       },
     });

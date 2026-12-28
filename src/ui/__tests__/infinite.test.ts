@@ -123,16 +123,11 @@ describe("the slider", () => {
     expect(lines()).toEqual([false, true, false, false]);
   });
 
-  it("shows Ranked and does not play it, until there is a ranked game", () => {
+  it("goes to the ladder from Ranked", () => {
     $("#goPlay")!.click();
     $("#modeRanked")!.click();
-    const next = $("#modesNext") as HTMLButtonElement;
-    expect([middle(), next.textContent, next.disabled]).toEqual(["modeRanked", "Coming soon", true]);
-    $("#modeRanked")!.click();
-    next.click();
-    expect($("#modes")!.classList.contains("hidden"), "it went somewhere").toBe(false);
-    swipe(-150);
-    expect([middle(), next.textContent, next.disabled]).toEqual(["modePractice", "Next", false]);
+    $("#modesNext")!.click();
+    expect($("#ranked")!.classList.contains("hidden")).toBe(false);
   });
 
   it("has a Next under it, for whichever is in the middle", () => {
@@ -155,7 +150,7 @@ describe("the slider", () => {
     $("#goPlay")!.click();
     const cards = Array.from(host.querySelectorAll(".mode-card"));
     expect(cards.map((c) => c.textContent)).toEqual(["", "4,118", "", ""]);
-    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["9x9", "Infinite. Best score 4,118", "Ranked. Coming soon", "9x9 practice"]);
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["9x9", "Infinite. Best score 4,118", "Ranked", "9x9 practice"]);
     expect(cards.map((c) => Array.from(c.querySelectorAll("img"), (i) => /[a-z]+\.(webp|svg)/.exec(i.src)?.[0])))
       .toEqual(["board", "infinite", "ranked", "practice"].map((m) => [`${m}.webp`, `${m}.svg`]));
   });

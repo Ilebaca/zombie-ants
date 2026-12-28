@@ -51,6 +51,8 @@ export class OnlineClient {
   id: string | null = null;
   /** What the server calls this player. Null until it has said, and from one too old to. */
   name: string | null = null;
+  /** Whether the server has a ranked queue and board. One too old would hang up on the question. */
+  ranked = false;
   /** Why the server will not have this phone, if it will not. */
   refused: TurnedAway | null = null;
   /** A match is on, so a dropped line is put back as fast as it can be. */
@@ -186,7 +188,7 @@ export class OnlineClient {
     let message: ServerMessage;
     try { message = JSON.parse(text) as ServerMessage; } catch { return; }
     this.listenForLife();
-    if (message.t === "welcome") { this.id = message.id; this.name = message.name ?? null; this.tries = 0; this.refused = null; this.set("up"); return; }
+    if (message.t === "welcome") { this.id = message.id; this.name = message.name ?? null; this.ranked = message.ranked === true; this.tries = 0; this.refused = null; this.set("up"); return; }
     if (message.t === "turned-away") {
       // "Busy" is a matter of time, and so is an update. Nothing else is.
       if (message.why !== "busy") this.refused = message.why;

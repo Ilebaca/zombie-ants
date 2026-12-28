@@ -32,6 +32,7 @@ export interface MenuEntry {
  * something — and home carries the two things that hand you something.
  */
 export const MENU_ENTRIES: readonly MenuEntry[] = [
+  { id: "friends", icon: "friends", label: "Friends" },
   { id: "settings", icon: "gear", label: "Settings" },
   { id: "rules", icon: "book", label: "How to play" },
   { id: "news", icon: "news", label: "News" },
@@ -49,7 +50,7 @@ export const MENU_ENTRIES: readonly MenuEntry[] = [
 
 export function buildMenu(
   onPick: (id: string) => void, onDismiss: () => void, unreadNews = 0,
-  unreadMail = 0,
+  unreadMail = 0, friendsWaiting = 0,
 ): HTMLElement {
   const wrap = el("div", "menuwrap");
   wrap.id = "menuPop";
@@ -69,6 +70,9 @@ export function buildMenu(
     }
     if (entry.id === "inbox" && unreadMail > 0) {
       item.appendChild(el("span", "menudot", String(unreadMail)));
+    }
+    if (entry.id === "friends" && friendsWaiting > 0) {
+      item.appendChild(el("span", "menudot frwaiting", String(friendsWaiting)));
     }
     item.onclick = () => onPick(entry.id);
     draw.appendChild(item);

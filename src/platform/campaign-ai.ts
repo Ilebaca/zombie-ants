@@ -92,9 +92,10 @@ function changes(kit: Kit, up: boolean, player: Kit, slots: number, rarest: numb
 /**
  * The opponent this player meets. `seed` is who it is: the same one has the same things
  * however often it is asked about, and the next one has others. Chapter drives how well it
- * plays, and nothing changes once the match has started.
+ * plays, and nothing changes once the match has started. `extra` is how much more it has earned
+ * than that, as a share of what the player has: ranked asks for it at the very top.
  */
-export function campaignOpponent(chapter: number, species: SpeciesId, player: Fielded, seed: number): CampaignOpponent {
+export function campaignOpponent(chapter: number, species: SpeciesId, player: Fielded, seed: number, extra = 0): CampaignOpponent {
   const at = campaignChapter(chapter), progress = (at - 1) / 49, rand = seeded(seed);
   for (let i = 0; i < 5; i++) rand();                    // neighbouring seeds start alike
   const playerPower = combatPower(player.species, player.mods);
@@ -137,7 +138,7 @@ export function campaignOpponent(chapter: number, species: SpeciesId, player: Fi
 
   // Then a little more of this and less of that, until it comes out about level.
   const between = ([from, to]: readonly [number, number]): number => from + (to - from) * progress;
-  const target = start(species) + earned * (between(LEAST) + (between(MOST) - between(LEAST)) * rand());
+  const target = start(species) + earned * (extra + between(LEAST) + (between(MOST) - between(LEAST)) * rand());
   let best = kit, off = Infinity;
   for (let i = 0; i < 240; i++) {
     const gap = target - combatPower(species, modsOf(kit, species)).total;

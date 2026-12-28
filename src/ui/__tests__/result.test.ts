@@ -27,7 +27,7 @@ const recap = (over: Partial<Recap> = {}): Recap => ({
   mycel: 25,
   larva: null,
   leveledTo: null,
-  weekendWins: null,
+  ranked: null, weekendWins: null,
   reason: null,
   ...over,
 });
@@ -39,6 +39,16 @@ const card = (won: boolean, over: Partial<Recap> = {}): HTMLElement => {
   document.body.replaceChildren(ov);
   return ov;
 };
+
+describe("a ranked one", () => {
+  const line = (from: number, to: number): string => card(to > from, { ranked: { from, to } }).querySelector("#overRanked")!.textContent!;
+  it("says the points and the rank, and when it changed", () => {
+    expect(line(1400, 1480)).toBe("Gold I+80 · 1,480");
+    expect(line(1600, 1680)).toBe("Up to Gold II+80 · 1,680");
+    expect(line(1660, 1622)).toBe("Down to Gold I−38 · 1,622");
+    expect(card(true, { ranked: { from: 0, to: 80 } }).querySelector("#overRewards")!.children).toHaveLength(2);
+  });
+});
 
 describe("what happened", () => {
   it("names the outcome", () => {

@@ -28,6 +28,8 @@ export interface Opponent {
   power?: number;
   level?: number;
   look?: string | null;
+  /** Ranked points, when that is what is being played for. */
+  points?: number;
 }
 
 /** The longest a search goes on for before the computer sits down. */

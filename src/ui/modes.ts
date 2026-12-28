@@ -1,5 +1,5 @@
 /**
- * WHAT TO PLAY: the 9x9, Infinite, Ranked once it is built, or practice on the 9x9 against the computer. The first thing Play asks, on a slider that always
+ * WHAT TO PLAY: the 9x9, Infinite, Ranked, or practice on the 9x9 against the computer. The first thing Play asks, on a slider that always
  * opens on the 9x9: the one in the middle is full size and the other waits beside it, smaller.
  *
  * A card is a painting and nothing else, with its name as a sticker over the top edge. Both are
@@ -15,6 +15,7 @@ export interface ModesOptions {
   onBack: () => void;
   onBoard: () => void;
   onInfinite: () => void;
+  onRanked: () => void;
   onPractice: () => void;
 }
 
@@ -38,8 +39,7 @@ export function buildModes(o: ModesOptions): HTMLElement {
   root.append(...slider([
     { card: card("modeBoard", "board", "9x9"), go: o.onBoard },
     { card: infinite, go: o.onInfinite },
-    // Shown, and nothing else until there is a ranked game behind it.
-    { card: card("modeRanked", "ranked", "Ranked. Coming soon"), go: null },
+    { card: card("modeRanked", "ranked", "Ranked"), go: o.onRanked },
     { card: card("modePractice", "practice", "9x9 practice"), go: o.onPractice },
   ]));
   return root;
@@ -67,10 +67,9 @@ const TAP_PX = 8, SWIPE = 0.18;
  * The row, and the Next under it, which is for whichever card is in the middle.
  *
  * The row follows the finger and settles on whichever card is nearer the middle. A tap on the
- * one in the middle plays it, and a tap on the one beside it brings it there. One with nowhere
- * to go can be looked at and not played, and Next says so.
+ * one in the middle plays it, and a tap on the one beside it brings it there.
  */
-function slider(modes: readonly { card: HTMLElement; go: (() => void) | null }[]): HTMLElement[] {
+function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLElement[] {
   const box = el("div", "modeslide"), rail = el("div", "moderail");
   rail.append(...modes.map((m) => m.card));
   // How many there are to swipe through, and which one this is.
@@ -90,18 +89,15 @@ function slider(modes: readonly { card: HTMLElement; go: (() => void) | null }[]
     }
   };
   // The same button in the same place as on the screens that come after this one.
-  const next = el("button", "cta") as HTMLButtonElement;
+  const next = el("button", "cta", "Next");
   next.id = "modesNext";
-  next.onclick = () => modes[at]?.go?.();
+  next.onclick = () => modes[at]?.go();
   const settle = (to: number): void => {
     at = Math.max(0, Math.min(modes.length - 1, to));
     for (const [i, m] of modes.entries()) {
       m.card.classList.toggle("on", i === at);
       lines.children[i]?.classList.toggle("on", i === at);
     }
-    const ready = !!modes[at]?.go;
-    next.textContent = ready ? "Next" : "Coming soon";
-    next.disabled = !ready;
     box.classList.remove("held");
     show(at);
   };
@@ -134,7 +130,7 @@ function slider(modes: readonly { card: HTMLElement; go: (() => void) | null }[]
   for (const [i, m] of modes.entries()) {
     m.card.onclick = () => {
       if (dragged) { dragged = false; return; }
-      if (i === at) m.go?.(); else settle(i);
+      if (i === at) m.go(); else settle(i);
     };
   }
   const foot = el("div", "setupfoot");

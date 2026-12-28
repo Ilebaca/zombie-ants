@@ -164,7 +164,7 @@ describe("the bottom bar", () => {
       expect(showing(host), `${page} did not open`).toContain(page);
       expect(navShowing(host), `the bar is still standing on ${page}`).toBe(false);
     }
-    for (const [fab, page] of [["hatchfab", "luckyhatch"], ["friendsfab", "friends"], ["boardfab", "leaderboard"]] as const) {
+    for (const [fab, page] of [["hatchfab", "luckyhatch"], ["rankedfab", "ranked"], ["boardfab", "leaderboard"]] as const) {
       host.querySelector<HTMLButtonElement>(`.${fab}`)?.click();
       expect(showing(host)).toContain(page);
       expect(navShowing(host), `the bar is still standing on ${page}`).toBe(false);

@@ -14,16 +14,17 @@ import type { Profile } from "../profile";
 import type { Person } from "../friends";
 import { SKINS } from "../skins";
 import { scoreFor } from "../standings";
+import { inSeason, rankedScore } from "../ranked";
 
 export type Loadout = Pick<Profile,
-  "name" | "avatar" | "avatars" | "colony" | "climb" | "week" | "pass" | "unlocked" | "hill" | "research" | "bag" | "wearing" | "look" | "skins">;
+  "name" | "avatar" | "avatars" | "colony" | "climb" | "ranked" | "week" | "pass" | "unlocked" | "hill" | "research" | "bag" | "wearing" | "look" | "skins">;
 
 /** The slice of a save that goes with this colony. Spares and other benches stay home. */
 export function loadoutFrom(profile: Readonly<Profile>, species: SpeciesId): Loadout {
   const benches = { hill: profile.wearing.hill ?? [], [species]: profile.wearing[species] ?? [] };
   const worn = new Set(Object.values(benches).flat());
   return {
-    name: profile.name, avatar: profile.avatar, avatars: profile.avatars, colony: profile.colony, climb: profile.climb, week: profile.week,
+    name: profile.name, avatar: profile.avatar, avatars: profile.avatars, colony: profile.colony, climb: profile.climb, ranked: profile.ranked, week: profile.week,
     pass: profile.pass, unlocked: profile.unlocked, hill: profile.hill,
     research: profile.research[species] ? { [species]: profile.research[species] } : {},
     bag: profile.bag.filter((item) => worn.has(item.uid)),
@@ -32,7 +33,11 @@ export function loadoutFrom(profile: Readonly<Profile>, species: SpeciesId): Loa
 }
 
 /** Everything a player is ranked by beside their colony. The week is when theirs began. */
-export interface Scores { climb: number; week: number; weekColony: number; weekClimb: number }
+export interface Scores {
+  climb: number; week: number; weekColony: number; weekClimb: number;
+  /** The season their ranked points are from, and the points: none until they have played in it. */
+  season: number; ranked: number;
+}
 
 /** A loadout the server has read for itself. */
 export interface Fighter {
@@ -43,18 +48,20 @@ export interface Fighter {
   power: number;
   level: number;
   look: string | null;
+  /** What ranked puts them together by, played or not. */
+  points: number;
 }
 
 /** Null when they have not unlocked the colony they are asking to field. */
 export function readLoadout(raw: unknown, species: SpeciesId): Fighter | null {
   const profile = normalise(raw);
   if (!profile.unlocked.includes(species)) return null;
-  const mods = modsFrom(profile, species);
+  const mods = modsFrom(profile, species), ranked = inSeason(profile.ranked);
   const worn = profile.look[species];
   return {
     person: { name: plainName(profile.name), avatar: profile.avatar, colony: profile.colony, species },
-    scores: { climb: profile.climb.best, week: profile.week.at, weekColony: scoreFor("colony", "week", profile), weekClimb: scoreFor("climb", "week", profile) },
-    mods, power: combatPower(species, mods).total, level: mods.researchLevel ?? 0,
+    scores: { climb: profile.climb.best, week: profile.week.at, weekColony: scoreFor("colony", "week", profile), weekClimb: scoreFor("climb", "week", profile), season: ranked.season, ranked: rankedScore(ranked) },
+    points: ranked.points, mods, power: combatPower(species, mods).total, level: mods.researchLevel ?? 0,
     look: SKINS.on && worn && profile.skins.includes(worn) && lookById(worn)?.species === species ? worn : null,
   };
 }

@@ -71,6 +71,8 @@ export interface Suspended {
   live?: string;
   /** It was between friends, and pays nobody. */
   friendly?: boolean;
+  /** It was for ranked points, against somebody on this many. */
+  ranked?: { theirs: number | null };
   /** When it was put down. Rewritten after every move, so it is the last move's time. */
   at: number;
   /**
@@ -276,6 +278,7 @@ export class SuspendStore {
         ...(parsed.foe ? { foe: parsed.foe } : {}),
         ...(typeof parsed.live === "string" ? { live: parsed.live } : {}),
         ...(parsed.friendly === true ? { friendly: true } : {}),
+        ...(parsed.ranked ? { ranked: { theirs: Number.isFinite(parsed.ranked.theirs) ? parsed.ranked.theirs : null } } : {}),
         turn: Number(parsed.turn) || 1,
         at: Number(parsed.at) || 0,
         ...(Number(parsed.leftAt) ? { leftAt: Number(parsed.leftAt) } : {}),

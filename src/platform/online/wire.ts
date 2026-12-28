@@ -33,6 +33,8 @@ export interface Foe extends Person {
   level: number;
   /** What their colony is wearing (engine/skins.ts), or null for the look it was born in. */
   look: string | null;
+  /** Their ranked points. */
+  points?: number;
 }
 
 /** Everything needed to open a match, or to walk back into one. */
@@ -46,6 +48,8 @@ export interface MatchStart {
   left: number;
   /** Between friends who set it up themselves (`Party`): nothing is won or lost but the match. */
   friendly: boolean;
+  /** Played for ranked points. */
+  ranked?: boolean;
   /** Milliseconds before a missing opponent forfeits, or null while they are here. */
   foeAway: number | null;
 }
@@ -106,7 +110,7 @@ export type TurnedAway =
 /** What the game is running on, and what is played. Both are only ever counted. */
 const DEVICES = ["web", "android", "ios"] as const;
 export type Device = (typeof DEVICES)[number];
-const MODES = ["board", "weekend", "practice", "infinite"] as const;
+const MODES = ["board", "weekend", "practice", "infinite", "ranked"] as const;
 export type Mode = (typeof MODES)[number];
 
 export type ClientMessage =
@@ -120,7 +124,8 @@ export type ClientMessage =
   | { t: "away" } | { t: "back" }
   /** A match or a run began on this phone. */
   | { t: "played"; mode: Mode }
-  | { t: "find"; entry: Entry } | { t: "cancel" }
+  /** `ranked` is a queue of its own, where people are put together by their points. */
+  | { t: "find"; entry: Entry; ranked?: boolean } | { t: "cancel" }
   /** The `n`th move of the match, counting from zero. */
   | { t: "move"; match: string; n: number; move: Move }
   | { t: "sync"; match: string }
@@ -142,7 +147,7 @@ export type ClientMessage =
 
 export type ServerMessage =
   /** The name is the one this player HAS, which is not always the one their phone said. */
-  | { t: "welcome"; id: string; name?: string }
+  | { t: "welcome"; id: string; name?: string; ranked?: true }
   | { t: "named"; asked: string; ok: boolean }
   | { t: "names"; names: string[]; taken: string[] }
   | { t: "turned-away"; why: TurnedAway }
@@ -232,7 +237,7 @@ export function readClient(text: string): ClientMessage | null {
     }
     case "find": {
       const entry = readEntry(m.entry);
-      return entry && { t: "find", entry };
+      return entry && { t: "find", entry, ranked: m.ranked === true };
     }
     case "move": {
       const move = readMove(m.move);
@@ -241,7 +246,7 @@ export function readClient(text: string): ClientMessage | null {
     case "sync": case "resign": case "seen": return match === null ? null : { t: m.t, match };
     case "people": return typeof m.q === "string" ? { t: "people", q: m.q.slice(0, 18) } : null;
     case "standings":
-      return (m.board === "colony" || m.board === "climb") && (m.period === "all" || m.period === "week") && isSpecies(m.species) && isObject(m.loadout)
+      return (m.board === "colony" || m.board === "climb" || m.board === "ranked") && (m.period === "all" || m.period === "week") && isSpecies(m.species) && isObject(m.loadout)
         ? { t: "standings", board: m.board, period: m.period, species: m.species, loadout: m.loadout as unknown as Loadout } : null;
     case "ask": return isText(m.to, 40) ? { t: "ask", to: m.to } : null;
     case "answer-ask":

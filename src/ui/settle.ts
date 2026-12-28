@@ -33,6 +33,8 @@ export interface Settlement {
   map: MapId;
   species: SpeciesId;
   foe: { species: SpeciesId; name: string; human: boolean };
+  /** It was played for points, against somebody on this many. */
+  ranked?: { theirs: number | null } | undefined;
   /** The setup and the moves, so the match can be watched back (platform/history.ts). */
   record: MatchRecord;
   /*
@@ -55,12 +57,15 @@ export function settleMatch(s: Settlement): Recap {
   // off `before` afterwards is the AFTER value and every delta comes out zero.
   const beforeLarva = before.larva;
   const beforeLevel = store.level().level;
+  const beforePoints = store.ranked().points;
 
   store.recordResult(won, s.species, s.state.turn, {
     playedMs: s.playedMs,
     queens: s.queens,
     byNest: s.reason === "nest",
+    ...(s.ranked ? { ranked: s.ranked } : {}),
   });
+  const points = s.ranked ? { from: beforePoints, to: store.ranked().points } : null;
 
   // REMEMBER THE MATCH ITSELF, not just what it added up to. The career counts games and
   // wins; this is which ones. The record travels with it where it fits.
@@ -78,6 +83,7 @@ export function settleMatch(s: Settlement): Recap {
     playedMs: s.playedMs,
     colonyBefore: beforeColony,
     colonyAfter: store.get().colony,
+    ...(points ? { points: points.to - points.from } : {}),
     record: s.record,
   });
 
@@ -143,6 +149,7 @@ export function settleMatch(s: Settlement): Recap {
     larva: store.hatchOpen() ? after.larva - beforeLarva : null,
     leveledTo: level > beforeLevel ? level : null,
     weekendWins: won && rule ? after.weekend.wins : null,
+    ranked: points,
     reason: s.reason,
   };
 }

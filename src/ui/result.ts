@@ -11,9 +11,10 @@
  */
 import { SPECIES } from "../engine";
 import type { GameOverReason, Player, SpeciesId } from "../engine";
-import { WEEKEND_STEPS, compact } from "../platform";
+import { WEEKEND_STEPS, compact, exact, placeName, placeOf } from "../platform";
 import { clockOf, el, hudMark, RESOURCE_MARKS, resourceMark } from "./chrome";
 import { icon } from "./icons";
+import { rankBar, rankMask } from "./ranked";
 
 /** What happened in a match, whatever it was played for. */
 export interface Played {
@@ -40,6 +41,8 @@ export interface Recap extends Played {
    */
   larva: number | null;
   leveledTo: number | null;
+  /** Its ranked points before and after, when it was played for those and not for troops. */
+  ranked: { from: number; to: number } | null;
   /** Wins this weekend, after winning one of its matches. */
   weekendWins: number | null;
   /*
@@ -163,6 +166,17 @@ function resultFlavour(won: boolean, reason: GameOverReason | null, turns: numbe
   }
 }
 
+/** What ranked paid or cost, where that leaves them, and whether it moved them up or down. */
+function rankLine({ from, to }: { from: number; to: number }): HTMLElement {
+  const was = placeOf(from), now = placeOf(to), by = to - from;
+  const line = el("div", "rkresult"), words = el("b", undefined, now.from > was.from ? `Up to ${placeName(now)}`
+    : now.from < was.from ? `Down to ${placeName(now)}` : placeName(now));
+  line.id = "overRanked";
+  words.appendChild(el("span", undefined, `${by >= 0 ? "+" : "−"}${Math.abs(by)} · ${exact(to)}`));
+  line.append(rankMask(now), words, rankBar(to));
+  return line;
+}
+
 function payouts(recap: Recap): HTMLElement[] {
   // WHAT IT PAID. Three cells, equal width, each one a currency the player recognises
   // from the top bar — the same marks, so the card reads as the bar being fed.
@@ -184,12 +198,13 @@ function payouts(recap: Recap): HTMLElement[] {
   rewards.append(
     // The colony leads the card, because it is what the match was played for. A loss is
     // marked as one: the figure carries the colony's own green only when it went UP.
-    reward("swords", `${recap.colonyDelta >= 0 ? "+" : "−"}${compact(Math.abs(recap.colonyDelta))}`,
-      `${compact(recap.colony)} troops`, recap.colonyDelta >= 0 ? "colony" : "colony down"),
+    ...(recap.ranked ? [] : [reward("swords", `${recap.colonyDelta >= 0 ? "+" : "−"}${compact(Math.abs(recap.colonyDelta))}`,
+      `${compact(recap.colony)} troops`, recap.colonyDelta >= 0 ? "colony" : "colony down")]),
     reward("mycel", signed(recap.mycel), "mycelium", "mycel"),
     reward("star", `+${recap.xpGained}`, "colony XP", "xp"),
   );
-  const all: HTMLElement[] = [rewards];
+  const all: HTMLElement[] = recap.ranked ? [rankLine(recap.ranked), rewards] : [rewards];
+  rewards.classList.toggle("two", !!recap.ranked);
 
   /*
    * THE LARVA IS ITS OWN LINE, not a fourth payout cell.

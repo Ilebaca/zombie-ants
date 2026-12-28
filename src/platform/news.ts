@@ -52,6 +52,20 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "ranked",
+    tag: "update",
+    title: "Ranked",
+    lead: "Nine leagues, three months, and a mask for each of them.",
+    at: Date.UTC(2026, 11, 28, 18),
+    art: { kind: "mark", icon: "trophy", col: "#c9a5ff" },
+    major: true,
+    body: [
+      "Press Play and swipe to Ranked, or press the mask on Home. It is the same 9×9 and it pays the same, but you win points instead of troops, and your colony is never at risk.",
+      "A win is worth about 80 points. A defeat costs little in Bronze and more the higher you climb. You can drop a division, but never out of a league you have reached.",
+      "Climb from Bronze to Divine. After three months a new season begins and everybody starts three leagues further back.",
+    ],
+  },
+  {
     id: "rooms",
     tag: "update",
     title: "Play with friends",
@@ -59,9 +73,9 @@ export const NEWS: readonly NewsPost[] = [
     at: Date.UTC(2026, 11, 27, 16),
     art: { kind: "mark", icon: "friends", col: "#58c4ff" },
     body: [
-      "Press Friends on Home to see who is online. Press Play beside somebody and a room opens for the two of you: pick your ant and formation, press Ready, and it starts when you both have.",
+      "Open the menu on Home and press Friends to see who is online. Press the swords beside somebody and a room opens for the two of you: pick your ant and formation, press Ready, and it starts when you both have.",
       "Tap a friend to see how many times each of you has won. Matches between friends are only for that score: nobody gains or loses troops.",
-      "Somebody wants to play? There is a number on the Friends button.",
+      "Somebody wants to play? There is a number on the menu button.",
     ],
   },
   {

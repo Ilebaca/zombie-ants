@@ -11,8 +11,10 @@ import type { SpeciesId } from "../engine";
 import { winnings } from "./colony";
 import { makeRival } from "./matchmaking";
 import { nameKey } from "./names";
+import { LEAGUES, rankedScore, seasonBegan, seasonOf, startAfter } from "./ranked";
+import type { Ranked } from "./ranked";
 
-export type Board = "colony" | "climb";
+export type Board = "colony" | "climb" | "ranked";
 /** Everything there ever was, or only this week: troops gained, and the best run, since Monday. */
 export type Period = "all" | "week";
 
@@ -33,10 +35,11 @@ export interface PlayedWeek {
   climb: number;
 }
 
-/** What a player has to show on a board. Last week's numbers are nothing this week. */
+/** What a player has to show on a board. Last week's numbers are nothing this week, and ranked is only ever this season's. */
 export function scoreFor(
-  board: Board, period: Period, p: { colony: number; climb: { best: number }; week: PlayedWeek }, now: number = Date.now(),
+  board: Board, period: Period, p: { colony: number; climb: { best: number }; ranked: Ranked; week: PlayedWeek }, now: number = Date.now(),
 ): number {
+  if (board === "ranked") return rankedScore(p.ranked, now);
   if (period === "all") return board === "colony" ? p.colony : p.climb.best;
   if (p.week.at !== weekOf(now)) return 0;
   return board === "colony" ? Math.max(0, p.colony - p.week.from) : p.week.climb;
@@ -124,8 +127,24 @@ function ran(rival: Rival, at: number, now: number): number {
   return rand() < 0.7 && day * 0.85 < through(at, now) ? Math.round(rival.climb * (0.35 + rand() * 0.65)) : 0;
 }
 
+/** Where a rival ends a season: a crowd in the middle leagues, and a few past the top of them. */
+function finish(rival: Rival, season: number): number {
+  const rand = seeded(rival.seed * 211 + season * 4409 + 17);
+  const top = (LEAGUES[LEAGUES.length - 1] as { from: number }).from;
+  return Math.round(top * (0.08 + 1.25 * (0.6 * rival.climb / FURTHEST + 0.4 * rand()) ** 1.6));
+}
+
+/** A rival's ranked points: from where last season left it to where this one will, a few hours at a time. */
+function rankedPoints(rival: Rival, now: number): number {
+  const season = seasonOf(now), began = seasonBegan(season);
+  const from = season > 1 ? startAfter(finish(rival, season - 1)) : 0, to = Math.max(from, finish(rival, season));
+  const gone = Math.min(1, Math.max(0, Math.floor((now - began) / (DAY / 6)) / ((seasonBegan(season + 1) - began) / (DAY / 6))));
+  return Math.round(from + (to - from) * gone ** 0.8);
+}
+
 /** One rival's score. All time is what it was counted at and every week since, so the two agree. */
 function scoreOf(rival: Rival, board: Board, period: Period, now: number): number {
+  if (board === "ranked") return rankedPoints(rival, now);
   const at = weekOf(now);
   if (board === "climb") return period === "all" ? rival.climb : ran(rival, at, now);
   if (period === "week") return gained(rival, at, now);

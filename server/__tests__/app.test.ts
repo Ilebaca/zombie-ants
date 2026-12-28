@@ -85,7 +85,7 @@ class Phone {
     socket.close = hang;
     socket.send = (text) => setTimeout(() => {
       const m = readClient(text);
-      if (olderServer && (m?.t === "name" || m?.t === "names")) { line.close("bad-message"); return; }
+      if (olderServer && (m?.t === "name" || m?.t === "names" || (m?.t === "played" && m.mode === "ranked") || (m?.t === "find" && m.ranked))) { line.close("bad-message"); return; }
       if (!open || !m || at !== lobby) return;
       if (m.t === "hello") player = lobby.enter(line, m); else if (player) lobby.hear(player, m);
       else if (m.t === "names") lobby.names(line, m.names);
@@ -106,7 +106,7 @@ class Phone {
     await wait(60);
   }
   async friends(tab = "list"): Promise<void> {
-    if (!this.see("#friends")) await this.press(".friendsfab");
+    if (!this.see("#friends")) { await this.press(".settingsfab"); await this.press('.menuitem[data-go="friends"]'); }
     if (tab === "find") { await this.press(".fradd"); return; }
     // Adding somebody is a page of its own, with the lists behind it.
     if (this.see("#frQuery")) await this.press("#friends .backbtn");
@@ -364,12 +364,15 @@ describe("friends", () => {
     const [a, b] = await friends();
     await b.press(".backbtn");
     await a.press(".frrow .frbtn");
-    expect(b.read(".friendsfab .frwaiting")).toBe("1");
+    expect(b.read(".settingsfab .frwaiting")).toBe("1");
+    await b.press(".settingsfab");
+    expect(b.read('.menuitem[data-go="friends"] .menudot')).toBe("1");
+    b.app.goBack();
     expect(b.see("#home")).toBeTruthy();
     expect(b.host.querySelectorAll('[role="status"]:not(.hidden *), .overlay')).toHaveLength(0);
     await a.press(".backbtn");
     await wait(400);
-    expect(b.see(".friendsfab .frwaiting:not(.tagout)")).toBeNull();
+    expect(b.see(".settingsfab .frwaiting:not(.tagout)")).toBeNull();
   });
 
   it("are told when whoever opened the room leaves it, and a guest who leaves can be asked back", async () => {
@@ -476,6 +479,87 @@ describe("friends", () => {
     await wait(100);
     expect(a.read(".frhint")).toContain("Connecting");
     expect(a.see(".frrow")).toBeNull();
+  });
+});
+
+describe("ranked", () => {
+  const points = (p: Phone): number => p.saved.ranked.points;
+  /** All of them are in Crimson, where a person is looked for every time. */
+  const start = async (p: Phone): Promise<void> => {
+    if (!p.see("#ranked")) await p.press(".rankedfab");
+    await p.press(".rkplay"); await p.setUp();
+  };
+  const phone = (name: string, at: number, avatar?: string): Phone => {
+    const p = new Phone(name, avatar);
+    (p.app as unknown as { profile: ProfileStore }).profile.update((s) => { s.ranked = { ...s.ranked, points: at, games: 9 }; });
+    return p;
+  };
+  it("is a match for points and nothing off the colony, and pays what any match does", async () => {
+    const both = [phone("Ada", 5000), phone("Bo", 5400, "av83")] as [Phone, Phone];
+    await wait(100);
+    for (const p of both) await start(p);
+    await wait(300);
+    expect(both[0].read(".mmk-found .mmk-name")).toBe("Bo");
+    expect(both[0].read(".mmk-found .mmk-colony")).toBe("5,400");
+    await wait(8000);
+    const [quits, wins] = turn(both), before = both.map((p) => ({ colony: p.saved.colony, at: points(p) }));
+    const was = (p: Phone): number => before[both.indexOf(p)]!.at;
+    await surrender(quits);
+    // Who was above whom moves it by eight, and Crimson takes 56 for a defeat.
+    const gap = Math.sign(was(quits) - was(wins)) * 8;
+    expect([points(wins) - was(wins), points(quits) - was(quits)]).toEqual([80 + gap, -56 - gap]);
+    expect(both.map((p) => p.saved.colony), "it touched the colony").toEqual(before.map((b) => b.colony));
+    expect(wins.saved.larva).toBe(WIN_LARVA);
+    expect(wins.read("#overRanked")).toContain("Crimson");
+    expect(wins.read("#overRewards")).not.toContain("troops");
+    expect(wins.saved.history[0]!.points).toBe(80 + gap);
+    // Another one is another ranked one, and the board has them both as they are now.
+    await wins.press("#overHome");
+    await wins.press(".rankedfab"); await wins.press(".rkboard");
+    await quits.press("#overHome");
+    await quits.press(".rankedfab"); await quits.press(".rkboard");
+    expect(quits.read(".lb-list")).toContain(points(wins).toLocaleString("en-US"));
+    await quits.press("#leaderboard .backbtn");
+    expect(quits.see("#ranked"), "back is where it was opened from").not.toBeNull();
+  });
+
+  it("never seats somebody who is looking for an ordinary match", async () => {
+    const a = phone("Ada", 5000), b = phone("Bo", 5000);
+    await wait(100);
+    await start(a); await b.play();
+    await wait(1000);
+    expect([a.see(".mmk-found.on"), b.see(".mmk-found.on")]).toEqual([null, null]);
+  });
+
+  it("is still ranked after the app was closed on it", async () => {
+    const both = [phone("Ada", 5000), phone("Bo", 5000, "av83")] as [Phone, Phone];
+    await wait(100);
+    for (const p of both) await start(p);
+    await wait(8000);
+    const [goes, stays] = turn(both);
+    goes.kill();
+    await wait(DISCONNECT_MS + 3000);
+    expect(points(stays)).toBe(5080);
+    goes.launch();
+    await wait(4000);
+    expect([points(goes), goes.saved.colony]).toEqual([4950, 100]);
+  });
+
+  it("is played against the computer on a server that has no ranked yet, or with none at all", async () => {
+    olderServer = true;
+    const a = phone("Ada", 5000);
+    await wait(100);
+    await start(a);
+    await wait(16_000);
+    const saved = a.store.get(suspendKey(a.profile.slot.key)) ?? "";
+    expect(saved).toContain('"human":false');
+    expect(saved).toContain('"ranked":{"theirs":');
+    await a.press("#bSurr"); await a.press("#bSurr"); await wait(5000);
+    expect(points(a)).toBeLessThan(5000);
+    expect((a.app as unknown as { online: { up: boolean } }).online.up, "the server hung up").toBe(true);
+    await a.press("#again");
+    await wait(300);
+    expect(a.see(".mmk-you .rkmask"), "the next one was not ranked").not.toBeNull();
   });
 });
 

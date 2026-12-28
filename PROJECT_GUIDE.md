@@ -6445,8 +6445,7 @@ offline precache, existing cover fit, timing, fade and failure watchdog.
 
 A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`), on a slider that always
 opens on the 9×9 with the other smaller beside it; each card is a painting with its
-name stuck over the top edge (`src/ui/modes-art/<mode>.webp` and `.svg`, supplied) and the best score at the foot of Infinite, Ranked after it only to be looked at (`go: null`,
-Next says "Coming soon") until there is a ranked game, and a line under
+name stuck over the top edge (`src/ui/modes-art/<mode>.webp` and `.svg`, supplied) and the best score at the foot of Infinite, Ranked after it, and a line under
 them for each there is to swipe through (the two step lines the setup screens had at the top are gone), and the 9×9 is
 exactly as it was. During the guided tour Play still goes straight to the formation.
 
@@ -6529,7 +6528,7 @@ between two people, with "no pop ups everywhere", one designated area.
   score between you, the last ten, and removing them, which is asked in place.
 - **Invite friends** hands the game's address to the phone's own share sheet, or copies it where
   there is none. Nothing is sent by the game.
-- **An invitation is a number on the Friends button** (and on the Home tab from elsewhere in the
+- **Friends is in the burger menu.** An invitation is a number on the menu button and on Friends in it (and on the Home tab from elsewhere in the
   deck), and a row at the top of the list under "Challenges", with "Your friends" below it. It is never shown over another screen.
 - **The match room** (`ui/room.ts`, `Party` in `online/wire.ts`): both seats, both ants, both
   powers, a Ready each, and the match starts when both have said so. Changing an ant takes your
@@ -6540,6 +6539,40 @@ between two people, with "no pop ups everywhere", one designated area.
   larva, quests or stats, or two friends could hand each other wins up the leaderboard all day.
 - **The score** is every match between the two that was ever finished, a stranger's match before
   they were friends included (`battles` in `server/people.ts`). It goes with a deleted account.
+
+## Ranked (28 December 2026)
+
+The same 9x9 for points instead of troops: "ranked is 3 months long and increases only ranked
+points and gives rewards as normal 9x9". `platform/ranked.ts` is all of the rules and both ends
+import it; `ui/ranked.ts` is the ladder, with its pictures in `ui/ranked-art/`.
+
+- **The ladder.** Bronze, Silver, Gold, Emerald, Sapphire, Crimson, Eternal, Mycelium, each I to III
+  with III the highest, then Divine, which starts at 10,000 and has no top.
+- **The points.** A win is 80 everywhere. A defeat costs 20 in Bronze, rising to 64 in Divine. The
+  other side being above or below moves both by up to 20 (a thousand points apart), the same way for
+  a person and for the computer. A division can be lost, a league never.
+- **The difficulty** is `target`, how often a player should win in each league: 70% in Bronze to
+  50% in Divine. `Ranked.strength` is a dial for the computer opponent that every result moves, up
+  by less on a win than down on a defeat, in such a proportion that it only settles where the
+  player wins exactly that often. So it fits anybody, and `least` keeps the higher leagues from
+  being given away. `kitOf` turns the dial into how well it plays and how well it is equipped, which
+  shows in its power as everywhere else.
+- **Checked by playing seasons** in `ranked.test.ts`, with odds measured by `tools/ranked-sim.ts`
+  (from about 81% at the bottom of the dial to 7% at the top). Around 350 to 380 matches
+  to Divine for a good player, four or five a day; two a day end in Crimson or Eternal. Change a
+  number in the table and those tests say what it does to a season.
+- **Seasons** are quarters of the year in UTC. The first began on 28 December 2026 and ends with
+  March. A new one starts everybody three leagues back (`startAfter`), and the ladder says once how
+  the last one ended.
+- **People** have a queue of their own (`ranked` on `find`), nearest points first within a rating
+  they could both win at. Two people win half each, so below Crimson some matches go straight to the
+  computer (`wantsPerson`) to leave room for winning more than that.
+- **The board** is this season's points of whoever has played in it, with the same rivals as the
+  other two, who climb from nothing through the season.
+- **An older server** does not say `ranked` in `welcome`. Then nobody is looked for and the board
+  has rivals only; the match itself is all there.
+- The phone's word is taken for its points, as for its colony. Prizes for places need that settled
+  first.
 
 ## Names (27 December 2026)
 

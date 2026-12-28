@@ -59,6 +59,8 @@ const strays = (root: ParentNode): Element[] =>
   Array.from(root.querySelectorAll("img")).filter(
     (img: HTMLImageElement) =>
       (!/\.webp(\?|$)/.test(img.getAttribute("src") ?? "")
+        // The numbers on the ranks are the one drawing in the app that is a file.
+        && !/\/ranked-art\/numeral-[123]\.svg$/.test(img.getAttribute("src") ?? "")
         && !RESOURCE_PNGS.has(img.getAttribute("src") ?? "")) ||
       img.getAttributeNames().some((a: string) => a.startsWith("on")),
   );

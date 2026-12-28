@@ -16,6 +16,7 @@
   cursor: pointer;
 }
 .lb-chip.on { background: var(--hud-ink); color: #14181a; }
+.lb-season { color: var(--hud-ink); font-size: var(--fs-body); font-weight: 900; line-height: var(--tap); }
 .lb-left { margin-left: auto; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 800; white-space: nowrap; }
 #leaderboard .lb-list { display: grid; gap: var(--inrow); width: 100%; }
 .lb-row {

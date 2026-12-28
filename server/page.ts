@@ -16,7 +16,7 @@ export function mayLook(header: string | undefined, key: string | undefined): bo
 
 const DEVICES: Record<string, string> = { web: "Web", android: "Android", ios: "iPhone" };
 const MODES: Record<string, string> = {
-  board: "9×9", together: "9×9 between two real players", weekend: "Wild Weekend", practice: "Practice", infinite: "Infinite",
+  board: "9×9", together: "9×9 between two real players", weekend: "Wild Weekend", practice: "Practice", infinite: "Infinite", ranked: "Ranked",
 };
 const n = (value: number): string => value.toLocaleString("en-US");
 const share = (value: number | null): string => (value === null ? "–" : `${Math.round(value * 100)}%`);

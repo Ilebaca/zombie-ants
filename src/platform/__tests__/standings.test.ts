@@ -82,6 +82,20 @@ describe("a rival whose name a real player has", () => {
   });
 });
 
+describe("the ranked board", () => {
+  const on = (now: number, who = me(0)) => placesOn("ranked", "all", who, null, now).list.map((p) => p.score);
+  it("starts the season from next to nothing and climbs to it, a few of them past Divine by the end", () => {
+    const first = on(Date.UTC(2026, 11, 29)), half = on(Date.UTC(2027, 1, 14)), last = on(Date.UTC(2027, 2, 31));
+    expect(first[0]).toBeLessThan(500);
+    expect(half[0]).toBeGreaterThan(first[0]!);
+    expect(last[0]).toBeGreaterThan(10_000);
+    expect(last.filter((n) => n >= 10_000).length).toBeLessThan(12);
+    expect(last[Math.floor(last.length / 2)]).toBeLessThan(6500);
+    const next = on(Date.UTC(2027, 3, 1, 5));
+    expect(next[0], "a new season began where the last one ended").toBeLessThan(5500);
+  });
+});
+
 describe("this week", () => {
   const MONDAY = Date.UTC(2027, 0, 4), HOUR = 3_600_000;
   afterEach(() => { vi.useRealTimers(); });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardKey, seeded } from "../../src/engine";
 import type { ClientMessage } from "../../src/platform/online/wire";
 import type { Profile } from "../../src/platform/profile";
+import { seasonOf } from "../../src/platform/ranked";
 import { DISCONNECT_MS } from "../../src/platform/suspend";
 import { PARTY_GRACE_MS, Lobby, reachAfter } from "../lobby";
 import type { Player } from "../lobby";
@@ -108,6 +109,34 @@ describe("finding somebody", () => {
     b.find();
     vi.advanceTimersByTime(10_000);
     expect(b.match).toBeNull();
+  });
+});
+
+describe("the ranked queue", () => {
+  const on = (name: string, points: number): Guest => guest(name, { ranked: { season: seasonOf(), points, games: 5, wins: 2, strength: null, ended: null } });
+  const find = (g: Guest, ranked = true): void => g.say({ t: "find", entry: entryOf(g.profile), ranked });
+
+  it("puts together the two who are nearest, tells each what the other has, and says it is ranked", () => {
+    const a = on("Ada", 5000), b = on("Bo", 5450), c = on("Cy", 5100);
+    find(b); find(a);
+    expect(a.match?.foe).toMatchObject({ name: "Bo", points: 5450 });
+    expect([a.match?.ranked, b.match?.ranked]).toEqual([true, true]);
+    const d = on("Di", 5050);
+    find(c); find(d);
+    expect(c.match?.foe).toMatchObject({ name: "Di", points: 5050 });
+  });
+
+  it("waits before it goes further afield, and never mixes with the ordinary one", () => {
+    const a = on("Ada", 5000), b = on("Bo", 6500), c = on("Cy", 5000);
+    find(a); find(b); find(c, false);
+    expect([a.match, b.match, c.match]).toEqual([null, null, null]);
+    vi.advanceTimersByTime(5000);
+    expect(a.match?.foe.name).toBe("Bo");
+    expect(c.match).toBeNull();
+    const far = on("Far", 12_000), low = on("Low", 0);
+    find(far); find(low);
+    vi.advanceTimersByTime(20_000);
+    expect(far.match).toBeNull();
   });
 });
 

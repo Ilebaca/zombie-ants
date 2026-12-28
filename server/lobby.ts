@@ -37,7 +37,7 @@ interface Player {
   /** Results this player has not said they have banked. */
   unseen: MatchOver[];
 }
-interface Waiting extends Ready { player: Player; since: number }
+interface Waiting extends Ready { player: Player; since: number; ranked: boolean }
 
 /** One of the two in a room, with what they would play this minute. */
 interface Member extends Ready { player: Player; ready: boolean }
@@ -62,6 +62,9 @@ const idOf = (token: string): string => createHash("sha256").update(token).diges
  * is worth a lot; it stops, because one nobody could win is not a match.
  */
 export const reachAfter = (waited: number): number => Math.min(0.45, 0.12 + (waited / 1000) * 0.05);
+
+/** And how many ranked points: a division or so at first, and a league and more before they give up. */
+export const pointsAfter = (waited: number): number => Math.min(2400, 500 + (waited / 1000) * 250);
 
 export class Lobby {
   private readonly players = new Map<string, Player>();
@@ -97,7 +100,7 @@ export class Lobby {
     this.people.stats.crowd(this.online);
     if (before) { this.unqueue(player); before.close("elsewhere"); }
 
-    line.send({ t: "welcome", id, name });
+    line.send({ t: "welcome", id, name, ranked: true });
     if (player.room) {
       const seat = player.room.seatFor(id);
       player.room.arrive(seat);
@@ -149,7 +152,7 @@ export class Lobby {
       case "away": room?.leave(room.seatFor(id)); return;
       case "back": room?.arrive(room.seatFor(id)); return;
       case "played": this.people.stats.count(m.mode); return;
-      case "find": this.find(player, m.entry); return;
+      case "find": this.find(player, m.entry, m.ranked === true); return;
       case "cancel":
         this.unqueue(player);
         // Answered, so a phone knows nothing found a moment ago is still on its way.
@@ -201,12 +204,12 @@ export class Lobby {
     return { fighter, entry };
   }
 
-  private find(player: Player, entry: Entry): void {
+  private find(player: Player, entry: Entry, ranked: boolean): void {
     const ready = this.ready(player, entry);
     if (!ready || player.room) return;
     this.leaveParty(player);
     this.unqueue(player);
-    this.queue.push({ ...ready, player, since: Date.now() });
+    this.queue.push({ ...ready, player, since: Date.now(), ranked });
     this.pair();
   }
 
@@ -215,25 +218,37 @@ export class Lobby {
     if (at >= 0) this.queue.splice(at, 1);
   }
 
+  /**
+   * How far apart two people waiting are, as a share of how far they may be: past 1 they may not
+   * meet. Ranked goes by points first, and lets the ratings be a little further apart for it.
+   */
+  private apart(one: Waiting, two: Waiting, waited: number): number {
+    if (one.ranked !== two.ranked) return Infinity;
+    const [low, high] = [one.fighter.power, two.fighter.power].sort((a, b) => a - b) as [number, number];
+    const power = (1 - low / high) / (reachAfter(waited) + (one.ranked ? 0.1 : 0));
+    if (!one.ranked || power > 1) return power;
+    return Math.abs(one.fighter.points - two.fighter.points) / pointsAfter(waited);
+  }
+
   /** Whoever has waited longest is served first, with the closest match in reach. */
   private pair(): void {
     const now = Date.now();
     for (let i = 0; i < this.queue.length; i++) {
       const one = this.queue[i] as Waiting;
-      let best: Waiting | null = null, gap = reachAfter(now - one.since);
+      let best: Waiting | null = null, gap = 1;
       for (const two of this.queue.slice(i + 1)) {
-        const [low, high] = [one.fighter.power, two.fighter.power].sort((a, b) => a - b) as [number, number];
-        if (1 - low / high <= gap) { best = two; gap = 1 - low / high; }
+        const apart = this.apart(one, two, now - one.since);
+        if (apart <= gap) { best = two; gap = apart; }
       }
       if (!best) continue;
       this.unqueue(one.player);
       this.unqueue(best.player);
-      this.open(one, best);
+      this.open(one, best, null, one.ranked);
       i--;
     }
   }
 
-  private open(one: Ready & { player: Player }, two: Ready & { player: Player }, party: Party | null = null): void {
+  private open(one: Ready & { player: Player }, two: Ready & { player: Player }, party: Party | null = null, ranked = false): void {
     const id = randomUUID();
     const seed = randomInt(2 ** 31);
     // Which chair is which is a coin of its own: neither player ever learns or needs to.
@@ -247,6 +262,7 @@ export class Lobby {
     const foe = (who: typeof one): Foe => ({
       id: who.player.id, ...who.fighter.person, power: who.fighter.power,
       level: who.fighter.level, look: who.fighter.look,
+      ...(ranked ? { points: who.fighter.points } : {}),
     });
     const chair = (me: typeof one, them: typeof one) => ({
       id: me.player.id, foe: foe(them), send: (m: ServerMessage) => me.player.line?.send(m),
@@ -262,7 +278,7 @@ export class Lobby {
       this.people.beat((winner === 1 ? a : b).player.id, (winner === 1 ? b : a).player.id);
       if (party) this.settle(party);
       for (const { player } of [a, b]) { this.sendCircle(player); this.tellFriends(player.id); }
-    }, !!party);
+    }, !!party, ranked);
     this.rooms.set(id, room);
     this.people.stats.count("together");
     for (const { player } of [a, b]) player.room = room;

@@ -10,6 +10,7 @@ import { FORM, FRIEND_MAX, FRIEND_RESULTS } from "../src/platform/friends";
 import type { Person, Rivalry } from "../src/platform/friends";
 import { isNamed, nameKey, spareName } from "../src/platform/names";
 import { BOARD_SIZE, rivalNames, weekOf } from "../src/platform/standings";
+import { seasonOf } from "../src/platform/ranked";
 import type { Board, Period, RealStandings } from "../src/platform/standings";
 import type { SpeciesId } from "../src/engine";
 import type { Scores } from "../src/platform/online/loadout";
@@ -19,7 +20,7 @@ import { Stats } from "./stats";
 // takes the `node:` off the front of an import of it.
 const sqlite = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
 
-const NO_SCORES: Scores = { climb: 0, week: 0, weekColony: 0, weekClimb: 0 };
+const NO_SCORES: Scores = { climb: 0, week: 0, weekColony: 0, weekClimb: 0, season: 0, ranked: 0 };
 
 /** The day somebody first came, in UTC. */
 const today = (now = Date.now()): string => new Date(now).toISOString().slice(0, 10);
@@ -72,6 +73,7 @@ export class People {
     for (const [name, kind] of [
       ["climb", "INTEGER NOT NULL DEFAULT 0"], ["joined", "TEXT NOT NULL DEFAULT ''"], ["week", "INTEGER NOT NULL DEFAULT 0"],
       ["week_colony", "INTEGER NOT NULL DEFAULT 0"], ["week_climb", "INTEGER NOT NULL DEFAULT 0"],
+      ["season", "INTEGER NOT NULL DEFAULT 0"], ["ranked", "INTEGER NOT NULL DEFAULT 0"],
     ] as const) {
       if (!columns.some((c) => c.name === name)) this.db.exec(`ALTER TABLE people ADD COLUMN ${name} ${kind}`);
     }
@@ -80,6 +82,7 @@ export class People {
       CREATE INDEX IF NOT EXISTS people_climb ON people (climb);
       CREATE INDEX IF NOT EXISTS people_joined ON people (joined);
       CREATE INDEX IF NOT EXISTS people_week ON people (week);
+      CREATE INDEX IF NOT EXISTS people_ranked ON people (season, ranked);
     `);
     if (!columns.some((c) => c.name === "name_key")) this.settleNames();
     this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS people_name_key ON people (name_key)");
@@ -128,13 +131,14 @@ export class People {
   save(person: Person, scores: Scores = NO_SCORES): string {
     const name = this.nameFor(person.id, person.name);
     this.db.prepare(`
-      INSERT INTO people (id, name, name_key, colony, species, avatar, climb, week, week_colony, week_climb, seen, joined)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO people (id, name, name_key, colony, species, avatar, climb, week, week_colony, week_climb, season, ranked, seen, joined)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, name_key = excluded.name_key, colony = excluded.colony,
         species = excluded.species, avatar = excluded.avatar, climb = excluded.climb, week = excluded.week,
-        week_colony = excluded.week_colony, week_climb = excluded.week_climb, seen = excluded.seen
+        week_colony = excluded.week_colony, week_climb = excluded.week_climb,
+        season = excluded.season, ranked = excluded.ranked, seen = excluded.seen
     `).run(person.id, name, nameKey(name), person.colony, person.species, person.avatar ?? null,
-      scores.climb, scores.week, scores.weekColony, scores.weekClimb, Date.now(), today());
+      scores.climb, scores.week, scores.weekColony, scores.weekClimb, scores.season, scores.ranked, Date.now(), today());
     return name;
   }
 
@@ -154,10 +158,10 @@ export class People {
 
   /** One leaderboard: the best on it, how many there are, and how many are above `me`. */
   standings(board: Board, period: Period, me: string): RealStandings {
-    // The column is one of four names of our own, never anything a phone sent.
-    const score = period === "week" ? (board === "climb" ? "week_climb" : "week_colony") : board === "climb" ? "climb" : "colony";
+    // The column is one of five names of our own, never anything a phone sent.
+    const score = board === "ranked" ? "ranked" : period === "week" ? (board === "climb" ? "week_climb" : "week_colony") : board === "climb" ? "climb" : "colony";
     // Nobody's last week is on this week's board.
-    const on = `${score} > ?` + (period === "week" ? ` AND week = ${weekOf()}` : "");
+    const on = `${score} > ?` + (board === "ranked" ? ` AND season = ${seasonOf()}` : period === "week" ? ` AND week = ${weekOf()}` : "");
     const count = (above: number): number =>
       (this.db.prepare(`SELECT COUNT(*) AS n FROM people WHERE ${on}`).get(above) as { n: number }).n;
     const rows = this.db.prepare(

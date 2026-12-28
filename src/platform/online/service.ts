@@ -105,9 +105,10 @@ export class Online {
   /* ----------------------------------------------------------------- FINDING SOMEBODY */
 
   /** A match against a person, or null when there is nobody to be had. */
-  async find(entry: Entry, signal: AbortSignal): Promise<LiveMatch | null> {
+  async find(entry: Entry, signal: AbortSignal, ranked = false): Promise<LiveMatch | null> {
     if (!(await this.client.ready(LINE_MS)) || signal.aborted) return null;
-    return this.wait({ t: "find", entry }, FIND_MS, signal);
+    if (ranked && !this.client.ranked) return null;
+    return this.wait({ t: "find", entry, ...(ranked ? { ranked } : {}) }, FIND_MS, signal);
   }
 
   /**
@@ -211,6 +212,7 @@ export class Online {
 
   /** The real players on a leaderboard, or null when the server cannot be asked. */
   standings(board: Board, period: Period, as: { species: SpeciesId; loadout: Loadout }): Promise<RealStandings | null> {
+    if (board === "ranked" && !this.client.ranked) return Promise.resolve(null);
     return this.reply({ t: "standings", board, period, ...as },
       (m) => m.t === "standings" && m.standings.board === board && m.standings.period === period ? m.standings : null);
   }
@@ -245,7 +247,7 @@ export class Online {
   }
 
   /** Something was started. The server counts how many a day, and not whose. */
-  played(mode: Mode): void { this.client.send({ t: "played", mode }); }
+  played(mode: Mode): void { if (mode !== "ranked" || this.client.ranked) this.client.send({ t: "played", mode }); }
 
   /** Delete what the server holds about this player. */
   forget(): void { this.client.send({ t: "forget" }); }

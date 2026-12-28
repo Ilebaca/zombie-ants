@@ -33,6 +33,7 @@ export class LiveMatch {
   readonly foe: Foe;
   /** Between friends, from a room of their own: nothing is won or lost but the match. */
   readonly friendly: boolean;
+  readonly ranked: boolean;
   /** The opening as this player sees it. */
   readonly setup: MatchSetup;
   /** When a missing opponent forfeits, in epoch milliseconds, or null while they are here. */
@@ -62,6 +63,7 @@ export class LiveMatch {
     this.seat = start.seat;
     this.foe = start.foe;
     this.friendly = start.friendly;
+    this.ranked = start.ranked === true;
     this.setup = this.seat === 1 ? start.setup : turnSetup(start.setup);
     this.setAway(start.foeAway);
     this.board = this.rebuild(start.moves.map((m) => this.turn(m)));

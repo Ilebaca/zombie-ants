@@ -69,16 +69,16 @@ function row(log: MatchLog, onOpen: () => void): HTMLElement {
     // The map's NAME without its size: "Corridor (9×9)" is what the picker says, where
     // the dimensions are the choice being made. Here they cost the line its turns and its
     // clock on a narrow phone, which are the two facts a row is actually for.
-    el("div", "histwhat", `${mapName(log.map)} · ${log.turns} turns · ${minutes(log.playedMs)}`),
+    el("div", "histwhat", `${log.points === undefined ? mapName(log.map) : "Ranked"} · ${log.turns} turns · ${minutes(log.playedMs)}`),
   );
 
   const right = el("div", "histright");
   // THE COLONY IS THE SCORE. What a match paid is the number the whole game is played for,
   // so it is what a row reports rather than a bare win or loss.
-  const delta = log.colonyAfter - log.colonyBefore;
+  const delta = log.points ?? log.colonyAfter - log.colonyBefore;
   right.append(
     el("div", `histresult ${outcome}`, outcome === "won" ? "Won" : outcome === "lost" ? "Lost" : "Unfinished"),
-    el("div", "histdelta", `${delta >= 0 ? "+" : "−"}${compact(Math.abs(delta))}`),
+    el("div", "histdelta", `${delta >= 0 ? "+" : "−"}${compact(Math.abs(delta))}${log.points === undefined ? "" : " pts"}`),
   );
   if (canReplay(log)) right.appendChild(icon("next", 14));
 

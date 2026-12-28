@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FORM, FRIEND_MAX } from "../../src/platform/friends";
+import { seasonOf } from "../../src/platform/ranked";
 import { rivalNames, weekOf } from "../../src/platform/standings";
 import { People } from "../people";
 
@@ -81,6 +82,17 @@ describe("people", () => {
     expect(people.friendsOf("me")).toHaveLength(FRIEND_MAX);
     people.ask("me", "nobody"); people.ask("me", "me");
     expect(people.asksFrom("me").every((p) => ids.includes(p.id))).toBe(true);
+  });
+});
+
+describe("the ranked board", () => {
+  it("has whoever has played in this season, and nobody's points from the last", () => {
+    const people = new People(), scores = (ranked: number, season = seasonOf()) => ({ climb: 0, week: 0, weekColony: 0, weekClimb: 0, season, ranked });
+    people.save(person("a"), scores(500)); people.save(person("b"), scores(900));
+    people.save(person("c"), scores(9000, seasonOf() - 1)); people.save(person("d"), scores(0));
+    const board = people.standings("ranked", "all", "a");
+    expect(board.top.map((p) => [p.id, p.score])).toEqual([["b", 900], ["a", 500]]);
+    expect([board.total, board.above]).toEqual([2, 1]);
   });
 });
 
@@ -172,21 +184,21 @@ describe("the score between two players", () => {
 describe("the leaderboards", () => {
   it("are best first, count everybody, and leave out whoever has no score", () => {
     const people = new People();
-    for (const [id, colony, climb] of [["a", 300, 0], ["b", 900, 50], ["c", 500, 80]] as const) people.save(person(id, id, colony), { climb, week: 0, weekColony: 0, weekClimb: 0 });
+    for (const [id, colony, climb] of [["a", 300, 0], ["b", 900, 50], ["c", 500, 80]] as const) people.save(person(id, id, colony), { climb, week: 0, weekColony: 0, weekClimb: 0, season: 0, ranked: 0 });
     const colony = people.standings("colony", "all", "c"), climb = people.standings("climb", "all", "a");
     expect(colony.top.map((p) => [p.id, p.score])).toEqual([["b", 900], ["c", 500], ["a", 300]]);
     expect([colony.total, colony.above]).toEqual([3, 1]);
     expect(climb.top.map((p) => [p.id, p.score])).toEqual([["c", 80], ["b", 50]]);
     expect([climb.total, climb.above]).toEqual([2, 2]);
-    people.save(person("a", "a", 300), { climb: 200, week: 0, weekColony: 0, weekClimb: 0 });
+    people.save(person("a", "a", 300), { climb: 200, week: 0, weekColony: 0, weekClimb: 0, season: 0, ranked: 0 });
     expect(people.standings("climb", "all", "a").top[0]!.id).toBe("a");
   });
 
   it("of this week have only this week on them", () => {
     const people = new People(), now = weekOf();
-    people.save(person("a", "a", 9000), { climb: 900, week: now, weekColony: 50, weekClimb: 0 });
-    people.save(person("b", "b", 100), { climb: 90, week: now, weekColony: 80, weekClimb: 70 });
-    people.save(person("c", "c", 100), { climb: 90, week: now - 7 * 86_400_000, weekColony: 5000, weekClimb: 800 });
+    people.save(person("a", "a", 9000), { climb: 900, week: now, weekColony: 50, weekClimb: 0, season: 0, ranked: 0 });
+    people.save(person("b", "b", 100), { climb: 90, week: now, weekColony: 80, weekClimb: 70, season: 0, ranked: 0 });
+    people.save(person("c", "c", 100), { climb: 90, week: now - 7 * 86_400_000, weekColony: 5000, weekClimb: 800, season: 0, ranked: 0 });
     const colony = people.standings("colony", "week", "a"), climb = people.standings("climb", "week", "c");
     expect(colony.top.map((p) => [p.id, p.score])).toEqual([["b", 80], ["a", 50]]);
     expect([colony.total, colony.above]).toEqual([2, 1]);
