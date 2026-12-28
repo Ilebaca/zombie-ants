@@ -46,6 +46,7 @@ import { buildSupport } from "./support";
 import { buildSettings } from "./settings";
 import { updateHomeArtwork } from "./home-art";
 import { Arrival, chapterShown } from "./arrival";
+import { HomeLife } from "./home-life";
 import { groundFor } from "./regions";
 import { buildRules } from "./rules";
 import { PRACTICE_LEVELS, practiceLevel } from "./practice";
@@ -135,6 +136,7 @@ export class App {
   private screens = new Map<ScreenId, HTMLElement>();
   private readonly homeGain = new HomeGainAnimation();
   private readonly arrival = new Arrival();
+  private readonly homeLife = new HomeLife();
   private destroyed = false;
   private match: MatchScreen | null = null;
   /** A run of Infinite. Never up at the same time as a match. */
@@ -381,12 +383,17 @@ export class App {
     for (const tag of Array.from(this.host.querySelectorAll(".frwaiting:not(.tagout)"))) tag.textContent = String(waiting);
   }
 
-  /** Home alone presents winnings, even when the result was left via another screen. */
-  private presentHomeGain(): void {
-    const visible = (): boolean => !this.destroyed && this.activeScreen === "home" && this.deckShowing
+  /** Home is what is being looked at, with nothing over it. */
+  private homeSeen(): boolean {
+    return !this.destroyed && this.activeScreen === "home" && this.deckShowing
       && this.deck?.at === "home" && !this.match && !this.climb && !this.replay && !this.matchmaking
       && !this.overlay && !this.host.querySelector(".reward-reveal") && !this.tour.running && !document.hidden
       && (!this.menu || this.menu.classList.contains("hidden"));
+  }
+
+  /** Home alone presents winnings, even when the result was left via another screen. */
+  private presentHomeGain(): void {
+    const visible = (): boolean => this.homeSeen();
     const root = this.host.querySelector<HTMLElement>("#home");
     // The troops land first, and then the ground they have won changes under them.
     if (root && visible()) {
@@ -610,6 +617,7 @@ export class App {
     dismissRewardReveal(this.host);
     cancelCollect();
     this.leaveHome();
+    this.homeLife.stop();
     this.dropLive();
     this.deck?.destroy();
     this.tour.stop();
@@ -1651,6 +1659,8 @@ export class App {
     play.appendChild(btn);
 
     root.appendChild(play);
+    // Not while the ground itself is changing, nor under the cover of a launch.
+    this.homeLife.start(root, () => this.homeSeen() && !this.arrival.playing && !document.getElementById("splash"));
     return root;
   }
 

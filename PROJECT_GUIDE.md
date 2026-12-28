@@ -5835,6 +5835,27 @@ copy of the figure off Home, puts it in the same place on the glass, counts in, 
 is a picture only; the claim is saved before anything moves. Every handful finishes: each kind
 has one figure on the glass, and more of the same joins its count.
 
+## What moves on Home
+
+`ui/home-life.ts` lays one canvas over Home's painting and under everything there is to press, and
+draws on it about thirty times a second **only while Home is being looked at** (`App.homeSeen`, no
+arrival playing, no launch cover). Otherwise it holds still. Somebody who has asked their phone for
+less movement gets no canvas at all.
+
+- Everything is in the painting's own units (842 by 1871) and a function of the clock, so any
+  moment can be drawn by itself. `arrival.ts` `layout()` says where the painting is on the screen.
+- `life/areas.ts` is the table: each area's air, its animal's eyes and lid colour, and its stories.
+  `life/weather.ts` is the air. Weather comes in spells (`spell`): smoke over the volcano, rain in the
+  rainforest, wind in the savanna (which bends the painting's own grass, `sway`), snow. The forest
+  and the amber drop leaves, and the cave has fireflies.
+- `life/acts.ts` is the stories. One at a time, 6 to 13 seconds apart, every one once before any
+  comes round again (`Programme`). `rare` ones are in about one round in five. `when` holds one back:
+  the butterfly does not fly in the rain. A story starts and ends with nothing of itself on screen.
+- **What was turned down:** a lizard in the desert, a hare and a snowman on the tundra. The spider is
+  to be tiny. Fish only ever leave and land in open water, and are rare. Prefer something the place
+  itself would do to another animal.
+- The five cave paintings had four lights painted in. They are painted out, because the lights fly.
+
 ## Home chapter artwork and collected troop counts
 `ui/home-art.ts` repaints the existing Home background in place. It warms the next chapter and the
 chapter a full granary can reach, keeping no decoded image objects after loading.

@@ -1,0 +1,13 @@
+/* What moves on Home (home-life.ts): over the painting, and under everything there is to press. */
+#home > .home-life {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .4s linear;
+}
+#home > .home-life.on { opacity: 1; }
