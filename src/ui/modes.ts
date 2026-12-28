@@ -2,22 +2,14 @@
  * WHAT TO PLAY: the 9x9, Infinite, or practice on the 9x9 against the computer. The first thing Play asks, on a slider that always
  * opens on the 9x9: the one in the middle is full size and the other waits beside it, smaller.
  *
- * Every card shows the game itself, drawn by the code that draws it, as every picker here
- * does: a formation on the board a match would open on, and the first rows of a climb.
+ * A card is a painting and nothing else, with its name as a sticker over the top edge. Both are
+ * files in modes-art/, called after the mode.
  */
-import { NEUTRAL_MODS, climb, climbMoves, idle, startClimb } from "../engine";
-import type { ClimbState } from "../engine";
-import { REGIONS, chapterOf, exact } from "../platform";
+import { exact } from "../platform";
 import type { ProfileStore } from "../platform";
-import { ClimbView, groundReady, setFactionColor } from "../render";
 import { el, screenEl, screenHeader } from "./chrome";
-import { icon } from "./icons";
-import { groundFor, regionArt } from "./regions";
-import { drawBoard } from "./setup";
-import type { Choices } from "./setup";
 
 export interface ModesOptions {
-  choices: Choices;
   profile: ProfileStore;
   onBack: () => void;
   onBoard: () => void;
@@ -25,60 +17,37 @@ export interface ModesOptions {
   onPractice: () => void;
 }
 
+const ART = import.meta.glob<string>("./modes-art/*.{webp,svg}", { eager: true, query: "?url", import: "default" });
+const art = (file: string): string => ART[`./modes-art/${file}`] ?? "";
+
+/** Fetch the paintings ahead of time, so that the first Play does not open on empty cards. */
+export function warmModes(): void { for (const url of Object.values(ART)) new Image().src = url; }
+
 export function buildModes(o: ModesOptions): HTMLElement {
-  const root = screenEl("modes"), { species, shape } = o.choices, look = o.profile.lookFor(species);
-  setFactionColor("you", species, look);
+  const root = screenEl("modes"), { best } = o.profile.get().climb;
   const head = el("div", "setuptop");
   root.appendChild(head);
   screenHeader(head, { title: "Choose a mode", onBack: o.onBack, backId: "modesBack" });
-
-  const board = document.createElement("canvas"), ground = groundFor(chapterOf(o.profile.get().colony));
-  const drawFirst = (): void => drawBoard(board, shape, species, ground);
-
-  const tall = document.createElement("canvas"), best = o.profile.get().climb.best;
-  const grounds = REGIONS.map((_, i) => regionArt(i + 1));
-  const view = new ClimbView(tall, sample(o), { species, grounds });
-  const drawSecond = (): void => { view.resize(360, 620, 0); view.frame(); };
-  const trial = document.createElement("canvas");
   root.append(...slider([
-    { card: card("modeBoard", board, "9×9", 0), go: o.onBoard },
-    { card: card("modeInfinite", tall, "Infinite", best), go: o.onInfinite },
-    { card: card("modePractice", trial, "Practice", 0), go: o.onPractice },
+    { card: card("modeBoard", "board", "9x9"), go: o.onBoard },
+    { card: card("modeInfinite", "infinite", best ? `Infinite. Best score ${exact(best)}` : "Infinite"), go: o.onInfinite },
+    { card: card("modePractice", "practice", "9x9 practice"), go: o.onPractice },
   ]));
-
-  const drawThird = (): void => drawBoard(trial, shape, species, ground, true);
-
-  drawFirst();
-  drawSecond();
-  drawThird();
-  void groundReady(ground).then(() => { if (board.isConnected) { drawFirst(); drawThird(); } });
-  void groundReady(regionArt(1)).then(() => { if (tall.isConnected) drawSecond(); });
   return root;
 }
 
-/** The start of a climb, always the same one: a few rows up, with the lava right behind them. */
-function sample({ choices }: ModesOptions): ClimbState {
-  const s = startClimb(choices.species, NEUTRAL_MODS, 12);
-  for (let i = 0; i < 4; i++) {
-    const [next] = climbMoves(s).filter((m) => m.left > 0).sort((a, b) => b.to.r - a.to.r || b.left - a.left);
-    if (next) climb(s, next.to);
-  }
-  while (s.r - s.lava > 2) idle(s);
-  return s;
-}
-
-function card(id: string, art: HTMLCanvasElement, name: string, best: number): HTMLElement {
-  const b = el("button", "mode-card"), face = el("span", "mode-art");
+function card(id: string, mode: "board" | "infinite" | "practice", says: string): HTMLElement {
+  const b = el("button", "mode-card");
   b.id = id;
-  b.setAttribute("aria-label", best ? `${name}. Best score ${exact(best)}` : name);
-  art.setAttribute("aria-hidden", "true");
-  face.appendChild(art);
-  if (best) {
-    const badge = el("span", "mode-best");
-    badge.append(icon("trophy", 15), el("span", undefined, exact(best)));
-    face.appendChild(badge);
-  }
-  b.append(face, el("b", "mode-name", name));
+  b.setAttribute("aria-label", says);
+  const picture = (cls: string, file: string): HTMLImageElement => {
+    const img = el("img", cls) as HTMLImageElement;
+    img.src = art(file);
+    img.alt = "";
+    img.draggable = false;
+    return img;
+  };
+  b.append(picture("mode-art", `${mode}.webp`), picture(`mode-sticker is-${mode}`, `${mode}.svg`));
   return b;
 }
 

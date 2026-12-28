@@ -403,8 +403,8 @@ export function buildSetup(o: SetupOptions): HTMLElement {
 /** "zigzag" → "Zigzag". The ids are the names; there is no second table to keep in step. */
 export const shapeName = (id: ShapeId): string => id.charAt(0).toUpperCase() + id.slice(1);
 
-/** The board as it opens with this formation on it, and the enemy only if they are wanted. */
-export function openingFor(shape: ShapeId, species: SpeciesId, enemy = false): GameState {
+/** The board as it opens with this formation on it, and no enemy. */
+export function openingFor(shape: ShapeId, species: SpeciesId): GameState {
   const state = createGame({
     map: "small",
     species: { you: species, ai: species },
@@ -415,7 +415,7 @@ export function openingFor(shape: ShapeId, species: SpeciesId, enemy = false): G
   });
   for (const row of state.grid) {
     for (const t of row) {
-      if (t.owner !== "ai" || enemy) continue;
+      if (t.owner !== "ai") continue;
       razeTile(t);
       t.guard = 0;
     }
@@ -443,12 +443,8 @@ export function drawFormation(canvas: HTMLCanvasElement, shape: ShapeId, species
  * nest is drawn reaches this screen on the same commit. The ENEMY is razed off it: their
  * corner is the one thing in the picture that is not the choice being made.
  */
-export function drawBoard(
-  canvas: HTMLCanvasElement, shape: ShapeId, species: SpeciesId, art: string,
-  /** The other side as well, and a move pointed at: what practice looks like. */
-  practising = false,
-): void {
-  const state = openingFor(shape, species, practising);
+function drawBoard(canvas: HTMLCanvasElement, shape: ShapeId, species: SpeciesId, art: string): void {
+  const state = openingFor(shape, species);
   const w = window.innerWidth || 390;
   const h = window.innerHeight || 780;
   // The picture is the middle of the screen, and it is sized against what is ACTUALLY
@@ -465,7 +461,6 @@ export function drawBoard(
   )));
   drawSnapshot(canvas, state, {
     tile, terrain: true, art, padTiles: MAP_PAD_TILES, padTilesX: MAP_PAD_INLINE_TILES,
-    ...(practising ? { tip: { from: { c: 2, r: 7 }, to: { c: 4, r: 6 } } } : {}),
   });
 }
 

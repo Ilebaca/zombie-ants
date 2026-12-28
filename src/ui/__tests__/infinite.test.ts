@@ -134,11 +134,14 @@ describe("the slider", () => {
     expect($("#climbers")!.classList.contains("hidden")).toBe(false);
   });
 
-  it("says what each is called and nothing more, with the best score on the picture", () => {
+  it("is a painting and a sticker each and no writing, with the name and best score said aloud", () => {
     store.recordClimb(4118, 90);
     $("#goPlay")!.click();
-    expect(Array.from(host.querySelectorAll(".mode-card"), (c) => c.textContent)).toEqual(["9×9", "4,118Infinite", "Practice"]);
-    expect($("#modeInfinite .mode-art .mode-best")).toBeTruthy();
+    const cards = Array.from(host.querySelectorAll(".mode-card"));
+    expect(cards.map((c) => c.textContent)).toEqual(["", "", ""]);
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["9x9", "Infinite. Best score 4,118", "9x9 practice"]);
+    expect(cards.map((c) => Array.from(c.querySelectorAll("img"), (i) => /[a-z]+\.(webp|svg)/.exec(i.src)?.[0])))
+      .toEqual(["board", "infinite", "practice"].map((m) => [`${m}.webp`, `${m}.svg`]));
   });
 });
 
@@ -225,7 +228,7 @@ describe("the end of one", () => {
     $("#overHome")!.click();
     expect($("#infinite")).toBeNull();
     $("#goPlay")!.click();
-    expect($("#modeInfinite .mode-best")!.textContent).toBe("11");
+    expect($("#modeInfinite")!.getAttribute("aria-label")).toContain("Best score 11");
   });
 
   it("never lowers the best, and starts again on a board of its own", () => {

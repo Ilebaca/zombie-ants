@@ -1,18 +1,25 @@
 /* INFINITE: the way in, the board, and what is written over it. The board is the screen. */
 
 /* ----------------------------------------------------------- CHOOSING A MODE */
-#app #modes { overflow: hidden; }
+#app #modes { overflow: hidden; overflow: clip; }
 #modes .setupfoot { flex-basis: auto; min-height: 0; }
 /* One card in the middle and the edge of the other beside it. Both are laid out at full size,
    and the one that is away from the middle is drawn smaller. */
 #modes .modeslide {
-  --card: min(72%, 380px, calc(38 * var(--game-vh)));
+  /* As wide as the design draws it, or as there is height for: the painting, its edge, the lines. */
+  --card: min(72cqw, 380px, max(64px, calc((100cqh - 32px) * 520 / 662)));
+  container-type: size;
   flex: 1;
   min-height: 0;
   display: grid;
   align-content: center;
   width: 100%;
+  box-sizing: border-box;
+  /* Room for half a sticker over the card. */
+  padding-top: 30px;
+  /* Clipped and not only hidden: a hidden row can still be scrolled out from under the finger. */
   overflow: hidden;
+  overflow: clip;
   touch-action: pan-y;
   user-select: none;
 }
@@ -31,14 +38,10 @@
   width: 100%;
   display: block;
   padding: 0;
-  overflow: hidden;
-  border: var(--action-stroke) solid var(--action-frame);
-  border-radius: var(--action-radius);
+  border: 0;
+  border-radius: 8px;
   background: var(--hud-card);
-  box-shadow: 0 var(--action-depth) 0 var(--action-frame) !important;
-  color: var(--hud-ink);
-  font: inherit;
-  text-align: center;
+  box-shadow: 3px 4px 0 #000 !important;
   cursor: pointer;
   transform: translateX(calc(-100% * var(--at, 0) - 7% * var(--side, 0))) scale(var(--shrink));
   transition: transform 340ms cubic-bezier(.2, .9, .3, 1);
@@ -46,31 +49,12 @@
 #modes .modeslide.held .mode-card { transition: none; }
 #app #modes .mode-card.on:active { filter: brightness(.94); }
 #app #modes .mode-card:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
-/* The whole 9x9 is in it, edge to edge. */
-#modes .mode-art { display: block; position: relative; overflow: hidden; aspect-ratio: 101 / 108; background: var(--hud-well); }
-#modes .mode-art canvas {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100% !important;
-  height: auto !important;
-  pointer-events: none;
-}
-#modes .mode-name { display: block; padding: 14px 12px 16px; font: 400 var(--fs-hero)/1.1 var(--font-display); }
-#modes .mode-best {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border: var(--action-stroke) solid var(--action-frame);
-  border-radius: var(--action-radius);
-  background: var(--hud-card);
-  color: #ffd23f;
-  font: 400 var(--fs-body)/1 var(--font-display);
-}
+/* The painting is the card. */
+#modes .mode-art { display: block; width: 100%; height: auto; aspect-ratio: 520 / 662; border-radius: inherit; object-fit: cover; pointer-events: none; }
+/* Its name, stuck over the middle of the top edge. */
+#modes .mode-sticker { position: absolute; top: 0; left: 50%; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
+#modes .mode-sticker:is(.is-board, .is-practice) { width: 25%; }
+#modes .mode-sticker.is-infinite { width: 43.3%; }
 /* A line for each there is to swipe through, the longer green one being this one. */
 #modes .modelines { display: flex; justify-content: center; gap: 8px; padding-top: 20px; }
 #modes .modelines i { width: 24px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .2); transition: width 200ms ease, background 200ms ease; }

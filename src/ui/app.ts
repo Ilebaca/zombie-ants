@@ -52,7 +52,7 @@ import { PRACTICE_LEVELS, practiceLevel } from "./practice";
 import type { PracticeLevel } from "./practice";
 import { buildSetup, rollAISpecies, rollShape } from "./setup";
 import { InfiniteScreen, buildClimbResult, climbAbilityOf } from "./infinite";
-import { buildModes } from "./modes";
+import { buildModes, warmModes } from "./modes";
 import { ReplayScreen, buildHistory } from "./history";
 import { canReplay } from "../platform";
 import { LocalAccounts } from "../platform";
@@ -489,6 +489,8 @@ export class App {
 
   start(): void {
     this.applyFeedbackPrefs();
+    // Once the first screen has had the network to itself.
+    setTimeout(warmModes, 1500);
     /*
      * ONE LISTENER FOR EVERY PRESS IN THE APP.
      *
@@ -1353,7 +1355,7 @@ export class App {
     }
     if (id === "modes") {
       return buildModes({
-        choices: this.choices, profile: this.profile,
+        profile: this.profile,
         onBack: () => this.show("home"),
         onBoard: () => this.show("formation"),
         onInfinite: () => this.show("climbers"),
