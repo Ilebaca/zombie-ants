@@ -5846,12 +5846,12 @@ less movement gets no canvas at all.
   moment can be drawn by itself. `arrival.ts` `layout()` says where the painting is on the screen.
 - `life/areas.ts` is the table: each area's air, its animal's eyes and lid colour, and its stories.
   `life/weather.ts` is the air. Weather comes in spells (`spell`): smoke over the volcano, rain in the
-  rainforest, wind in the savanna (which bends the painting's own grass, `sway`), snow. The forest
+  rainforest, wind in the desert and in the savanna (which bends the painting's own grass, `sway`), snow. The forest
   and the amber drop leaves, and the cave has fireflies.
 - `life/acts.ts` is the stories. One at a time, 6 to 13 seconds apart, every one once before any
   comes round again (`Programme`). `rare` ones are in about one round in five. `when` holds one back:
   the butterfly does not fly in the rain. A story starts and ends with nothing of itself on screen.
-- **What was turned down:** a lizard in the desert, a hare and a snowman on the tundra. The spider is
+- **What was turned down:** a lizard and a whirlwind in the desert, a hare and a snowman on the tundra. The spider is
   to be tiny. Fish only ever leave and land in open water, and are rare. Prefer something the place
   itself would do to another animal.
 - The five cave paintings had four lights painted in. They are painted out, because the lights fly.

@@ -162,27 +162,6 @@ const weed: Act = {
   },
 };
 
-/** The wind turning round on itself, and wandering off to look for something to pick up. */
-const whirl: Act = {
-  name: "whirl", seconds: 13,
-  draw(ctx, t) {
-    const X = along(t, [[0, 640], [4, 470], [7, 520], [13, 170]]), FOOT = along(t, [[0, 1040], [5, 1000], [9, 1090], [13, 1060]]), much = inside(t, 13, 2.2), HIGH = 118;
-    dot(ctx, X, FOOT + 2, 26 * much, 5 * much, "rgba(120,60,20,.22)");
-    for (let i = 0; i < 12; i++) {
-      const up = i / 11, wide = (7 + 34 * up ** 1.3) * much, x = X + Math.sin(t * 2.6 - up * 3.2) * 13 * up, y = FOOT - HIGH * up * smooth(clamp(much * 1.2)), a = -t * 11 + i * 1.9;
-      ctx.beginPath();
-      ctx.ellipse(x, y, Math.max(0.1, wide), Math.max(0.1, wide * 0.27), 0, a, a + 4.1);
-      ctx.lineCap = "round"; ctx.lineWidth = 4.2; ctx.strokeStyle = i % 2 ? "#ffe3b3" : "#d98f4e";
-      faint(ctx, 0.85 * much * (1 - up * 0.45), () => ctx.stroke());
-    }
-    // What it has found so far.
-    for (let i = 0; i < 5; i++) {
-      const a = t * (4.5 + i * 0.6) + i * 1.7, up = 0.25 + 0.16 * i, wide = (20 + 42 * up) * much;
-      faint(ctx, much, () => put(ctx, X + Math.cos(a) * wide, FOOT - HIGH * up + Math.sin(a) * wide * 0.27, { turn: a * 1.4 }, () => line(ctx, [-6, 0, 0, -2, 6, 1], 2.4, "#8a4a1c")));
-    }
-  },
-};
-
 const circling: Act = {
   name: "birds", seconds: 14,
   draw(ctx, t) {
@@ -530,6 +509,6 @@ export const lookOut = (x: number, y: number, rx: number, ry: number): Act => ({
 
 /** In the road's own order. */
 export const ACTS: ReadonlyArray<readonly Act[]> = [
-  [twoThreads, gust, sail], [weed, whirl, circling], [cough, lodger], [lunch, visitor], [leap, afloat, blowing],
+  [twoThreads, gust, sail], [weed, circling], [cough, lodger], [lunch, visitor], [leap, afloat, blowing],
   [herd, flock], [nightShift, curious], [icicle, hat], [roller, porters], [parade, tiptoe],
 ];

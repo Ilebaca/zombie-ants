@@ -125,7 +125,7 @@ export function snow(ctx: Ctx, t: number): void {
 }
 
 /** Lines of it going past, and what it has picked up on the way. */
-export function wind(ctx: Ctx, t: number, much: number): void {
+export function wind(ctx: Ctx, t: number, much: number, carrying: "grass" | "sand" = "grass"): void {
   if (much <= 0) return;
   crowd(t, 7, 1.9, (k, seed) => {
     const head = mix(-260, 1000, k), y = 330 + hash(seed) * 1080, long = 170 + hash(seed + 1) * 130, curl = hash(seed + 2) > 0.55;
@@ -137,9 +137,13 @@ export function wind(ctx: Ctx, t: number, much: number): void {
       ctx.lineCap = "round"; ctx.lineWidth = 3.4; ctx.strokeStyle = "#fffbe6"; ctx.stroke();
     });
   });
-  crowd(t, 7, 2.8, (k, seed, i) => faint(ctx, much * inOut(k), () => {
+  if (carrying === "grass") crowd(t, 7, 2.8, (k, seed, i) => faint(ctx, much * inOut(k), () => {
     const x = mix(-60, 910, k), y = 420 + hash(seed) * 940 + Math.sin(k * 11 + i) * 34;
     put(ctx, x, y, { turn: k * 9 + i, wide: 1, tall: 0.42 }, () => leaf(ctx, 0, 0, 0.8, 0, k * 14, i % 2 ? "#e2c62a" : "#8fae2a", "#6b7a14"));
+  }));
+  else crowd(t, 34, 1.7, (k, seed) => faint(ctx, 0.85 * much * inOut(k), () => {
+    const x = mix(-40, 890, k), y = 400 + hash(seed) * 1040 + Math.sin(k * 8 + seed) * 16, r = 1.5 + hash(seed + 1) * 1.7;
+    line(ctx, [x - 9 * r, y + 1, x, y], r * 1.5, hash(seed + 2) > 0.5 ? "#ffe6bd" : "#c9783a");
   }));
 }
 /** Seeds on their parachutes, in no hurry. */
