@@ -4,7 +4,7 @@
  * A page for every league, weakest to strongest, left to right, and it opens on the player's own.
  * Each is the same climb: the league's three masks up a bar, the name of the next league over it,
  * and the bar is filled as far as the player has come. Divine has nothing above it, so it has one
- * mask and a number.
+ * mask and a number. The buttons and the season stand still over all of it while the pages go by.
  *
  * The rules are platform/ranked.ts. Everything drawn here is a file in ranked-art/, called after
  * the league: `gold-back`, `gold-title`, and `gold-1` to `gold-3`. `numeral-1` to `numeral-3` are
@@ -81,7 +81,7 @@ function heightOf(league: League, points: number): number {
 }
 
 export function buildRanked({ profile, onBack, onPlay, onBoard }: RankedOptions): HTMLElement {
-  const root = screenEl("ranked"), { points, ended } = profile.ranked(), mine = placeOf(points);
+  const root = screenEl("ranked"), { points, ended, season } = profile.ranked(), mine = placeOf(points);
 
   const back = el("button", "backbtn");
   back.id = "rankedBack";
@@ -102,15 +102,7 @@ export function buildRanked({ profile, onBack, onPlay, onBoard }: RankedOptions)
     if (at === DIVINE) divine(stage, league, points);
     else climb(stage, league, LEAGUES[at + 1] as League, points);
     room.appendChild(stage);
-
-    const foot = el("div", "rkfoot");
-    const play = el("button", "cta rkplay", "PLAY");
-    play.onclick = onPlay;
-    const board = el("button", "ghostbtn rkboard", "Ranked Leaderboard");
-    board.onclick = onBoard;
-    const days = Math.ceil(seasonLeft() / 86_400_000);
-    foot.append(play, board, el("p", "rkseason", `Season ${profile.ranked().season} · ${days} ${days === 1 ? "day" : "days"} left`));
-    page.append(scene, room, foot);
+    page.append(scene, room);
     rail.appendChild(page);
     return { page, scene };
   });
@@ -124,7 +116,15 @@ export function buildRanked({ profile, onBack, onPlay, onBoard }: RankedOptions)
   };
   rail.addEventListener("scroll", () => { near(Math.round(rail.scrollLeft / (rail.clientWidth || 1))); }, { passive: true });
   near(mine.at);
-  root.append(rail, top);
+
+  const foot = el("div", "rkfoot");
+  const play = el("button", "cta rkplay", "PLAY");
+  play.onclick = onPlay;
+  const board = el("button", "ghostbtn rkboard", "Ranked Leaderboard");
+  board.onclick = onBoard;
+  const days = Math.ceil(seasonLeft() / 86_400_000);
+  foot.append(play, board, el("p", "rkseason", `Season ${season} · ${days} ${days === 1 ? "day" : "days"} left`));
+  root.append(rail, top, foot);
 
   // Once it is on the page and before it is painted, so that it never shows the first league on the way.
   queueMicrotask(() => {

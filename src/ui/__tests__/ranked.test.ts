@@ -47,10 +47,14 @@ describe("the ladder", () => {
     expect(page(build(9999), "divine").querySelector(".rkcount")!.textContent).toBe("From 10,000 points");
   });
 
-  it("plays, and opens its board, from any page", () => {
+  it("has one Play, one leaderboard and one season, which do not go by with the pages", () => {
     const root = build(100);
-    page(root, "gold").querySelector<HTMLElement>(".rkplay")!.click();
-    page(root, "divine").querySelector<HTMLElement>(".rkboard")!.click();
+    for (const one of [".rkplay", ".rkboard", ".rkseason"]) {
+      expect(root.querySelectorAll(one), one).toHaveLength(1);
+      expect(root.querySelector(one)!.closest(".rkrail"), one).toBeNull();
+    }
+    root.querySelector<HTMLElement>(".rkplay")!.click();
+    root.querySelector<HTMLElement>(".rkboard")!.click();
     root.querySelector<HTMLElement>(".backbtn")!.click();
     expect([spy.play, spy.board, spy.back].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
     expect(root.querySelector(".rkseason")!.textContent).toContain(`Season ${seasonOf()}`);

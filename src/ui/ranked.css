@@ -1,14 +1,18 @@
 /* RANKED: a page for each league, side by side, each filling the screen. */
-#app #ranked { display: block; padding: 0; overflow: hidden; overflow: clip; }
+#app #ranked {
+  /* What stands still at the bottom, and so how much of every page it takes. */
+  --play: calc(62 * var(--u)); --board: max(48px, calc(50 * var(--u))); --season: 28px; --gap: 14px;
+  --edge: max(12px, var(--safe-bottom, 0px));
+  display: block; padding: 0; overflow: hidden; overflow: clip; }
 .rktop { position: absolute; z-index: 3; top: max(12px, calc(var(--screen-top, 0px))); left: 16px; }
 .rkrail { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .rkrail::-webkit-scrollbar { display: none; }
 .rkpage {
   position: relative; box-sizing: border-box;
-  display: grid; flex: 0 0 100%; grid-template-rows: minmax(0, 1fr) auto; justify-items: center;
+  flex: 0 0 100%;
   min-width: 0; height: 100%; overflow: hidden;
   padding-top: max(16px, var(--screen-top, 0px));
-  padding-bottom: max(12px, var(--safe-bottom, 0px));
+  padding-bottom: calc(var(--play) + var(--board) + var(--season) + 3 * var(--gap) + var(--edge));
   scroll-snap-align: start; scroll-snap-stop: always;
 }
 .rkback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
@@ -31,16 +35,17 @@
     var(--o) var(--o) #000, calc(-1 * var(--o)) var(--o) #000, var(--o) calc(-1 * var(--o)) #000, calc(-1 * var(--o)) calc(-1 * var(--o)) #000 !important; }
 .rkflag::before { content: ""; position: absolute; top: 50%; right: 100%; width: calc(8 * var(--r)); height: calc(14 * var(--r)); margin-right: calc(var(--b) - 1px); background: #000; clip-path: polygon(100% 0, 0 50%, 100% 100%); transform: translateY(-50%); }
 .rkflag::after { content: ""; position: absolute; top: 50%; right: 100%; width: calc(7 * var(--r)); height: calc(10 * var(--r)); margin-right: -1px; background: #ffd91a; clip-path: polygon(100% 0, 0 50%, 100% 100%); transform: translateY(-50%); }
-.rkfoot { position: relative; display: grid; gap: 14px; width: min(72%, 380px); }
-#app .rkfoot :is(.rkplay, .rkboard) { width: 100%; margin: 0; }
+.rkfoot { position: absolute; z-index: 3; bottom: var(--edge); left: 50%; display: grid; grid-template-rows: var(--play) var(--board) var(--season); gap: var(--gap); width: min(72%, 380px); transform: translateX(-50%); pointer-events: none; }
+.rkfoot button { pointer-events: auto; }
+#app .rkfoot :is(.rkplay, .rkboard) { width: 100%; height: 100%; min-height: 0; margin: 0; padding-block: 0; }
 #app .rkfoot .rkplay { font-size: var(--fs-hero); }
-#app .rkfoot .rkboard { min-height: 48px; background: var(--hud-card) !important; color: var(--hud-ink) !important; font-family: var(--font-display); font-size: var(--fs-title); font-weight: 400; }
-.rkseason { margin: 0; color: #fff; font-size: var(--fs-small); font-weight: 900; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+#app .rkfoot .rkboard { background: var(--hud-card) !important; color: var(--hud-ink) !important; font-family: var(--font-display); font-size: var(--fs-title); font-weight: 400; }
+/* On a plate, because the pages going by under it are dark and light. */
+.rkseason { justify-self: center; margin: 0; padding: 0 12px; border-radius: 99px; background: var(--hud-card); color: var(--hud-ink); font-size: var(--fs-small); font-weight: 900; line-height: var(--season); }
 /* Divine: one mask, its name and a number. */
 .rkstage > .rkmask.rkbig { top: calc(215 * var(--r)); width: calc(190 * var(--r)); height: calc(190 * var(--r)); }
 .rkstage > .rktitle.rkbig { top: calc(338 * var(--r)); height: calc(48 * var(--r)); }
 .rkcount { top: calc(392 * var(--r)); left: 50%; padding: calc(7 * var(--r)) calc(14 * var(--r)); border: max(1.5px, calc(1.6 * var(--r))) solid #2a1016; border-radius: calc(4 * var(--r)); background: #fffaf0; color: #2a1016; font: 400 var(--fs-title)/1 var(--font-display); white-space: nowrap; transform: translate(-50%, -50%); }
-.is-divine .rkseason { color: #4a3550; text-shadow: none; }
 
 /* ---- a rank anywhere else: the mask with its number on it */
 .rkbadge { position: relative; display: block; }
