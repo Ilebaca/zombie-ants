@@ -1,9 +1,9 @@
 /** What goes on in each area, in the road's own order: the air, the stories, and whose eyes blink. */
 import { ACTS, lookOut } from "./acts";
 import type { Act } from "./acts";
-import { INK, clamp, hash, hump, line, put } from "./kit";
+import { INK, clamp, hash, hump, line } from "./kit";
 import type { Ctx } from "./kit";
-import { blowing, boiling, breathing, drips, embers, falling, fireflies, glints, motes, rain, ripples, rising, seeds, smoke, snow, sway, wind } from "./weather";
+import { blowing, boiling, breathing, drips, embers, falling, fireflies, glints, motes, rain, ripples, seeds, smoke, snow, sway, wind } from "./weather";
 import type { Clump } from "./weather";
 
 type Eye = readonly [x: number, y: number, rx: number, ry: number];
@@ -23,12 +23,10 @@ const DEAD = [["#9a5a26", "#5a2f10"], ["#b87333", "#6e3d16"], ["#7d4520", "#4523
 
 const ALL: ReadonlyArray<Omit<Area, "acts">> = [
   { eyes: [[297, 650, 16, 19], [337, 650, 13, 17]], lid: "#8b87a8", air: (ctx, t) => falling(ctx, t, 3, 11, FOREST) },
-  { eyes: [[247, 650, 14, 19], [280, 650, 12, 17]], lid: "#ff5a0a", 
-    // The way the tumbleweed goes: in from the right.
-    air: (ctx, t) => put(ctx, 842, 0, { wide: -1 }, () => wind(ctx, t, blowing(t), "sand")) },
+  { eyes: [[247, 650, 14, 19], [280, 650, 12, 17]], lid: "#ff5a0a", air: (ctx, t) => motes(ctx, t, 6, "255,226,160", "#ffe9bd", 9) },
   {
     eyes: [[259, 634, 16, 21], [318, 635, 14, 19]], lid: "#3a3236",
-    air: (ctx, t) => { boiling(ctx, t, [[540, 388], [600, 440], [425, 420], [420, 524]]); embers(ctx, t); smoke(ctx, t); },
+    air: (ctx, t) => { boiling(ctx, t, [[540, 388], [600, 440], [420, 524]]); embers(ctx, t); smoke(ctx, t); },
   },
   {
     eyes: [[291, 603, 20, 22], [359, 600, 13, 20]], lid: "#6cc90a",
@@ -36,7 +34,7 @@ const ALL: ReadonlyArray<Omit<Area, "acts">> = [
   },
   {
     eyes: [[256, 628, 13, 18], [309, 631, 14, 19]], lid: "#e8481a",
-    air: (ctx, t) => { ripples(ctx, t, [[600, 415], [645, 470], [545, 520], [270, 1470]]); rising(ctx, t, [[600, 455], [535, 500]]); falling(ctx, t, 1, 16, [["#8fd03a", "#4f8a1c"]]); },
+    air: (ctx, t) => { ripples(ctx, t, [[600, 415], [645, 470], [545, 520], [270, 1470]]); falling(ctx, t, 1, 16, [["#8fd03a", "#4f8a1c"]]); },
   },
   {
     eyes: [[274, 667, 17, 21], [311, 667, 14, 18]], lid: "#f5a81a",

@@ -112,18 +112,6 @@ export const inOut = (round: number, edge = 0.12): number => Math.min(1, round /
 
 /* -------------------------------------------------------------- SMALL THINGS THAT HAPPEN */
 
-/** Dust, snow or spores knocked up from the ground at this point, `t` seconds ago. */
-export function puff(ctx: Ctx, x: number, y: number, t: number, colour: string, size = 1): void {
-  if (t < 0 || t > 0.7) return;
-  const k = t / 0.7, open = 1 - (1 - k) ** 3;
-  faint(ctx, 0.85 * (1 - k), () => {
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI + (i / 5) * Math.PI;
-      dot(ctx, x + Math.cos(a) * 38 * open * size, y + Math.sin(a) * 15 * open * size - 4, 8 * size * (1 - k * 0.5), 7 * size * (1 - k * 0.5), colour);
-    }
-  });
-}
-
 /** Rings going out over water, and what jumped out of it. */
 export function splash(ctx: Ctx, x: number, y: number, t: number, colour: string, size = 1): void {
   if (t < 0 || t > 1.4) return;

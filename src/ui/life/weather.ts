@@ -1,8 +1,8 @@
 /**
- * WHAT THE AIR IS DOING. Smoke, rain, snow and wind come over for a while and go again, so there
- * is always a stretch with none of them. All of it is a function of the clock (kit.ts).
+ * WHAT THE AIR IS DOING. Smoke and wind come over for a while and go again. Rain and snow, where
+ * there are any, never stop. All of it is a function of the clock (kit.ts).
  */
-import { bubble, clamp, crowd, dot, faint, glow, hash, hump, inOut, leaf, line, mix, popped, put, smooth, span } from "./kit";
+import { clamp, crowd, dot, faint, glow, hash, hump, inOut, leaf, line, mix, popped, put, smooth, span } from "./kit";
 import type { Ctx } from "./kit";
 
 /** How much of something there is, 0 to 1: `lasts` seconds of it in every `every`, first at `first`. */
@@ -10,19 +10,17 @@ export function spell(t: number, first: number, every: number, lasts: number, ed
   const at = (t - first) % every;
   return clamp(Math.min(at / edge, (lasts - at) / edge));
 }
-export const RAIN = [7, 44, 17] as const;
-const SNOW = [3, 36, 19] as const, WIND = [4, 21, 8] as const, SMOKE = [5, 40, 20] as const;
-export const raining = (t: number): number => spell(t, ...RAIN);
+const WIND = [4, 21, 8] as const, SMOKE = [5, 40, 20] as const;
 export const blowing = (t: number): number => spell(t, ...WIND, 2);
 
-/** Leaves letting go, one here and one there, and rocking all the way down. */
+/** Leaves letting go, one here and one there, and coming down where they were, rocking a little. There is no wind in it. */
 export function falling(ctx: Ctx, t: number, count: number, seconds: number, colours: ReadonlyArray<readonly [string, string]>, size = 1): void {
   crowd(t, count, seconds, (k, seed, i) => {
     if (hash(seed + 9) < 0.25) return;       // Not every time.
-    const s = k * seconds, rock = Math.sin(s * 1.9 + i), [colour, rib] = colours[Math.floor(hash(seed + 4) * colours.length)] as readonly [string, string];
+    const s = k * seconds, rock = Math.sin(s * 1.5 + i), [colour, rib] = colours[Math.floor(hash(seed + 4) * colours.length)] as readonly [string, string];
     faint(ctx, inOut(k, 0.06), () => leaf(
-      ctx, 60 + hash(seed) * 700 + rock * 46 + k * 60 * (hash(seed + 1) - 0.5), mix(180, 1480, k) - Math.abs(rock) * 22,
-      size * (1 + 0.45 * hash(seed + 2)), rock * 0.75 + hash(seed + 3) * 6, s * 1.3 + i * 2, colour, rib,
+      ctx, 60 + hash(seed) * 700 + rock * 20, mix(180, 1480, k) - rock * rock * 8,
+      size * (1 + 0.45 * hash(seed + 2)), rock * 0.4 + hash(seed + 3) * 6, s * 0.8 + i * 2, colour, rib,
     ));
   });
 }
@@ -61,13 +59,10 @@ export function boiling(ctx: Ctx, t: number, spots: ReadonlyArray<readonly [numb
   }
 }
 
-/** Long thin drops, each with a place on the ground that it is going to land on. */
+/** Long thin drops, each with a place on the ground that it is going to land on. It never stops. */
 export function rain(ctx: Ctx, t: number): void {
-  const much = raining(t), COUNT = 110;
-  if (much <= 0) return;
-  faint(ctx, 0.13 * much, () => { ctx.fillStyle = "#0b2a3a"; ctx.fillRect(-20, 0, 900, 1900); });
-  crowd(t, COUNT, 0.85, (k, seed, i) => {
-    if (i / COUNT > much) return;            // It starts with a few.
+  faint(ctx, 0.08, () => { ctx.fillStyle = "#0b2a3a"; ctx.fillRect(-20, 0, 900, 1900); });
+  crowd(t, 95, 0.85, (k, seed) => {
     const x = hash(seed) * 930 - 30, ground = 640 + hash(seed + 5) * 860, FALL = 0.72, near = span(ground, 600, 1500);
     if (k < FALL) {
       const y = ground - (1 - k / FALL) * 1250;
@@ -83,7 +78,7 @@ export function rain(ctx: Ctx, t: number): void {
     });
   });
 }
-/** What is still coming off the leaves when there is none falling. */
+/** And what comes off the leaves. */
 export function drips(ctx: Ctx, t: number, tips: ReadonlyArray<readonly [x: number, y: number, ground: number]>): void {
   for (const [i, [x, y, ground]] of tips.entries()) {
     const s = (t + hash(i) * 7) % (5 + hash(i + 2) * 4), HANG = 1.3, fall = s - HANG;
@@ -110,13 +105,11 @@ export function ripples(ctx: Ctx, t: number, spots: ReadonlyArray<readonly [numb
   }
 }
 
+/** It never stops. */
 export function snow(ctx: Ctx, t: number): void {
-  const much = spell(t, ...SNOW, 4), COUNT = 42;
-  if (much <= 0) return;
-  crowd(t, COUNT, 8, (k, seed, i) => {
-    if (much * COUNT < i) return;
+  crowd(t, 42, 8, (k, seed) => {
     const deep = hash(seed + 1), r = mix(3.2, 7.4, deep);
-    faint(ctx, inOut(k, 0.06) * clamp((much * COUNT - i) / 6), () => {
+    faint(ctx, inOut(k, 0.06), () => {
       const x = hash(seed) * 900 - 40 + Math.sin(k * 7 + seed) * 26 + k * 40, y = mix(190, 700 + deep * 830, k);
       dot(ctx, x, y, r + 1.1, r + 1.1, "#a9cbe6");
       dot(ctx, x, y, r, r, "#ffffff");
@@ -124,26 +117,12 @@ export function snow(ctx: Ctx, t: number): void {
   });
 }
 
-/** Lines of it going past, and what it has picked up on the way. */
-export function wind(ctx: Ctx, t: number, much: number, carrying: "grass" | "sand" = "grass"): void {
+/** What the wind has picked up on the way. The wind itself is only to be seen in the grass (`sway`). */
+export function wind(ctx: Ctx, t: number, much: number): void {
   if (much <= 0) return;
-  crowd(t, 7, 1.9, (k, seed) => {
-    const head = mix(-260, 1000, k), y = 330 + hash(seed) * 1080, long = 170 + hash(seed + 1) * 130, curl = hash(seed + 2) > 0.55;
-    faint(ctx, 0.62 * much * hump(k), () => {
-      ctx.beginPath();
-      ctx.moveTo(head - long, y + 8);
-      ctx.bezierCurveTo(head - long * 0.6, y - 12, head - long * 0.3, y + 14, head, y);
-      if (curl) ctx.bezierCurveTo(head + 34, y - 9, head + 32, y - 42, head + 8, y - 36);
-      ctx.lineCap = "round"; ctx.lineWidth = 3.4; ctx.strokeStyle = "#fffbe6"; ctx.stroke();
-    });
-  });
-  if (carrying === "grass") crowd(t, 7, 2.8, (k, seed, i) => faint(ctx, much * inOut(k), () => {
+  crowd(t, 7, 2.8, (k, seed, i) => faint(ctx, much * inOut(k), () => {
     const x = mix(-60, 910, k), y = 420 + hash(seed) * 940 + Math.sin(k * 11 + i) * 34;
     put(ctx, x, y, { turn: k * 9 + i, wide: 1, tall: 0.42 }, () => leaf(ctx, 0, 0, 0.8, 0, k * 14, i % 2 ? "#e2c62a" : "#8fae2a", "#6b7a14"));
-  }));
-  else crowd(t, 34, 1.7, (k, seed) => faint(ctx, 0.85 * much * inOut(k), () => {
-    const x = mix(-40, 890, k), y = 400 + hash(seed) * 1040 + Math.sin(k * 8 + seed) * 16, r = 1.5 + hash(seed + 1) * 1.7;
-    line(ctx, [x - 9 * r, y + 1, x, y], r * 1.5, hash(seed + 2) > 0.5 ? "#ffe6bd" : "#c9783a");
   }));
 }
 /** Seeds on their parachutes, in no hurry. */
@@ -180,7 +159,7 @@ export function sway(ctx: Ctx, t: number, much: number, picture: CanvasImageSour
 }
 
 /** One of the lights in the cave: `lit` from 0 to 1. */
-export function firefly(ctx: Ctx, x: number, y: number, r: number, lit: number): void {
+function firefly(ctx: Ctx, x: number, y: number, r: number, lit: number): void {
   if (lit <= 0) return;
   glow(ctx, x, y, r * 4.2, "255,238,120", 0.55 * lit);
   faint(ctx, 0.25 + 0.75 * lit, () => dot(ctx, x, y, r * 0.93, r, "#fff07a", -0.3));
@@ -213,11 +192,4 @@ export function motes(ctx: Ctx, t: number, count: number, rgb: string, core: str
 /** Things that glow, taking a breath one after the other. */
 export function breathing(ctx: Ctx, t: number, spots: ReadonlyArray<readonly [x: number, y: number, r: number]>, rgb: string): void {
   for (const [i, [x, y, r]] of spots.entries()) glow(ctx, x, y, r, rgb, 0.3 + 0.3 * Math.sin(t * 1.25 - i * 0.8));
-}
-export function rising(ctx: Ctx, t: number, spots: ReadonlyArray<readonly [number, number]>): void {
-  for (const [i, [x, y]] of spots.entries()) {
-    const s = (t + hash(i) * 9) % (5 + hash(i + 1) * 4);
-    if (s < 1.6) bubble(ctx, x + Math.sin(s * 5 + i) * 4, y - s * 20, 5 * smooth(clamp(s / 0.5)));
-    popped(ctx, x + Math.sin(8 + i) * 4, y - 32, 6, s - 1.6);
-  }
 }

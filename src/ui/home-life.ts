@@ -33,12 +33,9 @@ export class Programme {
   private last: Act | null = null;
   constructor(private readonly acts: readonly Act[], private readonly random: () => number = Math.random) {}
 
-  /** The next that could start `t` seconds into this area's day, if any could. */
-  next(t: number): Act | null {
+  next(): Act | null {
     if (!this.left.length) this.left = this.acts.filter((act) => !act.rare || this.random() * 100 < RARELY);
-    const ready = this.left.filter((act) => act.when?.(t) ?? true);
-    const fresh = ready.filter((act) => act !== this.last);
-    const from = fresh.length ? fresh : ready;
+    const fresh = this.left.filter((act) => act !== this.last), from = fresh.length ? fresh : this.left;
     const act = from[Math.floor(this.random() * from.length)] ?? null;
     if (act) { this.left = this.left.filter((one) => one !== act); this.last = act; }
     return act;
@@ -92,7 +89,7 @@ export class HomeLife {
       t += seconds;
       if (act && t - began >= act.seconds) { act = null; due = t + REST[0] + Math.random() * (REST[1] - REST[0]); }
       if (!act && t >= due) {
-        act = programme.next(t);
+        act = programme.next();
         began = t; seed = Math.random();
         if (!act) due = t + 2;
       }

@@ -7,7 +7,7 @@ import { ACTS } from "../life/acts";
 import type { Act } from "../life/acts";
 import { areaAt, blink, lids } from "../life/areas";
 import type { Ctx } from "../life/kit";
-import { RAIN, raining, spell, sway } from "../life/weather";
+import { falling, spell, sway } from "../life/weather";
 
 /** A canvas that draws nothing, and will not be given a number that is not one. */
 function pen(): { ctx: Ctx; calls: Array<[string, unknown[]]>; depth: () => number } {
@@ -52,9 +52,9 @@ describe("what goes on behind Home", () => {
     }
   });
 
-  it("gives every area two stories of its own or more, and no two of a name", () => {
+  it("gives every area but the cave, the tundra and the amber a story of its own or more, and no two of a name", () => {
     expect(ACTS).toHaveLength(10);
-    for (const acts of ACTS) expect(acts.length).toBeGreaterThanOrEqual(2);
+    for (const [i, acts] of ACTS.entries()) expect(acts.length > 0, String(i + 1)).toBe(i < 6 || i === 9);
     const names = ACTS.flat().map((act) => act.name);
     expect(new Set(names).size).toBe(names.length);
   });
@@ -87,20 +87,63 @@ describe("what goes on behind Home", () => {
     }
   });
 
-  it("rains for a while, stops, and rains again", () => {
-    const [first, every, lasts] = RAIN;
-    expect(raining(first - 0.1)).toBe(0);
-    expect(raining(first + lasts / 2)).toBe(1);
-    expect(raining(first + lasts + 1)).toBe(0);
-    expect(raining(first + every + lasts / 2)).toBe(1);
-    expect(spell(10, 10, 20, 6)).toBe(0);           // It does not begin all at once.
+  it("lets the spider down from over the top of the screen to under the foot of it, never up and never off its thread", () => {
+    const spider = named("spider");
+    for (const seed of [0, 0.5, 1]) {
+      const way = moments(spider.seconds, 0.05).map((t) => {
+        const { ctx, calls } = pen();
+        spider.draw(ctx, t, seed);
+        const [x, y] = calls.find(([call]) => call === "translate")?.[1] as [number, number];
+        const thread = calls.find(([call]) => call === "quadraticCurveTo")?.[1] as number[] | undefined;
+        if (y < 1880) expect(thread?.slice(2)).toEqual([x, y - 8]);
+        expect(x).toBeGreaterThan(320); expect(x).toBeLessThan(680);
+        return y;
+      });
+      expect(way[0]).toBeLessThan(-20);
+      expect(way.at(-1)).toBeGreaterThan(1900);
+      for (let i = 1; i < way.length; i++) expect((way[i] as number) - (way[i - 1] as number)).toBeGreaterThan(0);
+    }
   });
 
-  it("never sends the butterfly out in it", () => {
-    const { when, seconds } = named("butterfly");
-    let out = 0;
-    for (const t of moments(200, 0.5)) if (when?.(t)) { out++; for (const s of moments(seconds, 0.5)) expect(raining(t + s)).toBe(0); }
-    expect(out).toBeGreaterThan(40);
+  it("lets its leaves fall straight down, rocking a little, with no wind to throw them about", () => {
+    const at = (t: number): [number, number] | undefined => {
+      const { ctx, calls } = pen();
+      falling(ctx, t, 1, 11, [["#000", "#000"]]);
+      return calls.find(([call]) => call === "translate")?.[1] as [number, number] | undefined;
+    };
+    let last: [number, number] | undefined, left = 0, right = 0, seen = 0;
+    for (const t of moments(300, 0.05)) {
+      const now = at(t);
+      if (now && last && now[1] > last[1] - 600) {      // The same leaf as a moment ago.
+        seen++;
+        expect(now[1]).toBeGreaterThan(last[1]);
+        left = Math.min(left, now[0]); right = Math.max(right, now[0]);
+        expect(right - left).toBeLessThanOrEqual(40);
+      } else if (now) left = right = now[0];
+      last = now;
+    }
+    expect(seen).toBeGreaterThan(2000);
+  });
+
+  it("never stops snowing on the tundra", () => {
+    for (const t of moments(120, 0.5)) {
+      const { ctx, calls } = pen();
+      areaAt(8, 1).air(ctx, t);
+      expect(calls.filter(([call]) => call === "ellipse").length).toBeGreaterThan(70);
+    }
+  });
+
+  it("rains all the time in the rainforest", () => {
+    for (const t of moments(60, 0.25)) {
+      const { ctx, calls } = pen();
+      areaAt(4, 1).air(ctx, t);
+      expect(calls.filter(([call]) => call === "stroke").length).toBeGreaterThan(80);
+    }
+  });
+
+  it("has things come over for a while, go, and come again", () => {
+    const at = [0, 9, 10.5, 13, 16, 20, 33].map((t) => spell(t, 10, 20, 6, 2));
+    expect(at).toEqual([0, 0, 0.25, 1, 0, 0, 1]);
   });
 
   it("blinks, and mostly does not", () => {
@@ -135,24 +178,22 @@ describe("whose turn it is", () => {
     const programme = new Programme(["a", "b", "c"].map((name) => act(name)));
     let last = "";
     for (let round = 0; round < 40; round++) {
-      const names = [0, 1, 2].map(() => programme.next(0)?.name ?? "");
+      const names = [0, 1, 2].map(() => programme.next()?.name ?? "");
       expect([...names].sort()).toEqual(["a", "b", "c"]);
       expect(names[0]).not.toBe(last);
       last = names[2] as string;
     }
   });
-  it("waits for one that cannot start yet, and does not go quiet when there is only one", () => {
-    const wet = new Programme([act("dry", { when: (t) => t > 10 })]);
-    expect(wet.next(0)).toBeNull();
-    expect(wet.next(11)?.name).toBe("dry");
+  it("does not go quiet when there is only one", () => {
+    expect(new Programme([]).next()).toBeNull();
     const alone = new Programme([act("a"), act("fish", { rare: true })], () => 0.99);
-    for (let i = 0; i < 5; i++) expect(alone.next(0)?.name).toBe("a");
+    for (let i = 0; i < 5; i++) expect(alone.next()?.name).toBe("a");
   });
   it("sees a rare one now and then", () => {
     let n = 7;
     const random = (): number => (n = (n * 16807) % 2147483647) / 2147483647;
     const programme = new Programme([act("a"), act("b"), act("fish", { rare: true })], random);
-    const seen = Array.from({ length: 4000 }, () => programme.next(0)?.name);
+    const seen = Array.from({ length: 4000 }, () => programme.next()?.name);
     const fish = seen.filter((name) => name === "fish").length, rounds = seen.filter((name) => name === "a").length;
     expect(Math.abs((fish / rounds) * 100 - RARELY)).toBeLessThan(4);
   });
@@ -206,8 +247,9 @@ describe("the canvas it is on", () => {
     expect(pictures()).toBeGreaterThan(before);
   });
   it("puts on a story after a moment, and picks up where it was after a pause", () => {
-    const draws = vi.spyOn(named("gust"), "draw");
-    vi.spyOn(Math, "random").mockReturnValue(0.3);   // The second of the four.
+    const draws = vi.spyOn(named("birds"), "draw");
+    vi.spyOn(Math, "random").mockReturnValue(0);      // The first of them.
+    home.dataset.chapter = "6";
     let seen = true;
     life.start(home, () => seen);
     run(Math.floor((FIRST * 1000) / 34) - 5);
