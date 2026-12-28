@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { MemoryStore, ProfileStore, ROAD_CHAPTER_STOPS, TOUR_VERSION, stopColony } from "../../platform";
+import { MemoryStore, ProfileStore, REGIONS, ROAD_CHAPTER_STOPS, TOUR_VERSION, stopColony } from "../../platform";
 import { App } from "../app";
-import { FIRST, HomeLife, Programme, RARELY } from "../home-life";
-import { ACTS } from "../life/acts";
-import type { Act } from "../life/acts";
-import { areaAt, blink, lids } from "../life/areas";
-import type { Ctx } from "../life/kit";
-import { falling, spell, sway } from "../life/weather";
+import { HomeLife } from "../home-life";
+import { AIRS, descent, falling, quake, rain, smoke, snow, spell } from "../life/air";
+import type { Ctx, Room } from "../life/kit";
 
 /** A canvas that draws nothing, and will not be given a number that is not one. */
 function pen(): { ctx: Ctx; calls: Array<[string, unknown[]]>; depth: () => number } {
@@ -32,175 +29,108 @@ function pen(): { ctx: Ctx; calls: Array<[string, unknown[]]>; depth: () => numb
   return { ctx, calls, depth: () => depth };
 }
 const moments = (seconds: number, step = 0.13): number[] => Array.from({ length: Math.floor(seconds / step) }, (_, i) => i * step);
-const named = (name: string): Act => ACTS.flat().find((act) => act.name === name) as Act;
+const PHONE: Room = { wide: 842, high: 1822 }, SMALL: Room = { wide: 842, high: 1495 }, TABLET: Room = { wide: 1396, high: 1862 };
+type Place = [number, number];
+/** Where things have been put down, by the first move of each. */
+const places = (draw: (ctx: Ctx) => void): Place[] => {
+  const { ctx, calls } = pen();
+  draw(ctx);
+  return calls.filter(([call]) => call === "translate").map(([, args]) => args as Place);
+};
 
-describe("what goes on behind Home", () => {
-  it("can be drawn at any moment of any area, and puts the pen back as it found it", () => {
-    for (let region = 1; region <= 10; region++) {
-      const area = areaAt(region, 1);
-      for (const act of area.acts) for (const t of [...moments(act.seconds), act.seconds]) {
-        const { ctx, depth } = pen();
-        act.draw(ctx, t, 0.4);
-        lids(ctx, area, act.shut?.(t) ?? 0);
-        expect([region, act.name, t, depth(), ctx.globalAlpha]).toEqual([region, act.name, t, 0, 1]);
-      }
+describe("what is in the air behind Home", () => {
+  it("is something in every area, at any moment, on any screen, and puts the pen back as it found it", () => {
+    expect(AIRS).toHaveLength(REGIONS.length);
+    for (const [i, air] of AIRS.entries()) for (const room of [PHONE, SMALL, TABLET]) {
+      let drawn = 0;
       for (const t of moments(90, 0.41)) {
-        const { ctx, depth } = pen();
-        area.air(ctx, t);
-        expect([region, t, depth(), ctx.globalAlpha]).toEqual([region, t, 0, 1]);
+        const { ctx, calls, depth } = pen();
+        air(ctx, t, room);
+        drawn += calls.length;
+        expect([i, t, depth(), ctx.globalAlpha]).toEqual([i, t, 0, 1]);
       }
-    }
-  });
-
-  it("gives every area but the cave, the tundra and the amber a story of its own or more, and no two of a name", () => {
-    expect(ACTS).toHaveLength(10);
-    for (const [i, acts] of ACTS.entries()) expect(acts.length > 0, String(i + 1)).toBe(i < 6 || i === 9);
-    const names = ACTS.flat().map((act) => act.name);
-    expect(new Set(names).size).toBe(names.length);
-  });
-
-  it("has somebody looking out only of a mound nobody has reached yet", () => {
-    const mouths = [1154, 1006, 884, 636.5];       // The second mound to the fifth, by how far down they are.
-    for (let region = 1; region <= 10; region++) for (let step = 1; step <= 5; step++) {
-      const out = areaAt(region, step).acts.filter((act) => act.name === "somebody home");
-      expect(out).toHaveLength(step < 5 ? 1 : 0);
-      if (!out[0]) continue;
-      const { ctx, calls } = pen();
-      out[0].draw(ctx, 2, 0);
-      const mouth = calls.find(([call]) => call === "ellipse")?.[1][1] as number;
-      expect(mouths.indexOf(mouth)).toBeGreaterThanOrEqual(step - 1);
-    }
-  });
-
-  it("keeps the fish over open water, both ways, and as something rare", () => {
-    const fish = named("fish");
-    expect(fish.rare).toBe(true);
-    // Between the roots on the left and the ones on the right, and below those at the back.
-    for (const t of moments(fish.seconds, 0.05)) {
-      const { ctx, calls } = pen();
-      fish.draw(ctx, t, 0);
-      // The first move is to where the fish is. Any after it are about the fish.
-      for (const [, [x, y]] of calls.filter(([call]) => call === "translate").slice(0, 1) as Array<[string, [number, number]]>) {
-        expect(x).toBeGreaterThan(580); expect(x).toBeLessThan(690);
-        expect(y).toBeGreaterThan(415); expect(y).toBeLessThan(495);
-      }
+      expect(drawn, String(i + 1)).toBeGreaterThan(500);
     }
   });
 
   it("lets the spider down from over the top of the screen to under the foot of it, never up and never off its thread", () => {
-    const spider = named("spider");
-    for (const seed of [0, 0.5, 1]) {
-      const way = moments(spider.seconds, 0.05).map((t) => {
+    for (const room of [PHONE, SMALL, TABLET]) {
+      let last: Place | null = null, trips = 0, over = false;
+      const across = new Set<number>();
+      for (const t of moments(170, 0.05)) {
         const { ctx, calls } = pen();
-        spider.draw(ctx, t, seed);
-        const [x, y] = calls.find(([call]) => call === "translate")?.[1] as [number, number];
-        const thread = calls.find(([call]) => call === "quadraticCurveTo")?.[1] as number[] | undefined;
-        if (y < 1880) expect(thread?.slice(2)).toEqual([x, y - 8]);
-        expect(x).toBeGreaterThan(320); expect(x).toBeLessThan(680);
-        return y;
-      });
-      expect(way[0]).toBeLessThan(-20);
-      expect(way.at(-1)).toBeGreaterThan(1900);
-      for (let i = 1; i < way.length; i++) expect((way[i] as number) - (way[i - 1] as number)).toBeGreaterThan(0);
+        descent(ctx, t, room);
+        const at = calls.find(([call]) => call === "translate")?.[1] as Place | undefined;
+        if (!at) { last = null; continue; }
+        const [x, y] = at;
+        if (!last) { expect(y).toBeLessThan(-20); trips++; over = false; across.add(Math.round(x)); } else expect(y).toBeGreaterThan(last[1]);
+        if (y > room.high + 20) over = true;
+        else if (!over) expect((calls.find(([call]) => call === "quadraticCurveTo")?.[1] as number[]).slice(2)).toEqual([x, y - 8]);
+        expect(x).toBeGreaterThan(room.wide * 0.3); expect(x).toBeLessThan(room.wide * 0.8);
+        last = at;
+        if (y > room.high + 80) expect(over).toBe(true);
+      }
+      expect(trips).toBeGreaterThanOrEqual(3);
+      expect(across.size).toBe(trips);          // Somewhere else every time.
     }
   });
 
-  it("lets its leaves fall straight down, rocking a little, with no wind to throw them about", () => {
-    const at = (t: number): [number, number] | undefined => {
-      const { ctx, calls } = pen();
-      falling(ctx, t, 1, 11, [["#000", "#000"]]);
-      return calls.find(([call]) => call === "translate")?.[1] as [number, number] | undefined;
-    };
-    let last: [number, number] | undefined, left = 0, right = 0, seen = 0;
-    for (const t of moments(300, 0.05)) {
-      const now = at(t);
+  it("lets its leaves fall straight down the whole of the screen, rocking a little, with no wind to throw them about", () => {
+    let last: Place | undefined, left = 0, right = 0, seen = 0, top = 999, foot = 0;
+    for (const t of moments(400, 0.05)) {
+      const now = places((ctx) => falling(ctx, t, PHONE, 1, [["#000", "#000"]]))[0];
       if (now && last && now[1] > last[1] - 600) {      // The same leaf as a moment ago.
         seen++;
         expect(now[1]).toBeGreaterThan(last[1]);
         left = Math.min(left, now[0]); right = Math.max(right, now[0]);
         expect(right - left).toBeLessThanOrEqual(40);
       } else if (now) left = right = now[0];
+      if (now) { top = Math.min(top, now[1]); foot = Math.max(foot, now[1]); }
       last = now;
     }
     expect(seen).toBeGreaterThan(2000);
+    expect(top).toBeLessThan(-20); expect(foot).toBeGreaterThan(PHONE.high + 20);
   });
 
-  it("never stops snowing on the tundra", () => {
-    for (const t of moments(120, 0.5)) {
-      const { ctx, calls } = pen();
-      areaAt(8, 1).air(ctx, t);
-      expect(calls.filter(([call]) => call === "ellipse").length).toBeGreaterThan(70);
+  it("never stops raining, nor snowing, and reaches both sides and the foot of any screen", () => {
+    for (const room of [PHONE, SMALL, TABLET]) for (const fall of [rain, snow]) {
+      let left = 999, right = 0, foot = 0;
+      for (const t of moments(60, 0.25)) {
+        const { ctx, calls } = pen();
+        fall(ctx, t, room);
+        expect(calls.length).toBeGreaterThan(150);
+        for (const [call, args] of calls) if (call === "ellipse") { const [x, y] = args as Place; left = Math.min(left, x); right = Math.max(right, x); foot = Math.max(foot, y); }
+      }
+      expect(left).toBeLessThan(room.wide * 0.05); expect(right).toBeGreaterThan(room.wide * 0.95); expect(foot).toBeGreaterThan(room.high * 0.95);
     }
   });
 
-  it("rains all the time in the rainforest", () => {
-    for (const t of moments(60, 0.25)) {
-      const { ctx, calls } = pen();
-      areaAt(4, 1).air(ctx, t);
-      expect(calls.filter(([call]) => call === "stroke").length).toBeGreaterThan(80);
+  it("has a small earthquake now and then, short and never far, and the smoke comes after it", () => {
+    const all = moments(200, 0.034).map((t) => ({ t, far: Math.hypot(...quake(t)) }));
+    const moving = all.filter(({ far }) => far > 0);
+    expect(Math.max(...moving.map(({ far }) => far))).toBeGreaterThan(1.5);
+    expect(Math.max(...moving.map(({ far }) => far))).toBeLessThan(5);
+    expect(moving.length / all.length).toBeLessThan(0.08);
+    const starts = moving.filter(({ t }, i) => i === 0 || t - (moving[i - 1]?.t ?? 0) > 10).map(({ t }) => t);
+    expect(starts).toHaveLength(5);
+    for (const start of starts) {
+      expect(places((ctx) => smoke(ctx, start - 1, PHONE))).toHaveLength(0);
+      expect(places((ctx) => smoke(ctx, start + 6, PHONE)).length).toBeGreaterThan(0);
     }
   });
 
-  it("has things come over for a while, go, and come again", () => {
-    const at = [0, 9, 10.5, 13, 16, 20, 33].map((t) => spell(t, 10, 20, 6, 2));
-    expect(at).toEqual([0, 0, 0.25, 1, 0, 0, 1]);
-  });
-
-  it("blinks, and mostly does not", () => {
-    const all = moments(300, 0.02).map(blink);
-    expect(Math.max(...all)).toBe(1);
-    expect(Math.min(...all)).toBe(0);
-    expect(all.filter((shut) => shut > 0.01).length / all.length).toBeLessThan(0.08);
-  });
-
-  it("holds the grass still at its edges and at its foot", () => {
-    const { ctx, calls } = pen();
-    sway(ctx, 1, 1, { naturalWidth: 842, naturalHeight: 1871 } as HTMLImageElement, [[100, 300, 400, 600]]);
-    const parts = calls.map(([, args]) => args.slice(5) as [number, number, number, number]);
-    expect(parts.length).toBeGreaterThan(20);
-    for (let i = 0; i < parts.length; i += 2) {
-      const [a, b] = [parts[i], parts[i + 1]] as [number[], number[]] as [[number, number, number], [number, number, number]];
-      expect(a[0]).toBe(100);
-      expect(a[0] + a[2]).toBeCloseTo(b[0]);        // No gap between the halves of a row.
-      expect(b[0] + b[2]).toBeCloseTo(300);
-    }
-    const lean = (i: number): number => (parts[i] as number[])[2] as number;
-    expect(Math.abs(lean(0) - 100)).toBeLessThan(0.01);
-    expect(Math.abs(lean(parts.length - 2) - 100)).toBeLessThan(0.5);
-    expect(lean(Math.floor(parts.length / 4) * 2)).toBeGreaterThan(102);
-  });
-});
-
-describe("whose turn it is", () => {
-  const act = (name: string, more: Partial<Act> = {}): Act => ({ name, seconds: 1, draw: () => {}, ...more });
-
-  it("is everybody's once before it is anybody's again, and never the same one twice running", () => {
-    const programme = new Programme(["a", "b", "c"].map((name) => act(name)));
-    let last = "";
-    for (let round = 0; round < 40; round++) {
-      const names = [0, 1, 2].map(() => programme.next()?.name ?? "");
-      expect([...names].sort()).toEqual(["a", "b", "c"]);
-      expect(names[0]).not.toBe(last);
-      last = names[2] as string;
-    }
-  });
-  it("does not go quiet when there is only one", () => {
-    expect(new Programme([]).next()).toBeNull();
-    const alone = new Programme([act("a"), act("fish", { rare: true })], () => 0.99);
-    for (let i = 0; i < 5; i++) expect(alone.next()?.name).toBe("a");
-  });
-  it("sees a rare one now and then", () => {
-    let n = 7;
-    const random = (): number => (n = (n * 16807) % 2147483647) / 2147483647;
-    const programme = new Programme([act("a"), act("b"), act("fish", { rare: true })], random);
-    const seen = Array.from({ length: 4000 }, () => programme.next()?.name);
-    const fish = seen.filter((name) => name === "fish").length, rounds = seen.filter((name) => name === "a").length;
-    expect(Math.abs((fish / rounds) * 100 - RARELY)).toBeLessThan(4);
+  it("has smoke come over, go, and come back the other way", () => {
+    const middle = (t: number): number => { const all = places((ctx) => smoke(ctx, t, PHONE)); return all.length ? all.reduce((sum, [x]) => sum + x, 0) / all.length : NaN; };
+    expect(middle(3)).toBeNaN();
+    expect(middle(18)).toBeGreaterThan(middle(9));
+    expect(middle(30)).toBeNaN();
+    expect(middle(58)).toBeLessThan(middle(49));
+    expect([0, 9, 10.5, 13, 16, 20, 33].map((t) => spell(t, 10, 20, 6, 2))).toEqual([0, 0, 0.25, 1, 0, 0, 1]);
   });
 });
 
 describe("the canvas it is on", () => {
-  let home: HTMLElement, drawn: ReturnType<typeof pen>, clock = 0, frames: FrameRequestCallback[] = [];
+  let home: HTMLElement, drawn: ReturnType<typeof pen>, clock = 0, frames: FrameRequestCallback[] = [], size = [390, 844];
   const life = new HomeLife();
   /** So many pictures, a thirtieth of a second apart. */
   const run = (count: number): void => {
@@ -211,11 +141,13 @@ describe("the canvas it is on", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    drawn = pen(); clock = 1000; frames = [];
+    drawn = pen(); clock = 1000; frames = []; size = [390, 844];
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => drawn.ctx) as never);
     vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => frames.push(frame));
     vi.stubGlobal("cancelAnimationFrame", () => { frames = []; });
     home = document.createElement("div");
+    Object.defineProperty(home, "clientWidth", { get: () => size[0] });
+    Object.defineProperty(home, "clientHeight", { get: () => size[1] });
     home.dataset.chapter = "1";
     home.appendChild(document.createElement("header"));
     document.body.appendChild(home);
@@ -229,6 +161,8 @@ describe("the canvas it is on", () => {
     const css = readFileSync("src/ui/home-life.css", "utf8");
     expect(css).toMatch(/pointer-events: none/);
     expect(css).toMatch(/z-index: 0/);
+    // The shade over the foot of the painting is the first layer, and a second one of it darkens the top.
+    expect(css).toMatch(/#home\.quaking \{[^}]*background-repeat: no-repeat, repeat;/);
   });
   it("draws while Home is looked at and not otherwise", () => {
     let seen = true;
@@ -246,30 +180,68 @@ describe("the canvas it is on", () => {
     run(20);
     expect(pictures()).toBeGreaterThan(before);
   });
-  it("puts on a story after a moment, and picks up where it was after a pause", () => {
-    const draws = vi.spyOn(named("birds"), "draw");
-    vi.spyOn(Math, "random").mockReturnValue(0);      // The first of them.
-    home.dataset.chapter = "6";
-    let seen = true;
-    life.start(home, () => seen);
-    run(Math.floor((FIRST * 1000) / 34) - 5);
-    expect(draws).not.toHaveBeenCalled();
-    run(20);
-    expect(draws).toHaveBeenCalled();
-    const at = (): number => draws.mock.calls.at(-1)?.[1] as number;
-    const before = at();
-    seen = false; run(200); seen = true; run(15);
-    expect(at()).toBeGreaterThan(before);
-    expect(at() - before).toBeLessThan(1);
+  it("is the size of the screen, whatever that turns into, and is measured by it", () => {
+    const rooms = vi.fn();
+    const forest = AIRS[0] as (typeof AIRS)[number];
+    (AIRS as Array<(typeof AIRS)[number]>)[0] = (_ctx, _t, room) => rooms(room);
+    try {
+      life.start(home, () => true);
+      run(3);
+      const shape = (): [number, number, Room] => [canvas()?.width ?? 0, canvas()?.height ?? 0, rooms.mock.calls.at(-1)?.[0] as Room];
+      expect(shape().slice(0, 2)).toEqual([390, 844]);
+      expect(shape()[2].wide).toBeCloseTo(842); expect(shape()[2].high).toBeCloseTo(1822, 0);
+      size = [320, 568]; run(2);
+      expect(shape().slice(0, 2)).toEqual([320, 568]);
+      expect(shape()[2].wide).toBeCloseTo(842); expect(shape()[2].high).toBeCloseTo(1494.6, 0);
+      size = [768, 1024]; run(2);
+      // Nothing gets bigger than on a big phone: there is only more of it.
+      expect(shape()[2].wide).toBeGreaterThan(1300);
+    } finally { (AIRS as Array<(typeof AIRS)[number]>)[0] = forest; }
   });
-  it("goes where the colony goes, and is gone when Home is", () => {
-    const later = vi.spyOn(named("cough"), "draw");
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    life.start(home, () => true);
-    run(10);
-    home.dataset.chapter = "11";
+  it("picks up where it was after a pause, and starts again in another area", () => {
+    const times: Array<[number, number]> = [], was = [...AIRS], airs = AIRS as Array<(typeof AIRS)[number]>;
+    for (const i of [0, 1]) airs[i] = (_ctx, t) => { times.push([i, t]); };
+    try {
+      let seen = true;
+      life.start(home, () => seen);
+      run(60);
+      const [, before] = times.at(-1) as [number, number];
+      expect(before).toBeGreaterThan(1.5);
+      seen = false; run(200); seen = true; run(15);
+      const [, after] = times.at(-1) as [number, number];
+      expect(after).toBeGreaterThan(before); expect(after - before).toBeLessThan(1);
+      home.dataset.chapter = "5"; run(1);
+      expect(times.at(-1)?.[0]).toBe(0); expect(times.at(-1)?.[1]).toBeGreaterThan(before);
+      home.dataset.chapter = "6"; run(1);
+      expect(times.at(-1)?.[0]).toBe(1); expect(times.at(-1)?.[1]).toBeLessThan(0.1);
+    } finally { was.forEach((air, i) => { airs[i] = air; }); }
+  });
+  it("shakes the painting at the volcano, and leaves it where it was", () => {
+    let seen = true;
+    const shaking = (): boolean => home.classList.contains("quaking") && /px$/.test(home.style.getPropertyValue("--quake-x"));
+    const still = (): boolean => !home.classList.contains("quaking") && !home.style.getPropertyValue("--quake-x") && !home.style.getPropertyValue("--quake-y");
+    life.start(home, () => seen);
     run(110);
-    expect(later).toHaveBeenCalled();
+    expect(still()).toBe(true);                  // The forest does not.
+    home.dataset.chapter = "11";
+    run(90);
+    expect(still()).toBe(true);
+    run(25);
+    expect(shaking()).toBe(true);
+    seen = false; run(1);
+    expect(still()).toBe(true);
+    seen = true; run(15);
+    expect(shaking()).toBe(true);
+    run(120);
+    expect(still()).toBe(true);
+    life.start(home, () => true);
+    run(115);
+    expect(shaking()).toBe(true);
+    life.stop();
+    expect(still()).toBe(true);
+  });
+  it("is gone when Home is, and there is only ever one", () => {
+    life.start(home, () => true);
     life.start(home, () => true);
     expect(home.querySelectorAll(".home-life")).toHaveLength(1);
     run(3);

@@ -11,3 +11,11 @@
   transition: opacity .4s linear;
 }
 #home > .home-life.on { opacity: 1; }
+
+/* The volcano's small earthquake: only the painting moves. It is moved from where skin.css puts it,
+   and repeats for as long as it lasts, so that the hair's breadth it uncovers is more of the same. The shade over
+   its foot (home-art.ts) comes first and must not, or the top of the screen goes dark. */
+#home.quaking {
+  background-position: calc(50% + var(--quake-x)) calc(100% + var(--home-art-drop) + var(--quake-y));
+  background-repeat: no-repeat, repeat;
+}

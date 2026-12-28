@@ -158,7 +158,7 @@ async function picture(url: string): Promise<HTMLImageElement | null> {
 }
 
 /** How wide Home draws its painting and how far the foot hangs below it (skin.css, `#home`). */
-export function layout(home: HTMLElement, width: number): { art: number; drop: number } {
+function layout(home: HTMLElement, width: number): { art: number; drop: number } {
   const css = getComputedStyle(home);
   const px = (text: string): number => Number(/(-?[\d.]+)px/.exec(text)?.[1] ?? 0);
   return { art: Math.max(width, px(css.backgroundSize)), drop: px(css.backgroundPosition.split(" ").slice(1).join(" ")) };

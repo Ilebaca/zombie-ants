@@ -1,46 +1,21 @@
 /**
- * HOME IS ALIVE. The painting behind Home has weather, an animal that blinks, and now and then a
- * little story of its own (`life/`): one at a time, with a good pause after it, and every one of
- * the area's before any comes round again.
+ * HOME IS ALIVE. Over the painting behind Home there is weather, or whatever else is in that area's
+ * air (`life/air.ts`). It is measured by the screen and not by the painting, so it is right on any.
  *
- * It is one canvas laid over the painting and under everything that can be pressed. It draws only
- * while Home is really being looked at, and holds still the moment it is not. Somebody who has
- * asked their phone for less movement gets the painting as it always was.
+ * It is one canvas under everything that can be pressed. It draws only while Home is really being
+ * looked at, and holds still the moment it is not. Somebody who has asked their phone for less
+ * movement gets the painting as it always was.
  */
-import { REGION_CHAPTERS, regionOf } from "../platform";
-import { layout } from "./arrival";
-import { backdropFor } from "./backdrops";
-import { areaAt, blink, lids } from "./life/areas";
-import type { Area } from "./life/areas";
-import type { Act } from "./life/acts";
+import { regionOf } from "../platform";
+import { AIRS, VOLCANO, quake } from "./life/air";
 import "./home-life.css";
 
-/** About thirty pictures a second, which is what a painting needs and half what a phone would do. */
+/** About thirty pictures a second, which is what this needs and half what a phone would do. */
 const FRAME_MS = 30;
 /** How often to look again while there is nobody to draw for. */
 const IDLE_MS = 400;
-/** Seconds before the first story, and the least and most there can be between two of them. */
-export const FIRST = 2.5, REST = [6, 13] as const;
-/** What the painting is drawn in, whatever size a phone shows it at. */
-const ART = { width: 842, height: 1871 } as const;
-
-/** How many rounds in a hundred have the rare ones in them. */
-export const RARELY = 22;
-
-/** Whose turn it is. Every story once in an order of its own, and the same one twice running only if it is alone. */
-export class Programme {
-  private left: Act[] = [];
-  private last: Act | null = null;
-  constructor(private readonly acts: readonly Act[], private readonly random: () => number = Math.random) {}
-
-  next(): Act | null {
-    if (!this.left.length) this.left = this.acts.filter((act) => !act.rare || this.random() * 100 < RARELY);
-    const fresh = this.left.filter((act) => act !== this.last), from = fresh.length ? fresh : this.left;
-    const act = from[Math.floor(this.random() * from.length)] ?? null;
-    if (act) { this.left = this.left.filter((one) => one !== act); this.last = act; }
-    return act;
-  }
-}
+/** A phone's width in the units everything is drawn in, and how big a unit may get on anything wider. */
+const PHONE = 842, BIGGEST = 0.55;
 
 export class HomeLife {
   private stopping: (() => void) | null = null;
@@ -56,51 +31,34 @@ export class HomeLife {
     canvas.setAttribute("aria-hidden", "true");
     home.prepend(canvas);
 
-    let wide = 0, high = 0, fit = { scale: 1, left: 0, top: 0 };
-    const measure = (): void => {
-      wide = home.clientWidth; high = home.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2), { art, drop } = layout(home, wide), scale = art / ART.width;
-      canvas.width = Math.round(wide * dpr);
-      canvas.height = Math.round(high * dpr);
-      fit = { scale: scale * dpr, left: ((wide - art) / 2) * dpr, top: (high - ART.height * scale + drop) * dpr };
+    let wide = -1, high = -1, unit = 0, dots = 1, region = 0;
+    /** Seconds this area has been watched for: a pause in the watching is not a jump in the weather. */
+    let t = 0, last = 0, shaken = false;
+    /** The painting only: what there is to press stays where it is. */
+    const shake = ([x, y]: readonly [number, number]): void => {
+      const moved = x !== 0 || y !== 0;
+      if (!moved && !shaken) return;
+      shaken = moved;
+      home.classList.toggle("quaking", moved);
+      for (const [name, by] of [["--quake-x", x], ["--quake-y", y]] as const) if (moved) home.style.setProperty(name, `${by.toFixed(1)}px`); else home.style.removeProperty(name);
     };
-
-    let chapter = 0, area: Area | null = null, programme = new Programme([]), picture = new Image();
-    /** Seconds this area has been watched for: a pause in the watching is not a jump in the story. */
-    let t = 0, act: Act | null = null, began = 0, due = FIRST, seed = 0, last = 0;
-    const settle = (now: number): void => {
-      const region = regionOf(now), was = chapter;
-      chapter = now;
-      area = areaAt(region, ((now - 1) % REGION_CHAPTERS) + 1);
-      programme = new Programme(area.acts);
-      picture = new Image();
-      if (area.ground) picture.src = backdropFor(now);
-      act = null;
-      // The next mound along is the same place and the same day. Another area is not.
-      if (!was || regionOf(was) !== region) t = 0;
-      due = t + FIRST;
-    };
-
     const draw = (seconds: number): void => {
-      const now = Number(home.dataset.chapter) || 1;
-      if (now !== chapter) settle(now);
-      if (home.clientWidth !== wide || home.clientHeight !== high) measure();
-      if (!area) return;
-      t += seconds;
-      if (act && t - began >= act.seconds) { act = null; due = t + REST[0] + Math.random() * (REST[1] - REST[0]); }
-      if (!act && t >= due) {
-        act = programme.next();
-        began = t; seed = Math.random();
-        if (!act) due = t + 2;
+      const now = regionOf(Number(home.dataset.chapter) || 1);
+      if (now !== region) { region = now; t = 0; }
+      if (home.clientWidth !== wide || home.clientHeight !== high) {
+        wide = home.clientWidth; high = home.clientHeight;
+        unit = Math.min(wide / PHONE, BIGGEST);
+        dots = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(wide * dots);
+        canvas.height = Math.round(high * dots);
       }
+      t += seconds;
+      shake(region === VOLCANO ? quake(t) : [0, 0]);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(fit.scale, 0, 0, fit.scale, fit.left, fit.top);
-      const at = t - began;
-      area.ground?.(ctx, t, picture);
-      lids(ctx, area, Math.max(blink(t), act?.shut?.(at) ?? 0));
-      act?.draw(ctx, at, seed);
-      area.air(ctx, t);
+      if (!unit) return;
+      ctx.setTransform(unit * dots, 0, 0, unit * dots, 0, 0);
+      AIRS[region - 1]?.(ctx, t, { wide: wide / unit, high: high / unit });
     };
 
     let frameId = 0, timer: ReturnType<typeof setTimeout> | undefined;
@@ -108,12 +66,12 @@ export class HomeLife {
       if (!home.isConnected) { this.stop(); return; }
       const seen = visible();
       canvas.classList.toggle("on", seen);
-      if (!seen) { timer = setTimeout(() => { frameId = requestAnimationFrame(tick); }, IDLE_MS); return; }
+      if (!seen) { shake([0, 0]); timer = setTimeout(() => { frameId = requestAnimationFrame(tick); }, IDLE_MS); return; }
       // A tenth of a second at the most: a pause is not something that happened in the picture.
       if (!last || now - last >= FRAME_MS) { draw(last ? Math.min(0.1, (now - last) / 1000) : 0); last = now; }
       frameId = requestAnimationFrame(tick);
     };
-    this.stopping = () => { cancelAnimationFrame(frameId); clearTimeout(timer); canvas.remove(); };
+    this.stopping = () => { cancelAnimationFrame(frameId); clearTimeout(timer); shake([0, 0]); canvas.remove(); };
     // Not until whoever is building Home has finished.
     timer = setTimeout(() => { frameId = requestAnimationFrame(tick); }, 0);
   }

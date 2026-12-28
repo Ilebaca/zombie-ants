@@ -5842,21 +5842,19 @@ draws on it about thirty times a second **only while Home is being looked at** (
 arrival playing, no launch cover). Otherwise it holds still. Somebody who has asked their phone for
 less movement gets no canvas at all.
 
-- Everything is in the painting's own units (842 by 1871) and a function of the clock, so any
-  moment can be drawn by itself. `arrival.ts` `layout()` says where the painting is on the screen.
-- `life/areas.ts` is the table: each area's air, its animal's eyes and lid colour, and its stories.
-  `life/weather.ts` is the air. Rain in the rainforest and snow on the tundra never stop. Smoke over
-  the volcano and wind in the savanna (which bends the painting's own grass, `sway`) come in spells.
-  The forest and the amber drop leaves, straight down, and the cave has fireflies.
-- `life/acts.ts` is the stories. One at a time, 6 to 13 seconds apart, every one once before any
-  comes round again (`Programme`). `rare` ones are in about one round in five. A story starts and
-  ends with nothing of itself on screen. An area can do without any.
-- **What was turned down, so it does not come back:** forest: an ant with a leaf, gusts of wind, a
-  spider that falls or touches the ground (it is tiny, and only comes down its thread from over the
-  top of the screen to under the foot of it). Desert: a lizard, a whirlwind, wind, a tumbleweed.
-  Mangrove: bubbles, and fish anywhere near a root. Savanna: elephants, drawn lines of wind. Cave:
-  bats, a bubble. Tundra: a hare, a snowman, an icicle, snow on the caterpillar's head. Amber: a
-  beetle with a ball, ants. The bloom: ants. In short, nothing small that walks in from the side.
+- `life/air.ts` is what is in each area's air: leaves and a spider in the forest, dust in the desert,
+  sparks at the volcano, and every forty seconds a small earthquake (`quake`, which moves the painting
+  and not the buttons) with smoke after it, rain, leaves in the mangrove, seeds and bits of grass in the
+  savanna, fireflies, snow, dry leaves in the amber, spores in the bloom. Rain and snow never stop.
+- **Everything goes over the whole screen and is measured by the screen, never by the painting.** The
+  painting is cropped and shifted differently on every phone, so an effect meant for one spot of it
+  misses on somebody's. Blinking eyes, eyes in the mounds, a frog's tongue, fish, lava bubbles and
+  bending grass were all taken out for that. The owner will draw such things as vectors one day, with
+  their places in them, and that is when they can come back.
+- **Turned down for good:** anything small that walks in from the side (ants, a lizard, a hare, a
+  beetle), a snowman, a tumbleweed, a whirlwind, drawn lines of wind, bubbles, bats, elephants.
+  The spider is tiny and only comes down its thread, from over the top of the screen to under the
+  foot of it. Leaves fall straight.
 - The five cave paintings had four lights painted in. They are painted out, because the lights fly.
 
 ## Home chapter artwork and collected troop counts
