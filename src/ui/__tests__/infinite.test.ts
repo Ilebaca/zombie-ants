@@ -134,11 +134,14 @@ describe("the slider", () => {
     expect($("#climbers")!.classList.contains("hidden")).toBe(false);
   });
 
-  it("is a painting and a sticker each and no writing, with the name and best score said aloud", () => {
+  it("is a painting and a sticker each, with the best score on Infinite once there is one", () => {
+    $("#goPlay")!.click();
+    expect($(".mode-best"), "a best score before the first run").toBeNull();
+    app.goBack();
     store.recordClimb(4118, 90);
     $("#goPlay")!.click();
     const cards = Array.from(host.querySelectorAll(".mode-card"));
-    expect(cards.map((c) => c.textContent)).toEqual(["", "", ""]);
+    expect(cards.map((c) => c.textContent)).toEqual(["", "4,118", ""]);
     expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["9x9", "Infinite. Best score 4,118", "9x9 practice"]);
     expect(cards.map((c) => Array.from(c.querySelectorAll("img"), (i) => /[a-z]+\.(webp|svg)/.exec(i.src)?.[0])))
       .toEqual(["board", "infinite", "practice"].map((m) => [`${m}.webp`, `${m}.svg`]));

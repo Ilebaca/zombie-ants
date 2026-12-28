@@ -55,6 +55,24 @@
 #modes .mode-sticker { position: absolute; top: 0; left: 50%; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
 #modes .mode-sticker:is(.is-board, .is-practice) { width: 25%; }
 #modes .mode-sticker.is-infinite { width: 43.3%; }
+/* The best score there has been, at the foot of the painting. */
+#modes .mode-best {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: var(--action-stroke) solid var(--action-frame);
+  border-radius: var(--action-radius);
+  background: var(--hud-card);
+  color: #ffd23f;
+  font: 400 var(--fs-title)/1 var(--font-display);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
 /* A line for each there is to swipe through, the longer green one being this one. */
 #modes .modelines { display: flex; justify-content: center; gap: 8px; padding-top: 20px; }
 #modes .modelines i { width: 24px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .2); transition: width 200ms ease, background 200ms ease; }

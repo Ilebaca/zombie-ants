@@ -3,11 +3,12 @@
  * opens on the 9x9: the one in the middle is full size and the other waits beside it, smaller.
  *
  * A card is a painting and nothing else, with its name as a sticker over the top edge. Both are
- * files in modes-art/, called after the mode.
+ * files in modes-art/, called after the mode. Infinite has the best score at its foot.
  */
 import { exact } from "../platform";
 import type { ProfileStore } from "../platform";
 import { el, screenEl, screenHeader } from "./chrome";
+import { icon } from "./icons";
 
 export interface ModesOptions {
   profile: ProfileStore;
@@ -28,9 +29,15 @@ export function buildModes(o: ModesOptions): HTMLElement {
   const head = el("div", "setuptop");
   root.appendChild(head);
   screenHeader(head, { title: "Choose a mode", onBack: o.onBack, backId: "modesBack" });
+  const infinite = card("modeInfinite", "infinite", best ? `Infinite. Best score ${exact(best)}` : "Infinite");
+  if (best) {
+    const badge = el("span", "mode-best");
+    badge.append(icon("trophy", 18), el("span", undefined, exact(best)));
+    infinite.appendChild(badge);
+  }
   root.append(...slider([
     { card: card("modeBoard", "board", "9x9"), go: o.onBoard },
-    { card: card("modeInfinite", "infinite", best ? `Infinite. Best score ${exact(best)}` : "Infinite"), go: o.onInfinite },
+    { card: infinite, go: o.onInfinite },
     { card: card("modePractice", "practice", "9x9 practice"), go: o.onPractice },
   ]));
   return root;

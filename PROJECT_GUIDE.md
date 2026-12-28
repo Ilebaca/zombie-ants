@@ -6445,7 +6445,7 @@ offline precache, existing cover fit, timing, fade and failure watchdog.
 
 A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`), on a slider that always
 opens on the 9×9 with the other smaller beside it; each card is a painting with its
-name stuck over the top edge (`src/ui/modes-art/<mode>.webp` and `.svg`, supplied) and no other writing, and a line under
+name stuck over the top edge (`src/ui/modes-art/<mode>.webp` and `.svg`, supplied) and the best score at the foot of Infinite, and a line under
 them for each there is to swipe through (the two step lines the setup screens had at the top are gone), and the 9×9 is
 exactly as it was. During the guided tour Play still goes straight to the formation.
 
