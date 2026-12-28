@@ -47,14 +47,14 @@
   transition: transform 340ms cubic-bezier(.2, .9, .3, 1);
 }
 #modes .modeslide.held .mode-card { transition: none; }
-#app #modes .mode-card.on:active { filter: brightness(.94); }
+#app #modes .mode-card.on:not(#modeRanked):active { filter: brightness(.94); }
 #app #modes .mode-card:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
 /* The painting is the card. */
 #modes .mode-art { display: block; width: 100%; height: auto; aspect-ratio: 520 / 662; border-radius: inherit; object-fit: cover; pointer-events: none; }
 /* Its name, stuck over the middle of the top edge. */
 #modes .mode-sticker { position: absolute; top: 0; left: 50%; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
 #modes .mode-sticker:is(.is-board, .is-practice) { width: 25%; }
-#modes .mode-sticker.is-infinite { width: 43.3%; }
+#modes .mode-sticker:is(.is-infinite, .is-ranked) { width: 43.3%; }
 /* The best score there has been, at the foot of the painting. */
 #modes .mode-best {
   position: absolute;

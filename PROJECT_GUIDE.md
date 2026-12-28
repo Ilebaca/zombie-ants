@@ -6445,7 +6445,8 @@ offline precache, existing cover fit, timing, fade and failure watchdog.
 
 A second mode, for fun: Play now asks **9×9 or Infinite** (`ui/modes.ts`), on a slider that always
 opens on the 9×9 with the other smaller beside it; each card is a painting with its
-name stuck over the top edge (`src/ui/modes-art/<mode>.webp` and `.svg`, supplied) and the best score at the foot of Infinite, and a line under
+name stuck over the top edge (`src/ui/modes-art/<mode>.webp` and `.svg`, supplied) and the best score at the foot of Infinite, Ranked after it only to be looked at (`go: null`,
+Next says "Coming soon") until there is a ranked game, and a line under
 them for each there is to swipe through (the two step lines the setup screens had at the top are gone), and the 9×9 is
 exactly as it was. During the guided tour Play still goes straight to the formation.
 
@@ -6599,7 +6600,7 @@ played. `server/stats.ts` counts it in our own database.
 
 ## Practice (27 December 2026)
 
-The third card on the mode slider: the 9×9 against the computer, always, and it stays that way
+The last card on the mode slider: the 9×9 against the computer, always, and it stays that way
 when there are servers. `App.startPractice` never looks for anybody and goes straight to
 `startMatch` with a level.
 

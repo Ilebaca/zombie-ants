@@ -1,5 +1,5 @@
 /**
- * WHAT TO PLAY: the 9x9, Infinite, or practice on the 9x9 against the computer. The first thing Play asks, on a slider that always
+ * WHAT TO PLAY: the 9x9, Infinite, Ranked once it is built, or practice on the 9x9 against the computer. The first thing Play asks, on a slider that always
  * opens on the 9x9: the one in the middle is full size and the other waits beside it, smaller.
  *
  * A card is a painting and nothing else, with its name as a sticker over the top edge. Both are
@@ -38,12 +38,14 @@ export function buildModes(o: ModesOptions): HTMLElement {
   root.append(...slider([
     { card: card("modeBoard", "board", "9x9"), go: o.onBoard },
     { card: infinite, go: o.onInfinite },
+    // Shown, and nothing else until there is a ranked game behind it.
+    { card: card("modeRanked", "ranked", "Ranked. Coming soon"), go: null },
     { card: card("modePractice", "practice", "9x9 practice"), go: o.onPractice },
   ]));
   return root;
 }
 
-function card(id: string, mode: "board" | "infinite" | "practice", says: string): HTMLElement {
+function card(id: string, mode: "board" | "infinite" | "ranked" | "practice", says: string): HTMLElement {
   const b = el("button", "mode-card");
   b.id = id;
   b.setAttribute("aria-label", says);
@@ -65,9 +67,10 @@ const TAP_PX = 8, SWIPE = 0.18;
  * The row, and the Next under it, which is for whichever card is in the middle.
  *
  * The row follows the finger and settles on whichever card is nearer the middle. A tap on the
- * one in the middle plays it, and a tap on the one beside it brings it there.
+ * one in the middle plays it, and a tap on the one beside it brings it there. One with nowhere
+ * to go can be looked at and not played, and Next says so.
  */
-function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLElement[] {
+function slider(modes: readonly { card: HTMLElement; go: (() => void) | null }[]): HTMLElement[] {
   const box = el("div", "modeslide"), rail = el("div", "moderail");
   rail.append(...modes.map((m) => m.card));
   // How many there are to swipe through, and which one this is.
@@ -86,12 +89,19 @@ function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLEl
       m.card.style.setProperty("--side", (i - place).toFixed(3));
     }
   };
+  // The same button in the same place as on the screens that come after this one.
+  const next = el("button", "cta") as HTMLButtonElement;
+  next.id = "modesNext";
+  next.onclick = () => modes[at]?.go?.();
   const settle = (to: number): void => {
     at = Math.max(0, Math.min(modes.length - 1, to));
     for (const [i, m] of modes.entries()) {
       m.card.classList.toggle("on", i === at);
       lines.children[i]?.classList.toggle("on", i === at);
     }
+    const ready = !!modes[at]?.go;
+    next.textContent = ready ? "Next" : "Coming soon";
+    next.disabled = !ready;
     box.classList.remove("held");
     show(at);
   };
@@ -124,13 +134,10 @@ function slider(modes: readonly { card: HTMLElement; go: () => void }[]): HTMLEl
   for (const [i, m] of modes.entries()) {
     m.card.onclick = () => {
       if (dragged) { dragged = false; return; }
-      if (i === at) m.go(); else settle(i);
+      if (i === at) m.go?.(); else settle(i);
     };
   }
-  // The same button in the same place as on the screens that come after this one.
-  const foot = el("div", "setupfoot"), next = el("button", "cta", "Next");
-  next.id = "modesNext";
-  next.onclick = () => modes[at]?.go();
+  const foot = el("div", "setupfoot");
   foot.appendChild(next);
   settle(0);
   return [box, foot];

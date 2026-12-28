@@ -99,8 +99,9 @@ describe("the slider", () => {
     swipe(200); expect(middle()).toBe("modeBoard");
     swipe(-200, "pointercancel"); expect(middle()).toBe("modeBoard");
     swipe(-200); expect(middle()).toBe("modeInfinite");
+    swipe(-200); expect(middle()).toBe("modeRanked");
     swipe(-200); swipe(-200); expect(middle()).toBe("modePractice");
-    swipe(200); swipe(200); expect(middle()).toBe("modeBoard");
+    swipe(200); swipe(200); swipe(200); expect(middle()).toBe("modeBoard");
   });
 
   it("plays only the one in the middle, and never on the end of a swipe", () => {
@@ -117,9 +118,21 @@ describe("the slider", () => {
   it("shows a line for each one under it, and which one this is", () => {
     $("#goPlay")!.click();
     const lines = (): boolean[] => Array.from($(".modelines")!.children, (l) => l.classList.contains("on"));
-    expect(lines()).toEqual([true, false, false]);
+    expect(lines()).toEqual([true, false, false, false]);
     swipe(-150);
-    expect(lines()).toEqual([false, true, false]);
+    expect(lines()).toEqual([false, true, false, false]);
+  });
+
+  it("shows Ranked and does not play it, until there is a ranked game", () => {
+    $("#goPlay")!.click();
+    $("#modeRanked")!.click();
+    const next = $("#modesNext") as HTMLButtonElement;
+    expect([middle(), next.textContent, next.disabled]).toEqual(["modeRanked", "Coming soon", true]);
+    $("#modeRanked")!.click();
+    next.click();
+    expect($("#modes")!.classList.contains("hidden"), "it went somewhere").toBe(false);
+    swipe(-150);
+    expect([middle(), next.textContent, next.disabled]).toEqual(["modePractice", "Next", false]);
   });
 
   it("has a Next under it, for whichever is in the middle", () => {
@@ -141,10 +154,10 @@ describe("the slider", () => {
     store.recordClimb(4118, 90);
     $("#goPlay")!.click();
     const cards = Array.from(host.querySelectorAll(".mode-card"));
-    expect(cards.map((c) => c.textContent)).toEqual(["", "4,118", ""]);
-    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["9x9", "Infinite. Best score 4,118", "9x9 practice"]);
+    expect(cards.map((c) => c.textContent)).toEqual(["", "4,118", "", ""]);
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["9x9", "Infinite. Best score 4,118", "Ranked. Coming soon", "9x9 practice"]);
     expect(cards.map((c) => Array.from(c.querySelectorAll("img"), (i) => /[a-z]+\.(webp|svg)/.exec(i.src)?.[0])))
-      .toEqual(["board", "infinite", "practice"].map((m) => [`${m}.webp`, `${m}.svg`]));
+      .toEqual(["board", "infinite", "ranked", "practice"].map((m) => [`${m}.webp`, `${m}.svg`]));
   });
 });
 
