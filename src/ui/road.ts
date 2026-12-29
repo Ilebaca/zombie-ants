@@ -240,7 +240,7 @@ export function buildColonyRoad(
       art.appendChild(mystery);
       button.appendChild(el("span", "rd-rarity", TRAIT_TIER[reward.trait].name));
     } else for (const payout of payouts(reward)) {
-      const source = shelfArt({ honey: "honey.200", mycel: "mycel.1500" }[payout.mark] ?? "pher.900");
+      const source = shelfArt({ honey: "honey.25", mycel: "mycel.1500" }[payout.mark] ?? "pher.900");
       if (source) {
         const image = el("img", "hudmark rd-resource") as HTMLImageElement;
         image.src = source;

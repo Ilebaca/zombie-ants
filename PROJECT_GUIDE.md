@@ -3918,8 +3918,8 @@ shelf folder and odds panel all still stand.
 - **THE ROW IS THE BROWSER'S OWN SCROLLING**, snapped to a card, so one flick can carry past several.
   `deck.ts` lets go of any finger that starts on `.shoprail`; everywhere else a swipe still turns the page.
 - **HONEY IS THE FOURTH CURRENCY AND THE EXCLUSIVE ONE** (`Profile.honey`). It is bought, it buys chests and
-  nothing else, and the only free honey is 80 at the end of each area on the Colony Road (`HONEY_AREA`), in
-  place of that chapter's purse, which is one Worker Chest. It is a currency and not a theme: no honey motifs.
+  nothing else, and the only free honey is 5 on eight cards of the Colony Road (`HONEY_CHAPTERS`),
+  each a card of its own: "just spray a few over the whole road". Its numbers are kept small on purpose. It is a currency and not a theme: no honey motifs.
   Its balance is in the Shop's header on the two tabs that have to do with it, and it flies to the Shop's tab.
 - **FIVE CHESTS** (`platform/chests.ts`): mycelium, crystals, larva and traits in all of them. There is one
   honey pack for each price exactly, so nobody is left with change. Never troops: the colony is the score.

@@ -88,15 +88,15 @@ export const SHOP_PRODUCTS: readonly Product[] = [
   },
 
   // ---- honey -----------------------------------------------------------------------
-  // One pack for each chest, exactly: whoever wants a Royal Chest is not left with thirty honey
+  // One pack for each chest, exactly: whoever wants a Royal Chest is not left with three honey
   // that buys nothing, which is the oldest trick there is with a currency like this.
-  { id: "honey.80", kind: "currency", price: "€0.99", icon: "honey", grant: { honey: 80 } },
-  { id: "honey.200", kind: "currency", price: "€2.29", icon: "honey", grant: { honey: 200 } },
-  { id: "honey.450", kind: "currency", price: "€4.99", icon: "honey", grant: { honey: 450 } },
-  { id: "honey.1000", kind: "currency", price: "€9.99", icon: "honey", grant: { honey: 1000 } },
+  { id: "honey.10", kind: "currency", price: "€0.99", icon: "honey", grant: { honey: 10 } },
+  { id: "honey.25", kind: "currency", price: "€2.29", icon: "honey", grant: { honey: 25 } },
+  { id: "honey.55", kind: "currency", price: "€4.99", icon: "honey", grant: { honey: 55 } },
+  { id: "honey.120", kind: "currency", price: "€9.99", icon: "honey", grant: { honey: 120 } },
   {
-    id: "honey.2200", kind: "currency", price: "€19.99", icon: "honey",
-    ribbon: "BEST VALUE", ribbonClass: "best", grant: { honey: 2200 },
+    id: "honey.250", kind: "currency", price: "€19.99", icon: "honey",
+    ribbon: "BEST VALUE", ribbonClass: "best", grant: { honey: 250 },
   },
 
   // ---- mycelium --------------------------------------------------------------------

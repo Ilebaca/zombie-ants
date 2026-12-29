@@ -259,8 +259,8 @@ describe("a chest", () => {
       const go = yes();
       go.click();
       go.click();
-      expect(s.get().honey).toBe(5000 - 450);
-      expect(root.querySelector(".honeychip")?.textContent, "the header still says the old amount").toBe("4550");
+      expect(s.get().honey).toBe(5000 - 55);
+      expect(root.querySelector(".honeychip")?.textContent, "the header still says the old amount").toBe("4945");
       const seen = document.querySelector<HTMLElement>(".chestopen")!;
       expect(seen.querySelectorAll(".co-trait"), "it showed before it opened").toHaveLength(0);
       vi.advanceTimersByTime(SHAKE_MS);
@@ -285,14 +285,14 @@ describe("a chest", () => {
   });
 
   it("sends whoever is short to the pack that covers it", () => {
-    const s = rich(300), root = build(s, new DemoGateway());
+    const s = rich(40), root = build(s, new DemoGateway());
     ask(root, "royal");
     expect(yes().textContent).toBe("Get honey");
     yes().click();
-    expect(s.get().honey).toBe(300);
+    expect(s.get().honey).toBe(40);
     expect(root.querySelector(".shoptab.on")?.textContent).toBe("Honey");
     const at = Array.from(root.querySelectorAll(".shoplines i")).findIndex((i) => i.classList.contains("on"));
-    expect(root.querySelectorAll<HTMLElement>(".scard")[at]?.dataset.product, "150 short").toBe("honey.200");
+    expect(root.querySelectorAll<HTMLElement>(".scard")[at]?.dataset.product, "15 short").toBe("honey.25");
   });
 
   it("is not sold to a bag with no room for it", () => {

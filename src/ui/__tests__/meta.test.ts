@@ -1369,7 +1369,7 @@ describe("colony road screen", () => {
         expect(card.style.getPropertyValue("--rd-trait-fill")).toBe(RARITY[reward.trait].fill);
         expect(card.querySelector(".rd-rarity")?.textContent).toBe(RARITY[reward.trait].name);
       } else {
-        const source = shelfArt(reward.honey ? "honey.200" : reward.mycel ? "mycel.1500" : "pher.900");
+        const source = shelfArt(reward.honey ? "honey.25" : reward.mycel ? "mycel.1500" : "pher.900");
         expect(card.querySelector("img.rd-resource")?.getAttribute("src")).toBe(source);
         expect(card.querySelector(".rd-amount")?.textContent)
           .toBe(String((reward.mycel ?? 0) + (reward.pheromone ?? 0) + (reward.honey ?? 0)));

@@ -61,8 +61,8 @@ export const NEWS: readonly NewsPost[] = [
     major: true,
     body: [
       "Every chest holds mycelium, crystals, larva and traits. The bigger the chest, the better the traits, and the chances are shown before you open one.",
-      "Chests are opened with honey. You get some free each time you finish an area on the Colony Road, and it is in the Shop.",
-      "If you already claimed the end of an area, its honey is waiting for you.",
+      "Chests are opened with honey. There is a little on the Colony Road every now and then, and more in the Shop.",
+      "If you are already past some of it on the road, it is waiting for you.",
     ],
   },
   {

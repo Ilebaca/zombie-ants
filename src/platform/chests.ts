@@ -4,7 +4,7 @@
  * HONEY IS THE ONE THING THAT IS MOSTLY BOUGHT, and chests are what it is for. Nothing else in the
  * game is priced in it and nothing a player earns by playing can be turned into it, so what is
  * earned (mycelium, crystals, larva) keeps the prices it was tuned to. The one place it
- * is free is the Colony Road, once an area (`HONEY_AREA`, road.ts): a Worker Chest for each of the ten.
+ * is free is the Colony Road, a little every now and then (`HONEY_CHAPTERS`, road.ts).
  *
  * WHAT ONE IS WORTH is measured against the shop's own shelves, in money, and held there by
  * `chests.test.ts`. Whoever wants one thing should buy that thing, and whoever is happy to be
@@ -36,23 +36,23 @@ export interface Chest {
 
 export const CHESTS: readonly Chest[] = [
   {
-    id: "worker", name: "Worker Chest", price: 80, mycel: [50, 90], pheromone: [20, 40], larva: [1, 1],
+    id: "worker", name: "Worker Chest", price: 10, mycel: [50, 90], pheromone: [20, 40], larva: [1, 1],
     traits: 1, odds: { common: 50, uncommon: 32, rare: 13, exceptional: 4, mythic: 1 },
   },
   {
-    id: "soldier", name: "Soldier Chest", price: 200, mycel: [100, 180], pheromone: [35, 65], larva: [2, 4],
+    id: "soldier", name: "Soldier Chest", price: 25, mycel: [100, 180], pheromone: [35, 65], larva: [2, 4],
     traits: 2, odds: { common: 25, uncommon: 42, rare: 24, exceptional: 7.5, mythic: 1.5 },
   },
   {
-    id: "royal", name: "Royal Chest", price: 450, mycel: [250, 450], pheromone: [100, 180], larva: [5, 9],
+    id: "royal", name: "Royal Chest", price: 55, mycel: [250, 450], pheromone: [100, 180], larva: [5, 9],
     traits: 3, odds: { common: 0, uncommon: 60, rare: 30, exceptional: 8, mythic: 2 },
   },
   {
-    id: "angel", name: "Angel Chest", price: 1000, mycel: [600, 1000], pheromone: [220, 380], larva: [12, 18],
+    id: "angel", name: "Angel Chest", price: 120, mycel: [600, 1000], pheromone: [220, 380], larva: [12, 18],
     traits: 4, odds: { common: 0, uncommon: 30, rare: 48, exceptional: 17, mythic: 5 },
   },
   {
-    id: "demon", name: "Demon Chest", price: 2200, mycel: [1400, 2200], pheromone: [500, 900], larva: [24, 36],
+    id: "demon", name: "Demon Chest", price: 250, mycel: [1400, 2200], pheromone: [500, 900], larva: [24, 36],
     traits: 5, odds: { common: 0, uncommon: 0, rare: 60, exceptional: 28, mythic: 12 },
   },
 ];

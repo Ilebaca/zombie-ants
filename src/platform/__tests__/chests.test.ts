@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CHESTS, HONEY_AREA, MemoryStore, PROFILE_KEY, ProfileStore, SHOP_PRODUCTS, TRAIT_TIERS, chestById,
+  CHESTS, HONEY_CHAPTERS, HONEY_STOP, MemoryStore, PROFILE_KEY, ProfileStore, SHOP_PRODUCTS, TRAIT_TIERS, chestById,
   normalise, rewardFor, roadKey, roadStops, rollChest, tierOdds,
 } from "../index";
 import type { Chest, Profile, TraitTier } from "../index";
@@ -85,7 +85,7 @@ describe("what comes out of one", () => {
     const store = rich(), before = store.get(), colony = before.colony;
     const prize = store.openChest("angel", dice())!;
     const after = store.get();
-    expect(after.honey).toBe(4000);
+    expect(after.honey).toBe(5000 - 120);
     expect([after.mycel, after.pheromone, after.larva]).toEqual([prize.mycel, prize.pheromone, prize.larva]);
     expect(after.bag.slice(0, 4)).toEqual(prize.traits);
     expect(new Set(after.bag.map((t) => t.uid)).size).toBe(after.bag.length);
@@ -96,7 +96,7 @@ describe("what comes out of one", () => {
 
   it("costs nothing when it cannot be opened", () => {
     for (const [store, id, why] of [
-      [rich(79), "worker", "honey"], [rich(), "golden", "closed"],
+      [rich(9), "worker", "honey"], [rich(), "golden", "closed"],
     ] as const) {
       const { honey } = store.get();
       expect(store.chestStop(id)).toBe(why);
@@ -109,16 +109,17 @@ describe("what comes out of one", () => {
     expect(full.chestStop("royal")).toBe("bag");
     expect(full.openChest("royal")).toBeNull();
     expect(full.get().honey).toBe(5000);
-    expect(rich(80).chestStop("worker"), "exactly enough is enough").toBeNull();
+    expect(rich(10).chestStop("worker"), "exactly enough is enough").toBeNull();
   });
 });
 
 describe("honey", () => {
-  it("is free once an area on the road, for a Worker Chest each time, and nowhere else", () => {
+  it("is free now and then on the road, on a card of its own, and nowhere else", () => {
     const paid = roadStops().filter((s) => s.free?.honey);
-    expect(paid.map((s) => s.chapter)).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50]);
-    for (const s of paid) expect(s.free).toEqual({ honey: HONEY_AREA });
-    expect(HONEY_AREA).toBe(chestById("worker")!.price);
+    expect(paid.map((s) => s.chapter)).toEqual([...HONEY_CHAPTERS]);
+    for (const s of paid) expect(s.free).toEqual({ honey: HONEY_STOP });
+    expect(2 * HONEY_STOP).toBe(chestById("worker")!.price);
+    expect(paid.length, "that is not a few").toBeLessThan(10);
     expect(roadStops().some((s) => s.pass?.honey)).toBe(false);
   });
 
@@ -127,19 +128,18 @@ describe("honey", () => {
     store.update((p) => { p.colony = stop.colony; });
     expect(store.claimRoad(key)).toBe(true);
     expect(store.claimRoad(key)).toBe(false);
-    expect(store.get().honey).toBe(HONEY_AREA);
+    expect(store.get().honey).toBe(HONEY_STOP);
   });
 
   it("is owed to a save that was past it before there was any, and only the once", () => {
-    const stops = roadStops().slice(0, 21), claimed = stops.map((s) => roadKey("free", s.index));
+    const stops = roadStops().slice(0, 23), claimed = stops.map((s) => roadKey("free", s.index));
     const old = { v: 1, colony: stops.at(-1)!.colony, roadClaimed: [...claimed, claimed[9]] } as unknown as Partial<Profile>;
     expect(claimed.filter((k) => rewardFor(k)?.honey)).toHaveLength(2);
-    expect(normalise(old).honey).toBe(2 * HONEY_AREA);
+    expect(normalise(old).honey).toBe(2 * HONEY_STOP);
     // It is written down from then on, so spending it does not bring it back.
     const kv = new MemoryStore();
     kv.set(PROFILE_KEY, JSON.stringify(old));
     const store = new ProfileStore(kv);
-    store.openChest("worker");
     store.openChest("worker");
     expect(store.get().honey).toBe(0);
     expect(new ProfileStore(kv).get().honey).toBe(0);

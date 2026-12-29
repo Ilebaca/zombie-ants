@@ -83,7 +83,7 @@ export type RoadTrack = "free" | "pass";
 export interface RoadReward {
   mycel?: number;
   pheromone?: number;
-  /** At the end of every area on the free track, and nowhere else in the game for nothing. */
+  /** On a few stops of the free track (`HONEY_CHAPTERS`), and nowhere else in the game for nothing. */
   honey?: number;
   /** An avatar id (`platform/avatars.ts`). One checkpoint a chapter pays one of these. */
   avatar?: string;
@@ -281,13 +281,16 @@ function originalPassReward(index: number): RoadReward | null {
   return splitPurse(passPurse(chapterAt(index)), rung, FREE_PAYING);
 }
 
-/** Honey for finishing an area, in place of the last chapter's purse: exactly a Worker Chest (chests.ts). */
-export const HONEY_AREA = 80;
-const endsArea = (index: number): boolean => isChapterEnd(index) && chapterAt(index) % REGION_CHAPTERS === 0;
+/**
+ * A little honey every now and then, on a card of its own: 5 at the end of these chapters, and two of
+ * them make a Worker Chest (chests.ts). Each stands where 40 crystals were, which it is worth more than.
+ */
+export const HONEY_CHAPTERS: readonly number[] = [5, 11, 17, 23, 29, 35, 41, 47];
+export const HONEY_STOP = 5;
 
 /** It goes by where a stop IS, and not by which purse was moved there. */
 const sweetened = (reward: RoadReward | null, index: number): RoadReward | null =>
-  reward && endsArea(index) ? { honey: HONEY_AREA } : reward;
+  reward && isChapterEnd(index) && HONEY_CHAPTERS.includes(chapterAt(index)) ? { honey: HONEY_STOP } : reward;
 
 /** Rewards at a displayed stop; their original ids and amounts are preserved. */
 export function freeReward(index: number): RoadReward | null {

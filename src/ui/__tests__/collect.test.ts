@@ -75,7 +75,7 @@ describe("taking resources", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return new DOMRect(0, 0, this.closest(".hidden") ? 0 : 100, 40);
     });
-    store.update((p) => { p.honey += 80; });
+    store.update((p) => { p.honey += 50; });
     land(() => null);
     step(0);
     expect(host.querySelectorAll(".collect .home-gain-unit")).toHaveLength(MOST);

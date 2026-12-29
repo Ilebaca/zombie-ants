@@ -43,7 +43,7 @@ export {
 } from "./catalogue";
 export type { ChamberDef, GainDef, Horizon, Tier } from "./catalogue";
 export {
-  HONEY_AREA, REGIONS, REGION_CHAPTERS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH,
+  HONEY_CHAPTERS, HONEY_STOP, REGIONS, REGION_CHAPTERS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH,
   ROAD_LAST, ROAD_STOPS, chapterAt, chapterOf, freeReward, isChapterEnd, isPassKey, passReward,
   regionName, regionOf, rewardFor, rewardText, roadColony, roadKey, roadStops, rungOfChapter,
   stopColony, stopReached,
