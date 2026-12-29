@@ -27,7 +27,9 @@ import { SPECIES_ORDER, SPECIES_UNLOCK, chapterOf, productForSpecies } from "../
 import type { ProfileStore } from "../platform";
 import { groundFor } from "./regions";
 import { antHead, drawSnapshot, groundReady, lookCol, setFactionColor } from "../render";
+import { abilityArtFor } from "./abilityart";
 import { cutCoverFor } from "./covers";
+import { say } from "./says";
 import { el, hudMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { showRewardReveal } from "./reward-reveal";
 import { icon } from "./icons";
@@ -150,7 +152,20 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   const preview = el("div", "setup-colony-preview power-host");
   const power = powerTag(o.profile.powerFor(o.choices.species).total, {level:o.profile.get().research[o.choices.species]?.level ?? 0, owned:o.profile.isUnlocked(o.choices.species)});
   power.id = "setupPower";
-  preview.append(reel, power);
+  // What its ability does, said the way a match says it: the picture, the name and the words.
+  const tell = el("button", "setup-info", "!");
+  tell.type = "button";
+  tell.onclick = () => {
+    const id = o.choices.species, { ability, name } = SPECIES[id], painted = abilityArtFor(ability);
+    const art = painted ? el("img") as HTMLImageElement : null;
+    if (art && painted) { art.src = painted; art.alt = ""; }
+    say(root, {
+      title: ability.name, body: o.climb?.(id) ?? ability.desc, over: name, colour: "var(--you-glow)", art,
+    }, () => tell.focus({ preventScroll: true }));
+  };
+  const marks = el("div", "setup-marks");
+  marks.append(tell, power);
+  preview.append(reel, marks);
   stage.appendChild(preview);
   root.appendChild(stage);
 
@@ -166,9 +181,7 @@ export function buildSetup(o: SetupOptions): HTMLElement {
 
   const go = el("button", "cta");
   go.id = "setupGo";
-  const climbs = el("p", "setupclimb");
-  climbs.hidden = !o.climb;
-  foot.append(picker, climbs, go);
+  foot.append(picker, go);
   root.appendChild(foot);
 
   const draw = (): void => {
@@ -182,6 +195,7 @@ export function buildSetup(o: SetupOptions): HTMLElement {
     const picking = step === "species";
     reel.classList.toggle("on", picking);
     preview.classList.toggle("on", picking);
+    root.classList.toggle("picking", picking);
     updatePowerTag(power, o.profile.powerFor(o.choices.species).total, {level:o.profile.get().research[o.choices.species]?.level ?? 0, owned:o.profile.isUnlocked(o.choices.species)});
     shot.classList.toggle("off", picking);
     rail.style.transform = `translate3d(${-100 * Math.max(0, all.indexOf(o.choices.species))}%,0,0)`;
@@ -216,8 +230,7 @@ export function buildSetup(o: SetupOptions): HTMLElement {
       onBack: () => (step === "shape" || o.climb ? o.onBack() : back()),
       backId: "setupBack",
     });
-    climbs.textContent = o.climb?.(o.choices.species) ?? "";
-
+    tell.setAttribute("aria-label", `What the ${SPECIES[o.choices.species].name}'s ability does`);
     label.replaceChildren();
     // NO HEAD BESIDE THE NAME. It was there because a colony is a face everywhere else it
     // is named — but the picture above the name is now that colony, at the size the art

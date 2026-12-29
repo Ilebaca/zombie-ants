@@ -1,6 +1,7 @@
 /** Infinite on the screens: the way in, a turn, the clock, the way out and what is kept. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLIMB_ABILITY, INFINITE, climbMoves, climbScore } from "../../engine";
+import { CLIMB_ABILITY, INFINITE, SPECIES, climbMoves, climbScore } from "../../engine";
+import { abilityArtFor } from "../abilityart";
 import type { ClimbState } from "../../engine";
 import { MemoryStore, ProfileStore, TOUR_VERSION, exact, normalise } from "../../platform";
 import { App } from "../app";
@@ -48,7 +49,6 @@ describe("getting to it", () => {
     expect($("#modes")!.classList.contains("hidden")).toBe(false);
     $("#modeBoard")!.click();
     expect($("#formation .screenh")!.textContent).toBe("Formation");
-    expect($("#formation .setupclimb")!.hidden).toBe(true);
     $("#setupBack")!.click();
     expect($("#home")).toBeTruthy();
   });
@@ -57,13 +57,30 @@ describe("getting to it", () => {
     $("#goPlay")!.click();
     infinite();
     expect($("#climbers .screenh")!.textContent).toBe("Colony");
-    expect(Object.values(CLIMB_ABILITY)).toContain($("#climbers .setupclimb")!.textContent);
+    // What the ability does is asked for, and shown as a match shows it.
+    const { ability } = SPECIES[store.get().lastSpecies], does = CLIMB_ABILITY[ability.kind];
+    expect($("#climbers")!.textContent).not.toContain(does);
+    $("#climbers .setup-info")!.click();
+    expect($(".says .trait-detail-name")!.textContent).toBe(ability.name);
+    expect($(".says .trait-detail-note")!.textContent).toBe(does);
+    expect($(".says .says-art img")!.getAttribute("src")).toBe(abilityArtFor(ability));
+    expect(app.goBack()).toBe(true);
+    expect($(".says"), "Back left it up").toBeNull();
+    expect($("#climbers")).not.toBeNull();
     $("#climbers #setupBack")!.click();
     expect($("#modes")!.classList.contains("hidden")).toBe(false);
     infinite();
     $("#climbers #setupGo")!.click();
     expect($("#infinite")).toBeTruthy();
     expect($(".navbar")?.classList.contains("hidden") ?? true).toBe(true);
+  });
+
+  it("says the 9x9's own words about the same ant on the 9x9's screen", () => {
+    $("#goPlay")!.click();
+    $("#modeBoard")!.click();
+    $("#formation #setupGo")!.click();
+    $("#formation .setup-info")!.click();
+    expect($(".says .trait-detail-note")!.textContent).toBe(SPECIES[store.get().lastSpecies].ability.desc);
   });
 
   it("goes back up a screen at a time", () => {

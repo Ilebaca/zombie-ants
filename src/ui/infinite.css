@@ -79,20 +79,6 @@
 #modes .modelines i.on { width: 36px; background: var(--hud-go); }
 @media (prefers-reduced-motion: reduce) { #app #modes .mode-card, #modes .modelines i { transition: none; } }
 
-/* What the ant's ability does up there, under its name. */
-#app .setupclimb {
-  width: var(--setup-width);
-  margin: 0;
-  color: var(--hud-dim);
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.35;
-  text-align: center;
-}
-#app .setupclimb[hidden] { display: none; }
-#climbers .setupfoot { flex-basis: auto; }
-#climbers .setupfoot .cta { margin-top: 10px; }
-
 /* ----------------------------------------------------------------- THE BOARD */
 #app .inf { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: #120d0c; color: var(--hud-ink); }
 #app .inf-board { position: absolute; inset: 0; display: block; touch-action: none; }

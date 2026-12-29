@@ -3908,6 +3908,10 @@ the same three things — and the one that is missing is the point.
   route to the manual (§ THE HOME ARTWORK), so dropping the row to match a seven-item
   list would make it unreachable from anywhere in the app.
 
+**THE ANT IS IN THE MIDDLE OF THE SCREEN IT IS PICKED ON** (`.picking`, `ui/power-tag.css`), its arrows under
+it, for every mode. What its ability does is not written there: the outlined `!` beside its power opens the
+card a match opens for a tap on an ability (`ui/says.ts`), with Infinite's own words in Infinite.
+
 **THE SHOP IS THREE TABS AND A ROW OF TALL CARDS** (`ui/shop.ts`, `ui/shop-rail.ts`, `ui/shop.css`):
 Resources (honey among them), Chests, Offers. Asked for directly: "tabs on top, bigger vertical cards, horizontal
 scroll". It replaced the column of three-across tiles described under this block, whose tokens, gaps,

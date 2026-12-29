@@ -73,12 +73,48 @@
 #app .setup-colony-preview {
   position: relative;
   width: 100%;
-  max-height: calc(100% - 44px);
+  max-height: 100%;
   aspect-ratio: 1567 / 900;
 }
 #app .setup-colony-preview:not(.on) { display: none; }
 #app .setup-colony-preview .coverslide { height: 100%; }
-#app .setup-colony-preview > .power-tag { right: max(16px, calc((100% - var(--setup-width)) / 2)); }
+/* What it can do and how strong it is, over its back. */
+#app .setup-marks {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: max(16px, calc((100% - var(--setup-width)) / 2));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#app .setup-marks > .power-tag { position: relative; inset: auto; flex: none; }
+/* Only a line round it: it explains, and the red `!` elsewhere is something to take. */
+#app .setup-info {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  /* The sweep that takes the lines off these screens would take this one. */
+  border: 2px solid var(--hud-ink) !important;
+  border-radius: 50%;
+  background: none;
+  color: var(--hud-ink);
+  font: 400 var(--fs-body)/1 var(--font-display);
+  cursor: pointer;
+}
+/* A finger needs more than the mark. */
+#app .setup-info::after { content: ""; position: absolute; inset: -10px; }
+#app .setup-info:active { opacity: .7; }
+#app .setup-info:focus-visible { outline: 2px solid var(--hud-go); outline-offset: 3px; }
+/* THE ANT AND ITS ARROWS ARE IN THE MIDDLE OF THE SCREEN. What is above them, title and all, is
+   as tall as the button and what is under it, and what is left over is shared out alike. A short
+   phone takes it back from the title's room before it takes any from the ant. */
+#app .picking .setuptop { flex: 0 1000 calc(var(--primary-action-bottom) + var(--primary-action-height) + 10px - var(--screen-top)); }
+#app .picking .setupstage { flex: 1 1 auto; }
+#app .picking .setupfoot { flex: 1 0 auto; min-height: 0; padding-top: 10px; }
 #app .mmk-avatar { position: relative; width: var(--mmk-head-size); }
 /* THE RATING IS ON THE TROOPS LINE, so it lays out rather than being pinned over the
    face. Same un-absoluting the species page's name row does, and it takes the row's
