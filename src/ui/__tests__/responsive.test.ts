@@ -188,6 +188,8 @@ describe("nothing is cut off", () => {
   it("fits a five-figure purse in the top bar's chip", () => {
     expect(rule(skin, "#home .tn-coin .tn-num"))
       .toMatch(/font-size:\s*var\(--fs-title\)/);
+    // "Honey should take the same width in that top bar as the other resources."
+    expect(rule(skin, "#home .tn-coin")).toMatch(/flex:\s*1 1 0;/);
   });
 
   /** "Overall I think this whole screen is huge… should be 4 that can fit." */

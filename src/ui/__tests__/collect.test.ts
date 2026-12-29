@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DAILY_GIFT, MemoryStore, ProfileStore, TOUR_VERSION } from "../../platform";
 import { App } from "../app";
 import { collecting } from "../collect";
+import { purseFigure } from "../chrome";
+import { hudIcon } from "../hud";
 import { MOST, counted, landMs, leaveMs, placeFlyer, settledMs } from "../flight";
 
 let app: App, host: HTMLElement, store: ProfileStore, now = 0;
@@ -41,6 +43,18 @@ const takeGift = (): void => {
 };
 
 describe("taking resources", () => {
+  it("has the three of them on Home, crystals, mycelium and honey, each with its mark", () => {
+    store.update((p) => { p.honey = 12; p.mycel = 123_456; });
+    app.destroy();
+    host.replaceChildren();
+    app = new App(host, store);
+    app.start();
+    const chips = Array.from(host.querySelectorAll("#home .tn-coin"));
+    expect(chips.map((c) => c.querySelector(".tn-num")?.textContent)).toEqual(["7", "123K", "12"]);
+    expect(chips.map((c) => c.querySelector(".tn-ic img")?.getAttribute("src")))
+      .toEqual([hudIcon("pheromone"), hudIcon("mycel"), hudIcon("honey")]);
+  });
+
   it("flies a gift to Home's figures and counts it in, once", () => {
     takeGift();
     step(0);
@@ -67,26 +81,20 @@ describe("taking resources", () => {
     expect(host.querySelectorAll(".collect .home-gain-unit").length).toBeGreaterThan(0);
   });
 
-  /** Honey has no figure on Home. It is spent in the Shop, so that is where it is seen to go. */
-  it("flies honey to the Shop's tab, from a page that covers the tabs too", () => {
-    const nav = host.querySelector<HTMLElement>("#mainNav")!, land = collecting(host.querySelector<HTMLElement>("#home")!, store);
-    nav.classList.add("hidden");
-    // What is hidden has no size, as on a real screen.
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      return new DOMRect(0, 0, this.closest(".hidden") ? 0 : 100, 40);
-    });
-    store.update((p) => { p.honey += 50; });
-    land(() => null);
+  it("keeps all three short enough to stand side by side", () => {
+    expect([purseFigure(0), purseFigure(99_999), purseFigure(100_000)]).toEqual(["0", "99999", "100K"]);
+  });
+
+  it("counts honey into its own figure on Home", () => {
+    win("honey", 5);
     step(0);
-    expect(host.querySelectorAll(".collect .home-gain-unit")).toHaveLength(MOST);
-    expect(host.querySelector('.collect [data-nav="shop"]')).not.toBeNull();
-    expect(nav.classList.contains("hidden"), "the tabs were left showing").toBe(true);
-    run(settledMs(MOST) + 2000);
-    expect(host.querySelector(".collect")).toBeNull();
+    expect(figures()).toEqual(["0"]);
+    run(settledMs(5));
+    expect(figures()).toEqual(["5"]);
   });
 
   /** Two things won a moment apart, straight through the same door every screen uses. */
-  const win = (key: "mycel" | "pheromone", amount: number): void => {
+  const win = (key: "mycel" | "pheromone" | "honey", amount: number): void => {
     const land = collecting(host.querySelector<HTMLElement>("#home")!, store);
     store.update((p) => { p[key] += amount; });
     land(() => null);

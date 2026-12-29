@@ -822,8 +822,9 @@ describe("the home screen's ledge survives the blanket", () => {
       .toMatch(dp("--vgap", 8));
     // Under the bar. Top only — what sits below the banner is the granary row, and that
     // row's own top padding is the gap, so a bottom margin here would be it spelled twice.
-    expect(ruleFor(css, "#home .colhero"))
-      .toMatch(/margin:\s*var\(--vgap\) var\(--gutter\) 0/);
+    expect(ruleFor(css, "#home .colrow"))
+      .toMatch(/margin:\s*var\(--vgap\) var\(--homeside\) 0/);
+    expect(ruleFor(css, "#home .colhero")).toMatch(/margin:\s*0;/);
     // Under the banner, and above whatever follows the row.
     expect(ruleFor(css, "#home .homerow"))
       .toMatch(/padding:\s*var\(--vgap\) var\(--homeside\)/);
@@ -865,14 +866,11 @@ describe("the home screen's ledge survives the blanket", () => {
     expect(ruleFor(css, "#home .tn-coin")).toMatch(/height:\s*auto/);
   });
 
-  /**
-   * THE AVATAR IS 30px AND ITS TARGET IS A THUMB. The app's floor for anything pressable
-   * is `--tap`; the design draws the disc at 30. The floor moves to an invisible box
-   * centred on it, the same answer the currency steppers use — so a mutation that drops
-   * the `::after` leaves a control a third under the floor with every test still green.
-   */
-  it("keeps a thumb-sized target under the 30px avatar", () => {
-    expect(ruleFor(css, "#home .tn-id")).toMatch(dp("width", 30));
+  /** "Being same height as colony road block and keeping square shape", and never under a thumb. */
+  it("draws the player's face square, and exactly as tall as the banner beside it", () => {
+    const face = ruleFor(css, "#home .tn-id"), banner = ruleFor(css, "#home .colhero");
+    expect(face).toMatch(/width:\s*var\(--hero\);\s*height:\s*var\(--hero\);/);
+    expect(banner).toMatch(/height:\s*var\(--hero\);\s*box-sizing:\s*border-box/);
     expect(ruleFor(css, "#home .tn-id::after")).toMatch(/width:\s*var\(--tap\)/);
   });
 

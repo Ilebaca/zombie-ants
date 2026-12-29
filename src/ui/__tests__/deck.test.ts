@@ -73,6 +73,19 @@ describe("dragging the deck", () => {
     expect(deck.at).toBe("b");
   });
 
+  it("leaves the Shop's tabs to themselves only when there are more of them than fit", () => {
+    const { deck } = make(), tabs = document.createElement("div");
+    tabs.className = "shoptabs";
+    deck.el.querySelector(".screen")!.appendChild(tabs);
+    Object.defineProperty(tabs, "clientWidth", { value: 300 });
+    Object.defineProperty(tabs, "scrollWidth", { value: 380, configurable: true });
+    drag(deck, -600, 0, 400, tabs);
+    expect(deck.at).toBe("a");
+    Object.defineProperty(tabs, "scrollWidth", { value: 300 });
+    drag(deck, -600, 0, 400, tabs);
+    expect(deck.at).toBe("b");
+  });
+
   it("takes a short flick as a swipe", () => {
     const { deck } = make();
     drag(deck, -120, 0, 90);

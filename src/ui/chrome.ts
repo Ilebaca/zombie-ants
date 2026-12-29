@@ -320,11 +320,13 @@ export interface TopBarOptions {
   onShop: () => void;
   /** True when something on the Colony Road is earned and untaken (§ the red `!`). */
   roadWaiting?: boolean;
+  /** True when a level reached with xp has a reward nobody has taken. It is taken on the Profile. */
+  levelWaiting?: boolean;
 }
 
 /**
- * The home screen's top bar: avatar, the two spendable currencies, and the colony banner
- * beneath them — the number the game is played for, not a coin in the row.
+ * The home screen's top bar: the three purses, and beneath them the player's face and the colony
+ * banner — the number the game is played for, not a coin in the row.
  */
 export function topBar(profile: Readonly<Profile>, opts: TopBarOptions): HTMLElement {
   const head = el("div", "tophead");
@@ -339,7 +341,12 @@ export function topBar(profile: Readonly<Profile>, opts: TopBarOptions): HTMLEle
   av.appendChild(avatarFace(faceOf(profile.avatar), 46, "topav"));
   id.appendChild(av);
   id.onclick = opts.onProfile;
-  nav.appendChild(id);
+  if (opts.levelWaiting) {
+    const tag = el("span", "newtag id-bang", "!");
+    tag.setAttribute("aria-hidden", "true");
+    id.title = "Profile. A level reward is waiting";
+    id.appendChild(tag);
+  }
 
   // THE CRYSTAL LEADS, AND THAT IS THE DESIGN'S ORDER rather than the one this file had.
   // Nothing reads meaning into which side a purse sits on; what matters is that the two
@@ -348,12 +355,15 @@ export function topBar(profile: Readonly<Profile>, opts: TopBarOptions): HTMLEle
   cur.append(
     coin("pheromone", "pher-pts", profile.pheromone, { label: "Get pheromone crystals", onClick: opts.onShop }),
     coin("mycel", "ophio-pts", profile.mycel, { label: "Get mycel", onClick: opts.onShop }),
+    coin("honey", "honey-pts", profile.honey, { label: "Get honey", onClick: opts.onShop }),
   );
   nav.appendChild(cur);
   head.appendChild(nav);
 
-  head.appendChild(colonyBanner(profile.colony, opts.onColonyRoad, profile.roadClaimed,
-    opts.roadWaiting === true));
+  // The player's face stands beside the number they play for, square and as tall as it is.
+  const row = el("div", "colrow");
+  row.append(id, colonyBanner(profile.colony, opts.onColonyRoad, profile.roadClaimed, opts.roadWaiting === true));
+  head.appendChild(row);
   return head;
 }
 
@@ -565,6 +575,9 @@ export function granaryPill(
 const perHourLabel = (rate: number): string =>
   rate >= 10 ? compact(Math.round(rate)) : rate.toFixed(1);
 
+/** What a purse at the top of Home says. All three are one width, and five figures is what fits. */
+export const purseFigure = (n: number): string => n >= 100_000 ? compact(n) : String(n);
+
 function coin(
   mark: string, numClass: string, value: number,
   plus: { label: string; onClick: () => void } | null,
@@ -577,7 +590,7 @@ function coin(
   // read as a row of three things rather than as a purse with a way to fill it.
   const ic = el("span", "tn-ic");
   ic.appendChild(hudMark(mark, 26));
-  box.append(ic, el("span", `tn-num ${numClass}`, String(value)));
+  box.append(ic, el("span", `tn-num ${numClass}`, purseFigure(value)));
   if (plus) {
     const btn = el("button", "tn-plus");
     btn.appendChild(hudMark("plus", 18));

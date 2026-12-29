@@ -6867,19 +6867,24 @@ button:not(.playbtn):active,
   box-shadow: none !important;
 }
 
-/* The avatar wears the face's own corner (`--av-r`), not a disc: the design drew it
-   round and that made it the one place the picture was a different shape from the
-   picker it is chosen in. Flagged as a deviation from the mock-up, and deliberate. */
+/* THE PLAYER'S FACE AND THE COLONY, side by side: "being same height as colony road block and
+   keeping square shape". One number is the height of both, and the width of the face. */
+#home .colrow {
+  --hero: calc(49 * var(--u));
+  display: flex;
+  gap: calc(6 * var(--u));
+  /* Top only: what sits under it is the granary row, whose own top padding is the gap. */
+  margin: var(--vgap) var(--homeside) 0;
+}
+/* It wears the face's own corner (`--av-r`), not a disc: the design drew it round and that made
+   it the one place the picture was a different shape from the picker it is chosen in. */
 #home .tn-id {
   position: relative;
   flex: 0 0 auto;
-  width: calc(30 * var(--u));
-  height: calc(30 * var(--u));
-  /* THE SIZE AND THE TARGET ARE TWO DIFFERENT NUMBERS. The app's floor for anything
-     pressable is `--tap` (44px) and the design draws this disc at 30 — so the floor is
-     lifted off the BOX and put on an invisible `::after` centred on it, which is the same
-     answer the currency steppers already use. Nothing on the row moves by a pixel. */
-  min-height: calc(30 * var(--u));
+  width: var(--hero);
+  height: var(--hero);
+  /* The app's floor for anything pressable is on the `::after`, for the narrowest phones. */
+  min-height: 0;
   padding: 0;
   /* AND IT MUST NOT CLIP, or the `::after` below is clipped with everything else and the
      target is the 30px disc again. It was `overflow: hidden` — invisible, because the
@@ -6916,15 +6921,14 @@ button:not(.playbtn):active,
   box-shadow: none !important;
 }
 
-/* THE TWO PURSES SHARE WHAT IS LEFT, exactly: `flex: 1` each with a
-   `min-width: 0`, so a five-figure balance shrinks its own chip rather than
-   pushing the other one off the bar. */
+/* THE THREE PURSES SHARE WHAT IS LEFT, exactly: "honey should take the same width in
+   that top bar as the other resources". */
 #home .tn-cur {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: calc(5 * var(--u));
+  gap: calc(4 * var(--u));
 }
 #home .tn-coin {
   flex: 1 1 0;
@@ -6943,7 +6947,7 @@ button:not(.playbtn):active,
      what was being clipped is invisible. The ellipsis that wanted a clip is on `.tn-num`,
      which has one of its own; nothing else in here reaches a corner. */
   overflow: visible;
-  padding: calc(2 * var(--u)) calc(5 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  padding: calc(2 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
   border: none;
   /* THE LEFT END IS A SEMICIRCLE AND THE RIGHT END IS EVERY OTHER FRAME'S CORNER, both
      asked for directly. The mark at the left is a painted DISC, so a square-ish corner
@@ -7018,10 +7022,12 @@ button:not(.playbtn):active,
      measured against the banner rather than against its own content. */
   align-items: stretch;
   gap: calc(12 * var(--u));
+  flex: 1 1 0;
   width: auto;
-  /* Top only: what sits under the banner is the granary row, and that row's own top
-     padding is the gap. Two half-gaps meeting would be one number spelled twice. */
-  margin: var(--vgap) var(--gutter) 0;
+  min-width: 0;
+  height: var(--hero);
+  box-sizing: border-box;
+  margin: 0;
   padding: calc(8 * var(--u)) calc(12 * var(--u));
   overflow: hidden;
   border: none;
@@ -9627,6 +9633,7 @@ body,
    same `.newtag` the daily tiles and the "New" sticker wear — one object, one
    juggle, one meaning — drawn as a circle rather than a stamp. */
 .colhero-bang,
+.id-bang,
 /* The nest tab's trait mark takes the SAME blue as the arrow it replaces. */
 /* THE `!` IS ALWAYS RED — "exclamation tag is always red." It is the same circle the
    daily and the hatch wear when something is waiting, and a red `!` that is sometimes
@@ -9652,6 +9659,8 @@ body,
    here. */
 .colhero { position: relative; }
 .colhero-bang { top: 4px; right: 6px; }
+/* The same mark on the corner of the player's face. */
+.id-bang { top: -6px; right: -6px; }
 
 /* THE ANTARIUM'S "THIS ONE CAN BE LEVELLED" BADGE.
    Asked for directly: "I want arrow up tag for any owned species that player

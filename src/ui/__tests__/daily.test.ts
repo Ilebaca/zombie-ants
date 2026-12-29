@@ -311,6 +311,24 @@ describe("the New sticker on the daily tab", () => {
     expect(tag?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  /** "When the player has rewards from player level let's have that same tag with exclamation." */
+  it("rides the player's face while a level's reward is untaken", () => {
+    vi.useFakeTimers();
+    const s = store();
+    expect(mount(s).querySelector(".tn-id .newtag")).toBeNull();
+    document.body.replaceChildren();
+    s.update((p) => { p.xp = 1000; });
+    expect(s.unclaimedLevels().length).toBeGreaterThan(0);
+    const host = mount(s);
+    expect(host.querySelector(".tn-id .newtag")?.textContent).toBe("!");
+    // Where a tap on it leads is where they are taken, and with the last of them it goes.
+    host.querySelector<HTMLButtonElement>(".tn-id")!.click();
+    for (let i = 0; i < 50 && s.unclaimedLevels().length; i++) host.querySelector<HTMLButtonElement>("#profile .claimchip")!.click();
+    expect(s.unclaimedLevels()).toEqual([]);
+    host.querySelector<HTMLButtonElement>("#profile .backbtn")!.click();
+    expect(host.querySelector(".tn-id .newtag"), "it is still there with nothing to take").toBeNull();
+  });
+
   /**
    * THE LUCKY HATCH SAYS SO WHILE THERE IS A LARVA TO SPEND, asked for directly: "lucky
    * hutch should have a red tag with exclamation when a player has some any number of

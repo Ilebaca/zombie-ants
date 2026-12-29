@@ -3921,10 +3921,13 @@ shelf folder and odds panel all still stand.
 - **HONEY IS THE FOURTH CURRENCY AND THE EXCLUSIVE ONE** (`Profile.honey`). It is bought, it buys chests and
   nothing else, and the only free honey is 5 on eight cards of the Colony Road (`HONEY_CHAPTERS`),
   each a card of its own: "just spray a few over the whole road". Its numbers are kept small on purpose. It is a currency and not a theme: no honey motifs.
-  Its balance is in the Shop's header on the Chests tab, and it flies to the Shop's tab.
+  Its balance is the third purse on Home, and in the Shop's header on the Chests tab.
 - **FIVE CHESTS** (`platform/chests.ts`): mycelium, crystals, larva and traits in all of them. There is one
   honey pack for each price exactly, so nobody is left with change. Never troops: the colony is the score.
   `chests.test.ts` holds what each is worth against the shop's own prices (docs/economy-balance.md).
+- **THE TABS ARE BUTTONS** (`.action-button.secondary`) with a picture and a name, in a row that slides when it
+  is wider than the phone. The open one stays down on a green frame, as a switch that is on does.
+- **EVERY AMOUNT HAS ITS RESOURCE'S OWN MARK BESIDE IT**, even under a big picture of the same thing.
 - **THE DEMON ANT'S CARD IS THE WHOLE ANT** on its Antarium painting, the one painting in the row.
 - **RESTORE PURCHASES IS IN SETTINGS.** Apple requires it (3.1.1) and does not say where.
 - **THE CHANCES COME BEFORE THE PRICE.** A chest is only paid for on the sheet that prints them, and each

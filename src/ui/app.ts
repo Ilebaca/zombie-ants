@@ -841,7 +841,8 @@ export class App {
         id: "currency",
         title: "Your purse",
         text: "Mycelium buys chambers and new colonies. Pheromone crystals pay for "
-          + "research. You start with none of either — both are earned on the board.",
+          + "research. Both are earned on the board. Honey is rare, and opens the chests "
+          + "in the Shop.",
         find: find(".tn-cur"),
       },
       // AND THIS STEP LIT NOTHING AT ALL. It looked for `.troadbar`, which is the LEGACY
@@ -1775,6 +1776,7 @@ export class App {
       onProfile: () => this.show("profile"),
       onColonyRoad: () => this.show("achievements"),
       roadWaiting: this.profile.roadWaiting(),
+      levelWaiting: this.profile.unclaimedLevels().length > 0,
       onShop: () => this.show("shop"),
     });
 

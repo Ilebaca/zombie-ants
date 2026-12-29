@@ -83,16 +83,20 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     const body = el("div", "screenbody shopbody shopwrap");
     body.id = "shopBody";
 
-    const tabs = el("div", "shoptabs");
+    const tabs = el("div", "shoptabs"), along = root.dataset.tabsAt;
     tabs.setAttribute("role", "tablist");
     for (const [id, name] of TABS) {
-      const b = el("button", "shoptab" + (id === tab ? " on" : ""), name);
+      const b = el("button", "action-button secondary shoptab" + (id === tab ? " on" : ""));
+      b.type = "button";
       b.dataset.tab = id;
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(id === tab));
+      b.append(id === "chests" ? chestPicture("worker", "hudmark") : hudMark(id === "offers" ? "star" : "pheromone", 26),
+        el("span", undefined, name));
       b.onclick = () => { if (id !== tab) open(id); };
       tabs.appendChild(b);
     }
+    tabs.addEventListener("scroll", () => { root.dataset.tabsAt = String(tabs.scrollLeft); }, { passive: true });
     rail = buildRail(shelf(tab));
     body.append(tabs, rail.el);
     // How much there is to spend, where something is sold for it. Everything else here is money.
@@ -102,6 +106,9 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     }
     root.appendChild(body);
     rail.el.scrollLeft = left;
+    // The tabs stay where they were too, and the one that is on is never half off the glass.
+    const on = tabs.querySelector<HTMLElement>(".on"), gap = tabs.firstElementChild ? (tabs.firstElementChild as HTMLElement).offsetLeft : 0;
+    if (on) tabs.scrollLeft = Math.min(on.offsetLeft - gap, Math.max(Number(along ?? 0), on.offsetLeft + on.offsetWidth + gap - tabs.clientWidth));
   };
 
   const purse = (): HTMLElement => {
@@ -153,7 +160,9 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     } else box.appendChild(picture(product));
     if (product.kind === "currency") {
       const n = (grant.mycel ?? 0) + (grant.pheromone ?? 0) + (grant.larva ?? 0) + (grant.honey ?? 0);
-      box.appendChild(el("b", "sc-amount", String(n)));
+      const amount = el("div", "sc-amount");
+      amount.append(hudMark(product.icon, 28), el("b", undefined, String(n)));
+      box.appendChild(amount);
     } else if (product.kind === "bundle") {
       box.appendChild(amounts([
         ["mycel", String(grant.mycel ?? 0), "mycelium"], ["pheromone", String(grant.pheromone ?? 0), "crystals"],

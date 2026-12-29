@@ -17,6 +17,7 @@ import {
 import type { PurchaseGateway, PurchaseResult } from "../../platform";
 import { buildShop, shopTo } from "../shop";
 import { SHAKE_MS } from "../chest-open";
+import { hudIcon } from "../hud";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -224,6 +225,29 @@ describe("the daily gift", () => {
     btn?.click();
     expect(s.get().mycel, "the gift paid twice in one day").toBe(DAILY_GIFT.mycel);
   });
+});
+
+/** "Whenever we have a resources number we need to have a resource icon next to it", big picture or not. */
+it("puts a resource's own mark beside every amount of it", () => {
+  const root = build(store(), new DemoGateway());
+  for (const p of SHOP_PRODUCTS.filter((x) => x.kind === "currency")) {
+    const amount = tileFor(root, p.id)!.querySelector(".sc-amount")!;
+    expect(amount.textContent, p.id).toBe(/\d+$/.exec(p.id)![0]);
+    expect(amount.querySelector("img")?.getAttribute("src"), p.id).toBe(hudIcon(p.icon));
+  }
+  for (const tab of TABS) {
+    turnTo(root, tab);
+    for (const hold of Array.from(root.querySelectorAll(".sc-hold"))) expect(hold.querySelector("img, svg")).not.toBeNull();
+  }
+});
+
+it("has a button for each part of it, with a picture and a name, and one of them down", () => {
+  const root = build(store(), new DemoGateway());
+  const tabs = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(".shoptab.action-button"));
+  expect(tabs().map((t) => t.textContent)).toEqual(["Resources", "Chests", "Offers"]);
+  for (const t of tabs()) expect(t.querySelector("img")?.getAttribute("src"), t.textContent!).toBeTruthy();
+  turnTo(root, "chests");
+  expect(tabs().filter((t) => t.classList.contains("on") && t.getAttribute("aria-selected") === "true").map((t) => t.dataset.tab)).toEqual(["chests"]);
 });
 
 describe("the row", () => {
