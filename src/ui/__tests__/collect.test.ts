@@ -67,6 +67,24 @@ describe("taking resources", () => {
     expect(host.querySelectorAll(".collect .home-gain-unit").length).toBeGreaterThan(0);
   });
 
+  /** Honey has no figure on Home. It is spent in the Shop, so that is where it is seen to go. */
+  it("flies honey to the Shop's tab, from a page that covers the tabs too", () => {
+    const nav = host.querySelector<HTMLElement>("#mainNav")!, land = collecting(host.querySelector<HTMLElement>("#home")!, store);
+    nav.classList.add("hidden");
+    // What is hidden has no size, as on a real screen.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, this.closest(".hidden") ? 0 : 100, 40);
+    });
+    store.update((p) => { p.honey += 80; });
+    land(() => null);
+    step(0);
+    expect(host.querySelectorAll(".collect .home-gain-unit")).toHaveLength(MOST);
+    expect(host.querySelector('.collect [data-nav="shop"]')).not.toBeNull();
+    expect(nav.classList.contains("hidden"), "the tabs were left showing").toBe(true);
+    run(settledMs(MOST) + 2000);
+    expect(host.querySelector(".collect")).toBeNull();
+  });
+
   /** Two things won a moment apart, straight through the same door every screen uses. */
   const win = (key: "mycel" | "pheromone", amount: number): void => {
     const land = collecting(host.querySelector<HTMLElement>("#home")!, store);

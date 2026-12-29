@@ -46,6 +46,7 @@ import { weekOf } from "./standings";
 import type { PlayedWeek } from "./standings";
 import { faceOf, isAvatar, isFreeAvatar, rollHatchAvatar } from "./avatars";
 import { LARVA_MYCEL, fuseDeal } from "./exchange";
+import { chestById, rollChest } from "./chests";
 import type { Fielded } from "./campaign-ai";
 import type { SupportGateway, Ticket, TicketKind } from "./support";
 import type { Grant } from "./purchases";
@@ -123,6 +124,8 @@ export interface Profile {
   pendingHomeGain: { from: number; amount: number; source?: "granary" } | null;
   /** Soft currency (mycelium) and research currency (pheromone). */
   mycel: number;
+  /** Mostly bought, and what chests cost (chests.ts). */
+  honey: number;
   pheromone: number;
   /**
    * LARVA — the third currency, and the only one that is not spent on a screen it can be
@@ -310,6 +313,9 @@ export const TOUR_VERSION = 1;
  */
 const STARTER_SPECIES: SpeciesId[] = ["leafcutter", "fire", "carpenter"];
 
+/** What a chest gave, in the player's hands. */
+export interface ChestPrize { mycel: number; pheromone: number; larva: number; traits: TraitItem[] }
+
 /**
  * WHAT A HATCH PAID.
  *
@@ -320,6 +326,9 @@ const STARTER_SPECIES: SpeciesId[] = ["leafcutter", "fire", "carpenter"];
 export type HatchPrize =
   | { kind: "trait"; item: TraitItem }
   | { kind: "avatar"; id: string };
+
+/** The honey on the road at every stop this save has already claimed. */
+const honeyOwed = (claimed: readonly string[]): number => claimed.reduce((sum, key) => sum + (rewardFor(key)?.honey ?? 0), 0);
 
 export function defaultProfile(): Profile {
   return {
@@ -332,6 +341,7 @@ export function defaultProfile(): Profile {
     // Anthill had something to do on the first visit; earning the first chamber from a
     // match instead is what gives that visit a point.
     mycel: 0,
+    honey: 0,
     pheromone: 0,
     larva: 0,
     stats: {
@@ -478,6 +488,8 @@ export function normalise(raw: unknown): Profile {
     chapterSeen: int(p.chapterSeen, 1, ROAD_CHAPTERS, chapterOf(colonyOf(p, base.colony))),
     pendingHomeGain: normaliseHomeGain(p.pendingHomeGain),
     mycel: int(p.mycel, 0, 1e9, base.mycel),
+    // A save from before there was any is owed what it has already been past on the road.
+    honey: int(p.honey, 0, 1e9, honeyOwed(roadClaims(p.roadClaimed, colonyOf(p, base.colony)))),
     pheromone: int(p.pheromone, 0, 1e9, base.pheromone),
     larva: int(p.larva, 0, 1e9, base.larva),
     stats: {
@@ -1657,6 +1669,7 @@ export class ProfileStore {
       }
       p.mycel += reward.mycel ?? 0;
       p.pheromone += reward.pheromone ?? 0;
+      p.honey += reward.honey ?? 0;
       // ONE WRITE, the currency and the face together. A claim that banked the mycelium
       // and then found the avatar is two writes a player can close the app between, and
       // the key is already down by the time the second one runs — so the checkpoint would
@@ -1686,6 +1699,7 @@ export class ProfileStore {
       p.mycel += grant.mycel ?? 0;
       p.pheromone += grant.pheromone ?? 0;
       p.larva += grant.larva ?? 0;
+      p.honey += grant.honey ?? 0;
       if (grant.pass) p.pass = true;
       if (grant.species && !p.unlocked.includes(grant.species)) p.unlocked.push(grant.species);
     });
@@ -1747,6 +1761,36 @@ export class ProfileStore {
       out.push(prize);
     }
     return out;
+  }
+
+  /* --------------------------------------------------------------------- CHESTS */
+
+  /** Why this chest cannot be opened now, or null when it can. */
+  chestStop(id: string): "honey" | "bag" | "closed" | null {
+    const chest = chestById(id);
+    if (!chest || !this.traitsOpen()) return "closed";
+    if (this.profile.honey < chest.price) return "honey";
+    return this.profile.bag.length + chest.traits > BAG_MAX ? "bag" : null;
+  }
+
+  /**
+   * Pay for a chest and take everything in it, in one write: a player who closes the app while it
+   * is shaking has it all already. Null, and nothing spent, when `chestStop` has a reason.
+   */
+  openChest(id: string, random: () => number = Math.random): ChestPrize | null {
+    const chest = chestById(id);
+    if (!chest || this.chestStop(id)) return null;
+    const { traits, ...money } = rollChest(chest, random);
+    const items = traits.map((drop, i): TraitItem => ({ uid: `t${this.profile.traitSeq + i}`, ...drop }));
+    this.update((p) => {
+      p.honey -= chest.price;
+      p.mycel += money.mycel;
+      p.pheromone += money.pheromone;
+      p.larva += money.larva;
+      p.traitSeq += items.length;
+      p.bag = [...items, ...p.bag];
+    });
+    return { ...money, traits: items };
   }
 
   /* ------------------------------------------------------- WHERE A CURRENCY GOES */

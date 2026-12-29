@@ -14,7 +14,7 @@ export {
   MATCH_MYCEL, TOUR_VERSION,
 } from "./profile";
 export type {
-  ChamberId, Equipped, GranaryState, HatchPrize, Profile, Research, Stats,
+  ChamberId, ChestPrize, Equipped, GranaryState, HatchPrize, Profile, Research, Stats,
 } from "./profile";
 export {
   NEWS, agoOf, majorSince, newsFeed, newsLatestAt, unreadNews,
@@ -43,7 +43,7 @@ export {
 } from "./catalogue";
 export type { ChamberDef, GainDef, Horizon, Tier } from "./catalogue";
 export {
-  REGIONS, REGION_CHAPTERS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH,
+  HONEY_AREA, REGIONS, REGION_CHAPTERS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH,
   ROAD_LAST, ROAD_STOPS, chapterAt, chapterOf, freeReward, isChapterEnd, isPassKey, passReward,
   regionName, regionOf, rewardFor, rewardText, roadColony, roadKey, roadStops, rungOfChapter,
   stopColony, stopReached,
@@ -53,6 +53,8 @@ export {
   grownColony, losses, winnings,
 } from "./colony";
 export type { RoadReward, RoadStop, RoadTrack } from "./road";
+export { CHESTS, chestById, chestFloor, rollChest } from "./chests";
+export type { Chest, ChestId, ChestRoll } from "./chests";
 export { areaUnlocks } from "./unlocks";
 export type { AreaUnlocks } from "./unlocks";
 export {

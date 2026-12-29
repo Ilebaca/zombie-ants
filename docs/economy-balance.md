@@ -41,6 +41,23 @@ The complete free permanent mycelium sink is therefore **35,200**. Research for 
 seven earnable species costs **42,980 crystals**. A purchased Demon adds its own research
 track; buying it never grants free levels.
 
+## Honey and chests
+
+Honey is bought (€0.99 for 80 up to €19.99 for 2,200) and spent on chests only. It is free in one
+place: 80 at the end of each of the ten areas of the Colony Road, in place of that chapter's 40
+crystals or 145 to 345 mycelium.
+
+| Chest | Honey | Mycelium | Crystals | Larva | Traits | Worth, against the shop's own prices |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Worker | 80 | 50–90 | 20–40 | 1 | 1 | 1.1× |
+| Soldier | 200 | 100–180 | 35–65 | 2–4 | 2 | 1.2× |
+| Royal | 450 | 250–450 | 100–180 | 5–9 | 3, uncommon or better | 1.2× |
+| Angel | 1,000 | 600–1,000 | 220–380 | 12–18 | 4, uncommon or better | 1.3× |
+| Demon | 2,200 | 1,400–2,200 | 500–900 | 24–36 | 5, rare or better | 1.4× |
+
+A trait is counted at the larva it takes to hatch one that good. The dearest chest is about 5% of
+all the mycelium there is to spend, and none of them has troops in it.
+
 ## Measured pacing
 
 One reproducible seed, with balanced purchases and all daily claims remembered:

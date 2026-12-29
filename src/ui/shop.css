@@ -1,0 +1,239 @@
+/* THE SHOP: tabs, and under them a row of tall cards that slides sideways. */
+
+#app #shop .shopwrap {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--inrow);
+  padding: 0;
+}
+
+/* ---- the tabs */
+#shop .shoptabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--r-card);
+  background: var(--hud-well);
+}
+#app #shop .shoptab {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 2px;
+  border: 0;
+  border-radius: calc(var(--r-card) - 3px);
+  background: none;
+  color: var(--hud-dim);
+  font: 400 var(--fs-small)/1 var(--font-display);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#app #shop .shoptab.on { background: var(--hud-go); color: #fff; }
+#app #shop .shoptab:focus-visible { outline: 2px solid var(--hud-ink); outline-offset: -3px; }
+
+/* How much honey there is, in the corner of the tabs that have to do with it. */
+.honeychip {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  color: var(--hud-ink);
+  font: 400 var(--fs-body)/1 var(--font-display);
+  transform: translateY(-50%);
+}
+
+/* ---- the row */
+#shop .shopslide {
+  --card: min(70cqw, 300px);
+  container-type: size;
+  flex: 1 0 300px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* Out to both edges of the glass, whatever gutter the page keeps. */
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+}
+#shop .shoprail {
+  flex: 0 1 calc(var(--card) * 1.66 + 38px);
+  min-height: 0;
+  display: flex;
+  gap: 2px;
+  box-sizing: border-box;
+  /* Room for half a name over the cards and for the edge under them. */
+  padding: 28px calc((100% - var(--card)) / 2) 10px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+#shop .shoprail::-webkit-scrollbar { display: none; }
+#shop .shoprail.held { scroll-snap-type: none; cursor: grabbing; }
+/* A line for each card, the longer green one being the one in the middle. */
+#shop .shoplines { flex: none; display: flex; justify-content: center; gap: 6px; padding-top: 10px; }
+#shop .shoplines i { width: 14px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .2); transition: width 200ms ease, background 200ms ease; }
+#shop .shoplines i.on { width: 28px; background: var(--hud-go); }
+
+/* ---- a card: the box a mode is chosen from, taller, on one colour */
+#app .scard {
+  --card-colour: #35506b;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: var(--card);
+  height: 100%;
+  padding: 30px 14px 14px;
+  border-radius: 16px;
+  background: var(--card-colour);
+  box-shadow: 3px 5px 0 #000 !important;
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+  transform: scale(calc(1 - .12 * var(--away, 0)));
+}
+/* Lighter at the top and darker at the foot. */
+#app .scard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .28)) !important;
+}
+#app .scard:is(.is-pheromone) { --card-colour: #1667c9; }
+#app .scard:is(.is-mycel) { --card-colour: #8a2fc4; }
+#app .scard:is(.is-brood) { --card-colour: #3d8f2f; }
+#app .scard:is(.is-gift) { --card-colour: #c7362f; }
+#app .scard:is(.is-honey) { --card-colour: #2b4a86; }
+#app .scard:is(.is-pass) { --card-colour: #b8791a; }
+#app .scard:is(.is-bundle) { --card-colour: #14807a; }
+#app .scard:is(.is-worker) { --card-colour: #2f7f8c; }
+#app .scard:is(.is-soldier) { --card-colour: #24478f; }
+#app .scard:is(.is-royal) { --card-colour: #6a2ca8; }
+#app .scard:is(.is-angel) { --card-colour: #c98a1c; }
+#app .scard:is(.is-demon) { --card-colour: #8f1f2a; }
+
+/* White with a black edge all the way round, as the names of the modes are. */
+#app :is(.sc-name, .sc-amount, .ck-title) {
+  --o: 2px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+  text-shadow: var(--o) 0 #000, calc(-1 * var(--o)) 0 #000, 0 var(--o) #000, 0 calc(-1 * var(--o)) #000,
+    var(--o) var(--o) #000, calc(-1 * var(--o)) var(--o) #000, var(--o) calc(-1 * var(--o)) #000,
+    calc(-1 * var(--o)) calc(-1 * var(--o)) #000, 0 calc(2 * var(--o)) #000 !important;
+}
+#app .sc-name { position: absolute; top: 0; left: 50%; margin: 0; font-size: var(--fs-head); white-space: nowrap; transform: translate(-50%, -50%); }
+#app .sc-amount { font-size: var(--fs-hero); }
+#app .sc-art { flex: 1 1 0; width: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
+#app .scard.is-species .sc-art { width: auto; max-width: 100%; border-radius: var(--r-card); }
+#app .sc-ribbon {
+  position: absolute;
+  top: 22px;
+  left: -6px;
+  z-index: 1;
+  padding: 5px 10px;
+  border: 2px solid #000;
+  border-radius: 6px;
+  background: #ffd23f;
+  color: #14181a;
+  font: 400 var(--fs-small)/1 var(--font-display);
+  transform: rotate(-6deg);
+}
+#app .sc-sub { margin: 0; color: #fff; font-size: var(--fs-small); font-weight: 800; line-height: 1.3; text-align: center; }
+
+/* What is inside, two and two. */
+#app .sc-holds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+#app .sc-hold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 4px;
+  border-radius: 8px;
+  background: #14181f;
+  color: #fff;
+  font: 400 var(--fs-small)/1 var(--font-display);
+  white-space: nowrap;
+}
+#app .sc-hold > :is(img, svg) { flex: none; width: 22px; height: 22px; }
+#app .sc-hold b { font-weight: 400; }
+
+#app .scard .buybar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hud-go);
+  box-shadow: 0 3px 0 #000 !important;
+  color: #fff;
+  font: 400 var(--fs-title)/1 var(--font-display);
+  cursor: pointer;
+}
+#app .scard .buybar:active { transform: translateY(2px); }
+#app .scard .buybar:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
+/* Darker and not see-through: a button that lets the card show reads as gone. */
+#app .scard .buybar[disabled] { background: #3a3c45; color: #c9ccd2; opacity: 1; cursor: default; }
+#app .sc-odds {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: #14181f;
+  color: #fff;
+  font: 400 var(--fs-small)/1 var(--font-display);
+  cursor: pointer;
+}
+
+/* ---- under the row */
+#shop .shopnote-test { flex: none; margin: 0; color: var(--hud-dim); font-size: var(--fs-small); text-align: center; }
+#shop .restorerow { flex: none; display: grid; justify-items: center; gap: 4px; }
+#app #shop .restorebtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  color: var(--hud-ink);
+  font: 400 var(--fs-small)/1 var(--font-display);
+}
+#shop .restorenote { color: var(--hud-dim); font-size: var(--fs-label); line-height: 1.35; text-align: center; }
+
+/* ---- the sheet over it */
+#app .shopask { z-index: 1100; }
+#app .shopask .buyask-card { max-height: 100%; box-sizing: border-box; overflow-y: auto; justify-items: center; }
+#app .shopask .buyask-row { width: 100%; }
+#app .shopask .buyask-yes { flex-grow: 1.5; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#app .shopask .hatchodds { width: 100%; }
+#app .ck-art { display: block; width: auto; height: min(150px, calc(20 * var(--game-vh, 1vh))); }
+#app .ck-odds { display: grid; gap: 1px; width: 100%; padding: 10px 14px; border-radius: var(--r-btn); box-sizing: border-box; background: var(--hud-well); }
+#app .ck-h { margin: 0 0 4px; color: var(--hud-dim); font-size: var(--fs-small); font-weight: 900; }
+#app .ck-row { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; min-height: 24px; color: var(--hud-ink); font-size: var(--fs-body); font-weight: 800; text-align: left; }
+#app .ck-row i { width: 12px; height: 12px; border-radius: 50%; background: var(--tier); }
+@media (prefers-reduced-motion: reduce) { #shop .shoplines i { transition: none; } }

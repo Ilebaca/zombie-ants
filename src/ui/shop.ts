@@ -1,195 +1,264 @@
 /**
- * THE SHOP, DRAWN TO THE DESIGN (Figma `Zombie Ants` → `06-07-shop 2`, node `134:158`).
+ * THE SHOP: four tabs, and in each a row of tall cards that slides sideways.
  *
- * Sells only what the game can actually give: mycelium, pheromone, larva, the Colony Pass
- * and the one premium colony. Every sale goes through a `PurchaseGateway`
- * (platform/purchases.ts) — on the web that is the demo gateway, which grants without
- * charging and says so, so the screen never needs to know which gateway it is talking to.
+ * Resources are the daily gift and the three things the game is played with. Chests are a surprise
+ * and cost honey. Honey is bought, and Offers are the bundles, the Colony Pass and the Demon Ant.
  *
- * WHAT THE DESIGN CHANGED, and it is the same language home was given:
- * - A TILE IS A CARD on the shared `--hud-card` face, with the ledge and the gloss every
- *   other raised thing in the app wears, and a 70px PAINTING rather than a 26px glyph on
- *   a plate. The picture is the product (`ui/shelf.ts`), which is what makes a shelf read
- *   as goods instead of as a row of list rows.
- * - THE PRICE IS A GREEN BUTTON, the one bright colour on the screen, so what is for sale
- *   and what it costs are the same object.
- * - A SECTION IS ONE SMALL LABEL. It was a rule-line-title-rule header plus a grey
- *   subtitle under it — three elements and two lines for a word, repeated six times down
- *   a scroller. The label names the shelf and the shelf shows the rest.
- * - THE ORDER IS THE DESIGN'S: the gift, then larva with the odds panel directly under it
- *   (the panel is a disclosure about what a larva buys, so it belongs against the row that
- *   sells one, §LOOT BOX ODDS), then pheromone, mycelium, the bundles and the unlocks.
- * - NO BACK ARROW AND NO SUBTITLE. The shop is a deck screen reached by a tab, the way
- *   Challenges is — and Challenges has never drawn one. An arrow on a screen the bar is
- *   standing under is a second way out of a page nobody is deep inside.
+ * A card is the box a mode is chosen from: round corners, a hard black edge under it and its name
+ * across the top, on one plain colour a shelf. The picture is the product and the green button is
+ * the price.
  *
- * The hooks the rest of the app holds it by are unchanged: `.shopwrap` (the tour),
- * `.stile` and `.buybar` (the tests), `#shopLarva` (the hatch's plus sign) and
- * `#shopRestore` (the store-policy test).
+ * Every sale goes through a `PurchaseGateway` (platform/purchases.ts). On the web that is the demo
+ * one, which grants without charging, and the screen says so.
  */
-import { DAILY_GIFT, SHOP_PRODUCTS, tierOf } from "../platform";
-import type { ProfileStore, Product, PurchaseGateway } from "../platform";
+import {
+  CHESTS, DAILY_GIFT, SHOP_PRODUCTS, TRAIT_TIERS, TRAIT_TIER, compact, tierOf,
+} from "../platform";
+import type { Chest, ProfileStore, Product, PurchaseGateway } from "../platform";
 import { el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { chestPicture } from "./chest-art";
+import { showChestOpen } from "./chest-open";
 import { icon } from "./icons";
-import { buildOdds } from "./odds";
+import { buildOdds, trimPct } from "./odds";
 import { shelfArt } from "./shelf";
+import { buildRail } from "./shop-rail";
+import type { Rail } from "./shop-rail";
 import { collecting } from "./collect";
+import { traitEmblem } from "./trait-emblem";
 import { showRewardReveal } from "./reward-reveal";
+import "./shop.css";
 
-/** The design's sizes, in its own numbers: a shelf's painting and the gift's. */
-const ART = 70;
-const GIFT_ART = 62;
+export type ShopTab = "resources" | "chests" | "honey" | "offers";
+const TABS: readonly (readonly [ShopTab, string])[] = [
+  ["resources", "Resources"], ["chests", "Chests"], ["honey", "Honey"], ["offers", "Offers"],
+];
 
-/**
- * A product's picture.
- *
- * The painted shelf if there is one, else the currency's own chrome mark — which is
- * painted too, so the fallback is a smaller version of the right thing rather than a
- * placeholder (§ ui/shelf.ts).
- */
-function art(product: { id: string; icon: string }, size = ART): HTMLElement {
+/** What the Shop can be opened at, and the tab and the card that is. */
+export type ShopPlace = "larva" | "offers";
+const PLACES: Record<ShopPlace, { tab: ShopTab; card: string }> = {
+  larva: { tab: "resources", card: "larva.3" }, offers: { tab: "offers", card: "species.demon" },
+};
+const doors = new WeakMap<Element, (place: ShopPlace) => void>();
+/** Turn a Shop that is on the glass to something in it. */
+export const shopTo = (root: Element, place: ShopPlace): void => doors.get(root)?.(place);
+
+/** What a currency is called on its card. */
+const CALLED: Record<string, string> = { mycel: "Mycelium", pheromone: "Crystals", brood: "Larva", honey: "Honey" };
+
+function picture(product: { id: string; icon: string }): HTMLElement {
   const painted = shelfArt(product.id);
   if (!painted) {
-    const mark = hudMark(product.icon, size);
-    mark.classList.add("sh-art");
+    const mark = hudMark(product.icon, 160);
+    mark.classList.add("sc-art");
     return mark as HTMLElement;
   }
-  const img = el("img", "sh-art") as HTMLImageElement;
+  const img = el("img", "sc-art") as HTMLImageElement;
   img.src = painted;
   img.alt = "";
-  img.width = size;
-  img.height = size;
+  img.draggable = false;
   return img;
 }
 
-export function buildShop(
-  store: ProfileStore, gateway: PurchaseGateway,
-): HTMLElement {
+/** "40–80", or the one number when there is only one. */
+const span = ([least, most]: readonly [number, number]): string => least === most ? String(least) : `${least}–${most}`;
+
+export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLElement {
   const root = screenEl("shop");
+  let tab: ShopTab = "resources", rail: Rail | null = null;
   /** Guards against a second tap while a purchase is in flight. */
   let busy = false;
 
-  const render = (): void => {
+  const open = (next: ShopTab, card = ""): void => {
+    tab = next;
+    render(Math.max(0, shelf(next).findIndex((c) => c.dataset.product === card || c.dataset.chest === card)));
+  };
+
+  const render = (at = rail?.at() ?? 0): void => {
     redraw(root);
-    // Title only: no subtitle and no arrow (see the note at the head of this file).
-    /*
-     * NO PURSE IN THE HEADER — "remove resources from shop that are in the top right
-     * corner."
-     *
-     * It carried both for a while, on the rule that a header shows the purse the SCREEN'S
-     * buttons draw on. The shop does not draw on it: every price on it is money, not
-     * mycelium or crystals, and the only counts that moved were the ones a purchase is
-     * about to ADD. A chip of the thing being sold, beside the thing selling it, reads as
-     * a price.
-     */
     screenHeader(root, { title: "Shop" });
-
-    const body = el("div", "screenbody shopbody");
+    const body = el("div", "screenbody shopbody shopwrap");
     body.id = "shopBody";
-    const wrap = el("div", "shopwrap");
 
-    // A live gateway takes real money; the demo one does not. Saying which is showing is
-    // the difference between a placeholder and a lie.
-    if (!gateway.live) {
-      const note = el("div", "passnote");
-      note.appendChild(icon("flask", 15));
-      note.append(
-        el("span", undefined, "Test shop — purchases are granted instantly and nothing is charged."));
-      wrap.appendChild(note);
+    const tabs = el("div", "shoptabs");
+    tabs.setAttribute("role", "tablist");
+    for (const [id, name] of TABS) {
+      const b = el("button", "shoptab" + (id === tab ? " on" : ""), name);
+      b.dataset.tab = id;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(id === tab));
+      b.onclick = () => { if (id !== tab) open(id); };
+      tabs.appendChild(b);
     }
-
-    wrap.appendChild(dailyGift());
-
-    /*
-     * LARVA LEADS, AND THE ODDS SIT DIRECTLY UNDER IT.
-     *
-     * Google Play and Apple say the same thing in almost the same words: an app offering a
-     * mechanism that provides randomised virtual items for purchase must disclose the odds
-     * of each outcome PRIOR TO PURCHASE. They used to be printed on the hatch, which is
-     * where a player ROLLS — and the purchase is here. The design puts the panel against
-     * the row that sells the roll, which is the requirement drawn rather than merely met.
-     *
-     * The id is on the LABEL, not on the tiles, because the hatch's plus sign scrolls
-     * here: what should come into view is the shelf, not the middle of it.
-     */
-    const larva = label("Larva");
-    larva.id = "shopLarva";
-    wrap.append(larva, row(byKind("currency", "brood")));
-    wrap.appendChild(buildOdds("What a larva can hatch"));
-
-    wrap.append(label("Pheromone crystal"), row(byKind("currency", "pheromone")));
-    wrap.append(label("Mycelium"), row(byKind("currency", "mycel")));
-    wrap.append(label("Bundles"), row(byKind("bundle")));
-    const unlocks = label("Unlocks");
-    unlocks.id = "shopUnlocks";      // where the Antarium and the picker send a buyer
-    wrap.append(unlocks, row([...byKind("pass"), ...byKind("species")]));
-    wrap.appendChild(restoreRow());
-
-    body.appendChild(wrap);
+    rail = buildRail(shelf(tab), at);
+    body.append(tabs, rail.el);
+    // How much there is to spend, where something is sold for it. Everything else here is money.
+    if (tab === "chests" || tab === "honey") root.querySelector(".screentop")?.appendChild(purse());
+    if (tab === "offers") body.appendChild(restoreRow());
+    if (!gateway.live) {
+      body.appendChild(el("p", "shopnote-test", "Test shop. Nothing is charged."));
+    }
     root.appendChild(body);
   };
 
-  /**
-   * A SHELF'S NAME, and nothing else.
-   *
-   * It was a `sechead` — a rule, a heading and a second rule — with a `secsub` grey line
-   * under it: three elements and two lines of chrome for one word, six times down one
-   * scroller. The design asks for a label, and the tiles under it say the rest.
-   */
-  const label = (title: string): HTMLElement => el("div", "sh-label", title);
+  const purse = (): HTMLElement => {
+    const { honey } = store.get(), chip = el("div", "honeychip");
+    chip.append(hudMark("honey", 22), el("b", undefined, honey >= 10_000 ? compact(honey) : String(honey)));
+    chip.setAttribute("aria-label", `${honey} honey`);
+    return chip;
+  };
 
-  const byKind = (kind: Product["kind"], icon?: string): Product[] =>
-    SHOP_PRODUCTS.filter((p) => p.kind === kind && (!icon || p.icon === icon));
+  const of = (...kinds: string[]): Product[] => SHOP_PRODUCTS.filter((p) => kinds.includes(p.kind === "currency" ? p.icon : p.kind));
+  const shelf = (id: ShopTab): HTMLElement[] => {
+    if (id === "chests") return CHESTS.map(chestCard);
+    if (id === "honey") return of("honey").map(card);
+    if (id === "offers") return of("pass", "species", "bundle").map(card);
+    // The gift, because it is free, and then a shelf at a time.
+    return [giftCard(), ...["pheromone", "mycel", "brood"].flatMap((mark) => of(mark)).map(card)];
+  };
 
-  /**
-   * A SHELF: three tiles across, or two where that is what the shelf holds.
-   *
-   * `two` is the Unlocks row in the design — a wider card carrying a title AND a line of
-   * copy, which is why it is a different shape rather than a three-column row with a hole.
-   */
-  const row = (products: Product[]): HTMLElement => {
-    const box = el("div", "tilerow" + (products.length === 2 ? " two" : ""));
-    for (const p of products) box.appendChild(tile(p));
+  /** The box, its name across the top, and nothing in it yet. */
+  const blank = (name: string, look: string): HTMLElement => {
+    const box = el("article", `scard is-${look}`);
+    box.appendChild(el("h2", "sc-name", name));
+    return box;
+  };
+  const amounts = (list: readonly (readonly [mark: string, says: string, name: string])[]): HTMLElement => {
+    const box = el("div", "sc-holds");
+    for (const [mark, says, name] of list) {
+      const one = el("span", "sc-hold");
+      one.append(mark === "trait" ? traitEmblem("attack", "rare") : hudMark(mark, 22), el("b", undefined, says));
+      one.setAttribute("aria-label", `${says} ${name}`);
+      box.appendChild(one);
+    }
     return box;
   };
 
-  const tile = (product: Product): HTMLElement => {
-    const owned = isOwned(product);
-    const cell = el("div", "stile" + (product.kind === "pass" ? " pass-product" : ""));
-    cell.dataset.product = product.id;
-    if (product.ribbon) {
-      cell.appendChild(el("span", `ribbon ${product.ribbonClass ?? ""}`.trim(), product.ribbon));
+  const card = (product: Product): HTMLElement => {
+    const owned = isOwned(product), { grant } = product, sold = product.kind === "species" ? grant.species : undefined;
+    const box = blank(product.title ?? CALLED[product.icon] ?? "", product.kind === "currency" ? product.icon : product.kind);
+    box.dataset.product = product.id;
+    if (product.ribbon) box.appendChild(el("span", "sc-ribbon", product.ribbon));
+    if (sold) box.style.setProperty("--card-colour", tierOf(sold).fill);
+    box.appendChild(picture(product));
+    if (product.kind === "currency") {
+      const n = (grant.mycel ?? 0) + (grant.pheromone ?? 0) + (grant.larva ?? 0) + (grant.honey ?? 0);
+      box.appendChild(el("b", "sc-amount", String(n)));
+    } else if (product.kind === "bundle") {
+      box.appendChild(amounts([
+        ["mycel", String(grant.mycel ?? 0), "mycelium"], ["pheromone", String(grant.pheromone ?? 0), "crystals"],
+      ]));
+      if (grant.pass) box.appendChild(el("p", "sc-sub", "And the Colony Pass"));
+    } else if (product.sub) box.appendChild(el("p", "sc-sub", product.sub));
+    // What a larva can turn into is said where larva is sold, before it is paid for.
+    if (grant.larva) {
+      const odds = el("button", "sc-odds", "See chances");
+      odds.type = "button";
+      odds.onclick = () => ask("Larva", [buildOdds("What a larva can hatch")]);
+      box.appendChild(odds);
     }
-
-    // A COLONY IS SHOWN THE WAY THE ANTARIUM SHOWS ONE: its portrait in a frame, on the
-    // colour of its rarity — red, for the Demon Ant. Loose on the card it was a picture
-    // cut off at the edges with nothing round it.
-    const sold = product.grant.species;
-    if (product.kind === "species" && sold) {
-      const frame = el("div", "sh-portrait");
-      frame.style.setProperty("--fill", tierOf(sold).fill);
-      frame.appendChild(art(product));
-      cell.appendChild(frame);
-    } else {
-      cell.appendChild(art(product));
-    }
-
-    // WHAT IT IS, in one line. A currency tile says the AMOUNT, because that is the whole
-    // of what it sells; a pass or a colony says its name and then what it does.
-    const amount = (product.grant.mycel ?? 0) + (product.grant.pheromone ?? 0)
-      + (product.grant.larva ?? 0);
-    cell.appendChild(el("span", "sh-name",
-      product.kind === "currency" ? amount.toLocaleString() : product.title ?? ""));
-    if (product.kind !== "currency" && product.sub) {
-      cell.appendChild(el("span", "sh-sub", product.sub));
-    }
-
     const buy = el("button", "buybar" + (owned ? " off" : ""), owned ? "Owned" : product.price);
     buy.disabled = owned;
     if (!owned) buy.onclick = () => purchase(product);
-    cell.appendChild(buy);
-    return cell;
+    box.appendChild(buy);
+    return box;
   };
+
+  const giftCard = (): HTMLElement => {
+    const ready = store.dailyGiftReady(), box = blank("Daily gift", "gift");
+    const holds = amounts([
+      ["pheromone", String(DAILY_GIFT.pheromone), "crystals"], ["mycel", String(DAILY_GIFT.mycel), "mycelium"],
+    ]);
+    const take = el("button", "buybar " + (ready ? "free" : "off"), ready ? "FREE" : hoursLeft());
+    take.title = "Daily gift";
+    take.setAttribute("aria-label", "Daily gift");
+    take.disabled = !ready;
+    take.onclick = () => {
+      const land = collecting(root, store), from = holds.getBoundingClientRect();
+      if (!store.claimDailyGift()) return;
+      render();
+      land(() => from);
+    };
+    box.append(picture({ id: "daily.gift", icon: "gift" }), holds, take);
+    return box;
+  };
+
+  /* ------------------------------------------------------------------- CHESTS */
+
+  /** A price in honey, on whatever button has it. */
+  const inHoney = (button: HTMLElement, price: number, before = ""): void => {
+    if (before) button.append(el("span", undefined, before));
+    button.append(hudMark("honey", 24), el("span", undefined, String(price)));
+  };
+
+  const chestCard = (chest: Chest): HTMLElement => {
+    const box = blank(chest.name, chest.id), buy = el("button", "buybar");
+    box.dataset.chest = chest.id;
+    inHoney(buy, chest.price);
+    buy.setAttribute("aria-label", `${chest.name}, ${chest.price} honey`);
+    buy.onclick = () => askChest(chest);
+    box.append(chestPicture(chest.id, "sc-art"), amounts(inside(chest)), buy);
+    return box;
+  };
+  const inside = (chest: Chest): readonly (readonly [string, string, string])[] => [
+    ["trait", String(chest.traits), chest.traits === 1 ? "trait" : "traits"], ["brood", span(chest.larva), "larva"],
+    ["mycel", span(chest.mycel), "mycelium"], ["pheromone", span(chest.pheromone), "crystals"],
+  ];
+
+  /** What can be in it and how likely, and only then the button that pays. */
+  const askChest = (chest: Chest): void => {
+    const stop = store.chestStop(chest.id), odds = el("div", "ck-odds"), go = el("button", "cta buyask-yes");
+    odds.appendChild(el("p", "ck-h", chest.traits === 1 ? "Chances for the trait" : "Chances for each trait"));
+    for (const id of TRAIT_TIERS.filter((t) => chest.odds[t] > 0)) {
+      const row = el("div", "ck-row");
+      row.style.setProperty("--tier", TRAIT_TIER[id].colour);
+      row.append(el("i"), el("span", undefined, TRAIT_TIER[id].name), el("b", undefined, `${trimPct(chest.odds[id])}%`));
+      odds.appendChild(row);
+    }
+    if (stop === "honey") go.textContent = "Get honey";
+    else if (stop) { go.textContent = stop === "bag" ? "Trait bag is full" : "Closed"; go.disabled = true; }
+    else inHoney(go, chest.price, "Open");
+    const close = ask(chest.name, [chestPicture(chest.id, "ck-art"), amounts(inside(chest)), odds], go);
+    go.onclick = () => {
+      // A second tap on a button that is already gone must not pay for a second chest.
+      go.onclick = null;
+      close();
+      if (stop === "honey") {
+        // The smallest pack that covers what is missing.
+        const short = chest.price - store.get().honey;
+        open("honey", of("honey").find((p) => (p.grant.honey ?? 0) >= short)?.id);
+        return;
+      }
+      const land = collecting(root, store), prize = store.openChest(chest.id);
+      if (!prize) return;
+      render();
+      showChestOpen(root, chest, prize, () => land(() => null));
+    };
+  };
+
+  /** A sheet over the Shop. Back, the cross and the dark round it all put it away. */
+  const ask = (title: string, inner: readonly HTMLElement[], go?: HTMLElement): (() => void) => {
+    const host = root.closest<HTMLElement>("#app") ?? root, wrap = el("div", "buyask shopask"), box = el("div", "buyask-card");
+    const from = document.activeElement, no = el("button", go ? "btn buyask-no" : "cta buyask-no", go ? "Cancel" : "OK");
+    const row = el("div", "buyask-row");
+    row.append(no, ...(go ? [go] : []));
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", title);
+    box.append(el("h2", "buyask-h", title), ...inner, row);
+    wrap.appendChild(box);
+    const close = (): void => {
+      wrap.remove();
+      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
+    };
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    wrap.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    no.onclick = close;
+    host.appendChild(wrap);
+    queueMicrotask(() => { if (wrap.isConnected) (go ?? no).focus({ preventScroll: true }); });
+    return close;
+  };
+
+  /* ------------------------------------------------------------------- MONEY */
 
   /** A pass or a colony you already hold is not for sale twice. */
   const isOwned = (product: Product): boolean => {
@@ -266,52 +335,6 @@ export function buildShop(
       .finally(() => { busy = false; btn.disabled = false; });
   };
 
-  /**
-   * THE GIFT IS ONE WIDE CARD: the chest, what it pays, and the button.
-   *
-   * The amounts are the two currencies' own painted marks beside their figures, which is
-   * the same pair the top bar carries — a reward stated in the marks a player already
-   * reads everywhere else, rather than in words only this screen uses.
-   */
-  const dailyGift = (): HTMLElement => {
-    const ready = store.dailyGiftReady();
-    const cell = el("div", "stile sh-gift");
-    cell.appendChild(art({ id: "daily.gift", icon: "gift" }, GIFT_ART));
-
-    const mid = el("div", "sh-giftmid");
-    const amounts = el("div", "sh-amounts");
-    for (const [mark, n] of [["pheromone", DAILY_GIFT.pheromone], ["mycel", DAILY_GIFT.mycel]] as const) {
-      const one = el("span", "sh-amt");
-      one.append(hudMark(mark, 26), el("b", undefined, String(n)));
-      amounts.appendChild(one);
-    }
-
-    const btn = el("button", "buybar " + (ready ? "free" : "off"), ready ? "FREE" : hoursLeft());
-    /*
-     * AND THE BUTTON IS WHAT NAMES IT. The design's card is a chest, two amounts and the
-     * word FREE — no title anywhere on it, which is right on the glass (a chest beside two
-     * currency marks is not ambiguous) and leaves the one CONTROL saying "FREE" and
-     * nothing else. `title`/`aria-label` carry the name, which is the rule every other
-     * unlabelled mark in this app follows (§ EVERY CONTROL SAYS WHAT IT IS) — and it is
-     * the hook the test holds the card by, now that no text does.
-     */
-    btn.title = "Daily gift";
-    btn.setAttribute("aria-label", "Daily gift");
-    btn.disabled = !ready;
-    if (ready) {
-      btn.onclick = () => {
-        const land = collecting(root, store), from = amounts.getBoundingClientRect();
-        if (store.claimDailyGift()) {
-          render();
-          land(() => from);
-        }
-      };
-    }
-    mid.append(amounts, btn);
-    cell.appendChild(mid);
-    return cell;
-  };
-
   const hoursLeft = (): string => {
     const ms = 864e5 - (Date.now() - store.get().freeAt);
     const h = Math.max(0, Math.floor(ms / 36e5));
@@ -319,6 +342,7 @@ export function buildShop(
     return `${h}h ${m}m`;
   };
 
+  doors.set(root, (place) => open(PLACES[place].tab, PLACES[place].card));
   render();
   return root;
 }

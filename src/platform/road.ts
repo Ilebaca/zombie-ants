@@ -83,6 +83,8 @@ export type RoadTrack = "free" | "pass";
 export interface RoadReward {
   mycel?: number;
   pheromone?: number;
+  /** At the end of every area on the free track, and nowhere else in the game for nothing. */
+  honey?: number;
   /** An avatar id (`platform/avatars.ts`). One checkpoint a chapter pays one of these. */
   avatar?: string;
   /** Guaranteed rarity; the trait definition is randomly chosen once at claim time. */
@@ -279,9 +281,17 @@ function originalPassReward(index: number): RoadReward | null {
   return splitPurse(passPurse(chapterAt(index)), rung, FREE_PAYING);
 }
 
+/** Honey for finishing an area, in place of the last chapter's purse: exactly a Worker Chest (chests.ts). */
+export const HONEY_AREA = 80;
+const endsArea = (index: number): boolean => isChapterEnd(index) && chapterAt(index) % REGION_CHAPTERS === 0;
+
+/** It goes by where a stop IS, and not by which purse was moved there. */
+const sweetened = (reward: RoadReward | null, index: number): RoadReward | null =>
+  reward && endsArea(index) ? { honey: HONEY_AREA } : reward;
+
 /** Rewards at a displayed stop; their original ids and amounts are preserved. */
 export function freeReward(index: number): RoadReward | null {
-  return originalFreeReward(rewardIndex("free", index));
+  return sweetened(originalFreeReward(rewardIndex("free", index)), index);
 }
 
 export function passReward(index: number): RoadReward | null {
@@ -308,7 +318,7 @@ export function rewardFor(key: string): RoadReward | null {
   const track = key[0];
   const index = Number(key.slice(1));
   if (!Number.isSafeInteger(index) || index <= 0) return null;
-  if (track === "f") return originalFreeReward(index);
+  if (track === "f") return sweetened(originalFreeReward(index), rewardIndex("free", index));
   if (track === "p") return originalPassReward(index);
   return null;
 }
@@ -368,6 +378,7 @@ export const chapterOf = (colony: number): number =>
 
 export function rewardText(r: RoadReward): string {
   return [
+    r.honey ? `+${r.honey} honey` : "",
     r.mycel ? `+${r.mycel} mycelium` : "",
     r.pheromone ? `+${r.pheromone} pheromone crystal${r.pheromone === 1 ? "" : "s"}` : "",
     r.avatar ? "A new avatar" : "",

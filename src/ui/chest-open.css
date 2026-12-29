@@ -1,0 +1,39 @@
+/* A chest being opened, over the whole screen. */
+#app .chestopen { align-content: center; gap: min(18px, calc(2 * var(--game-vh, 1vh))); padding-bottom: calc(56px + var(--safe-bottom, 0px)); }
+.chestopen { --glow: #ffb13b; }
+.chestopen.is-soldier { --glow: #3d8bff; }
+.chestopen.is-royal { --glow: #b04dff; }
+.chestopen.is-angel { --glow: #fff0b8; }
+.chestopen.is-demon { --glow: #ff3b30; }
+.co-chest { display: block; width: min(64vw, calc(36 * var(--game-vh, 1vh)), 300px); height: auto; pointer-events: none; animation: co-shake 1100ms ease-in both; }
+.co-flash { position: absolute; top: 50%; left: 50%; z-index: -1; width: 60vmax; height: 60vmax; border-radius: 50%; background: var(--glow); filter: blur(60px); opacity: .12; transform: translate(-50%, -50%) scale(.5); pointer-events: none; }
+.co-haul { display: none; justify-items: center; gap: min(18px, calc(2 * var(--game-vh, 1vh))); width: min(100%, 420px); pointer-events: none; }
+.co-hint { position: absolute; bottom: calc(24px + var(--safe-bottom, 0px)); left: 0; width: 100%; margin: 0; color: var(--hud-dim); font-size: var(--fs-body); font-weight: 800; text-align: center; opacity: 0; }
+.chestopen.open .co-chest { width: min(38vw, calc(20 * var(--game-vh, 1vh)), 180px); animation: co-pop 420ms cubic-bezier(.2, 1.5, .4, 1) both; }
+.chestopen.open .co-flash { animation: co-flash 700ms ease-out both; }
+.chestopen.open .co-haul { display: grid; }
+.chestopen.open .co-hint { opacity: 1; transition: opacity 300ms ease 1200ms; }
+
+.co-traits { display: flex; flex-wrap: wrap; justify-content: center; gap: min(14px, calc(1.6 * var(--game-vh, 1vh))) 8px; }
+.co-trait { display: grid; justify-items: center; align-content: start; gap: 4px; width: min(30%, 104px); color: var(--hud-ink); text-align: center; }
+.co-emblem { display: grid; place-items: center; width: min(72px, calc(9.5 * var(--game-vh, 1vh))); aspect-ratio: 1; box-sizing: border-box; border: 3px solid var(--tier); border-radius: 14px; background: var(--fill); }
+.co-emblem svg { width: 70%; height: 70%; }
+.co-trait b { font: 400 var(--fs-small)/1.15 var(--font-display); }
+.co-trait small { color: var(--tier); font-size: var(--fs-small); font-weight: 900; }
+.co-money { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.co-amount { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 6px; border-radius: var(--r-card); background: var(--hud-card); color: var(--hud-ink); font: 400 var(--fs-title)/1 var(--font-display); }
+.co-amount b { font-weight: 400; }
+.co-amount img { width: 30px; height: 30px; object-fit: contain; }
+.chestopen.open :is(.co-trait, .co-amount) { animation: co-land 380ms cubic-bezier(.2, 1.4, .4, 1) calc(180ms + 90ms * var(--i, 0)) both; }
+
+@keyframes co-shake {
+  0% { transform: scale(.7); }
+  18% { transform: scale(1); }
+  30%, 46%, 60%, 72%, 82%, 90%, 97% { transform: rotate(-5deg) scale(1.02); }
+  38%, 53%, 66%, 77%, 86%, 94% { transform: rotate(5deg) scale(1.04); }
+  100% { transform: scale(1.12); }
+}
+@keyframes co-pop { 0% { transform: scale(1.7); } 100% { transform: none; } }
+@keyframes co-flash { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.3); } 40% { opacity: .9; transform: translate(-50%, -50%) scale(1.6); } 100% { opacity: .22; transform: translate(-50%, -50%) scale(.9); } }
+@keyframes co-land { 0% { opacity: 0; transform: translateY(26px) scale(.5); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .co-chest, .chestopen.open :is(.co-chest, .co-flash, .co-trait, .co-amount) { animation: none; } }

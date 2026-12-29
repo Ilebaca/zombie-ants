@@ -52,9 +52,19 @@ describe("loot box odds, before the purchase", () => {
    * The odds lived on the hatch, where a player ROLLS. The purchase is larva, and larva is
    * bought in the shop — two screens away from any statement of what a larva is worth.
    */
-  it("prints every tier's chance on the screen that sells larva", () => {
+  /** What a larva card says about its chances, on the glass and asked for by one tap. */
+  const chances = (): HTMLElement => {
     const root = buildShop(store(), gateway());
-    const text = root.textContent ?? "";
+    document.body.replaceChildren(root);
+    for (const card of Array.from(root.querySelectorAll('[data-product^="larva"]'))) {
+      expect(card.querySelector(".sc-odds"), "larva is sold with nothing about its chances").not.toBeNull();
+    }
+    root.querySelector<HTMLButtonElement>('[data-product^="larva"] .sc-odds')!.click();
+    return document.querySelector<HTMLElement>(".shopask")!;
+  };
+
+  it("prints every tier's chance on the screen that sells larva", () => {
+    const text = chances().textContent ?? "";
     for (const tier of TRAIT_TIERS) {
       expect(text, `${tier} has no printed chance in the shop`)
         .toContain(`${trimPct(tierOdds(tier))}%`);
@@ -64,15 +74,13 @@ describe("loot box odds, before the purchase", () => {
   /** And it says what they are the odds OF. A row of percentages under a price with no
    *  subject is worse than no disclosure at all. */
   it("says what the percentages are for", () => {
-    const root = buildShop(store(), gateway());
-    expect(root.textContent).toMatch(/larva can hatch/i);
+    expect(chances().textContent).toMatch(/larva can hatch/i);
   });
 
   /** DERIVED, never restated: a printed chance that has drifted from the real one is the
    *  game lying about the only thing a player has to go on. */
   it("discloses the avatar split and trait-only tiers without offering skins", () => {
-    const root = buildShop(store(), gateway());
-    const note = root.querySelector(".ho-note")?.textContent ?? "";
+    const note = chances().querySelector(".ho-note")?.textContent ?? "";
     expect(note).toContain("Uncommon–Rare: 90% traits · 10% avatars.");
     expect(note).toContain("Common, Exceptional and Mythic: traits only.");
     expect(note).not.toContain("skin");
@@ -85,8 +93,13 @@ describe("loot box odds, before the purchase", () => {
 });
 
 describe("restoring a purchase", () => {
-  it("offers the mechanism Apple requires", () => {
+  const offers = (): HTMLElement => {
     const root = buildShop(store(), gateway());
+    root.querySelector<HTMLButtonElement>('[data-tab="offers"]')!.click();
+    return root;
+  };
+  it("offers the mechanism Apple requires", () => {
+    const root = offers();
     expect(root.querySelector("#shopRestore"), "there is no restore control").not.toBeNull();
   });
 
@@ -95,8 +108,7 @@ describe("restoring a purchase", () => {
    * back, and a button that implied otherwise would be the shop promising a refund.
    */
   it("says currency is not restorable", () => {
-    const root = buildShop(store(), gateway());
-    expect(root.textContent).toMatch(/cannot be restored/i);
+    expect(offers().textContent).toMatch(/cannot be restored/i);
   });
 
   /**

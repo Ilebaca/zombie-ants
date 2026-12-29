@@ -61,6 +61,18 @@ describe("dragging the deck", () => {
     expect(arrived).toEqual([]);
   });
 
+  /** The Shop's cards slide sideways by themselves (ui/shop-rail.ts), and the page must not go with them. */
+  it("leaves a row of cards to itself, and only the row", () => {
+    const { deck } = make(), rail = document.createElement("div"), card = document.createElement("button");
+    rail.className = "shoprail";
+    rail.appendChild(card);
+    deck.el.querySelector(".screen")!.appendChild(rail);
+    drag(deck, -600, 0, 400, card);
+    expect(deck.at).toBe("a");
+    drag(deck, -600, 0, 400, rail.parentElement!);
+    expect(deck.at).toBe("b");
+  });
+
   it("takes a short flick as a swipe", () => {
     const { deck } = make();
     drag(deck, -120, 0, 90);

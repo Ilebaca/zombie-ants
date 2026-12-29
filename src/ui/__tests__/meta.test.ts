@@ -996,9 +996,9 @@ describe("antarium collection", () => {
       expect(tab(), "the picker does not lead to the shop").toBe("shop");
       expect(s.isUnlocked("demon")).toBe(false);
       const tile = host.querySelector('[data-product="species.demon"]');
-      expect(tile?.querySelector<HTMLElement>(".sh-portrait")?.style.getPropertyValue("--fill"),
+      expect((tile as HTMLElement | null)?.style.getPropertyValue("--card-colour"),
         "the shop shows it on something other than its rarity's colour").toBe(tierOf("demon").fill);
-      expect(tile?.querySelector(".sh-portrait .sh-art")).toBeTruthy();
+      expect(tile?.querySelector(".sc-art")).toBeTruthy();
     } finally {
       app.destroy();
     }
@@ -1369,10 +1369,10 @@ describe("colony road screen", () => {
         expect(card.style.getPropertyValue("--rd-trait-fill")).toBe(RARITY[reward.trait].fill);
         expect(card.querySelector(".rd-rarity")?.textContent).toBe(RARITY[reward.trait].name);
       } else {
-        const source = shelfArt(reward.mycel ? "mycel.1500" : "pher.900");
+        const source = shelfArt(reward.honey ? "honey.200" : reward.mycel ? "mycel.1500" : "pher.900");
         expect(card.querySelector("img.rd-resource")?.getAttribute("src")).toBe(source);
         expect(card.querySelector(".rd-amount")?.textContent)
-          .toBe(String((reward.mycel ?? 0) + (reward.pheromone ?? 0)));
+          .toBe(String((reward.mycel ?? 0) + (reward.pheromone ?? 0) + (reward.honey ?? 0)));
       }
     }
   });

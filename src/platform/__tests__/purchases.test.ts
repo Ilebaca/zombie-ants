@@ -25,7 +25,7 @@ describe("the catalogue", () => {
     for (const p of SHOP_PRODUCTS) {
       expect(p.id, "product without an id").toBeTruthy();
       expect(p.price, `${p.id} has no price`).toBeTruthy();
-      const gives = (p.grant.mycel ?? 0) + (p.grant.pheromone ?? 0) + (p.grant.larva ?? 0);
+      const gives = (p.grant.mycel ?? 0) + (p.grant.pheromone ?? 0) + (p.grant.larva ?? 0) + (p.grant.honey ?? 0);
       expect(gives > 0 || !!p.grant.pass || !!p.grant.species, `${p.id} grants nothing`).toBe(true);
     }
   });
@@ -200,7 +200,8 @@ const LARVA_UNITS = 1;
 describe("what a shop tile claims", () => {
   /** Everything a product hands over, as one comparable figure. */
   const units = (p: Product): number =>
-    (p.grant.mycel ?? 0) + (p.grant.pheromone ?? 0) + (p.grant.larva ?? 0) * LARVA_UNITS;
+    (p.grant.mycel ?? 0) + (p.grant.pheromone ?? 0) + (p.grant.larva ?? 0) * LARVA_UNITS
+    + (p.grant.honey ?? 0);
   const euros = (p: Product): number => Number(p.price.replace(/[^\d.]/g, ""));
   /** A shelf is what the shop shows as one row: a kind, and for currency its icon too. */
   const shelf = (p: Product): string => `${p.kind}:${p.kind === "currency" ? p.icon : ""}`;

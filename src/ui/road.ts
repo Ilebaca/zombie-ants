@@ -18,6 +18,7 @@ import { showRewardReveal } from "./reward-reveal";
 interface Payout { mark: string; amount: number; name: string }
 
 const payouts = (reward: RoadReward): Payout[] => [
+  ...(reward.honey ? [{ mark: "honey", amount: reward.honey, name: "honey" }] : []),
   ...(reward.mycel ? [{ mark: "mycel", amount: reward.mycel, name: "mycelium" }] : []),
   ...(reward.pheromone ? [{
     mark: "pheromone", amount: reward.pheromone,
@@ -239,7 +240,7 @@ export function buildColonyRoad(
       art.appendChild(mystery);
       button.appendChild(el("span", "rd-rarity", TRAIT_TIER[reward.trait].name));
     } else for (const payout of payouts(reward)) {
-      const source = shelfArt(payout.mark === "mycel" ? "mycel.1500" : "pher.900");
+      const source = shelfArt({ honey: "honey.200", mycel: "mycel.1500" }[payout.mark] ?? "pher.900");
       if (source) {
         const image = el("img", "hudmark rd-resource") as HTMLImageElement;
         image.src = source;

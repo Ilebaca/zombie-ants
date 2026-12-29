@@ -31,7 +31,8 @@ import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, toa
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
 import { buildDaily, dailyWaiting } from "./daily";
-import { buildShop } from "./shop";
+import { buildShop, shopTo } from "./shop";
+import type { ShopPlace } from "./shop";
 import { buildQuests } from "./quests";
 import { buildMenu } from "./screens-simple";
 import { buildHatch } from "./hatch";
@@ -866,7 +867,7 @@ export class App {
         pad: 2,
       },
       deckStep("shop", ".shopwrap", "The Shop",
-        "Mycelium and pheromone crystals in bulk, the Colony Pass, and the premium colony. "
+        "Resources, surprise chests, the Colony Pass and the premium colony. "
         + "Nothing here is needed to win — it is a shortcut, not a wall."),
       deckStep("anthill", ".hzs", "The Anthill",
         "Chambers upgrade your whole colony: more income, tougher soldiers, a longer "
@@ -970,6 +971,8 @@ export class App {
     if (this.overlay?.id === "updateAvailable") return true;
     if (dismissTraitPopups(this.host)) return true;
     if (dismissRewardReveal(this.host)) return true;
+    const sheet = this.host.querySelector<HTMLElement>(".shopask");
+    if (sheet) { sheet.click(); return true; }
     // The tour holds the interface until it gets the tap it asked for. Swallowed rather
     // than obeyed: closing the app is not the answer to a step somebody is reading.
     if (this.tour.running) return true;
@@ -1265,19 +1268,14 @@ export class App {
   }
 
   /**
-   * The shop, opened AT something.
-   *
-   * A tap that asks for larva and lands at the top of a shop selling five other things has
-   * not been answered. The shop is a deck slide and the deck rebuilds a screen on entry
-   * (§9a), so the element does not exist until after the slide — hence the frame's wait.
+   * The shop, opened AT something: a tap that asks for larva and lands on a shop selling five
+   * other things has not been answered.
    */
-  private showShop(anchorId?: string): void {
+  private showShop(place?: ShopPlace): void {
     this.hideOverlayScreens();
     this.slideTo("shop", false);
-    if (!anchorId) return;
-    requestAnimationFrame(() => {
-      document.getElementById(anchorId)?.scrollIntoView({ block: "start" });
-    });
+    const shop = this.host.querySelector("#shop");
+    if (shop && place) shopTo(shop, place);
   }
 
   /** Trait collection links lead to the loadout on its owning page. */
@@ -1388,7 +1386,7 @@ export class App {
       return buildSetup({
         choices: this.choices, profile: this.profile, practice: true,
         onBack: () => this.show("modes"),
-        onShop: () => this.showShop("shopUnlocks"),
+        onShop: () => this.showShop("offers"),
         onBegin: () => this.startPractice(),
       });
     }
@@ -1396,7 +1394,7 @@ export class App {
       return buildSetup({
         choices: this.choices, profile: this.profile, climb: climbAbilityOf,
         onBack: () => this.show("modes"),
-        onShop: () => this.showShop("shopUnlocks"),
+        onShop: () => this.showShop("offers"),
         onBegin: () => this.startClimb(),
       });
     }
@@ -1483,7 +1481,7 @@ export class App {
         onBack: () => this.show("home"),
         // The plus is not a general "go shopping": it lands on the larva shelf, because
         // the tap it answers was about larva.
-        onBuyLarva: () => this.showShop("shopLarva"),
+        onBuyLarva: () => this.showShop("larva"),
         onInventory: () => this.show("inventory"),
         // A SKIN GOES NOWHERE — it is an appearance, not an item, so there is no bag to
         // send the player to. The only place it can be worn from is the colony it belongs
@@ -1607,7 +1605,7 @@ export class App {
         this.profile.update((p) => { p.lastSpecies = species; });
         this.show("antup");
       },
-      onShop: () => this.showShop("shopUnlocks"),
+      onShop: () => this.showShop("offers"),
     });
   }
 
@@ -1898,7 +1896,7 @@ export class App {
       // The tour walks this screen a step at a time and the screen does not know it
       // exists: it reports the step it finished and the tour decides what that means.
       onStep: (step) => { if (this.tour.running) this.tour.signal(step); },
-      onShop: () => this.showShop("shopUnlocks"),
+      onShop: () => this.showShop("offers"),
       onBegin: () => {
         this.findOpponent();
       },

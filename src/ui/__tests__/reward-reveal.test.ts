@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, questDef, productById, SPECIES_UNLOCK } from "../../platform";
+import { DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, questDef, SPECIES_UNLOCK } from "../../platform";
 import { avatarArt } from "../avatars";
 import { buildDaily } from "../daily";
 import { buildQuests } from "../quests";
@@ -166,8 +166,7 @@ describe("full-screen reward reveals", () => {
       restore: async () => ({ ok: false }),
     };
     const root = buildShop(store, gateway);
-    const tile = Array.from(root.querySelectorAll(".stile"))
-      .find(tile => tile.querySelector(".sh-name")?.textContent === "650")!;
+    const tile = root.querySelector('[data-product="mycel.650"]')!;
     tile.querySelector<HTMLButtonElement>(".buybar")!.click();
     await vi.waitFor(() => expect(store.get().mycel).toBe(123));
     expect(store.get().larva).toBe(2);
@@ -194,8 +193,8 @@ describe("full-screen reward reveals", () => {
   it("reveals a premium species only after its successful shop purchase", async () => {
     const store = new ProfileStore(new MemoryStore());
     const root = buildShop(store, new DemoGateway());
-    const tile = Array.from(root.querySelectorAll(".stile"))
-      .find(tile => tile.textContent?.includes(productById("species.demon")!.title!))!;
+    root.querySelector<HTMLButtonElement>('[data-tab="offers"]')!.click();
+    const tile = root.querySelector('[data-product="species.demon"]')!;
     tile.querySelector<HTMLButtonElement>(".buybar")!.click();
     await vi.waitFor(() => expect(store.isUnlocked("demon")).toBe(true));
     expect(root.querySelector('.reward-item[data-kind="species"]')).not.toBeNull();
@@ -210,8 +209,7 @@ describe("full-screen reward reveals", () => {
       restore: async () => ({ ok: false }),
     };
     const root = buildShop(store, gateway);
-    const tile = Array.from(root.querySelectorAll(".stile"))
-      .find(tile => tile.querySelector(".sh-name")?.textContent === "650")!;
+    const tile = root.querySelector('[data-product="mycel.650"]')!;
     tile.querySelector<HTMLButtonElement>(".buybar")!.click();
     await vi.waitFor(() => expect(root.textContent).toContain("Declined"));
     expect(store.get().mycel).toBe(0);

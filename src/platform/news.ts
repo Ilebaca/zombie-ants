@@ -52,6 +52,20 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "chests",
+    tag: "update",
+    title: "Surprise chests",
+    lead: "A new Shop, five chests, and honey to open them with.",
+    at: Date.UTC(2026, 11, 29, 15),
+    art: { kind: "mark", icon: "gift", col: "#ffd23f" },
+    major: true,
+    body: [
+      "Every chest holds mycelium, crystals, larva and traits. The bigger the chest, the better the traits, and the chances are shown before you open one.",
+      "Chests are opened with honey. You get some free each time you finish an area on the Colony Road, and it is in the Shop.",
+      "If you already claimed the end of an area, its honey is waiting for you.",
+    ],
+  },
+  {
     id: "ranked",
     tag: "update",
     title: "Ranked",

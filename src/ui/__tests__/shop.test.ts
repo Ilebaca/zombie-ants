@@ -12,10 +12,11 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
-  DAILY_GIFT, DemoGateway, MemoryStore, ProfileStore, SHOP_PRODUCTS, productById,
+  CHESTS, DAILY_GIFT, DemoGateway, MemoryStore, ProfileStore, SHOP_PRODUCTS, TRAIT_TIER, TRAIT_TIERS, productById,
 } from "../../platform";
 import type { PurchaseGateway, PurchaseResult } from "../../platform";
-import { buildShop } from "../shop";
+import { buildShop, shopTo } from "../shop";
+import { SHAKE_MS } from "../chest-open";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -42,21 +43,34 @@ const build = (s: ProfileStore, gw: PurchaseGateway): HTMLElement => {
   return root;
 };
 
+const turnTo = (root: HTMLElement, tab: string): void =>
+  root.querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`)?.click();
+/** Every tab, and what is in it. */
+const TABS = ["resources", "chests", "honey", "offers"];
+const tabOf = (id: string): string =>
+  id.startsWith("honey") ? "honey" : /^(pass|species|bundle)/.test(id) ? "offers" : "resources";
+
 /**
  * The tile whose text names this product, and the button on it.
  *
  * Matched on the stable product id. A bundle can mention the pass in its copy without
  * being mistaken for the standalone pass product.
  */
-const tileFor = (root: HTMLElement, id: string): HTMLElement | null =>
-  root.querySelector<HTMLElement>(`[data-product="${id}"]`);
+const tileFor = (root: HTMLElement, id: string): HTMLElement | null => {
+  if (!root.querySelector(`[data-product="${id}"]`)) turnTo(root, tabOf(id));
+  return root.querySelector<HTMLElement>(`[data-product="${id}"]`);
+};
 const buyIn = (root: HTMLElement, id: string): HTMLButtonElement | null =>
   tileFor(root, id)?.querySelector<HTMLButtonElement>(".buybar") ?? null;
 
 describe("the shop's shelves", () => {
   it("lists every product it is allowed to sell", () => {
     const root = build(store(), new DemoGateway());
-    expect(root.querySelectorAll(".stile").length).toBe(SHOP_PRODUCTS.length + 1); // + the gift
+    const found = TABS.flatMap((tab) => {
+      turnTo(root, tab);
+      return Array.from(root.querySelectorAll<HTMLElement>(".scard"), (c) => c.dataset.product ?? c.dataset.chest ?? "gift");
+    });
+    expect(found.sort()).toEqual([...SHOP_PRODUCTS.map((p) => p.id), ...CHESTS.map((c) => c.id), "gift"].sort());
   });
 
   /**
@@ -67,7 +81,7 @@ describe("the shop's shelves", () => {
    */
   it("sells nothing the game cannot actually give", () => {
     for (const p of SHOP_PRODUCTS) {
-      const gives = p.grant.mycel || p.grant.pheromone || p.grant.larva
+      const gives = p.grant.mycel || p.grant.pheromone || p.grant.larva || p.grant.honey
         || p.grant.pass || p.grant.species;
       expect(gives, `${p.id} grants nothing`).toBeTruthy();
     }
@@ -77,8 +91,15 @@ describe("the shop's shelves", () => {
   /** The lucky hatch's plus sign lands here, so the shelf has to be findable. */
   it("gives the larva shelf an anchor the hatch can open it at", () => {
     const root = build(store(), new DemoGateway());
-    expect(root.querySelector("#shopLarva"), "nothing for the hatch to scroll to").toBeTruthy();
-    expect(SHOP_PRODUCTS.some((p) => p.grant.larva), "the shop sells no larva").toBe(true);
+    const middle = (): string | undefined => {
+      const at = Array.from(root.querySelectorAll(".shoplines i")).findIndex((i) => i.classList.contains("on"));
+      return root.querySelectorAll<HTMLElement>(".scard")[at]?.dataset.product;
+    };
+    turnTo(root, "honey");
+    shopTo(root, "larva");
+    expect(middle()).toBe("larva.3");
+    shopTo(root, "offers");
+    expect(middle()).toBe("species.demon");
   });
 
   /** A demo gateway grants without charging. Not saying so would be a lie, not a stub. */
@@ -177,7 +198,7 @@ describe("the daily gift", () => {
     // title at all — a chest, the two amounts and the word FREE — so the thing that says
     // what it is, is the button, through `title`/`aria-label` (§ EVERY CONTROL SAYS WHAT
     // IT IS). Reading the card's text found nothing the day the heading went.
-    root.querySelector<HTMLButtonElement>(".stile .buybar[aria-label='Daily gift']") ?? null;
+    root.querySelector<HTMLButtonElement>(".scard .buybar[aria-label='Daily gift']") ?? null;
 
   it("is free the first time and pays both currencies", () => {
     const s = store();
@@ -197,5 +218,89 @@ describe("the daily gift", () => {
     expect(btn?.textContent).toMatch(/^\d+h \d+m$/);
     btn?.click();
     expect(s.get().mycel, "the gift paid twice in one day").toBe(DAILY_GIFT.mycel);
+  });
+});
+
+describe("a chest", () => {
+  const rich = (honey = 5000): ProfileStore => {
+    const s = store();
+    s.update((p) => { p.honey = honey; p.colony = 5000; });
+    return s;
+  };
+  const ask = (root: HTMLElement, id: string): HTMLElement => {
+    turnTo(root, "chests");
+    root.querySelector<HTMLButtonElement>(`[data-chest="${id}"] .buybar`)?.click();
+    return document.querySelector<HTMLElement>(".shopask")!;
+  };
+  const yes = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(".shopask .buyask-yes")!;
+
+  it("says what can be in it, and how likely, before anything is paid", () => {
+    for (const chest of CHESTS) {
+      const s = rich(), root = build(s, new DemoGateway()), sheet = ask(root, chest.id);
+      for (const range of [chest.mycel, chest.pheromone, chest.larva]) {
+        for (const end of range) expect(sheet.textContent).toContain(String(end));
+      }
+      const rows = Array.from(sheet.querySelectorAll(".ck-row"), (r) => r.textContent);
+      expect(rows).toEqual(TRAIT_TIERS.filter((t) => chest.odds[t] > 0)
+        .map((t) => `${TRAIT_TIER[t].name}${chest.odds[t]}%`));
+      expect(yes().textContent).toBe(`Open${chest.price}`);
+      expect(s.get().honey, "looking at it cost something").toBe(5000);
+      sheet.querySelector<HTMLButtonElement>(".buyask-no")!.click();
+      expect(document.querySelector(".shopask")).toBeNull();
+      expect(s.get().honey).toBe(5000);
+    }
+  });
+
+  it("is paid for once, and shows everything that was in it", () => {
+    vi.useFakeTimers();
+    try {
+      const s = rich(), root = build(s, new DemoGateway());
+      ask(root, "royal");
+      const go = yes();
+      go.click();
+      go.click();
+      expect(s.get().honey).toBe(5000 - 450);
+      expect(root.querySelector(".honeychip")?.textContent, "the header still says the old amount").toBe("4550");
+      const seen = document.querySelector<HTMLElement>(".chestopen")!;
+      expect(seen.querySelectorAll(".co-trait"), "it showed before it opened").toHaveLength(0);
+      vi.advanceTimersByTime(SHAKE_MS);
+      expect(seen.querySelectorAll(".co-trait")).toHaveLength(3);
+      const { mycel, pheromone, larva } = s.get();
+      expect(Array.from(seen.querySelectorAll(".co-amount"), (a) => a.textContent)).toEqual([`+${mycel}`, `+${pheromone}`, `+${larva}`]);
+      seen.click();
+      expect(document.querySelector(".chestopen")).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("opens at a tap that will not wait, and is put away by the next", () => {
+    const root = build(rich(), new DemoGateway());
+    ask(root, "worker");
+    yes().click();
+    const seen = document.querySelector<HTMLElement>(".chestopen")!;
+    seen.click();
+    expect(seen.isConnected).toBe(true);
+    expect(seen.querySelectorAll(".co-trait")).toHaveLength(1);
+    seen.click();
+    expect(seen.isConnected).toBe(false);
+  });
+
+  it("sends whoever is short to the pack that covers it", () => {
+    const s = rich(300), root = build(s, new DemoGateway());
+    ask(root, "royal");
+    expect(yes().textContent).toBe("Get honey");
+    yes().click();
+    expect(s.get().honey).toBe(300);
+    expect(root.querySelector(".shoptab.on")?.textContent).toBe("Honey");
+    const at = Array.from(root.querySelectorAll(".shoplines i")).findIndex((i) => i.classList.contains("on"));
+    expect(root.querySelectorAll<HTMLElement>(".scard")[at]?.dataset.product, "150 short").toBe("honey.200");
+  });
+
+  it("is not sold to a bag with no room for it", () => {
+    const s = rich();
+    s.update((p) => { p.bag = Array.from({ length: 299 }, (_, i) => ({ uid: `x${i}`, def: "u.mandible", tier: "common" as const })); });
+    const root = build(s, new DemoGateway());
+    ask(root, "soldier");
+    expect(yes().disabled).toBe(true);
+    expect(yes().textContent).toMatch(/full/i);
   });
 });

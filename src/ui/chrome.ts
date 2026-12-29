@@ -457,7 +457,7 @@ export function updateColonyBanner(
   if (fill) fill.style.width = `${(pct * 100).toFixed(4)}%`;
 
   const mark = reward?.avatar ? `avatar:${reward.avatar}`
-    : reward?.pheromone ? "pheromone" : reward?.mycel ? "mycel" : "check";
+    : reward?.honey ? "honey" : reward?.pheromone ? "pheromone" : reward?.mycel ? "mycel" : "check";
   const pay = box.querySelector<HTMLElement>(".col-pay");
   if (!pay) return;
   if (pay.dataset.gainMark !== mark) {

@@ -7,7 +7,7 @@ import { traitDef } from "../traits";
 import { COLONY_START } from "../colony";
 import { CHAMBERS, RESEARCH_TOTAL_MAX, SPECIES_ORDER, SPECIES_UNLOCK, TIERS, tierOf } from "../catalogue";
 import {
-  ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH, ROAD_LAST, ROAD_STOPS, freeReward, isChapterEnd, passReward,
+  REGION_CHAPTERS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_FIRST, ROAD_GROWTH, ROAD_LAST, ROAD_STOPS, freeReward, isChapterEnd, passReward,
   rewardFor, roadColony, roadKey, roadStops, rungOfChapter, stopColony, stopReached,
 } from "../road";
 import type { RoadReward } from "../road";
@@ -274,14 +274,17 @@ describe("colony road layout", () => {
           const fields = Object.keys(reward!).filter((key) => reward![key as keyof RoadReward]);
           // ONE THING PER CARD, always: a card that pays two things reads as neither.
           expect(fields).toHaveLength(1);
-          if (reward?.mycel || reward?.pheromone) {
+          // Honey is the purse of the chapter that ends an area.
+          expect(!!reward?.honey, `honey in chapter ${chapter} of the ${track} track`)
+            .toBe(track === "free" && chapter % REGION_CHAPTERS === 0 && isChapterEnd(stop.index));
+          if (reward?.mycel || reward?.pheromone || reward?.honey) {
             purses += 1;
             kinds.add(fields[0] as string);
           }
         }
         expect(purses, `chapter ${chapter} of the ${track} track is all currency`).toBe(1);
       }
-      expect([...kinds].sort()).toEqual(["mycel", "pheromone"]);
+      expect([...kinds].sort()).toEqual([...(track === "free" ? ["honey"] : []), "mycel", "pheromone"]);
     }
   });
 
@@ -313,15 +316,16 @@ describe("colony road layout", () => {
    */
   it("pays over the whole road exactly what the two-rung road paid", () => {
     const total = (reward: (i: number) => RoadReward | null): RoadReward => {
-      let mycel = 0, pheromone = 0;
+      let mycel = 0, pheromone = 0, honey = 0;
       for (let i = 1; i <= ROAD_STOPS; i++) {
         mycel += reward(i)?.mycel ?? 0;
         pheromone += reward(i)?.pheromone ?? 0;
+        honey += reward(i)?.honey ?? 0;
       }
-      return { mycel, pheromone };
+      return { mycel, pheromone, honey };
     };
-    expect(total(freeReward)).toEqual({ mycel: 5625, pheromone: 1000 });
-    expect(total(passReward)).toEqual({ mycel: 7750, pheromone: 1400 });
+    expect(total(freeReward)).toEqual({ mycel: 5625 - 1225, pheromone: 1000 - 200, honey: 800 }); // the ten that end an area
+    expect(total(passReward)).toEqual({ mycel: 7750, pheromone: 1400, honey: 0 });
   });
 
   it("keeps every old claim id tied to the original currency amount", () => {
@@ -337,8 +341,14 @@ describe("colony road layout", () => {
           ? (track === "free" ? 40 : 56)
           : (track === "free" ? 100 + chapter * 5 : 310);
         const original = chapter % 2 === 0 ? { pheromone: paid } : { mycel: paid };
-        expect(rewardFor(`${track === "free" ? "f" : "p"}${index}`)).toEqual(original);
+        const reward = rewardFor(`${track === "free" ? "f" : "p"}${index}`);
+        // But for the ten that became honey, which are the same ten that are shown as it.
+        if (!reward?.honey) expect(reward).toEqual(original);
+        else expect(track).toBe("free");
       }
+    }
+    for (const stop of roadStops()) {
+      expect(rewardFor(roadKey("free", stop.index)), "a card pays something other than what it shows").toEqual(stop.free);
     }
     for (const track of ["free", "pass"] as const) {
       const keys = roadStops().map((stop) => roadKey(track, stop.index));
@@ -347,7 +357,7 @@ describe("colony road layout", () => {
   });
 
   /** What a reward is worth at all, for the comparisons above. */
-  const worth = (r: RoadReward | null): number => (r?.mycel ?? 0) + (r?.pheromone ?? 0);
+  const worth = (r: RoadReward | null): number => (r?.mycel ?? 0) + (r?.pheromone ?? 0) + (r?.honey ?? 0);
 
   /**
    * A reward of nothing is a checkpoint that lied, and "nothing" is not the same as "no
@@ -361,7 +371,7 @@ describe("colony road layout", () => {
     for (const stop of roadStops()) {
       for (const r of [stop.free, stop.pass]) {
         if (!r) continue;
-        const coin = (r.mycel ?? 0) + (r.pheromone ?? 0);
+        const coin = worth(r);
         if (r.avatar) { faces++; expect(coin).toBe(0); }
         else if (r.trait) { traits++; expect(coin).toBe(0); }
         else expect(coin).toBeGreaterThan(0);

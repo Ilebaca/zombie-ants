@@ -15,7 +15,7 @@ import { hudMark } from "./chrome";
 import { MOST, counted, placeFlyer, settledMs } from "./flight";
 import "./collect.css";
 
-export type Purse = "pheromone" | "mycel" | "larva" | "colony";
+export type Purse = "pheromone" | "mycel" | "larva" | "honey" | "colony";
 /** Where on the glass one of them was won, or null for the middle of it. */
 export type Origin = (purse: Purse) => DOMRect | null;
 
@@ -24,6 +24,8 @@ const HOME: Record<Purse, { at: string; figure: string | null; mark: string; tex
   pheromone: { at: ".tn-coin.c-pheromone", figure: ".tn-num", mark: "pheromone", text: String },
   mycel: { at: ".tn-coin.c-mycel", figure: ".tn-num", mark: "mycel", text: String },
   larva: { at: ".hatchfab", figure: null, mark: "brood", text: String },
+  // It has no place on Home. It is spent in the Shop, and that is where it goes.
+  honey: { at: '#mainNav [data-nav="shop"]', figure: null, mark: "honey", text: String },
   colony: { at: "#colonyHero", figure: ".col-n", mark: "swords", text: compact },
 };
 const PURSES = Object.keys(HOME) as Purse[];
@@ -59,7 +61,7 @@ export function cancelCollect(): void {
 }
 
 const balances = (p: Readonly<Profile>): Record<Purse, number> =>
-  ({ pheromone: p.pheromone, mycel: p.mycel, larva: p.larva, colony: p.colony });
+  ({ pheromone: p.pheromone, mycel: p.mycel, larva: p.larva, honey: p.honey, colony: p.colony });
 
 /** Call before the claim, and call what comes back once it is settled. */
 export function collecting(owner: HTMLElement, store: ProfileStore): (from: Origin) => void {
@@ -102,10 +104,10 @@ function lift(real: HTMLElement): HTMLElement {
 const inAir = (f: Field): number => f.handfuls.reduce((sum, h) => sum + h.amount, 0);
 
 /** Home's field for this, standing where Home has it. */
-function raise(purse: Purse, home: HTMLElement, from: number): Field | null {
+function raise(purse: Purse, home: HTMLElement, host: HTMLElement, from: number): Field | null {
   const { at, figure } = HOME[purse];
   const ground = home.getBoundingClientRect();
-  const real = home.querySelector<HTMLElement>(at), box = real?.getBoundingClientRect();
+  const real = (home.querySelector<HTMLElement>(at) ?? host.querySelector<HTMLElement>(at)), box = real?.getBoundingClientRect();
   if (!real || !box || box.width <= 0) return null;
   const el = lift(real), number = figure ? el.querySelector<HTMLElement>(figure) : null;
   Object.assign(el.style, {
@@ -125,16 +127,16 @@ function fly(host: HTMLElement, before: Record<Purse, number>, after: Record<Pur
   if (!home || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   if (layer?.parentElement !== host) cancelCollect();
 
-  // A page over the deck hides Home, and what is not laid out has no place to be measured.
-  const deck = home.closest<HTMLElement>(".deck.hidden");
-  deck?.classList.remove("hidden");
+  // A page over the deck hides Home and the tabs, and what is not laid out cannot be measured.
+  const away = [home.closest(".deck.hidden"), host.querySelector("#mainNav.hidden")];
+  for (const one of away) one?.classList.remove("hidden");
   const glass = host.getBoundingClientRect();
   for (const purse of PURSES) {
     const known = fields.get(purse);
     // Two claims can be settled in one go; neither may count what the other already did.
     const amount = Math.min(after[purse] - before[purse], known ? after[purse] - known.from - inAir(known) : Infinity);
     if (amount <= 0) continue;
-    const field = known ?? raise(purse, home, before[purse]);
+    const field = known ?? raise(purse, home, host, before[purse]);
     if (!field) continue;
     layer ??= host.appendChild(Object.assign(document.createElement("div"), { className: "collect" }));
     layer.setAttribute("aria-hidden", "true");
@@ -154,7 +156,7 @@ function fly(host: HTMLElement, before: Record<Purse, number>, after: Record<Pur
         : { x: glass.width / 2, y: glass.height / 2 },
     });
   }
-  deck?.classList.add("hidden");
+  for (const one of away) one?.classList.add("hidden");
   if (!fields.size) return;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(tick);

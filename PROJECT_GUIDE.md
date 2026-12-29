@@ -1332,12 +1332,6 @@ few seconds, some subtle clean and smooth juggle to draw a bit of attention."
   from the control it is stuck to. It hangs off the CORNER and the button does not clip —
   a badge inside a 50px tile is a label on the mark rather than a flag on the button.
 
-**AND BOTH CURRENCIES SIT AT THE TOP OF THE SHOP**, asked for directly: "store should have
-both resources displayed. Should look like other screens have it, like antarium." The rule
-a header follows is that it shows the purse the SCREEN'S OWN buttons draw on — which is why
-the Antarium shows mycelium and a colony's page shows pheromone. The shop is the one screen
-that sells against both, so it is the one screen that owes both.
-
 **THE ANTARIUM'S HERO PUTS THE LEVEL ON THE NAME LINE.** It led a row of four chips, where
 it was the widest of them and pushed the cooldown onto a second line — 3 + 1, which reads
 as a row that did not fit rather than one that was laid out. It is also not the same KIND
@@ -2934,7 +2928,7 @@ is a control competing with it.
   one thing, so it does not ride the top bar beside the two a player spends every day — a
   figure in the chrome that the chrome offers nothing to spend on is a question the
   interface never answers. The plus sign beside it opens the shop AT the larva shelf
-  (`#shopLarva`): a tap that asks for larva and lands at the top of a shop selling five
+  (`shopTo(shop, "larva")`): a tap that asks for larva and lands at the top of a shop selling five
   other things has not been answered.
 - **SPENDING AND ROLLING ARE ONE CALL** (`ProfileStore.hatch`). A hatch that spent and did
   not roll takes something for nothing; one that rolled and did not spend is free traits
@@ -3913,6 +3907,27 @@ the same three things — and the one that is missing is the point.
 - **HOW TO PLAY STAYS, which the mock-up's list does not show.** The drawer is the only
   route to the manual (§ THE HOME ARTWORK), so dropping the row to match a seven-item
   list would make it unreachable from anywhere in the app.
+
+**THE SHOP IS FOUR TABS AND A ROW OF TALL CARDS** (`ui/shop.ts`, `ui/shop-rail.ts`, `ui/shop.css`):
+Resources, Chests, Honey, Offers. Asked for directly: "tabs on top, bigger vertical cards, horizontal
+scroll". It replaced the column of three-across tiles described under this block, whose tokens, gaps,
+shelf folder and odds panel all still stand.
+- **A CARD IS THE BOX A MODE IS CHOSEN FROM, AND ONLY THE BOX**: round corners, a hard black edge, the
+  name across the top. Inside it is ONE PLAIN COLOUR a shelf, lighter at the top. Paintings and honeycombs
+  behind the goods were both tried and both refused.
+- **THE ROW IS THE BROWSER'S OWN SCROLLING**, snapped to a card, so one flick can carry past several.
+  `deck.ts` lets go of any finger that starts on `.shoprail`; everywhere else a swipe still turns the page.
+- **HONEY IS THE FOURTH CURRENCY AND THE EXCLUSIVE ONE** (`Profile.honey`). It is bought, it buys chests and
+  nothing else, and the only free honey is 80 at the end of each area on the Colony Road (`HONEY_AREA`), in
+  place of that chapter's purse, which is one Worker Chest. It is a currency and not a theme: no honey motifs.
+  Its balance is in the Shop's header on the two tabs that have to do with it, and it flies to the Shop's tab.
+- **FIVE CHESTS** (`platform/chests.ts`): mycelium, crystals, larva and traits in all of them. There is one
+  honey pack for each price exactly, so nobody is left with change. Never troops: the colony is the score.
+  `chests.test.ts` holds what each is worth against the shop's own prices (docs/economy-balance.md).
+- **THE CHANCES COME BEFORE THE PRICE.** A chest is only paid for on the sheet that prints them, and each
+  larva card has "See chances". Both stores require it (`store-policy.test.ts`).
+- **EVERYTHING IN A CHEST IS BANKED BEFORE IT SHAKES** (`ProfileStore.openChest`, one write), so closing the
+  app in the middle of it loses nothing.
 
 **THE SHOP IS DRAWN TO A DESIGN, AND WHAT IT IS BUILT FROM IS NOW SHARED** (Figma
 `06-07-shop 2`, node `134:158`; the SHOP block at the foot of `skin.css` and the SHARED

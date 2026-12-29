@@ -24,6 +24,8 @@ export interface Grant {
   pheromone?: number;
   /** Hatches, one each. */
   larva?: number;
+  /** What chests are bought with (chests.ts). */
+  honey?: number;
   /** Unlocks the Colony Road's pass track. */
   pass?: boolean;
   species?: SpeciesId;
@@ -83,6 +85,18 @@ export const SHOP_PRODUCTS: readonly Product[] = [
     // `purchases.test.ts` recomputes it now rather than trusting the table.
     ribbon: "BEST VALUE", ribbonClass: "best",
     grant: { mycel: 2200, pheromone: 1200, pass: true },
+  },
+
+  // ---- honey -----------------------------------------------------------------------
+  // One pack for each chest, exactly: whoever wants a Royal Chest is not left with thirty honey
+  // that buys nothing, which is the oldest trick there is with a currency like this.
+  { id: "honey.80", kind: "currency", price: "€0.99", icon: "honey", grant: { honey: 80 } },
+  { id: "honey.200", kind: "currency", price: "€2.29", icon: "honey", grant: { honey: 200 } },
+  { id: "honey.450", kind: "currency", price: "€4.99", icon: "honey", grant: { honey: 450 } },
+  { id: "honey.1000", kind: "currency", price: "€9.99", icon: "honey", grant: { honey: 1000 } },
+  {
+    id: "honey.2200", kind: "currency", price: "€19.99", icon: "honey",
+    ribbon: "BEST VALUE", ribbonClass: "best", grant: { honey: 2200 },
   },
 
   // ---- mycelium --------------------------------------------------------------------

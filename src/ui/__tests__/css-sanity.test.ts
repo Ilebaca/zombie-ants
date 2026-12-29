@@ -1138,36 +1138,28 @@ const designBlock = (css: string, marker: string): string => {
 
 describe("the shop is written in the shared language", () => {
   const whole = read("skin.css");
-  const shop = designBlock(whole, "THE SHOP, DRAWN TO THE DESIGN");
+  const odds = designBlock(whole, "THE ODDS OF A HATCH");
+  const shop = code(read("shop.css"));
 
-  it("still has a shop block to check", () => {
-    expect(shop).toMatch(/#shop \.stile\s*\{/);
+  it("still has a shop to check", () => {
+    expect(shop).toMatch(/#app \.scard\s*\{/);
   });
 
-  /** Sizes are named, never typed. */
-  it("sets no type size of its own", () => {
-    const bad = [...shop.matchAll(/font-size:\s*([^;]+);/g)]
-      .map((m) => (m[1] ?? "").trim())
-      .filter((v) => !/^var\(--fs-(label|small|body|title|head)\)$/.test(v));
-    expect(bad, "the shop types a size instead of naming one").toEqual([]);
+  /** "Cards with curved corners, with that black backdrop", and one plain colour under a light. */
+  it("draws a card as the box a mode is chosen from: round corners and a hard black edge", () => {
+    const card = ruleFor(shop, "#app .scard");
+    expect(card).toMatch(/border-radius:\s*16px/);
+    expect(card).toMatch(/box-shadow:\s*3px 5px 0 #000 !important/);
+    expect(card).toMatch(/background:\s*var\(--card-colour\)/);
+    expect(shop, "a painting is behind a card again").not.toMatch(/url\(/);
   });
 
-  /**
-   * TWO RADII, AND ONLY TWO: a CARD and the button inside it. A pill is the one
-   * exception and it is not a third number — it is "round this as far as the box
-   * allows", which a browser clamps for itself.
-   */
-  it("rounds every corner with a token or a pill", () => {
-    const bad = [...shop.matchAll(/border-radius:\s*([^;]+);/g)]
-      .map((m) => (m[1] ?? "").trim())
-      .filter((v) => !/^(var\(--r-(card|btn)\)|999px)/.test(v));
-    expect(bad, "the shop rounds a corner to its own number").toEqual([]);
-  });
-
-  /** ONE GAP DOWN THE SCROLLER AND ONE ACROSS A ROW, both named. */
-  it("spaces the blocks and the shelves with the shared gaps", () => {
-    expect(ruleFor(shop, "#shop .shopwrap")).toMatch(/gap:\s*var\(--block\)/);
-    expect(ruleFor(shop, "#shop .tilerow")).toMatch(/gap:\s*var\(--inrow\)/);
+  /** The deck lets go of what starts on the row, so the row has to be able to take it. */
+  it("lets a finger pull the row sideways and the page up and down", () => {
+    const rail = ruleFor(shop, "#shop .shoprail");
+    expect(rail).toMatch(/overflow:\s*auto hidden/);
+    expect(rail).toMatch(/touch-action:\s*pan-x pan-y/);
+    expect(rail).toMatch(/scroll-snap-type:\s*x mandatory/);
   });
 
   /** And the tokens themselves are in ONE place, with the design's own values. */
@@ -1213,21 +1205,6 @@ describe("the shop is written in the shared language", () => {
   });
 
   /**
-   * A SHELF'S PICTURE ANSWERS WITH TWO DIFFERENT TAGS, so the box has to size BOTH —
-   * an `<img>` where the shelf is painted (`ui/shelf.ts`) and an `<img>` or `<svg>`
-   * from the chrome's mark where it is not. This is the trap the match history paid
-   * for once: a rule naming one tag sizes half the shelves and lets the rest render
-   * at the file's own size.
-   */
-  it("sizes a shelf's picture whichever tag it comes back as", () => {
-    const art = shop.slice(shop.indexOf("#shop .sh-art"));
-    expect(art, "the shelf art sizes no img").toMatch(/#shop img\.sh-art/);
-    expect(art, "the shelf art sizes no svg").toMatch(/#shop svg\.sh-art/);
-    expect(ruleFor(shop, "#shop .sh-art,\n#shop img.sh-art,\n#shop svg.sh-art"))
-      .toMatch(/width:\s*70px/);
-  });
-
-  /**
    * A SLAB THAT CANNOT BE PRESSED DARKENS ITS FILL, never its opacity. The legacy
    * `[disabled]` rule drops the whole control to .7 — which on a lit card reads as the
    * button having gone missing rather than as one that is not for sale. Exactly the
@@ -1235,7 +1212,7 @@ describe("the shop is written in the shared language", () => {
    * see: the attribute is set either way and only the cascade decides how it looks.
    */
   it("darkens a sold-out price rather than fading it", () => {
-    const rule = ruleFor(shop, "#shop .buybar.off,\n#shop .buybar[disabled]");
+    const rule = ruleFor(shop, "#app .scard .buybar[disabled]");
     expect(rule, "a dead price has no fill of its own").toMatch(/background:\s*#/);
     expect(rule, "a dead price goes see-through").toMatch(/opacity:\s*1/);
   });
@@ -1248,10 +1225,10 @@ describe("the shop is written in the shared language", () => {
    */
   it("dresses the odds panel on both screens that show it", () => {
     for (const part of [".hatchodds", ".hatchodds .ho-rows", ".hatchodds .ho-row"]) {
-      expect(shop, `${part} is dressed on the shop alone`)
+      expect(odds, `${part} is dressed on the shop alone`)
         .toMatch(new RegExp(`#shop ${part.replace(/[.\s]/g, (c) => (c === "." ? "\\." : "\\s"))},\\s*\\n#luckyhatch `));
     }
-    expect(ruleFor(shop, "#shop .hatchodds,\n#luckyhatch .hatchodds"))
+    expect(ruleFor(odds, "#shop .hatchodds,\n#luckyhatch .hatchodds"))
       .toMatch(/background:\s*var\(--hud-well\)/);
   });
 });

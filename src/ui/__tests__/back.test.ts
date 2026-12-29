@@ -47,6 +47,25 @@ describe("going up one", () => {
     app.destroy();
   });
 
+  it("puts away what the Shop is asking, and a chest, and stays in the Shop", () => {
+    const { host, app, profile } = open();
+    profile.update((p) => { p.honey = 100; });
+    host.querySelector<HTMLButtonElement>("[data-nav='shop']")!.click();
+    host.querySelector<HTMLButtonElement>("[data-tab='chests']")!.click();
+    const ask = (): void => host.querySelector<HTMLButtonElement>("[data-chest='worker'] .buybar")!.click();
+    ask();
+    expect(app.goBack()).toBe(true);
+    expect(host.querySelector(".shopask")).toBeNull();
+    expect(profile.get().honey, "Back paid for it").toBe(100);
+    ask();
+    host.querySelector<HTMLButtonElement>(".shopask .buyask-yes")!.click();
+    expect(app.goBack()).toBe(true);
+    expect(app.goBack()).toBe(true);
+    expect(host.querySelector(".chestopen")).toBeNull();
+    expect(host.querySelector(".shoptab.on")?.textContent).toBe("Chests");
+    app.destroy();
+  });
+
   it("dismisses inline trait layers before leaving the owning page", async () => {
     const {host,app,profile}=open(); profile.findTrait("u.mandible","rare");
     host.querySelector<HTMLButtonElement>("[data-nav='anthill']")!.click();
