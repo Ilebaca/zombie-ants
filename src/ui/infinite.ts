@@ -292,11 +292,10 @@ export class InfiniteScreen {
   private beat(e: ClimbEvent): void {
     const { play } = this.opts;
     if (e.type === "step") play("move");
-    if (e.type === "fight") {
-      play(e.kind === "queen" ? "hive" : "fight");
-      if (e.kind === "queen") this.say(`Queen beaten  +${INFINITE.queenPoints}`, "good");
-    }
+    if (e.type === "fight") play(e.kind === "queen" ? "hive" : "fight");
     if (e.type === "gain" && e.kind !== "mine") play("claim");
+    // Said of what she leaves, which is there whether she was fought or rained on.
+    if (e.type === "gain" && e.kind === "queen") this.say(`Queen beaten  +${INFINITE.queenPoints}`, "good");
     if (e.type === "over") play("lose");
     if (e.type === "surprise") {
       const said = SURPRISE[e.kind];

@@ -4,7 +4,7 @@ import {
   CHAMBER_MAX, CLIMB_ABILITY, INFINITE, NEUTRAL_MODS, SPECIES, canBeat, canClimb, climb, climbMoves, climbReady, climbScore,
   climbSeconds, climbTile, copyClimb, grow, hostile, idle, startClimb, useClimbAbility,
 } from "..";
-import type { ClimbKind, ClimbState, SpeciesId } from "..";
+import type { ClimbEvent, ClimbKind, ClimbState, SpeciesId } from "..";
 
 const W = INFINITE.width;
 const begin = (species: SpeciesId = "fire", seed = 3): ClimbState => startClimb(species, NEUTRAL_MODS, seed);
@@ -346,6 +346,28 @@ describe("abilities", () => {
     expect([1, 2, 3, 4].map((r) => climbTile(s, { c: 0, r })!.troops)).toEqual([10, 10, 10, 20]);
   });
 
+  it("gives the bullet ants whatever was on a tile their venom hits, whoever was standing on it", () => {
+    const only = (kind: ClimbKind, troops = 0, gain = 0): { s: ClimbState; events: ClimbEvent[]; before: number } => {
+      const s = bare("bullet"), before = s.troops;
+      for (let r = s.lava + 1; r < s.next; r++) for (let c = 0; c < W; c++) put(s, c, r, "mine");
+      // Six of them, of which it can only hit one.
+      for (let c = 0; c < 6; c++) put(s, c, 3, kind, troops, gain);
+      return { s, before, events: useClimbAbility(s)! };
+    };
+    const nest = only("nest", 90_000, 30), much = Math.round(30 * nest.s.ants.forage);
+    expect(nest.events).toMatchObject([{ type: "razed", lost: 90_000 }, { type: "gain", kind: "nest", amount: much, troops: nest.before + much }]);
+    expect(nest.s.troops).toBe(nest.before + much);
+    const queen = only("queen", 90_000, 30);
+    expect([queen.s.troops, queen.s.queens]).toEqual([queen.before + much, 1]);
+    expect(only("food", 0, 30).s.troops).toBe(nest.before + much);
+    expect(only("double").s.troops).toBe(nest.before * 2);
+    expect(only("cool").s.cool).toBe(INFINITE.coolTurns);
+    // The bad ones are washed away without going off.
+    for (const kind of ["storm", "quake"] as const) { const { s, events } = only(kind); expect([s.storm, s.quake, events.length]).toEqual([0, 0, 1]); }
+    const ants = only("ants", 50);
+    expect([ants.s.troops, ants.events.length]).toEqual([ants.before, 1]);
+  });
+
   it("rains venom at random over the whole screen, and wipes out every tile it hits", () => {
     const TOP = 9, hits = new Map<string, number>();
     for (let seed = 1; seed <= 400; seed++) {
@@ -353,8 +375,7 @@ describe("abilities", () => {
       s.rng = seed * 7919;
       for (let r = s.lava + 1; r <= TOP + 3; r++) for (let c = 0; c < W; c++) put(s, c, r, (["ants", "guard", "nest", "rock", "storm", "queen", "open"] as const)[(c + r + 70) % 7]!, 50, 9);
       put(s, 0, 2, "double"); put(s, 1, 2, "food", 0, 9); put(s, 2, 2, "cool"); put(s, 3, -1, "mine"); put(s, 3, 0, "mine");
-      const { troops, queens } = s, was = copyClimb(s), events = useClimbAbility(s, TOP)!;
-      expect(new Set(events.map((e) => e.type))).toEqual(new Set(["razed"]));
+      const was = copyClimb(s), events = useClimbAbility(s, TOP)!.filter((e) => e.type === "razed");
       const razed = new Set<string>();
       for (const e of events) {
         if (e.type !== "razed") continue;
@@ -368,13 +389,12 @@ describe("abilities", () => {
       expect(events.length / ((TOP - s.lava) * W)).toBeLessThanOrEqual(0.2);
       for (const [r, row] of s.rows) row.forEach((t, c) => { if (!razed.has(`${c},${r}`)) expect(t).toMatchObject({ kind: climbTile(was, { c, r })!.kind, troops: climbTile(was, { c, r })!.troops }); });
       for (const at of razed) hits.set(at, (hits.get(at) ?? 0) + 1);
-      expect([s.troops, s.queens]).toEqual([troops, queens]);
     }
     // Anywhere: behind them, in front of them, both sides, the top row of the screen, and never past it.
     const rows = [...hits.keys()].map((at) => Number(at.split(",")[1]));
     expect([Math.min(...rows), Math.max(...rows)]).toEqual([bare("bullet").lava + 1, TOP]);
-    for (const spared of ["0,2", "1,2", "2,2", "3,0", "3,-1"]) expect(hits.has(spared), spared).toBe(false);
-    expect(hits.size).toBe((TOP - bare("bullet").lava) * W - 5);
+    for (const spared of ["3,0", "3,-1"]) expect(hits.has(spared), spared).toBe(false);
+    expect(hits.size).toBe((TOP - bare("bullet").lava) * W - 2);
     for (const n of hits.values()) expect(n).toBeGreaterThan(40);
   });
 

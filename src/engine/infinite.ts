@@ -518,7 +518,7 @@ export const CLIMB_ABILITY: Record<AbilityKind, string> = {
   fire: `Burns the next ${INFINITE.abilityRows} rows: every enemy there loses half its troops.`,
   swarm: "Eats a fifth of every enemy within two tiles and adds them to yours.",
   fortify: `A shield moves with you: fights cost 40% less for ${INFINITE.shieldTurns} turns.`,
-  venom: "Venom rains at random over the whole screen, and wipes out whatever is on every tile it hits.",
+  venom: "Venom rains at random over the whole screen. It wipes out every tile it hits, and you get whatever was there.",
   flee: "The enemies in front of you panic and run, up to two rows ahead.",
 };
 
@@ -561,19 +561,21 @@ export function useClimbAbility(s: ClimbState, top = s.lava + INFINITE.screen): 
       break;
     }
     case "venom": {
-      // Anywhere at all, over empty ground too: it is not aimed. Only their own trail and what is
-      // there to be picked up are spared. A nest or a queen goes with everything it was worth.
+      // Anywhere at all but their own trail, over empty ground too: it is not aimed. Nothing is too
+      // big for it, and whatever a tile had to give is theirs as if they had stood on it.
       const pool: At[] = [];
       for (let r = s.lava + 1; r <= Math.min(s.next - 1, Math.max(s.r + 1, top)); r++) {
         for (const [c, t] of (s.rows.get(r) ?? []).entries()) {
-          if (!["mine", "food", "cool", "double"].includes(t.kind) && (c !== s.c || r !== s.r)) pool.push({ c, r });
+          if (t.kind !== "mine" && (c !== s.c || r !== s.r)) pool.push({ c, r });
         }
       }
       for (let left = Math.round(pool.length * INFINITE.venom); left > 0; left--) {
-        const [at] = pool.splice(nextInt(s, pool.length), 1), row = at && s.rows.get(at.r);
-        if (!row) continue;
-        events.push({ type: "razed", at, lost: row[at.c]?.troops ?? 0 });
+        const at = pool.splice(nextInt(s, pool.length), 1)[0] as At, row = s.rows.get(at.r) as ClimbTile[], t = row[at.c] as ClimbTile;
+        events.push({ type: "razed", at, lost: t.troops });
         row[at.c] = open();
+        if (t.kind === "queen") s.queens++;
+        // A storm or a quake is washed away, and does not go off.
+        if (t.kind !== "storm" && t.kind !== "quake") collect(s, at, t, events);
       }
       break;
     }

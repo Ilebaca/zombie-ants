@@ -6508,8 +6508,9 @@ screen can show.
   whatever stands on the tile, of any size, is beaten without losing an ant.
 - **Venom Rain comes down anywhere on the screen, at random, and what it hits is gone**: a fifth of the
   tiles between the lava and the top of what that phone shows (`ClimbView.highest`), empty ones
-  included, enemies, rocks, nests, queens and bad surprises alike, with nothing gained for them.
-  Their own trail, food, x2 and resting lava are never picked.
+  included, and nothing is too big for it. Whatever the tile had to give is theirs: a nest's or a
+  queen's troops (and her points), food, an x2, resting lava. Storms and quakes are washed away
+  without going off. Only their own trail is spared.
 - **It pays nothing.** `profile.climb` keeps the best score and row and that is all it writes.
 
 **Where they have been is a trail**, drawn like a vein along the way they went (`leaveTrail`),
@@ -6538,7 +6539,7 @@ so it pulls ahead of the other colonies in long runs.
 Change a figure and run it. Rows climbed, the middle run of many: random taps about 2, one
 move at a time about 41, three moves ahead about 89 and five about 100; the three-ahead
 player with half the upgrades about 134 and with all of them about 171; and the eight ants
-between about 122 and 137, with the Ghost at 166 and the Army Ant at 190.
+between about 122 and 137, with the Ghost at 166, the Army Ant at 190 and the Bullet Ant at 195.
 
 
 ## The turn passes after the action is seen (27 December 2026)

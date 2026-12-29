@@ -82,6 +82,24 @@ describe("a turn, played back", () => {
     expect(view.tileShown({ c: 0, r: 2 })!.troops).toBe(10);
   });
 
+  it("shows what a tile gave where the venom hit it, as it lands", () => {
+    for (const row of state.rows.values()) for (const t of row) t.kind = "mine";
+    for (let c = 0; c < 6; c++) Object.assign(climbTile(state, { c, r: 3 })!, { kind: "queen", troops: 900, gain: 30 });
+    Object.assign(state, { species: "bullet", cooldown: 0 });
+    view.play([]);
+    pass(40);
+    const before = view.showing.troops, events = useClimbAbility(state)!, ms = view.cast("venom", events);
+    expect(state.troops).toBeGreaterThan(before);
+    pass(100);
+    expect(view.showing.troops).toBe(before);
+    rec.calls.length = 0;
+    pass(ms);
+    expect(view.showing.troops).toBe(state.troops);
+    const said = rec.of("fillText").map((c) => c.args[0]);
+    expect(said).toContain(`+${state.troops - before}`);
+    expect(seen.filter((e) => e.type === "gain")).toEqual(events.filter((e) => e.type === "gain"));
+  });
+
   it("clears a tile when the venom lands on it, and not before", () => {
     for (let c = 0; c < INFINITE.width; c++) for (let r = 1; r <= 6; r++) Object.assign(climbTile(state, { c, r })!, { kind: "rock" });
     Object.assign(state, { species: "bullet", cooldown: 0 });

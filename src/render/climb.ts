@@ -210,7 +210,13 @@ export class ClimbView {
       } });
     }
     for (const e of events) {
-      if (e.type === "gain") this.beats.push({ at: now + last, run: () => { this.count(e.troops); this.float(from, `+${brief(e.amount)}`, GOOD); } });
+      if (e.type !== "gain" && e.type !== "surprise") continue;
+      // What a tile gave, where it was and as it goes. Anything else comes to the ants, once it is over.
+      const of = struck.findIndex((x) => x.type === "razed" && x.at.c === e.at.c && x.at.r === e.at.r);
+      this.beats.push({ at: now + (hits[of]?.lands ?? last), run: () => {
+        if (e.type === "gain") { this.count(e.troops); this.float(e.at, `+${brief(e.amount)}`, GOOD); } else if (e.kind === "cool") this.freeze();
+        if (of >= 0) this.opts.onBeat?.(e);
+      } });
     }
     this.busyUntil = now + (this.reduced ? 0 : Math.min(ms, last + 350));
     this.beats.push({ at: this.busyUntil, run: () => this.sync() });
