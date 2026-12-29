@@ -63,7 +63,7 @@ export const INFINITE = {
   shieldTurns: 4,
   shield: 0.6,
   abilityRows: 3,
-  tunnelRows: 2,
+  tunnelRows: 4,
   /** How much of what is on the screen the venom comes down on, and the rows that is when nobody says. */
   venom: 0.2,
   screen: 11,
@@ -329,6 +329,7 @@ function passable(s: ClimbState, r: number, row: ClimbTile[]): ClimbTile[] {
 
 /** What is left of the ants after an attack on this tile, or 0 when it would finish them. */
 function after(s: ClimbState, troops: number, t: ClimbTile): number {
+  if (s.dug) return troops;                  // Up from under it, before it knows.
   const enemy = t.troops * s.ants.armour * (t.kind === "guard" ? s.ants.thick : 1) * (s.shield > 0 ? INFINITE.shield : 1);
   const res = fight(troops, s.ants.attack, enemy, 1, 0);
   return res.winner === "atk" ? res.survivors : 0;
@@ -413,7 +414,6 @@ export function climb(s: ClimbState, to: At): ClimbEvent[] | null {
   const move = climbMoves(s).find((m) => m.to.c === to.c && m.to.r === to.r);
   if (!move || (!move.left && canClimb(s))) return null;
   const events: ClimbEvent[] = [];
-  s.dug = false;
   for (const at of move.path) {
     const t = climbTile(s, at) as ClimbTile;
     const from = { c: s.c, r: s.r };
@@ -434,6 +434,7 @@ export function climb(s: ClimbState, to: At): ClimbEvent[] | null {
     s.best = Math.max(s.best, at.r);
     s.most = Math.max(s.most, s.troops);
   }
+  s.dug = false;
   return pass(s, events);
 }
 
@@ -511,7 +512,7 @@ function pass(s: ClimbState, events: ClimbEvent[]): ClimbEvent[] {
 
 /** What each colony's ability does up here. The names stay the colony's own. */
 export const CLIMB_ABILITY: Record<AbilityKind, string> = {
-  tunnel: `Your next move goes underground: come up anywhere in the next ${INFINITE.tunnelRows} rows.`,
+  tunnel: `Your next move goes underground: come up anywhere in the next ${INFINITE.tunnelRows} rows, and take what is there without losing an ant.`,
   bud: "The colony buds: as many new troops at once as a nest would give.",
   leaf: `A leaf wall holds the lava back for ${INFINITE.holdTurns} turns, and its garden feeds you every turn.`,
   fire: `Burns the next ${INFINITE.abilityRows} rows: every enemy there loses half its troops.`,

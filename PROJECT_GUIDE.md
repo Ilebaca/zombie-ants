@@ -6504,6 +6504,8 @@ screen can show.
   defence make every fight cost less; level and traits are attack, defence and cooldown as on the 9×9.
 - Each ability has a version for here (`CLIMB_ABILITY`), written under the ant as it is
   picked. They come back after eight turns, the tunnel after eleven.
+- **The Ghost Ant's tunnel reaches four rows and costs nothing to come up from** (`after` while `dug`):
+  whatever stands on the tile, of any size, is beaten without losing an ant.
 - **Venom Rain comes down anywhere on the screen, at random, and what it hits is gone**: a fifth of the
   tiles between the lava and the top of what that phone shows (`ClimbView.highest`), empty ones
   included, enemies, rocks, nests, queens and bad surprises alike, with nothing gained for them.
@@ -6536,7 +6538,7 @@ so it pulls ahead of the other colonies in long runs.
 Change a figure and run it. Rows climbed, the middle run of many: random taps about 2, one
 move at a time about 41, three moves ahead about 89 and five about 100; the three-ahead
 player with half the upgrades about 134 and with all of them about 171; and the eight ants
-between about 126 and 158.
+between about 122 and 137, with the Ghost at 166 and the Army Ant at 190.
 
 
 ## The turn passes after the action is seen (27 December 2026)

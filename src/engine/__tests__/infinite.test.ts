@@ -293,10 +293,28 @@ describe("abilities", () => {
     for (let c = 0; c < W; c++) put(s, c, 1, "rock");
     put(s, 6, 2, "food", 0, 9);
     useClimbAbility(s);
-    expect(climbMoves(s).every((m) => m.to.r === 2)).toBe(true);
+    expect(new Set(climbMoves(s).map((m) => m.to.r))).toEqual(new Set([2, 3, 4]));
+    expect(climbMoves(s)).toHaveLength(W * 3);
     climb(s, { c: 6, r: 2 });
     expect([s.c, s.r, s.troops]).toEqual([6, 2, 49]);
     expect(s.dug).toBe(false);
+  });
+
+  it("brings the ghosts up under an enemy of any size without losing one of them, and only that once", () => {
+    for (const kind of ["ants", "guard", "nest", "queen"] as const) {
+      const s = bare("ghost"), gain = kind === "nest" || kind === "queen" ? 30 : 0;
+      put(s, 5, 4, kind, 9000, gain);
+      put(s, 5, 5, "ants", 10);
+      expect(canBeat(s, climbTile(s, { c: 5, r: 4 })!)).toBe(false);
+      useClimbAbility(s);
+      expect(canBeat(s, climbTile(s, { c: 5, r: 4 })!)).toBe(true);
+      const { troops } = s, got = Math.round(gain * s.ants.forage);
+      expect(climbMoves(s).find((m) => m.to.c === 5 && m.to.r === 4)!.left).toBe(troops + got);
+      expect(climb(s, { c: 5, r: 4 })!.find((e) => e.type === "fight")).toMatchObject({ kind, enemy: 9000, troops });
+      expect([s.troops, s.queens]).toEqual([troops + got, Number(kind === "queen")]);
+      climb(s, { c: 5, r: 5 });
+      expect(s.troops, "still underground").toBeLessThan(troops + got);
+    }
   });
 
   it("carries the carpenters' shield with them", () => {
