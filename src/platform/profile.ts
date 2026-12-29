@@ -145,6 +145,8 @@ export interface Profile {
   /** Colony Road: the reward keys already paid out, and whether the pass is owned. */
   roadClaimed: string[];
   pass: boolean;
+  /** Packs that are sold once and were (purchases.ts, `once`). */
+  packs: string[];
   /** When the shop's daily gift was last taken. */
   freeAt: number;
   /**
@@ -355,6 +357,7 @@ export function defaultProfile(): Profile {
     fav: {},
     roadClaimed: [],
     pass: false,
+    packs: [],
     freeAt: 0,
     granary: 0,
     granaryAt: 0,
@@ -516,6 +519,7 @@ export function normalise(raw: unknown): Profile {
     // would sit on the road forever showing "claimed" against an empty cell.
     roadClaimed: roadClaims(p.roadClaimed, colonyOf(p, base.colony)),
     pass: p.pass === true,
+    packs: Array.isArray(p.packs) ? [...new Set(p.packs.filter((id) => typeof id === "string" && id.length < 40))].slice(0, 40) : [],
     freeAt: int(p.freeAt, 0, 1e15, 0),
     // There is no level zero: every colony forages. A save with nothing here is a save
     // from before the granary, and it starts on the first level like everyone else.
@@ -1692,10 +1696,11 @@ export class ProfileStore {
    * Apply everything a purchase handed over.
    *
    * One method so a bundle lands as a single write — a player who closes the app mid-grant
-   * never ends up with the mycelium but not the pass.
+   * never ends up with the mycelium but not the pass. `once` is a pack that is not sold twice.
    */
-  applyGrant(grant: Grant): void {
+  applyGrant(grant: Grant, once?: string): void {
     this.update((p) => {
+      if (once && !p.packs.includes(once)) p.packs.push(once);
       p.mycel += grant.mycel ?? 0;
       p.pheromone += grant.pheromone ?? 0;
       p.larva += grant.larva ?? 0;

@@ -3934,6 +3934,10 @@ shelf folder and odds panel all still stand.
   buttons are never redrawn, or they would have nothing to move from.
 - **EVERY AMOUNT HAS ITS RESOURCE'S OWN MARK BESIDE IT**, even under a big picture of the same thing.
 - **THE DEMON ANT'S CARD IS THE WHOLE ANT** on its Antarium painting, the one painting in the row.
+- **AN OFFER IS A REAL DEAL OR IT IS NOT ONE** (`platform/purchases.ts`). Four packs, each for one moment: Starter
+  (once), Hatch, Demon, Queen's. The ribbon's figure is `savingOf`, worked out from the shelves and never typed.
+  `onSale` keeps the pass and the ant from being sold to whoever has them, inside a pack too. A card has marks and
+  figures and no sentences.
 - **RESTORE PURCHASES IS IN SETTINGS.** Apple requires it (3.1.1) and does not say where.
 - **THE CHANCES COME BEFORE THE PRICE.** A chest is only paid for on the sheet that prints them, and each
   larva card has "See chances". Both stores require it (`store-policy.test.ts`).

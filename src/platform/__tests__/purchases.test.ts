@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { SPECIES } from "../../engine";
 import { MemoryStore } from "../storage";
 import { ProfileStore } from "../profile";
-import { DemoGateway, SHOP_PRODUCTS, productById } from "../purchases";
+import { DemoGateway, RESTORABLE, SHOP_PRODUCTS, onSale, productById, savingOf } from "../purchases";
 import type { Product, PurchaseGateway, PurchaseResult } from "../purchases";
 import { ROAD_CHAPTER_STOPS, stopColony } from "../road";
 
@@ -60,15 +60,47 @@ describe("the catalogue", () => {
     }
   });
 
-  it("prices bundles above the single packs they bundle", () => {
-    const cheapest = (icon: string): number => Math.min(
-      ...SHOP_PRODUCTS.filter((p) => p.kind === "currency" && p.icon === icon)
-        .map((p) => p.grant.mycel ?? p.grant.pheromone ?? 0),
-    );
-    for (const b of SHOP_PRODUCTS.filter((p) => p.kind === "bundle")) {
-      expect((b.grant.mycel ?? 0), `${b.id} bundles less mycelium than the smallest pack`)
-        .toBeGreaterThanOrEqual(cheapest("mycel"));
+  /** "Rethink offers": each has to be a real one, held against the shop's own prices. */
+  it("sells every pack for a third less than its parts, or better, and says no more than is true", () => {
+    const cost = (p: Product): number => Number(p.price.replace(/[^\d.]/g, ""));
+    const packs = SHOP_PRODUCTS.filter((p) => p.kind === "bundle");
+    expect(packs).toHaveLength(4);
+    for (const pack of packs) {
+      // The cheapest way there is to buy the same things one by one.
+      let parts = 0;
+      for (const what of ["honey", "larva", "mycel", "pheromone"] as const) {
+        const shelf = SHOP_PRODUCTS.filter((p) => p.kind === "currency" && p.grant[what]);
+        parts += (pack.grant[what] ?? 0) * Math.min(...shelf.map((p) => cost(p) / p.grant[what]!));
+      }
+      if (pack.grant.pass) parts += cost(productById("pass.trophy")!);
+      if (pack.grant.species) parts += cost(productById("species.demon")!);
+      const less = 100 * (1 - cost(pack) / parts);
+      expect(savingOf(pack), pack.id).toBeGreaterThanOrEqual(35);
+      expect(savingOf(pack), `${pack.id} claims more than ${less.toFixed(1)}%`).toBeLessThanOrEqual(less);
     }
+    const starter = productById("bundle.starter")!;
+    expect(savingOf(starter), "the first one is the best one").toBe(Math.max(...packs.map(savingOf)));
+  });
+
+  it("does not sell the pass or an ant to somebody who has it, in a pack either", () => {
+    const left = (over: { pass?: boolean; unlocked?: ["demon"]; packs?: string[] }): string[] =>
+      SHOP_PRODUCTS.filter((p) => !onSale(p, { pass: false, unlocked: [], packs: [], ...over })).map((p) => p.id);
+    expect(left({})).toEqual([]);
+    expect(left({ pass: true }).sort()).toEqual(["bundle.queen", "pass.trophy"]);
+    expect(left({ unlocked: ["demon"] }).sort()).toEqual(["bundle.demon", "species.demon"]);
+    expect(left({ packs: ["bundle.starter"] })).toEqual(["bundle.starter"]);
+  });
+
+  it("gives back what a pack had in it that is kept for good", () => {
+    expect(RESTORABLE.map((p) => p.id).sort()).toEqual(["bundle.demon", "bundle.queen", "pass.trophy", "species.demon"]);
+  });
+
+  it("remembers a pack that is sold once, across a reload", () => {
+    const memory = new MemoryStore(), s = new ProfileStore(memory), starter = productById("bundle.starter")!;
+    expect(starter.once).toBe(true);
+    s.applyGrant(starter.grant, starter.id);
+    expect(onSale(starter, new ProfileStore(memory).get())).toBe(false);
+    expect(new ProfileStore(new MemoryStore()).get().packs).toEqual([]);
   });
 });
 
@@ -76,7 +108,7 @@ describe("granting what was bought", () => {
   it("applies a bundle as one write", async () => {
     const s = store();
     const gateway = new DemoGateway();
-    const hoard = productById("bundle.hoard")!;
+    const hoard = productById("bundle.queen")!;
     const result = await gateway.buy(hoard.id);
     expect(result.ok).toBe(true);
     s.applyGrant(result.grant!);
@@ -87,7 +119,7 @@ describe("granting what was bought", () => {
   });
 
   it("preserves chapter-one traits and hatch access across a pass purchase and reload", async () => {
-    for (const sku of ["pass.trophy", "bundle.hoard"]) {
+    for (const sku of ["pass.trophy", "bundle.queen"]) {
       const memory = new MemoryStore();
       const s = new ProfileStore(memory);
       s.update((p) => { p.colony = stopColony(3); p.larva = 12; });
@@ -150,7 +182,7 @@ describe("granting what was bought", () => {
     s.update((p) => { p.mycel = 42; });
     const before = JSON.stringify(s.get());
 
-    const result = await failing.buy("bundle.hoard");
+    const result = await failing.buy("bundle.queen");
     if (result.ok && result.grant) s.applyGrant(result.grant);
     expect(JSON.stringify(s.get())).toBe(before);
   });
@@ -227,7 +259,7 @@ describe("what a shop tile claims", () => {
    */
   it("makes no claim the game has no way to know", () => {
     for (const p of SHOP_PRODUCTS) {
-      const words = `${p.ribbon ?? ""} ${p.title ?? ""} ${p.sub ?? ""}`;
+      const words = `${p.ribbon ?? ""} ${p.title ?? ""}`;
       expect(words, `${p.id} claims something unmeasurable`)
         .not.toMatch(/popular|best.?sell|everyone|most bought|limited|last chance|ending soon/i);
     }

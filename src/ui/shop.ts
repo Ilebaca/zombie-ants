@@ -12,9 +12,10 @@
  * one, which grants without charging, and the screen says so.
  */
 import {
-  CHESTS, DAILY_GIFT, SHOP_PRODUCTS, compact,
+  CHESTS, DAILY_GIFT, SHOP_PRODUCTS, compact, onSale, savingOf,
 } from "../platform";
-import type { Chest, ProfileStore, Product, PurchaseGateway } from "../platform";
+import type { Chest, Grant, ProfileStore, Product, PurchaseGateway } from "../platform";
+import { SPECIES } from "../engine";
 import { el, hudMark, screenEl, screenHeader, toast } from "./chrome";
 import { chestPicture } from "./chest-art";
 import { showChestOpen } from "./chest-open";
@@ -123,7 +124,11 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
   const of = (...kinds: string[]): Product[] => SHOP_PRODUCTS.filter((p) => kinds.includes(p.kind === "currency" ? p.icon : p.kind));
   const shelf = (id: ShopTab): HTMLElement[] => {
     if (id === "chests") return CHESTS.map(chestCard);
-    if (id === "offers") return of("pass", "species", "bundle").map(card);
+    if (id === "offers") {
+      // What can still be bought, and then the pass and the ant that are theirs already.
+      const has = store.get(), all = of("bundle", "pass", "species");
+      return [...all.filter((p) => onSale(p, has)), ...all.filter((p) => p.kind !== "bundle" && !onSale(p, has))].map(card);
+    }
     // The gift, because it is free, and then a shelf at a time.
     return [giftCard(), ...["honey", "pheromone", "mycel", "brood"].flatMap((mark) => of(mark)).map(card)];
   };
@@ -138,26 +143,37 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     const box = el("div", "sc-holds");
     for (const [mark, says, name] of list) {
       const one = el("span", "sc-hold");
-      one.append(mark === "trait" ? traitEmblem("attack", "rare") : hudMark(mark, 22), el("b", undefined, says));
-      one.setAttribute("aria-label", `${says} ${name}`);
+      const sold = { ant: "species.demon", pass: "pass.trophy" }[mark];
+      one.append(mark === "trait" ? traitEmblem("attack", "rare") : sold ? picture({ id: sold, icon: "star" }) : hudMark(mark, 22),
+        ...(says ? [el("b", undefined, says)] : []));
+      one.setAttribute("aria-label", `${says} ${name}`.trim());
       box.appendChild(one);
     }
     return box;
   };
 
+  /** What is in a pack, in the order the shop's own list has it: what it is for comes first. */
+  const inPack = (grant: Grant): (readonly [string, string, string])[] => (Object.keys(grant) as (keyof Grant)[]).map((key) =>
+    key === "species" ? ["ant", grant.species ? SPECIES[grant.species].name : "", ""]
+      : key === "pass" ? ["pass", "Pass", ""]
+        : [key === "larva" ? "brood" : key, String(grant[key] ?? 0), (CALLED[key === "larva" ? "brood" : key] ?? "").toLowerCase()]);
+
   const card = (product: Product): HTMLElement => {
-    const owned = isOwned(product), { grant } = product, sold = product.kind === "species" ? grant.species : undefined;
-    const box = blank(product.title ?? CALLED[product.icon] ?? "", product.kind === "currency" ? product.icon : product.kind);
+    const owned = !onSale(product, store.get()), { grant } = product, ant = grant.species;
+    const box = blank(product.title ?? CALLED[product.icon] ?? "",
+      product.kind === "currency" ? product.icon : product.id.replace(".", "-"));
     box.dataset.product = product.id;
-    if (product.ribbon) box.appendChild(el("span", "sc-ribbon", product.ribbon));
+    const saving = product.kind === "bundle" ? savingOf(product) : 0;
+    const ribbon = saving ? `SAVE ${saving}%` : product.ribbon;
+    if (ribbon) box.appendChild(el("span", "sc-ribbon", ribbon));
     // An ant is shown whole, on the ground it stands on in the Antarium, and that goes on down the card.
-    const scene = sold ? speciesCoverFor(sold) : null;
-    if (sold && scene) {
+    const scene = ant ? speciesCoverFor(ant) : null;
+    if (ant && scene) {
       const whole = el("img", "sc-scene") as HTMLImageElement;
       whole.src = scene;
       whole.alt = "";
       whole.draggable = false;
-      box.style.setProperty("--card-colour", SPECIES_SCREEN_BACKGROUNDS[sold]);
+      box.style.setProperty("--card-colour", SPECIES_SCREEN_BACKGROUNDS[ant]);
       box.appendChild(whole);
     } else box.appendChild(picture(product));
     if (product.kind === "currency") {
@@ -165,12 +181,9 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
       const amount = el("div", "sc-amount");
       amount.append(hudMark(product.icon, 28), el("b", undefined, String(n)));
       box.appendChild(amount);
-    } else if (product.kind === "bundle") {
-      box.appendChild(amounts([
-        ["mycel", String(grant.mycel ?? 0), "mycelium"], ["pheromone", String(grant.pheromone ?? 0), "crystals"],
-      ]));
-      if (grant.pass) box.appendChild(el("p", "sc-sub", "And the Colony Pass"));
-    } else if (product.sub) box.appendChild(el("p", "sc-sub", product.sub));
+    } else if (product.kind === "bundle") box.appendChild(amounts(inPack(grant)));
+    // What the pass pays along the road, in kind and not in figures: none of it is handed over here.
+    else if (product.kind === "pass") box.appendChild(amounts([["mycel", "", "Mycelium"], ["pheromone", "", "Crystals"], ["trait", "", "Traits"]]));
     // What a larva can turn into is said where larva is sold, before it is paid for.
     if (grant.larva) {
       const odds = el("button", "sc-odds", "See chances");
@@ -276,14 +289,6 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
 
   /* ------------------------------------------------------------------- MONEY */
 
-  /** A pass or a colony you already hold is not for sale twice. */
-  const isOwned = (product: Product): boolean => {
-    const profile = store.get();
-    if (product.grant.pass && product.kind === "pass") return profile.pass;
-    if (product.grant.species) return profile.unlocked.includes(product.grant.species);
-    return false;
-  };
-
   const purchase = (product: Product): void => {
     if (busy) return;
     busy = true;
@@ -294,7 +299,7 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
           return;
         }
         const land = collecting(root, store);
-        if (result.grant) store.applyGrant(result.grant);
+        if (result.grant) store.applyGrant(result.grant, product.once ? product.id : undefined);
         render();
         // What was bought to spend is seen to arrive; only what was unlocked is announced.
         land(() => null);

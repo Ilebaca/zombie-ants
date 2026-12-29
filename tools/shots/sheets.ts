@@ -411,7 +411,6 @@ sheet("sheet-10-shop", () => {
     mark.style.color = "#e8c33d";
     const txt = el("div");
     txt.append(el("div", "sh-name", `${p.title ?? p.id}  —  ${p.price}`));
-    txt.append(el("div", "sh-note", p.sub ?? ""));
     txt.append(el("div", "sh-note", `${p.id}  ·  ${JSON.stringify(p.grant)}`));
     row.append(mark, txt);
     g.append(row);

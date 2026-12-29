@@ -15,12 +15,14 @@ const rate = (what: "mycel" | "pheromone" | "larva"): number => {
   const pack = SHOP_PRODUCTS.filter((p) => p.kind === "currency" && p.grant[what])[1]!;
   return pack.grant[what]! / euros(pack.price);
 };
+/** Honey by itself, which is what a chest is priced against. */
+const honeyPacks = SHOP_PRODUCTS.filter((p) => p.kind === "currency" && p.grant.honey);
 const middle = ([least, most]: readonly [number, number]): number => (least + most) / 2;
 /** A trait is worth the larva it takes to see one of its kind, and no more than twenty for the rarest. */
 const trait = (tier: TraitTier): number => Math.min(20, 20 / tierOdds(tier)) / rate("larva");
 /** What is in a chest on average, at the shelves' own prices, for each euro of honey it costs. */
 const worth = (chest: Chest): number => {
-  const pack = SHOP_PRODUCTS.find((p) => p.grant.honey === chest.price)!;
+  const pack = honeyPacks.find((p) => p.grant.honey === chest.price)!;
   const traits = chest.traits * TRAIT_TIERS.reduce((sum, t) => sum + (chest.odds[t] / 100) * trait(t), 0);
   return (middle(chest.mycel) / rate("mycel") + middle(chest.pheromone) / rate("pheromone")
     + middle(chest.larva) / rate("larva") + traits) / euros(pack.price);
@@ -42,7 +44,7 @@ describe("what a chest is worth", () => {
   });
 
   it("has a pack of honey for each chest, to the drop", () => {
-    const packs = SHOP_PRODUCTS.flatMap((p) => p.grant.honey ?? []);
+    const packs = honeyPacks.map((p) => p.grant.honey);
     expect(packs).toEqual(CHESTS.map((c) => c.price));
   });
 

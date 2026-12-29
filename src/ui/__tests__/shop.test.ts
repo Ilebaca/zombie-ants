@@ -12,7 +12,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CHESTS, DAILY_GIFT, DemoGateway, MemoryStore, ProfileStore, SHOP_PRODUCTS, TRAIT_TIER, TRAIT_TIERS, productById,
+  CHESTS, DAILY_GIFT, DemoGateway, MemoryStore, ProfileStore, SHOP_PRODUCTS, TRAIT_TIER, TRAIT_TIERS, productById, savingOf,
 } from "../../platform";
 import type { PurchaseGateway, PurchaseResult } from "../../platform";
 import { buildShop, shopTo } from "../shop";
@@ -251,6 +251,37 @@ it("has a button for each part of it, with a picture and a name, and one of them
   turnTo(root, "chests");
   expect(tabs().every((t, i) => t === before[i]), "the tabs were drawn again").toBe(true);
   expect(tabs().filter((t) => t.classList.contains("on") && t.getAttribute("aria-selected") === "true").map((t) => t.dataset.tab)).toEqual(["chests"]);
+});
+
+describe("the offers", () => {
+  const offers = (root: HTMLElement): (string | undefined)[] => {
+    turnTo(root, "offers");
+    return Array.from(root.querySelectorAll<HTMLElement>(".scard"), (c) => c.dataset.product);
+  };
+
+  it("says what is in each with marks and figures, how much less it is, and nothing else", () => {
+    const root = build(store(), new DemoGateway());
+    offers(root);
+    const says = (id: string): string[] => Array.from(tileFor(root, id)!.querySelectorAll(".sc-hold b"), (b) => b.textContent!);
+    expect(says("bundle.hatch"), "what it is for comes first").toEqual(["20", "25", "500"]);
+    expect(says("bundle.demon")).toEqual(["Demon Ant", "25", "500"]);
+    expect(says("bundle.queen")).toEqual(["Pass", "55", "1500", "600"]);
+    for (const p of SHOP_PRODUCTS.filter((x) => x.kind === "bundle")) {
+      expect(tileFor(root, p.id)!.querySelector(".sc-ribbon")?.textContent).toBe(`SAVE ${savingOf(p)}%`);
+    }
+    for (const card of Array.from(root.querySelectorAll(".scard"))) expect(card.querySelector("p"), "a card explains itself").toBeNull();
+  });
+
+  it("sells the starter pack once, and nothing with the pass in it to whoever has the pass", async () => {
+    const s = store(), root = build(s, new DemoGateway());
+    buyIn(root, "bundle.starter")!.click();
+    await vi.waitFor(() => expect(s.get().honey).toBe(10));
+    expect(offers(root)).toEqual(["bundle.hatch", "bundle.demon", "bundle.queen", "pass.trophy", "species.demon"]);
+    await vi.waitFor(() => { buyIn(root, "bundle.queen")?.click(); expect(s.get().pass).toBe(true); });
+    // What is theirs already goes to the end, and says so.
+    await vi.waitFor(() => expect(offers(root)).toEqual(["bundle.hatch", "bundle.demon", "species.demon", "pass.trophy"]));
+    expect(buyIn(root, "pass.trophy")!.textContent).toBe("Owned");
+  });
 });
 
 describe("the row", () => {

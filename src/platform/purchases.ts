@@ -50,7 +50,8 @@ export interface Product {
   /** Icon and headline for the tile. */
   icon: string;
   title?: string;
-  sub?: string;
+  /** Sold to a player once, and gone from the shop after that. */
+  once?: boolean;
   /** Ribbon across the corner, e.g. "MOST POPULAR". */
   ribbon?: string;
   ribbonClass?: string;
@@ -65,26 +66,26 @@ export interface Product {
  * against a feature that does not exist.
  */
 export const SHOP_PRODUCTS: readonly Product[] = [
-  // ---- headline bundles ------------------------------------------------------------
+  // ---- packs -----------------------------------------------------------------------
+  // EACH IS FOR ONE MOMENT AND IS A REAL DEAL: somebody new, somebody who hatches, somebody who wants
+  // the Demon Ant and the means to raise it, and somebody who wants everything. What was here before
+  // came to what its parts cost on their own shelves, which is not an offer. How much less each one
+  // is than its parts is worked out (`savingOf`) and never typed.
   {
-    id: "bundle.starter", kind: "bundle", price: "€1.99", icon: "gift",
-    title: "Colony Starter", sub: "A running start",
-    grant: { mycel: 260, pheromone: 150 },
+    id: "bundle.starter", kind: "bundle", price: "€1.99", icon: "gift", title: "Starter Pack", once: true,
+    grant: { honey: 10, larva: 5, mycel: 300, pheromone: 200 },
   },
   {
-    id: "bundle.brood", kind: "bundle", price: "€4.99", icon: "brood",
-    title: "Brood Bundle", sub: "Chambers & research",
-    grant: { mycel: 900, pheromone: 500 },
+    id: "bundle.hatch", kind: "bundle", price: "€4.99", icon: "brood", title: "Hatch Pack",
+    grant: { larva: 20, honey: 25, mycel: 500 },
   },
   {
-    id: "bundle.hoard", kind: "bundle", price: "€9.99", icon: "crown",
-    title: "Queen's Hoard", sub: "Resources & Colony Pass",
-    // ON THE TILE THAT REALLY IS THE BEST VALUE. It sat on the Brood Bundle, which is 281
-    // units per euro against this one's 340 — with the Colony Pass on top. The label was
-    // simply false, and a false claim on a price is the kind both stores act on.
-    // `purchases.test.ts` recomputes it now rather than trusting the table.
-    ribbon: "BEST VALUE", ribbonClass: "best",
-    grant: { mycel: 2200, pheromone: 1200, pass: true },
+    id: "bundle.demon", kind: "bundle", price: "€4.99", icon: "flag", title: "Demon Pack",
+    grant: { species: "demon", honey: 25, pheromone: 500 },
+  },
+  {
+    id: "bundle.queen", kind: "bundle", price: "€9.99", icon: "crown", title: "Queen's Pack",
+    grant: { pass: true, honey: 55, mycel: 1500, pheromone: 600 },
   },
 
   // ---- honey -----------------------------------------------------------------------
@@ -132,12 +133,12 @@ export const SHOP_PRODUCTS: readonly Product[] = [
   // ---- the things that are not currency ---------------------------------------------
   {
     id: "pass.trophy", kind: "pass", price: "€3.99", icon: "star",
-    title: "Colony Pass", sub: "Road rewards, traits & inventory",
+    title: "Colony Pass",
     grant: { pass: true },
   },
   {
     id: "species.demon", kind: "species", price: "€2.99", icon: "flag",
-    title: "Demon Ant", sub: "The premium colony",
+    title: "Demon Ant",
     grant: { species: "demon" },
   },
 ];
@@ -148,6 +149,36 @@ export const productById = (id: string): Product | undefined =>
 /** What the shop sells a colony as, or nothing for one mycelium buys. */
 export const productForSpecies = (id: string): Product | undefined =>
   SHOP_PRODUCTS.find((p) => p.kind === "species" && p.grant.species === id);
+
+/* ----------------------------------------------------------------------- PACKS */
+
+const euros = (price: string): number => Number(price.replace(/[^\d.]/g, ""));
+/** The least that much of one thing costs in the shop by itself: at the rate of its best pack. */
+function apart(what: "honey" | "larva" | "mycel" | "pheromone", amount: number): number {
+  const rates = SHOP_PRODUCTS.filter((p) => p.kind === "currency" && p.grant[what])
+    .map((p) => euros(p.price) / (p.grant[what] ?? 1));
+  return amount * Math.min(...rates);
+}
+
+/** How much less a pack is than everything in it bought apart, in percent, rounded down to a five. */
+export function savingOf(product: Product): number {
+  const { grant } = product;
+  const alone = (kind: ProductKind): number => euros(SHOP_PRODUCTS.find((p) => p.kind === kind)?.price ?? "0");
+  const parts = apart("honey", grant.honey ?? 0) + apart("larva", grant.larva ?? 0) + apart("mycel", grant.mycel ?? 0)
+    + apart("pheromone", grant.pheromone ?? 0) + (grant.pass ? alone("pass") : 0) + (grant.species ? alone("species") : 0);
+  return Math.max(0, Math.floor((100 * (1 - euros(product.price) / parts)) / 5) * 5);
+}
+
+/**
+ * Whether a player can still be sold this. A pass or an ant is not sold to somebody who has it, alone
+ * or in a pack, and what is sold once is not sold again.
+ */
+export function onSale(
+  product: Product, has: { pass: boolean; unlocked: readonly SpeciesId[]; packs: readonly string[] },
+): boolean {
+  const { pass, species } = product.grant;
+  return !(pass && has.pass) && !(species && has.unlocked.includes(species)) && !has.packs.includes(product.id);
+}
 
 export interface PurchaseResult {
   ok: boolean;
@@ -219,4 +250,4 @@ export class DemoGateway implements PurchaseGateway {
  * `SHOP_PRODUCTS` is restorable the day it ships instead of the day somebody remembers.
  */
 export const RESTORABLE: readonly Product[] =
-  SHOP_PRODUCTS.filter((p) => p.kind === "pass" || p.kind === "species");
+  SHOP_PRODUCTS.filter((p) => p.grant.pass || p.grant.species);

@@ -200,6 +200,7 @@ export default defineConfig({
   build: { outDir: "dist", target: "es2020" },
   test: {
     globals: true,
+    setupFiles: ["src/test-setup.ts"],
     include: ["src/**/*.test.ts", "server/**/*.test.ts"],
     // The engine is pure and runs fastest with no DOM at all; only the screens need one,
     // so jsdom is switched on per directory rather than globally.

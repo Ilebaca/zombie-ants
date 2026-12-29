@@ -57,6 +57,20 @@ place: 5 on each of eight cards along the Colony Road, where 40 crystals were. T
 A trait is counted at the larva it takes to hatch one that good. The dearest chest is about 5% of
 all the mycelium there is to spend, and none of them has troops in it.
 
+## Offers
+
+Four packs, beside the Colony Pass and the Demon Ant. What each saves is worked out in the code
+against the cheapest way of buying the same things one by one, and rounded down.
+
+| Pack | Price | What is in it | Less than its parts |
+| --- | ---: | --- | ---: |
+| Starter, sold once | €1.99 | 10 honey, 5 larva, 300 mycelium, 200 crystals | 50% |
+| Hatch | €4.99 | 20 larva, 25 honey, 500 mycelium | 40% |
+| Demon | €4.99 | Demon Ant, 25 honey, 500 crystals | 35% |
+| Queen's | €9.99 | Colony Pass, 55 honey, 1,500 mycelium, 600 crystals | 40% |
+
+A pack with the pass or the ant in it is not shown to somebody who has it already.
+
 ## Measured pacing
 
 One reproducible seed, with balanced purchases and all daily claims remembered:
