@@ -10,7 +10,7 @@
  * the screen a gateway that behaves that way — which is also the proof that swapping in
  * RevenueCat needs no change here.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHESTS, DAILY_GIFT, DemoGateway, MemoryStore, ProfileStore, SHOP_PRODUCTS, TRAIT_TIER, TRAIT_TIERS, productById,
 } from "../../platform";
@@ -19,6 +19,8 @@ import { buildShop, shopTo } from "../shop";
 import { SHAKE_MS } from "../chest-open";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 const store = (): ProfileStore => new ProfileStore(new MemoryStore());
 
@@ -45,10 +47,16 @@ const build = (s: ProfileStore, gw: PurchaseGateway): HTMLElement => {
 
 const turnTo = (root: HTMLElement, tab: string): void =>
   root.querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`)?.click();
+/** Cards a hundred apart, and which of them is at the left end of the row. */
+const laidOut = (root: HTMLElement): (() => string | undefined) => {
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return 100 * Array.from(this.parentElement?.children ?? []).indexOf(this);
+  });
+  return () => root.querySelectorAll<HTMLElement>(".scard")[root.querySelector(".shoprail")!.scrollLeft / 100]?.dataset.product;
+};
 /** Every tab, and what is in it. */
-const TABS = ["resources", "chests", "honey", "offers"];
-const tabOf = (id: string): string =>
-  id.startsWith("honey") ? "honey" : /^(pass|species|bundle)/.test(id) ? "offers" : "resources";
+const TABS = ["resources", "chests", "offers"];
+const tabOf = (id: string): string => /^(pass|species|bundle)/.test(id) ? "offers" : "resources";
 
 /**
  * The tile whose text names this product, and the button on it.
@@ -91,15 +99,12 @@ describe("the shop's shelves", () => {
   /** The lucky hatch's plus sign lands here, so the shelf has to be findable. */
   it("gives the larva shelf an anchor the hatch can open it at", () => {
     const root = build(store(), new DemoGateway());
-    const middle = (): string | undefined => {
-      const at = Array.from(root.querySelectorAll(".shoplines i")).findIndex((i) => i.classList.contains("on"));
-      return root.querySelectorAll<HTMLElement>(".scard")[at]?.dataset.product;
-    };
-    turnTo(root, "honey");
+    const first = laidOut(root);
+    turnTo(root, "chests");
     shopTo(root, "larva");
-    expect(middle()).toBe("larva.3");
+    expect(first()).toBe("larva.3");
     shopTo(root, "offers");
-    expect(middle()).toBe("species.demon");
+    expect(first()).toBe("species.demon");
   });
 
   /** A demo gateway grants without charging. Not saying so would be a lie, not a stub. */
@@ -221,6 +226,30 @@ describe("the daily gift", () => {
   });
 });
 
+describe("the row", () => {
+  it("stays where it was pulled to when something in it is taken", () => {
+    const root = build(store(), new DemoGateway());
+    root.querySelector(".shoprail")!.scrollLeft = 37;
+    root.querySelector<HTMLButtonElement>("[aria-label='Daily gift']")!.click();
+    expect(root.querySelector(".shoprail")!.scrollLeft).toBe(37);
+  });
+
+  it("does not buy what a mouse lets go of after pulling the row", () => {
+    const { gw, asked } = gateway(() => ({ ok: false })), root = build(store(), gw);
+    const buy = buyIn(root, "honey.10")!;
+    const at = (type: string, x: number): void => {
+      buy.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, bubbles: true }), { pointerType: "mouse", pointerId: 1 }));
+    };
+    at("pointerdown", 300); at("pointermove", 200); at("pointerup", 200);
+    buy.click();
+    expect(root.querySelector(".shoprail")!.scrollLeft).toBe(100);
+    expect(asked).toEqual([]);
+    at("pointerdown", 300); at("pointermove", 297); at("pointerup", 297);
+    buy.click();
+    expect(asked).toEqual(["honey.10"]);
+  });
+});
+
 describe("a chest", () => {
   const rich = (honey = 5000): ProfileStore => {
     const s = store();
@@ -240,7 +269,7 @@ describe("a chest", () => {
       for (const range of [chest.mycel, chest.pheromone, chest.larva]) {
         for (const end of range) expect(sheet.textContent).toContain(String(end));
       }
-      const rows = Array.from(sheet.querySelectorAll(".ck-row"), (r) => r.textContent);
+      const rows = Array.from(sheet.querySelectorAll(".ho-row"), (r) => r.textContent);
       expect(rows).toEqual(TRAIT_TIERS.filter((t) => chest.odds[t] > 0)
         .map((t) => `${TRAIT_TIER[t].name}${chest.odds[t]}%`));
       expect(yes().textContent).toBe(`Open${chest.price}`);
@@ -285,14 +314,13 @@ describe("a chest", () => {
   });
 
   it("sends whoever is short to the pack that covers it", () => {
-    const s = rich(40), root = build(s, new DemoGateway());
+    const s = rich(40), root = build(s, new DemoGateway()), first = laidOut(root);
     ask(root, "royal");
     expect(yes().textContent).toBe("Get honey");
     yes().click();
     expect(s.get().honey).toBe(40);
-    expect(root.querySelector(".shoptab.on")?.textContent).toBe("Honey");
-    const at = Array.from(root.querySelectorAll(".shoplines i")).findIndex((i) => i.classList.contains("on"));
-    expect(root.querySelectorAll<HTMLElement>(".scard")[at]?.dataset.product, "15 short").toBe("honey.25");
+    expect(root.querySelector(".shoptab.on")?.textContent).toBe("Resources");
+    expect(first(), "15 short").toBe("honey.25");
   });
 
   it("is not sold to a bag with no room for it", () => {

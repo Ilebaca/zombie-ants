@@ -7,7 +7,7 @@
  * asks twice.
  */
 import { describe, expect, it } from "vitest";
-import { BUILD, MemoryStore, ProfileStore, exportProfile, importProfile } from "../../platform";
+import { DemoGateway, BUILD, MemoryStore, ProfileStore, exportProfile, importProfile } from "../../platform";
 import { buildSettings } from "../settings";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -24,7 +24,7 @@ const build = (store = new ProfileStore(new MemoryStore())): {
     rules: 0, tour: 0, reset: 0,
     update: 0, feedback: 0, restored: 0, signout: 0, deleted: 0,
   };
-  const root = buildSettings({
+  const root = buildSettings({ purchases: new DemoGateway(),
     profile: store,
     onBack: () => {},
     onDelete: () => { spy.deleted++; },

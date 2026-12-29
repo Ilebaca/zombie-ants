@@ -5,6 +5,7 @@
  * screens survive a context they cannot draw into, which is the same failure mode as a
  * hidden tab (PROJECT_GUIDE.md §10). Everything asserted here is structure and state, never looks.
  */
+import { speciesCoverFor } from "../species-covers";
 import { App } from "../app";
 import { describe, expect, it, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
@@ -996,9 +997,8 @@ describe("antarium collection", () => {
       expect(tab(), "the picker does not lead to the shop").toBe("shop");
       expect(s.isUnlocked("demon")).toBe(false);
       const tile = host.querySelector('[data-product="species.demon"]');
-      expect((tile as HTMLElement | null)?.style.getPropertyValue("--card-colour"),
-        "the shop shows it on something other than its rarity's colour").toBe(tierOf("demon").fill);
-      expect(tile?.querySelector(".sc-art")).toBeTruthy();
+      expect(tile?.querySelector("img.sc-scene")?.getAttribute("src"),
+        "the shop does not show the whole ant, as the Antarium does").toBe(speciesCoverFor("demon"));
     } finally {
       app.destroy();
     }

@@ -7745,7 +7745,7 @@ button:not(.playbtn):active,
    lifting the figure toward white. On one shared card face the name measures
    9.6 and the figure 13.2 against the same two colours everywhere, and the
    swatch still says which rung it is. */
-#shop .hatchodds,
+#app .shopask .hatchodds,
 #luckyhatch .hatchodds {
   display: flex;
   flex-direction: column;
@@ -7757,7 +7757,7 @@ button:not(.playbtn):active,
   border-radius: var(--r-card);
   background: var(--hud-well);
 }
-#shop .hatchodds .ho-h,
+#app .shopask .hatchodds .ho-h,
 #luckyhatch .hatchodds .ho-h {
   font-family: var(--font-display);
   font-weight: 400;
@@ -7766,10 +7766,10 @@ button:not(.playbtn):active,
   text-transform: uppercase;
   color: var(--hud-dim);
 }
-#shop .hatchodds .ho-rows,
+#app .shopask .hatchodds .ho-rows,
 #luckyhatch .hatchodds .ho-rows {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--tiers, 5), 1fr);
   /* FIVE ACROSS AT EVERY WIDTH, so the NARROWEST phone is what sizes the gap and the
      cell's padding — not a clamp, because five tiles two pixels apart rather than three
      is not something a wide screen has any reason to look different about. At 320 the
@@ -7779,7 +7779,7 @@ button:not(.playbtn):active,
      in this block are the whole point of it. */
   gap: 4px;
 }
-#shop .hatchodds .ho-row,
+#app .shopask .hatchodds .ho-row,
 #luckyhatch .hatchodds .ho-row {
   display: flex;
   flex-direction: column;
@@ -7793,7 +7793,7 @@ button:not(.playbtn):active,
   background: var(--hud-card);
   box-shadow: var(--hud-ledge) !important;
 }
-#shop .hatchodds .ho-dot,
+#app .shopask .hatchodds .ho-dot,
 #luckyhatch .hatchodds .ho-dot {
   width: 8px;
   height: 8px;
@@ -7804,7 +7804,7 @@ button:not(.playbtn):active,
   border-radius: 999px;
   background: var(--tier);
 }
-#shop .hatchodds .ho-n,
+#app .shopask .hatchodds .ho-n,
 #luckyhatch .hatchodds .ho-n {
   font-size: var(--fs-label);
   line-height: 1.1;
@@ -7816,7 +7816,7 @@ button:not(.playbtn):active,
      the day the ladder grows. */
   overflow-wrap: anywhere;
 }
-#shop .hatchodds .ho-p,
+#app .shopask .hatchodds .ho-p,
 #luckyhatch .hatchodds .ho-p {
   font-family: var(--font-display);
   font-weight: 400;
@@ -7825,7 +7825,7 @@ button:not(.playbtn):active,
   text-align: center;
   color: var(--hud-ink);
 }
-#shop .hatchodds .ho-note,
+#app .shopask .hatchodds .ho-note,
 #luckyhatch .hatchodds .ho-note {
   display: flex;
   flex-direction: column;

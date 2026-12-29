@@ -93,22 +93,29 @@ describe("loot box odds, before the purchase", () => {
 });
 
 describe("restoring a purchase", () => {
-  const offers = (): HTMLElement => {
-    const root = buildShop(store(), gateway());
-    root.querySelector<HTMLButtonElement>('[data-tab="offers"]')!.click();
-    return root;
-  };
-  it("offers the mechanism Apple requires", () => {
-    const root = offers();
-    expect(root.querySelector("#shopRestore"), "there is no restore control").not.toBeNull();
+  /** Apple requires it and does not say where. It is in Settings, and not in the Shop, by request. */
+  const settings = (s: ProfileStore, purchases: PurchaseGateway): HTMLElement => buildSettings({
+    purchases, profile: s, onBack: () => {}, onHowToPlay: () => {}, onFeedbackChanged: () => {}, onReplayTutorial: () => {},
+    onReset: () => {}, onDelete: () => {}, onSignOut: () => {}, onKeepSafe: () => {}, onUpdate: async () => "newest",
+    onRestored: () => {}, playerCode: "ZA-TEST-TEST",
+  });
+  const press = (root: HTMLElement): void => root.querySelector<HTMLButtonElement>("#setPurchases")!.click();
+
+  it("offers the mechanism Apple requires, and gives back what was bought", async () => {
+    const s = store(), root = settings(s, { ...gateway(), live: true, buy: async () => ({ ok: false }),
+      restore: async () => ({ ok: true, grant: { pass: true, species: "demon" } }) });
+    press(root);
+    await vi.waitFor(() => expect(s.get().pass).toBe(true));
+    expect(s.isUnlocked("demon")).toBe(true);
+    expect(root.textContent).toContain("Your purchases are back");
   });
 
-  /**
-   * AND IT SAYS WHAT IT CANNOT DO. Currency is consumable and is spent; no store hands it
-   * back, and a button that implied otherwise would be the shop promising a refund.
-   */
-  it("says currency is not restorable", () => {
-    expect(offers().textContent).toMatch(/cannot be restored/i);
+  it("gives nothing on a no, whatever comes with it, and says so", async () => {
+    const s = store(), root = settings(s, { live: true, buy: async () => ({ ok: false }),
+      restore: async () => ({ ok: false, grant: { pass: true }, note: "Nothing found" }) });
+    press(root);
+    await vi.waitFor(() => expect(root.textContent).toContain("Nothing found"));
+    expect(s.get().pass).toBe(false);
   });
 
   /**
@@ -126,7 +133,7 @@ describe("restoring a purchase", () => {
 describe("deleting the account", () => {
   it("offers deletion inside the app, and asks twice", () => {
     let deleted = 0;
-    const root = buildSettings({
+    const root = buildSettings({ purchases: new DemoGateway(),
       profile: store(),
       onBack: () => {}, onHowToPlay: () => {},
       onFeedbackChanged: () => {}, onReplayTutorial: () => {}, onReset: () => {},

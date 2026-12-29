@@ -1,8 +1,8 @@
 /**
- * THE SHOP: four tabs, and in each a row of tall cards that slides sideways.
+ * THE SHOP: three tabs, and in each a row of tall cards that slides sideways.
  *
- * Resources are the daily gift and the three things the game is played with. Chests are a surprise
- * and cost honey. Honey is bought, and Offers are the bundles, the Colony Pass and the Demon Ant.
+ * Resources are the daily gift, honey, and the three things the game is played with. Chests are a
+ * surprise and cost honey. Offers are the bundles, the Colony Pass and the Demon Ant.
  *
  * A card is the box a mode is chosen from: round corners, a hard black edge under it and its name
  * across the top, on one plain colour a shelf. The picture is the product and the green button is
@@ -12,15 +12,15 @@
  * one, which grants without charging, and the screen says so.
  */
 import {
-  CHESTS, DAILY_GIFT, SHOP_PRODUCTS, TRAIT_TIERS, TRAIT_TIER, compact, tierOf,
+  CHESTS, DAILY_GIFT, SHOP_PRODUCTS, compact,
 } from "../platform";
 import type { Chest, ProfileStore, Product, PurchaseGateway } from "../platform";
 import { el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
 import { chestPicture } from "./chest-art";
 import { showChestOpen } from "./chest-open";
-import { icon } from "./icons";
-import { buildOdds, trimPct } from "./odds";
+import { buildOdds } from "./odds";
 import { shelfArt } from "./shelf";
+import { SPECIES_SCREEN_BACKGROUNDS, speciesCoverFor } from "./species-covers";
 import { buildRail } from "./shop-rail";
 import type { Rail } from "./shop-rail";
 import { collecting } from "./collect";
@@ -28,9 +28,9 @@ import { traitEmblem } from "./trait-emblem";
 import { showRewardReveal } from "./reward-reveal";
 import "./shop.css";
 
-export type ShopTab = "resources" | "chests" | "honey" | "offers";
+export type ShopTab = "resources" | "chests" | "offers";
 const TABS: readonly (readonly [ShopTab, string])[] = [
-  ["resources", "Resources"], ["chests", "Chests"], ["honey", "Honey"], ["offers", "Offers"],
+  ["resources", "Resources"], ["chests", "Chests"], ["offers", "Offers"],
 ];
 
 /** What the Shop can be opened at, and the tab and the card that is. */
@@ -70,10 +70,14 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
 
   const open = (next: ShopTab, card = ""): void => {
     tab = next;
-    render(Math.max(0, shelf(next).findIndex((c) => c.dataset.product === card || c.dataset.chest === card)));
+    render();
+    const at = Array.from(rail?.el.children ?? []).findIndex((c) => (c as HTMLElement).dataset.product === card);
+    rail?.to(Math.max(0, at));
   };
 
-  const render = (at = rail?.at() ?? 0): void => {
+  const render = (): void => {
+    // Whatever was bought, the row stays where it was.
+    const left = rail?.el.scrollLeft ?? 0;
     redraw(root);
     screenHeader(root, { title: "Shop" });
     const body = el("div", "screenbody shopbody shopwrap");
@@ -89,15 +93,15 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
       b.onclick = () => { if (id !== tab) open(id); };
       tabs.appendChild(b);
     }
-    rail = buildRail(shelf(tab), at);
+    rail = buildRail(shelf(tab));
     body.append(tabs, rail.el);
     // How much there is to spend, where something is sold for it. Everything else here is money.
-    if (tab === "chests" || tab === "honey") root.querySelector(".screentop")?.appendChild(purse());
-    if (tab === "offers") body.appendChild(restoreRow());
+    if (tab === "chests") root.querySelector(".screentop")?.appendChild(purse());
     if (!gateway.live) {
       body.appendChild(el("p", "shopnote-test", "Test shop. Nothing is charged."));
     }
     root.appendChild(body);
+    rail.el.scrollLeft = left;
   };
 
   const purse = (): HTMLElement => {
@@ -110,10 +114,9 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
   const of = (...kinds: string[]): Product[] => SHOP_PRODUCTS.filter((p) => kinds.includes(p.kind === "currency" ? p.icon : p.kind));
   const shelf = (id: ShopTab): HTMLElement[] => {
     if (id === "chests") return CHESTS.map(chestCard);
-    if (id === "honey") return of("honey").map(card);
     if (id === "offers") return of("pass", "species", "bundle").map(card);
     // The gift, because it is free, and then a shelf at a time.
-    return [giftCard(), ...["pheromone", "mycel", "brood"].flatMap((mark) => of(mark)).map(card)];
+    return [giftCard(), ...["honey", "pheromone", "mycel", "brood"].flatMap((mark) => of(mark)).map(card)];
   };
 
   /** The box, its name across the top, and nothing in it yet. */
@@ -138,8 +141,16 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     const box = blank(product.title ?? CALLED[product.icon] ?? "", product.kind === "currency" ? product.icon : product.kind);
     box.dataset.product = product.id;
     if (product.ribbon) box.appendChild(el("span", "sc-ribbon", product.ribbon));
-    if (sold) box.style.setProperty("--card-colour", tierOf(sold).fill);
-    box.appendChild(picture(product));
+    // An ant is shown whole, on the ground it stands on in the Antarium, and that goes on down the card.
+    const scene = sold ? speciesCoverFor(sold) : null;
+    if (sold && scene) {
+      const whole = el("img", "sc-scene") as HTMLImageElement;
+      whole.src = scene;
+      whole.alt = "";
+      whole.draggable = false;
+      box.style.setProperty("--card-colour", SPECIES_SCREEN_BACKGROUNDS[sold]);
+      box.appendChild(whole);
+    } else box.appendChild(picture(product));
     if (product.kind === "currency") {
       const n = (grant.mycel ?? 0) + (grant.pheromone ?? 0) + (grant.larva ?? 0) + (grant.honey ?? 0);
       box.appendChild(el("b", "sc-amount", String(n)));
@@ -206,14 +217,8 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
 
   /** What can be in it and how likely, and only then the button that pays. */
   const askChest = (chest: Chest): void => {
-    const stop = store.chestStop(chest.id), odds = el("div", "ck-odds"), go = el("button", "cta buyask-yes");
-    odds.appendChild(el("p", "ck-h", chest.traits === 1 ? "Chances for the trait" : "Chances for each trait"));
-    for (const id of TRAIT_TIERS.filter((t) => chest.odds[t] > 0)) {
-      const row = el("div", "ck-row");
-      row.style.setProperty("--tier", TRAIT_TIER[id].colour);
-      row.append(el("i"), el("span", undefined, TRAIT_TIER[id].name), el("b", undefined, `${trimPct(chest.odds[id])}%`));
-      odds.appendChild(row);
-    }
+    const stop = store.chestStop(chest.id), go = el("button", "cta buyask-yes");
+    const odds = buildOdds(chest.traits === 1 ? "Chances for the trait" : "Chances for each trait", chest.odds);
     if (stop === "honey") go.textContent = "Get honey";
     else if (stop) { go.textContent = stop === "bag" ? "Trait bag is full" : "Closed"; go.disabled = true; }
     else inHoney(go, chest.price, "Open");
@@ -225,7 +230,7 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
       if (stop === "honey") {
         // The smallest pack that covers what is missing.
         const short = chest.price - store.get().honey;
-        open("honey", of("honey").find((p) => (p.grant.honey ?? 0) >= short)?.id);
+        open("resources", of("honey").find((p) => (p.grant.honey ?? 0) >= short)?.id);
         return;
       }
       const land = collecting(root, store), prize = store.openChest(chest.id);
@@ -288,51 +293,6 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
       })
       .catch(() => toast(root, "The store could not be reached.", "bad"))
       .finally(() => { busy = false; });
-  };
-
-  /**
-   * PUT BACK WHAT WAS ALREADY BOUGHT — and Apple requires the button in so many words:
-   * "you should make sure you have a restore mechanism for any restorable in-app purchases".
-   *
-   * It sits under Unlocks because those are the two things it can restore. It says so, too:
-   * currency is consumable and is spent, no store hands it back, and a button that implied
-   * otherwise would be the shop promising something it cannot do.
-   *
-   * It matters here more than in most games. A colony lives in `localStorage` on one device
-   * (platform/backup.ts), so a player who reinstalls has genuinely paid for something the
-   * game can no longer see — and without this their only route out is a support email.
-   */
-  const restoreRow = (): HTMLElement => {
-    const box = el("div", "restorerow");
-    const go = el("button", "restorebtn") as HTMLButtonElement;
-    go.type = "button";
-    go.id = "shopRestore";
-    go.append(icon("granary", 15), el("span", undefined, "Restore purchases"));
-    go.onclick = () => restore(go);
-    box.append(go, el("div", "restorenote",
-      "Brings back the Colony Pass and any colony you have bought. Mycelium, pheromone crystals and "
-      + "larva are spent as you use them and cannot be restored."));
-    return box;
-  };
-
-  const restore = (btn: HTMLButtonElement): void => {
-    if (busy) return;
-    busy = true;
-    btn.disabled = true;
-    void gateway.restore()
-      .then((result) => {
-        // A restore that found nothing is not a failure — it is the commonest answer, and
-        // the note the gateway wrote is the honest thing to show.
-        if (!result.ok || !result.grant) {
-          toast(root, result.note ?? "Nothing to restore.", "warn");
-          return;
-        }
-        store.applyGrant(result.grant);
-        render();
-        toast(root, "Your purchases are back.", "hive");
-      })
-      .catch(() => toast(root, "The store could not be reached.", "bad"))
-      .finally(() => { busy = false; btn.disabled = false; });
   };
 
   const hoursLeft = (): string => {

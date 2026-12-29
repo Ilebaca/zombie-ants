@@ -5,7 +5,7 @@ import { groupSections } from "./groups";
 import { BUILD, importProfile, isNamed } from "../platform";
 import { plainName } from "../platform/online/loadout";
 import type { ForcedUpdate } from "../platform/live";
-import type { ProfileStore } from "../platform";
+import type { ProfileStore, PurchaseGateway } from "../platform";
 import { el, screenEl, screenHeader, toast } from "./chrome";
 import { icon } from "./icons";
 import { settingsIcon } from "./settings-icons";
@@ -37,6 +37,8 @@ export interface SettingsOptions {
   onKeepSafe: () => void;
   /** Get the newest version now. Resolves with what came of it. */
   onUpdate: () => Promise<ForcedUpdate>;
+  /** Where purchases are asked for again. */
+  purchases: PurchaseGateway;
   /** The sign-in code supplied by existing account routes. */
   playerCode: string;
 }
@@ -128,6 +130,7 @@ export function buildSettings(opts: SettingsOptions): HTMLElement {
     }),
     backupRow(opts.profile, root),
     restoreRow(opts.profile, root, opts.onRestored),
+    purchasesRow(opts, root),
 
     el("div", "secthead", "Game version"),
     updateRow(opts.onUpdate, root),
@@ -232,6 +235,29 @@ function updateRow(onUpdate: () => Promise<ForcedUpdate>, root: HTMLElement): HT
     btn.disabled = false;
     btn.textContent = "Update";
     if (came !== "going") toast(root, UPDATE_SAID[came], came === "newest" ? "good" : "bad");
+  };
+  row.appendChild(btn);
+  return row;
+}
+
+/**
+ * PUT BACK WHAT WAS ALREADY BOUGHT. Apple requires a way to in any app that sells something kept for
+ * good (3.1.1), and does not mind where it is. It was in the Shop and was asked out of it.
+ */
+function purchasesRow({ profile, purchases }: SettingsOptions, root: HTMLElement): HTMLElement {
+  const row = shell({ mark: "shop", title: "Restore purchases", id: "setPurchasesRow" }, "div");
+  const btn = el("button", "setval", "Restore") as HTMLButtonElement;
+  btn.id = "setPurchases";
+  btn.onclick = async (): Promise<void> => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const { ok, grant, note } = await purchases.restore();
+      if (ok && grant) profile.applyGrant(grant);
+      // Finding nothing is the commonest answer, and what was used up is never found.
+      toast(root, ok && grant ? "Your purchases are back" : note ?? "Nothing to restore", ok && grant ? "good" : "warn");
+    } catch { toast(root, "The store could not be reached", "bad"); }
+    btn.disabled = false;
   };
   row.appendChild(btn);
   return row;

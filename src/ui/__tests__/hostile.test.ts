@@ -21,7 +21,7 @@
  *     crashes a screen. The clamps are the point, not the ceiling.
  */
 import { describe, expect, it, beforeEach } from "vitest";
-import { MemoryStore, ProfileStore, TOUR_VERSION, normalise, defaultProfile, SHOP_PRODUCTS } from "../../platform";
+import { DemoGateway, MemoryStore, ProfileStore, TOUR_VERSION, normalise, defaultProfile, SHOP_PRODUCTS } from "../../platform";
 import { App } from "../app";
 import { buildSettings } from "../settings";
 import { hudIcon } from "../hud";
@@ -90,7 +90,7 @@ describe("text a player types never becomes markup", () => {
 
   it("survives the name on the screens that print it back", () => {
     for (const build of [
-      () => buildSettings({
+      () => buildSettings({ purchases: new DemoGateway(),
         profile: named(), onBack: () => {}, onHowToPlay: () => {},
         onFeedbackChanged: () => {}, onReplayTutorial: () => {}, onReset: () => {},
         onDelete: () => {}, onSignOut: () => {}, onKeepSafe: () => {}, onUpdate: async () => "newest", onRestored: () => {},

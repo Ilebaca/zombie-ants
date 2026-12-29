@@ -10,6 +10,7 @@ import progress from "./settings-icons/where-your-progress-lives.webp";
 import backup from "./settings-icons/backup-code.webp";
 import restore from "./settings-icons/restore-a-colony.webp";
 import reset from "./settings-icons/reset-everything.webp";
+import shop from "./hud/shop.webp";
 import "./settings-icons.css";
 
 const ART: Readonly<Record<string, string>> = {
@@ -23,6 +24,7 @@ const ART: Readonly<Record<string, string>> = {
   setKeepSafe: progress,
   setBackupRow: backup,
   setRestoreRow: restore,
+  setPurchasesRow: shop,
   setReset: reset,
   setDelete: reset,
 };

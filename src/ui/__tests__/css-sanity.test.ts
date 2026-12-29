@@ -315,13 +315,13 @@ describe("the design scales", () => {
    */
   it("fits all five tier names in the odds panel on the narrowest phone", () => {
     const css = code(read("skin.css"));
-    const panel = ruleFor(css, "#shop .hatchodds,\n#luckyhatch .hatchodds");
+    const panel = ruleFor(css, "#app .shopask .hatchodds,\n#luckyhatch .hatchodds");
     expect(panel).toMatch(/padding:\s*10px 6px/);
-    const rows = ruleFor(css, "#shop .hatchodds .ho-rows,\n#luckyhatch .hatchodds .ho-rows");
+    const rows = ruleFor(css, "#app .shopask .hatchodds .ho-rows,\n#luckyhatch .hatchodds .ho-rows");
     expect(rows).toMatch(/gap:\s*4px/);
-    const row = ruleFor(css, "#shop .hatchodds .ho-row,\n#luckyhatch .hatchodds .ho-row");
+    const row = ruleFor(css, "#app .shopask .hatchodds .ho-row,\n#luckyhatch .hatchodds .ho-row");
     expect(row).toMatch(/padding:\s*5px 1px/);
-    const nm = ruleFor(css, "#shop .hatchodds .ho-n,\n#luckyhatch .hatchodds .ho-n");
+    const nm = ruleFor(css, "#app .shopask .hatchodds .ho-n,\n#luckyhatch .hatchodds .ho-n");
     expect(nm, "the label is no longer on one of the app's sizes")
       .toMatch(/font-size:\s*var\(--fs-label\)/);
     expect(nm, "a sixth rung's name would be clipped in half rather than wrapped")
@@ -1148,8 +1148,12 @@ describe("the shop is written in the shared language", () => {
   /** "Cards with curved corners, with that black backdrop", and one plain colour under a light. */
   it("draws a card as the box a mode is chosen from: round corners and a hard black edge", () => {
     const card = ruleFor(shop, "#app .scard");
-    expect(card).toMatch(/border-radius:\s*16px/);
-    expect(card).toMatch(/box-shadow:\s*3px 5px 0 #000 !important/);
+    // The very same corner and edge, and not only something like them.
+    const mode = ruleFor(code(read("infinite.css")), "#app #modes .mode-card");
+    for (const rule of [/border-radius:[^;]+;/, /box-shadow:[^;]+;/]) {
+      expect(rule.exec(mode)?.[0]).toBeTruthy();
+      expect(rule.exec(card)?.[0]).toBe(rule.exec(mode)?.[0]);
+    }
     expect(card).toMatch(/background:\s*var\(--card-colour\)/);
     expect(shop, "a painting is behind a card again").not.toMatch(/url\(/);
   });
@@ -1159,7 +1163,7 @@ describe("the shop is written in the shared language", () => {
     const rail = ruleFor(shop, "#shop .shoprail");
     expect(rail).toMatch(/overflow:\s*auto hidden/);
     expect(rail).toMatch(/touch-action:\s*pan-x pan-y/);
-    expect(rail).toMatch(/scroll-snap-type:\s*x mandatory/);
+    expect(rail, "it locks onto a card again").not.toMatch(/snap/);
   });
 
   /** And the tokens themselves are in ONE place, with the design's own values. */
@@ -1226,9 +1230,9 @@ describe("the shop is written in the shared language", () => {
   it("dresses the odds panel on both screens that show it", () => {
     for (const part of [".hatchodds", ".hatchodds .ho-rows", ".hatchodds .ho-row"]) {
       expect(odds, `${part} is dressed on the shop alone`)
-        .toMatch(new RegExp(`#shop ${part.replace(/[.\s]/g, (c) => (c === "." ? "\\." : "\\s"))},\\s*\\n#luckyhatch `));
+        .toMatch(new RegExp(`#app \\.shopask ${part.replace(/[.\s]/g, (c) => (c === "." ? "\\." : "\\s"))},\\s*\\n#luckyhatch `));
     }
-    expect(ruleFor(odds, "#shop .hatchodds,\n#luckyhatch .hatchodds"))
+    expect(ruleFor(odds, "#app .shopask .hatchodds,\n#luckyhatch .hatchodds"))
       .toMatch(/background:\s*var\(--hud-well\)/);
   });
 });

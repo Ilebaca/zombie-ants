@@ -17,6 +17,7 @@
  * shape of that before they read any number on it.
  */
 import { HATCH_AVATAR_CHANCE, HATCH_AVATAR_TIERS, TRAIT_TIER, TRAIT_TIERS, tierOdds } from "../platform";
+import type { TraitTier } from "../platform";
 import { TIERS } from "../engine";
 import { el } from "./chrome";
 
@@ -25,7 +26,7 @@ export const trimPct = (pct: number): string =>
   pct >= 10 || Number.isInteger(pct) ? String(Math.round(pct)) : pct.toFixed(1);
 
 /**
- * Build the panel.
+ * Build the panel: a larva's chances, or a chest's when they are handed in.
  *
  * `heading` is what the screen calls it, and an EMPTY one draws no heading at all.
  *
@@ -38,7 +39,7 @@ export const trimPct = (pct: number): string =>
  * panel exists for (§ LOOT BOX ODDS GO BEFORE THE PURCHASE), so the heading is what
  * carries it there. `store-policy.test.ts` holds the shop's.
  */
-export function buildOdds(heading = ""): HTMLElement {
+export function buildOdds(heading = "", chances?: Readonly<Record<TraitTier, number>>): HTMLElement {
   const box = el("div", "hatchodds");
   if (heading) box.appendChild(el("div", "ho-h", heading));
   /*
@@ -49,19 +50,22 @@ export function buildOdds(heading = ""): HTMLElement {
    * heading and a two-line note would be cells in it. One wrapper, and the panel stays a
    * column of three things: what it is, the five, and what else to know.
    */
-  const rows = el("div", "ho-rows");
-  for (const id of TRAIT_TIERS) {
+  const rows = el("div", "ho-rows"), tiers = TRAIT_TIERS.filter((id) => !chances || chances[id] > 0);
+  rows.style.setProperty("--tiers", String(tiers.length));
+  for (const id of tiers) {
     const tier = TRAIT_TIER[id];
     const row = el("div", "ho-row");
     row.style.setProperty("--tier", tier.colour);
     row.append(
       el("span", "ho-dot"),
       el("span", "ho-n", tier.name),
-      el("span", "ho-p", `${trimPct(tierOdds(id))}%`),
+      el("span", "ho-p", `${trimPct(chances ? chances[id] : tierOdds(id))}%`),
     );
     rows.appendChild(row);
   }
   box.appendChild(rows);
+  // What follows is about a larva.
+  if (chances) return box;
   const avatarNames = HATCH_AVATAR_TIERS
     .filter((_, i) => i === 0 || i === HATCH_AVATAR_TIERS.length - 1)
     .map((t) => TIERS[t].name).join("–");

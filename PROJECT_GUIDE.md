@@ -3908,22 +3908,25 @@ the same three things — and the one that is missing is the point.
   route to the manual (§ THE HOME ARTWORK), so dropping the row to match a seven-item
   list would make it unreachable from anywhere in the app.
 
-**THE SHOP IS FOUR TABS AND A ROW OF TALL CARDS** (`ui/shop.ts`, `ui/shop-rail.ts`, `ui/shop.css`):
-Resources, Chests, Honey, Offers. Asked for directly: "tabs on top, bigger vertical cards, horizontal
+**THE SHOP IS THREE TABS AND A ROW OF TALL CARDS** (`ui/shop.ts`, `ui/shop-rail.ts`, `ui/shop.css`):
+Resources (honey among them), Chests, Offers. Asked for directly: "tabs on top, bigger vertical cards, horizontal
 scroll". It replaced the column of three-across tiles described under this block, whose tokens, gaps,
 shelf folder and odds panel all still stand.
 - **A CARD IS THE BOX A MODE IS CHOSEN FROM, AND ONLY THE BOX**: round corners, a hard black edge, the
   name across the top. Inside it is ONE PLAIN COLOUR a shelf, lighter at the top. Paintings and honeycombs
   behind the goods were both tried and both refused.
-- **THE ROW IS THE BROWSER'S OWN SCROLLING**, snapped to a card, so one flick can carry past several.
+- **THE ROW IS THE BROWSER'S OWN SCROLLING AND LOCKS ONTO NOTHING**: every card one size, no lines under it, and it
+  stops where it is left. A slider that settled on a card was tried and refused.
   `deck.ts` lets go of any finger that starts on `.shoprail`; everywhere else a swipe still turns the page.
 - **HONEY IS THE FOURTH CURRENCY AND THE EXCLUSIVE ONE** (`Profile.honey`). It is bought, it buys chests and
   nothing else, and the only free honey is 5 on eight cards of the Colony Road (`HONEY_CHAPTERS`),
   each a card of its own: "just spray a few over the whole road". Its numbers are kept small on purpose. It is a currency and not a theme: no honey motifs.
-  Its balance is in the Shop's header on the two tabs that have to do with it, and it flies to the Shop's tab.
+  Its balance is in the Shop's header on the Chests tab, and it flies to the Shop's tab.
 - **FIVE CHESTS** (`platform/chests.ts`): mycelium, crystals, larva and traits in all of them. There is one
   honey pack for each price exactly, so nobody is left with change. Never troops: the colony is the score.
   `chests.test.ts` holds what each is worth against the shop's own prices (docs/economy-balance.md).
+- **THE DEMON ANT'S CARD IS THE WHOLE ANT** on its Antarium painting, the one painting in the row.
+- **RESTORE PURCHASES IS IN SETTINGS.** Apple requires it (3.1.1) and does not say where.
 - **THE CHANCES COME BEFORE THE PRICE.** A chest is only paid for on the sheet that prints them, and each
   larva card has "See chances". Both stores require it (`store-policy.test.ts`).
 - **EVERYTHING IN A CHEST IS BANKED BEFORE IT SHAKES** (`ProfileStore.openChest`, one write), so closing the

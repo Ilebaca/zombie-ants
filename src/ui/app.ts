@@ -1543,6 +1543,7 @@ export class App {
     if (id === "settings") {
       return buildSettings({
         profile: this.profile,
+        purchases: this.purchases,
         onBack: () => this.show("home"),
         onRename: (name) => this.online.rename(name),
         onHowToPlay: () => this.show("rules"),
