@@ -37,14 +37,6 @@
   cursor: pointer;
 }
 #shop .shoptab .hudmark { flex: none; width: 26px; height: 26px; object-fit: contain; }
-/* The one that is open stays down, on a green frame, as a switch that is on does. */
-#app #shop .shoptab.on {
-  --action-edge: var(--action-primary);
-  --action-ink: var(--action-label);
-  translate: 0 calc(var(--action-depth) / 2);
-  box-shadow: 0 calc(var(--action-depth) / 2) 0 var(--action-edge) !important;
-}
-
 /* How much honey there is, in the corner of the tab it is spent on. */
 .honeychip {
   position: absolute;
@@ -60,6 +52,7 @@
   font: 400 var(--fs-body)/1 var(--font-display);
   transform: translateY(-50%);
 }
+.honeychip[hidden] { display: none; }
 
 /* ---- the row: it goes as far as it is pulled, and stops wherever it is let go */
 #shop .shoprail {

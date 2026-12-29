@@ -15,7 +15,7 @@ import {
   CHESTS, DAILY_GIFT, SHOP_PRODUCTS, compact,
 } from "../platform";
 import type { Chest, ProfileStore, Product, PurchaseGateway } from "../platform";
-import { el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { el, hudMark, screenEl, screenHeader, toast } from "./chrome";
 import { chestPicture } from "./chest-art";
 import { showChestOpen } from "./chest-open";
 import { buildOdds } from "./odds";
@@ -75,47 +75,49 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     rail?.to(Math.max(0, at));
   };
 
+  /*
+   * BUILT ONCE, AND NEVER AGAIN. A tab goes down and another comes up as a switch in Settings does,
+   * and that takes the same two buttons being there before and after.
+   */
+  screenHeader(root, { title: "Shop" });
+  const body = el("div", "screenbody shopbody shopwrap"), tabs = el("div", "shoptabs"), coins = el("div", "honeychip");
+  body.id = "shopBody";
+  tabs.setAttribute("role", "tablist");
+  for (const [id, name] of TABS) {
+    const b = el("button", "action-button secondary shoptab");
+    b.type = "button";
+    b.dataset.tab = id;
+    b.setAttribute("role", "tab");
+    b.append(id === "chests" ? chestPicture("worker", "hudmark") : hudMark(id === "offers" ? "star" : "pheromone", 26),
+      el("span", undefined, name));
+    b.onclick = () => { if (id !== tab) open(id); };
+    tabs.appendChild(b);
+  }
+  body.appendChild(tabs);
+  if (!gateway.live) body.appendChild(el("p", "shopnote-test", "Test shop. Nothing is charged."));
+  root.querySelector(".screentop")?.appendChild(coins);
+  root.appendChild(body);
+
   const render = (): void => {
+    for (const b of Array.from(tabs.querySelectorAll<HTMLElement>(".shoptab"))) {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+      if (!on) continue;
+      // The one that is on is never half off the glass.
+      const gap = (tabs.firstElementChild as HTMLElement).offsetLeft;
+      tabs.scrollLeft = Math.min(b.offsetLeft - gap, Math.max(tabs.scrollLeft, b.offsetLeft + b.offsetWidth + gap - tabs.clientWidth));
+    }
     // Whatever was bought, the row stays where it was.
-    const left = rail?.el.scrollLeft ?? 0;
-    redraw(root);
-    screenHeader(root, { title: "Shop" });
-    const body = el("div", "screenbody shopbody shopwrap");
-    body.id = "shopBody";
-
-    const tabs = el("div", "shoptabs"), along = root.dataset.tabsAt;
-    tabs.setAttribute("role", "tablist");
-    for (const [id, name] of TABS) {
-      const b = el("button", "action-button secondary shoptab" + (id === tab ? " on" : ""));
-      b.type = "button";
-      b.dataset.tab = id;
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", String(id === tab));
-      b.append(id === "chests" ? chestPicture("worker", "hudmark") : hudMark(id === "offers" ? "star" : "pheromone", 26),
-        el("span", undefined, name));
-      b.onclick = () => { if (id !== tab) open(id); };
-      tabs.appendChild(b);
-    }
-    tabs.addEventListener("scroll", () => { root.dataset.tabsAt = String(tabs.scrollLeft); }, { passive: true });
+    const left = rail?.el.scrollLeft ?? 0, was = rail?.el;
     rail = buildRail(shelf(tab));
-    body.append(tabs, rail.el);
-    // How much there is to spend, where something is sold for it. Everything else here is money.
-    if (tab === "chests") root.querySelector(".screentop")?.appendChild(purse());
-    if (!gateway.live) {
-      body.appendChild(el("p", "shopnote-test", "Test shop. Nothing is charged."));
-    }
-    root.appendChild(body);
+    if (was) was.replaceWith(rail.el); else tabs.after(rail.el);
     rail.el.scrollLeft = left;
-    // The tabs stay where they were too, and the one that is on is never half off the glass.
-    const on = tabs.querySelector<HTMLElement>(".on"), gap = tabs.firstElementChild ? (tabs.firstElementChild as HTMLElement).offsetLeft : 0;
-    if (on) tabs.scrollLeft = Math.min(on.offsetLeft - gap, Math.max(Number(along ?? 0), on.offsetLeft + on.offsetWidth + gap - tabs.clientWidth));
-  };
-
-  const purse = (): HTMLElement => {
-    const { honey } = store.get(), chip = el("div", "honeychip");
-    chip.append(hudMark("honey", 22), el("b", undefined, honey >= 10_000 ? compact(honey) : String(honey)));
-    chip.setAttribute("aria-label", `${honey} honey`);
-    return chip;
+    // How much there is to spend, where something is sold for it. Everything else here is money.
+    const { honey } = store.get();
+    coins.hidden = tab !== "chests";
+    coins.replaceChildren(hudMark("honey", 22), el("b", undefined, honey >= 10_000 ? compact(honey) : String(honey)));
+    coins.setAttribute("aria-label", `${honey} honey`);
   };
 
   const of = (...kinds: string[]): Product[] => SHOP_PRODUCTS.filter((p) => kinds.includes(p.kind === "currency" ? p.icon : p.kind));

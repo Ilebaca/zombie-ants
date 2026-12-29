@@ -3930,7 +3930,8 @@ shelf folder and odds panel all still stand.
   honey pack for each price exactly, so nobody is left with change. Never troops: the colony is the score.
   `chests.test.ts` holds what each is worth against the shop's own prices (docs/economy-balance.md).
 - **THE TABS ARE BUTTONS** (`.action-button.secondary`) with a picture and a name, in a row that slides when it
-  is wider than the phone. The open one stays down on a green frame, as a switch that is on does.
+  is wider than the phone. The open one is a switch that is on, by the switches' own rules in `buttons.css`, and the
+  buttons are never redrawn, or they would have nothing to move from.
 - **EVERY AMOUNT HAS ITS RESOURCE'S OWN MARK BESIDE IT**, even under a big picture of the same thing.
 - **THE DEMON ANT'S CARD IS THE WHOLE ANT** on its Antarium painting, the one painting in the row.
 - **RESTORE PURCHASES IS IN SETTINGS.** Apple requires it (3.1.1) and does not say where.

@@ -246,7 +246,10 @@ it("has a button for each part of it, with a picture and a name, and one of them
   const tabs = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(".shoptab.action-button"));
   expect(tabs().map((t) => t.textContent)).toEqual(["Resources", "Chests", "Offers"]);
   for (const t of tabs()) expect(t.querySelector("img")?.getAttribute("src"), t.textContent!).toBeTruthy();
+  // The same buttons before and after: one that was replaced has nothing to move from.
+  const before = tabs();
   turnTo(root, "chests");
+  expect(tabs().every((t, i) => t === before[i]), "the tabs were drawn again").toBe(true);
   expect(tabs().filter((t) => t.classList.contains("on") && t.getAttribute("aria-selected") === "true").map((t) => t.dataset.tab)).toEqual(["chests"]);
 });
 
