@@ -97,35 +97,7 @@ export function grownColony(colony: number, won: boolean): number {
   return won ? from + winnings(from) : Math.max(COLONY_LEAST, from - losses(from));
 }
 
-const UNITS = [
-  { at: 1e12, suffix: "T" },
-  { at: 1e9, suffix: "B" },
-  { at: 1e6, suffix: "M" },
-  { at: 1e3, suffix: "K" },
-] as const;
-
-/**
- * A colony size as a player reads it: 940, 23K, 1.2M, 4.8B, 6T.
- *
- * One decimal only while the figure is under ten of its unit, because that is where the
- * decimal carries information — 1.2M is meaningfully different from 1.9M, and 457.3K is
- * three characters of noise. Truncated rather than rounded at the boundary, so a colony
- * of 999,900 reads as 999K and never as the 1000K that would follow 999K on screen.
- */
-export function compact(n: number): string {
-  const v = Math.max(0, Math.floor(n));
-  for (const { at, suffix } of UNITS) {
-    if (v < at) continue;
-    const scaled = v / at;
-    // Truncate to the digit shown, so the label never rounds UP past its own unit.
-    if (scaled < 10) {
-      const tenths = Math.floor(scaled * 10) / 10;
-      return `${tenths % 1 === 0 ? tenths.toFixed(0) : tenths.toFixed(1)}${suffix}`;
-    }
-    return `${Math.floor(scaled)}${suffix}`;
-  }
-  return String(v);
-}
+export { compact } from "../engine";
 
 /** The same figure written out in full, for a place with room for it. */
 export const exact = (n: number): string =>

@@ -156,6 +156,7 @@ it("writes a number in red when attacking it now would be the end of them", () =
   expect(ink()).toBe("#ff8579");
 });
 
-it("writes a number that will not fit on a tile in thousands", () => {
-  expect([brief(9999), brief(12_400)]).toEqual(["9999", "12k"]);
+it("writes a number that will not fit on a tile as every other screen does", () => {
+  expect([brief(9999), brief(12_400), brief(999_999), brief(1_000_000), brief(3.4e10), brief(1e17)])
+    .toEqual(["9999", "12K", "999K", "1M", "34B", "100TT"]);
 });

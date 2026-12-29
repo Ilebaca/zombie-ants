@@ -132,6 +132,17 @@ describe("compact figures", () => {
     expect(compact(6_000_000_000_000)).toBe("6T");
   });
 
+  it("goes on to the next unit after 999 of any, for ever", () => {
+    const units = ["", "K", "M", "B", "T", "TT", "TTT", "TTTT"];
+    units.forEach((unit, i) => {
+      expect(compact(1000 ** i)).toBe(`1${unit}`);
+      expect(compact(999 * 1000 ** i)).toBe(`999${unit}`);
+      expect(compact(999.99 * 1000 ** i)).toBe(`999${unit}`);
+      expect(compact(1.25 * 1000 ** i)).toBe(i ? `1.2${unit}` : "1");
+    });
+    for (const huge of [1e300, Infinity]) expect(compact(huge)).toMatch(/^\d{1,3}T+$/);
+  });
+
   /**
    * One decimal only under ten of a unit. Past that it is noise — 457.3K says nothing
    * 457K does not — and the shown digit is TRUNCATED so the label never rounds up past

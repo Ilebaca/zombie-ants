@@ -10,7 +10,7 @@
  * in a turn and puts it on a timeline, and until each thing's moment comes the picture is
  * the one before it, exactly as on the 9x9 (PROJECT_GUIDE.md §3).
  */
-import { INFINITE, canBeat, climbTile, key, leaveTrail, seeded } from "../engine";
+import { INFINITE, canBeat, climbTile, compact, key, leaveTrail, seeded } from "../engine";
 import type { AbilityKind, At, ClimbEvent, ClimbState, ClimbTile, SpeciesId } from "../engine";
 import { basicLook, nestArt } from "./art";
 import { countBadge, drawHiveCount, shade } from "./board";
@@ -588,8 +588,8 @@ export class ClimbView {
   tileShown(at: At): ClimbTile | undefined { return climbTile({ ...this.state, rows: this.rows }, at); }
 }
 
-/** A count as it fits on a tile. */
-export const brief = (n: number): string => (n < 10_000 ? String(n) : `${Math.round(n / 1000)}k`);
+/** A count as it fits on a tile: to the last ant for as long as there is room for that. */
+export const brief = (n: number): string => (n < 10_000 ? String(n) : compact(n));
 
 /* ------------------------------------------------------------------- THE MARKS */
 

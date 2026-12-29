@@ -6483,6 +6483,8 @@ im fighting": a long move once cost 6% a tile and a guard once bit whoever stopp
 and neither may come back. The lead is capped at five rows, so nobody runs further ahead than the
 screen can show.
 
+- **Numbers** are shortened in one place for the whole game, `engine/numbers.ts` `compact`: 999K, then
+  1M, 1B, 1T, 1TT, 1TTT. The board of Infinite writes up to 9,999 in full and then the same (`brief`).
 - `engine/infinite.ts` is all of the rules, seeded and pure like the rest of the engine. Its
   figures are NOT in `config.ts`, because that file is hashed into `rulesId` and changing it
   would part phones that are playing the same 9×9.

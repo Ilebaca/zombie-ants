@@ -13,7 +13,7 @@ import {
   startClimb, useClimbAbility,
 } from "../engine";
 import type { At, ClimbEvent, ClimbMove, ClimbState, PlayerMods, SpeciesId } from "../engine";
-import { REGIONS, exact, regionName } from "../platform";
+import { REGIONS, compact, exact, regionName } from "../platform";
 import type { Cue } from "../platform";
 import { ClimbView, LAND_ROWS } from "../render";
 import { abilityArtFor } from "./abilityart";
@@ -360,7 +360,7 @@ export function buildClimbResult(end: ClimbState, before: number, act: ClimbResu
     d.append(el("span", "fk", k), el("span", "fv", v));
     facts.appendChild(d);
   };
-  fact("Most troops", exact(end.most));
+  fact("Most troops", end.most < 1e6 ? exact(end.most) : compact(end.most));
   fact("Turns", exact(end.turn - 1));
 
   const acts = el("div", "resultacts"), minor = el("div", "resultminor");
