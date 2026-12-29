@@ -83,14 +83,16 @@ export function mountPopupScroll(
     if (target) target.scrollTop += delta;
   };
   const touchEnd = (): void => { touchY = null; captured = false; };
+  // Kept from here, because a page can be gone by the time its panel is told to go too.
+  const view = window;
   panel.addEventListener("wheel",wheel,{passive:false});
   panel.addEventListener("touchstart",touchStart,{passive:true});
   panel.addEventListener("touchmove",touchMove,{passive:false});
   panel.addEventListener("touchend",touchEnd,{passive:true});
   panel.addEventListener("touchcancel",touchEnd,{passive:true});
   page.addEventListener("scroll",update);
-  window.addEventListener("resize",update);
-  window.visualViewport?.addEventListener("resize",update);
+  view.addEventListener("resize",update);
+  view.visualViewport?.addEventListener("resize",update);
   const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
   resize?.observe(panel);
   update();
@@ -101,8 +103,8 @@ export function mountPopupScroll(
     active = false;
     resize?.disconnect();
     page.removeEventListener("scroll",update);
-    window.removeEventListener("resize",update);
-    window.visualViewport?.removeEventListener("resize",update);
+    view.removeEventListener("resize",update);
+    view.visualViewport?.removeEventListener("resize",update);
     panel.removeEventListener("wheel",wheel);
     panel.removeEventListener("touchstart",touchStart);
     panel.removeEventListener("touchmove",touchMove);
