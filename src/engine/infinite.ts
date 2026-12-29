@@ -43,6 +43,8 @@ export const INFINITE = {
   harder: 1 / 55,
   /** ...and then faster, so no colony is ever strong enough to climb for ever. */
   steeper: 1 / 170,
+  /** Finding the troops doubled gets this much rarer with every row climbed (`doubling`). */
+  rarer: 1 / 100,
   /** Points: a row climbed, a tile covered, a queen beaten. */
   rowPoints: 10,
   tilePoints: 1,
@@ -166,6 +168,13 @@ const unit = (row: number): number => 10 * INFINITE.growth ** Math.max(0, row);
 /** How far ahead of the food the enemies have pulled by a row. */
 const press = (row: number): number => INFINITE.easy + row * INFINITE.harder + (row * INFINITE.steeper) ** 2;
 
+/**
+ * How much of the first rows' chance of having the troops doubled is left by a row. It used to be all
+ * of it for ever, and that is a colony growing by 2% a row against enemies growing by 1.2: whoever went
+ * for every one of them was past being beaten by row 500, and climbed for as long as they liked.
+ */
+export const doubling = (row: number): number => 1 / (1 + Math.max(0, row) * INFINITE.rarer);
+
 const open = (): ClimbTile => ({ kind: "open", troops: 0, gain: 0 });
 
 export function climber(species: SpeciesId, mods: PlayerMods): Climber {
@@ -286,7 +295,8 @@ function makeRow(s: ClimbState, r: number): ClimbTile[] {
     if (roll < 0.5) set(at, "nest", pick(s, 0.9, 1.4), pick(s, 1.6, 2.4));
     else if (roll < 0.86) set(at, "food", 0, pick(s, 0.4, 0.8));
     else if (roll < 0.95) set(at, "cool", 0, 0);
-    else set(at, "double", 0, 0);
+    else if (nextRandom(s) < doubling(r)) set(at, "double", 0, 0);
+    else set(at, "food", 0, pick(s, 0.4, 0.8));
   }
   return passable(s, r, row);
 }

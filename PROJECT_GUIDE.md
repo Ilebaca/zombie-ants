@@ -6519,6 +6519,13 @@ white hairlines, barely there, more of them each turn (`ClimbView.cracked`).
 changing region every forty rows. It plays a turn back from its events and shows nothing
 before its moment, like the board.
 
+**Doubled troops get rarer with height** (`doubling`: one in about 35 rows at the foot, 70 at row 100,
+140 at row 300, and on like that). They used to come at the same rate for ever, which is 2% a row
+against enemies growing by 1.2, and a careful player reached 22,000 points with no way of losing.
+The balance test follows a colony that catches everything and never loses an ant: it must still fall
+behind. **Known and left alone:** the Army Ant's ability eats a share of enemies that keep growing,
+so it pulls ahead of the other colonies in long runs.
+
 **Balance is measured** with `npx tsx tools/infinite.ts [runs] [skill|upgrades|colony|score]`.
 Change a figure and run it. Rows climbed, the middle run of many: random taps about 2, one
 move at a time about 41, three moves ahead about 89 and five about 100; the three-ahead
