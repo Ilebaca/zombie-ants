@@ -6504,6 +6504,10 @@ screen can show.
   defence make every fight cost less; level and traits are attack, defence and cooldown as on the 9×9.
 - Each ability has a version for here (`CLIMB_ABILITY`), written under the ant as it is
   picked. They come back after eight turns, the tunnel after eleven.
+- **Venom Rain comes down anywhere on the screen, at random, and what it hits is gone**: a fifth of the
+  tiles between the lava and the top of what that phone shows (`ClimbView.highest`), empty ones
+  included, enemies, rocks, nests, queens and bad surprises alike, with nothing gained for them.
+  Their own trail, food, x2 and resting lava are never picked.
 - **It pays nothing.** `profile.climb` keeps the best score and row and that is all it writes.
 
 **Where they have been is a trail**, drawn like a vein along the way they went (`leaveTrail`),

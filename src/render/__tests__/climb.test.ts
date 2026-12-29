@@ -38,6 +38,15 @@ describe("where things are", () => {
     expect(view.hit(200, 4)!.r - state.lava).toBeGreaterThanOrEqual(10);
   });
 
+  it("knows the highest row there is to be seen under whatever is over the top of the board", () => {
+    for (const y of [0, 60, 130]) {
+      const top = view.highest(y), ts = 390 / INFINITE.width;
+      expect(view.hit(200, y + ts * 0.51)!.r).toBe(top);
+      expect(view.hit(200, y + ts * 0.49)!.r).toBeGreaterThanOrEqual(top);
+      expect(view.hit(200, y - ts * 0.51)?.r).toBe(top + 1);
+    }
+  });
+
   it("climbs with the lava, so the bottom row is always the next one to go", () => {
     pass(view.play(idle(state)) + 40);
     expect(view.hit(200, 760)!.r).toBe(state.lava);
@@ -71,6 +80,23 @@ describe("a turn, played back", () => {
     expect(view.tileShown({ c: 0, r: 2 })!.troops).toBe(20);
     pass(ms + 40);
     expect(view.tileShown({ c: 0, r: 2 })!.troops).toBe(10);
+  });
+
+  it("clears a tile when the venom lands on it, and not before", () => {
+    for (let c = 0; c < INFINITE.width; c++) for (let r = 1; r <= 6; r++) Object.assign(climbTile(state, { c, r })!, { kind: "rock" });
+    Object.assign(state, { species: "bullet", cooldown: 0 });
+    view.play([]);
+    pass(40);
+    const events = useClimbAbility(state)!, razed = events.filter((e) => e.type === "razed" && e.at.r >= 1 && e.at.r <= 6) as { at: { c: number; r: number } }[];
+    expect(razed.length).toBeGreaterThan(3);
+    const ms = view.cast("venom", events);
+    pass(60);
+    for (const { at } of razed) expect(view.tileShown(at)!.kind).toBe("rock");
+    pass(500);
+    const gone = razed.filter(({ at }) => view.tileShown(at)!.kind === "open").length;
+    expect(gone).toBeGreaterThan(0); expect(gone).toBeLessThan(razed.length);
+    pass(ms);
+    for (const { at } of razed) expect(view.tileShown(at)!.kind).toBe("open");
   });
 });
 

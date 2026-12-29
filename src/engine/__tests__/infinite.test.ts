@@ -328,6 +328,38 @@ describe("abilities", () => {
     expect([1, 2, 3, 4].map((r) => climbTile(s, { c: 0, r })!.troops)).toEqual([10, 10, 10, 20]);
   });
 
+  it("rains venom at random over the whole screen, and wipes out every tile it hits", () => {
+    const TOP = 9, hits = new Map<string, number>();
+    for (let seed = 1; seed <= 400; seed++) {
+      const s = bare("bullet");
+      s.rng = seed * 7919;
+      for (let r = s.lava + 1; r <= TOP + 3; r++) for (let c = 0; c < W; c++) put(s, c, r, (["ants", "guard", "nest", "rock", "storm", "queen", "open"] as const)[(c + r + 70) % 7]!, 50, 9);
+      put(s, 0, 2, "double"); put(s, 1, 2, "food", 0, 9); put(s, 2, 2, "cool"); put(s, 3, -1, "mine"); put(s, 3, 0, "mine");
+      const { troops, queens } = s, was = copyClimb(s), events = useClimbAbility(s, TOP)!;
+      expect(new Set(events.map((e) => e.type))).toEqual(new Set(["razed"]));
+      const razed = new Set<string>();
+      for (const e of events) {
+        if (e.type !== "razed") continue;
+        expect(climbTile(s, e.at)).toEqual({ kind: "open", troops: 0, gain: 0 });
+        expect(e.lost).toBe(climbTile(was, e.at)!.troops);
+        razed.add(`${e.at.c},${e.at.r}`);
+      }
+      expect(razed.size, "one tile hit twice").toBe(events.length);
+      // A fifth of the screen, and nothing else is touched.
+      expect(events.length / ((TOP - s.lava) * W)).toBeGreaterThan(0.17);
+      expect(events.length / ((TOP - s.lava) * W)).toBeLessThanOrEqual(0.2);
+      for (const [r, row] of s.rows) row.forEach((t, c) => { if (!razed.has(`${c},${r}`)) expect(t).toMatchObject({ kind: climbTile(was, { c, r })!.kind, troops: climbTile(was, { c, r })!.troops }); });
+      for (const at of razed) hits.set(at, (hits.get(at) ?? 0) + 1);
+      expect([s.troops, s.queens]).toEqual([troops, queens]);
+    }
+    // Anywhere: behind them, in front of them, both sides, the top row of the screen, and never past it.
+    const rows = [...hits.keys()].map((at) => Number(at.split(",")[1]));
+    expect([Math.min(...rows), Math.max(...rows)]).toEqual([bare("bullet").lava + 1, TOP]);
+    for (const spared of ["0,2", "1,2", "2,2", "3,0", "3,-1"]) expect(hits.has(spared), spared).toBe(false);
+    expect(hits.size).toBe((TOP - bare("bullet").lava) * W - 5);
+    for (const n of hits.values()) expect(n).toBeGreaterThan(40);
+  });
+
   it("scares off ants and guards, and not a queen", () => {
     const s = bare("demon");
     put(s, 2, 1, "guard", 9); put(s, 3, 1, "queen", 40, 50); put(s, 3, 2, "ants", 9);

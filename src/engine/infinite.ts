@@ -64,6 +64,9 @@ export const INFINITE = {
   shield: 0.6,
   abilityRows: 3,
   tunnelRows: 2,
+  /** How much of what is on the screen the venom comes down on, and the rows that is when nobody says. */
+  venom: 0.2,
+  screen: 11,
 } as const;
 
 /** What stands on a tile. `mine` is ground the ants have already covered. */
@@ -159,6 +162,8 @@ export type ClimbEvent =
   | { type: "gain"; at: At; kind: ClimbKind; amount: number; troops: number }
   | { type: "surprise"; at: At; kind: "cool" | "double" | "storm" | "quake" }
   | { type: "hurt"; at: At; lost: number; left: number }
+  /** Everything that was on a tile is gone. `lost` is how many enemies that was, if any. */
+  | { type: "razed"; at: At; lost: number }
   | { type: "hatch"; amount: number; troops: number }
   | { type: "lava"; rows: number }
   | { type: "over" };
@@ -512,14 +517,17 @@ export const CLIMB_ABILITY: Record<AbilityKind, string> = {
   fire: `Burns the next ${INFINITE.abilityRows} rows: every enemy there loses half its troops.`,
   swarm: "Eats a fifth of every enemy within two tiles and adds them to yours.",
   fortify: `A shield moves with you: fights cost 40% less for ${INFINITE.shieldTurns} turns.`,
-  venom: "Venom rains ahead: ten enemies lose half their troops.",
+  venom: "Venom rains at random over the whole screen, and wipes out whatever is on every tile it hits.",
   flee: "The enemies in front of you panic and run, up to two rows ahead.",
 };
 
 export const climbReady = (s: ClimbState): boolean => !s.over && s.cooldown === 0 && !s.dug;
 
-/** Use it. It costs no turn, exactly as on the 9x9, and null means it cannot be used yet. */
-export function useClimbAbility(s: ClimbState): ClimbEvent[] | null {
+/**
+ * Use it. It costs no turn, exactly as on the 9x9, and null means it cannot be used yet. `top` is the
+ * highest row on the player's screen, for the one that comes down anywhere on it.
+ */
+export function useClimbAbility(s: ClimbState, top = s.lava + INFINITE.screen): ClimbEvent[] | null {
   if (!climbReady(s)) return null;
   const events: ClimbEvent[] = [];
   const kind = SPECIES[s.species].ability.kind;
@@ -552,13 +560,19 @@ export function useClimbAbility(s: ClimbState): ClimbEvent[] | null {
       break;
     }
     case "venom": {
-      const near = around(s, INFINITE.width, 1, 5).filter((at) => {
-        const t = climbTile(s, at);
-        return !!t && hostile(t);
-      });
-      for (let i = 0; i < 10 && near.length; i++) {
-        const [at] = near.splice(nextInt(s, near.length), 1);
-        if (at) hurt(at, 0.5);
+      // Anywhere at all, over empty ground too: it is not aimed. Only their own trail and what is
+      // there to be picked up are spared. A nest or a queen goes with everything it was worth.
+      const pool: At[] = [];
+      for (let r = s.lava + 1; r <= Math.min(s.next - 1, Math.max(s.r + 1, top)); r++) {
+        for (const [c, t] of (s.rows.get(r) ?? []).entries()) {
+          if (!["mine", "food", "cool", "double"].includes(t.kind) && (c !== s.c || r !== s.r)) pool.push({ c, r });
+        }
+      }
+      for (let left = Math.round(pool.length * INFINITE.venom); left > 0; left--) {
+        const [at] = pool.splice(nextInt(s, pool.length), 1), row = at && s.rows.get(at.r);
+        if (!row) continue;
+        events.push({ type: "razed", at, lost: row[at.c]?.troops ?? 0 });
+        row[at.c] = open();
       }
       break;
     }

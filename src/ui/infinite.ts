@@ -236,7 +236,9 @@ export class InfiniteScreen {
 
   private cast(): void {
     if (this.view.busy || this.state.over) return;
-    const events = useClimbAbility(this.state);
+    // What comes down anywhere on the screen has to know how much of the board that is.
+    const under = this.bar.getBoundingClientRect().bottom - this.root.getBoundingClientRect().top;
+    const events = useClimbAbility(this.state, this.view.highest(under));
     if (!events) { this.opts.play("deny"); return; }
     const { kind } = SPECIES[this.opts.species].ability;
     this.opts.play(`cast-${kind}`);

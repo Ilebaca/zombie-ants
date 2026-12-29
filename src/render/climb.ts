@@ -138,6 +138,11 @@ export class ClimbView {
   get busy(): boolean { return boardNow() < this.busyUntil; }
 
   hit(x: number, y: number): At | null { return this.layout.hit(x, y); }
+  /** The highest row of which half or more is to be seen below `y`, where whatever is over the top of the board ends. */
+  highest(y: number): number {
+    const { layout } = this;
+    return Math.floor((layout.height - layout.band - y) / layout.ts + layout.from - 0.5);
+  }
 
   /** Play a turn back. Returns how long it takes, in milliseconds. */
   play(events: readonly ClimbEvent[]): number {
@@ -183,9 +188,11 @@ export class ClimbView {
   /** An ability, over the board it was used on. Returns when the last of it lands. */
   cast(kind: AbilityKind, events: readonly ClimbEvent[]): number {
     const from = { c: this.state.c, r: this.state.r }, now = boardNow();
-    const hits: Hit[] = events.filter((e) => e.type === "hurt").map((e, i) => ({
+    const struck = events.filter((e) => e.type === "hurt" || e.type === "razed");
+    const hits: Hit[] = struck.map((e, i) => ({
       at: e.at, from,
-      lands: this.reduced ? 0 : 260 + Math.min(620, 70 * i + 60 * Math.abs(e.at.r - from.r)),
+      // What comes down at random comes down in no order, all over the place.
+      lands: this.reduced ? 0 : 260 + (e.type === "razed" ? (620 * i) / struck.length : Math.min(620, 70 * i + 60 * Math.abs(e.at.r - from.r))),
     }));
     // The ones that hurt nobody still land on somebody: on the ants themselves.
     if (!hits.length) hits.push({ at: from, from, lands: this.reduced ? 0 : 300 });
@@ -193,14 +200,13 @@ export class ClimbView {
     const { shake, ms } = SPELLS[kind];
     this.impact.shake(shake.reach, shake.ms, shake.after);
     let last = 0;
-    for (const hit of hits) {
-      const e = events.find((x) => x.type === "hurt" && x.at === hit.at);
-      if (e?.type !== "hurt") continue;
-      last = Math.max(last, hit.lands);
-      this.beats.push({ at: now + hit.lands, run: () => {
-        const t = this.rows.get(e.at.r)?.[e.at.c];
-        if (t) t.troops = e.left;
-        this.float(e.at, `-${brief(e.lost)}`, BAD);
+    for (const [i, e] of struck.entries()) {
+      const { lands } = hits[i] as Hit;
+      last = Math.max(last, lands);
+      this.beats.push({ at: now + lands, run: () => {
+        const row = this.rows.get(e.at.r), t = row?.[e.at.c];
+        if (e.type === "razed") { if (row) row[e.at.c] = { kind: "open", troops: 0, gain: 0 }; } else if (t) t.troops = e.left;
+        if (e.lost) this.float(e.at, `-${brief(e.lost)}`, BAD);
       } });
     }
     for (const e of events) {
