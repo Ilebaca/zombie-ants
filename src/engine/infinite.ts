@@ -44,7 +44,7 @@ export const INFINITE = {
   /** ...and then faster, so no colony is ever strong enough to climb for ever. */
   steeper: 1 / 170,
   /** Finding the troops doubled gets this much rarer with every row climbed (`doubling`). */
-  rarer: 1 / 100,
+  rarer: 1 / 150,
   /** Points: a row climbed, a tile covered, a queen beaten. */
   rowPoints: 10,
   tilePoints: 1,
