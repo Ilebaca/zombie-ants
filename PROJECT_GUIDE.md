@@ -1112,6 +1112,8 @@ each day."
   - **"NEVER THE SAME KIND TWICE" HAD TO GO.** It was right at three a day and is
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
+- **THE PICTURE IS OVER ITS NAME**, asked for directly once there were pictures: "images and title with vertical alignment
+  instead of horizontal." Next to each other was for a small mark.
 - **EVERY KIND HAS ITS PICTURE** (`ui/quest-art/<kind>.webp`, `questPicture`), made for it, and the
   ones about an ant have that ant's (`ant-<ant>.webp`).
 - **FORTY-FIVE SINCE, asked for directly**: "maybe just add more. Update with all the new things we added." Ranked, Wild

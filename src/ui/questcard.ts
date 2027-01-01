@@ -10,6 +10,8 @@
  * more square. Icon and title next to eachother, 0/5 dont need it's own separate block.
  * Reward needs to be bigger."
  *
+ * And since there are pictures: "images and title with vertical alignment instead of horizontal."
+ *
  * THREE STATES, AND THE TILE ITSELF IS THE CONTROL.
  *   - RUNNING: the app's ordinary dark card. (It was white for one build and came
  *     straight back — "I don't like it being entirely white, make it gray as usual.")
@@ -106,8 +108,7 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
   }
   if (state.claimed) card.classList.add("done");
 
-  // THE MARK AND THE NAME ARE ONE LINE, asked for directly. They are one fact — what
-  // this objective is — and the mark in a box of its own was a second object beside it.
+  // The picture, and its name under it.
   const head = el("div", "dqc-head");
   const picture = questPicture(def), mark = picture ?? el("span", "dqc-ic");
   if (!picture) mark.appendChild(icon(def.icon, 18));

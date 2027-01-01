@@ -1754,7 +1754,7 @@ describe("legacy markup parity", () => {
    *
    * The legacy `.qcard` is a wide dark row with the progress count in a bordered block
    * of its own; ten of those is a list to scroll. Asked for directly: two in a row,
-   * squarer, the mark and the name on one line, the count on the bar, a bigger reward,
+   * squarer, the picture over the name, the count on the bar, a bigger reward,
    * and a white fill with black text.
    */
   it("draws the day's objectives as square tiles, two in a row", () => {
@@ -1766,9 +1766,9 @@ describe("legacy markup parity", () => {
     expect(root.querySelector(".qcard"), "the legacy dark row is back").toBeNull();
 
     const tile = root.querySelector(".dqc")!;
-    // The mark and the name share a line, and the count rides on the bar.
+    // The picture is over the name, and the count rides on the bar.
     expect(tile.querySelector(".dqc-head > .dqc-art"), "the picture left the name's line").toBeTruthy();
-    expect(tile.querySelector(".dqc-head .dqc-name")?.textContent?.length).toBeGreaterThan(6);
+    expect(tile.querySelector(".dqc-head > .dqc-art + .dqc-name")?.textContent?.length).toBeGreaterThan(6);
     expect(tile.querySelector(".dqc-bar .dqc-count")?.textContent).toMatch(/^\d+\/\d+$/);
     expect(tile.querySelector(".dqc-pay"), "a tile that says nothing about its reward")
       .toBeTruthy();

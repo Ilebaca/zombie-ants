@@ -9421,12 +9421,11 @@ body,
      the exclamation hangs off its corner. */
   overflow: visible;
 }
-/* THE MARK AND THE NAME ARE ONE LINE. The mark keeps a tinted disc so it is
-   still a mark rather than a glyph in the sentence, but it is no longer a
-   box beside the text — it is the first thing ON the line. */
-.dqc-head { display: flex; align-items: center; gap: 8px; }
+/* THE PICTURE, AND ITS NAME UNDER IT, asked for directly: "images and title with vertical
+   alignment instead of horizontal." They were on one line while the picture was a small mark. */
+.dqc-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 /* The picture is a card of its own, so there is nothing behind it. */
-.dqc-art { flex: none; width: clamp(40px, 13cqw, 56px); height: clamp(40px, 13cqw, 56px); object-fit: contain; user-select: none; }
+.dqc-art { flex: none; width: min(100%, 36cqw, 176px); height: auto; aspect-ratio: 1; object-fit: contain; user-select: none; }
 .dqc-ic {
   flex: none;
   display: grid;
@@ -9450,6 +9449,7 @@ body,
   color: var(--hud-ink);
   text-shadow: none !important;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* ---- THE BAR, WITH THE COUNT ON IT ----
    "0/5 dont need it's own separate block": it is a reading OF the bar, so it
@@ -9582,6 +9582,7 @@ body,
 .dqc.done .dqc-art { filter: grayscale(1) brightness(.6); }
 .dqc.done .dqc-bar > i { background: #3f4753; }
 .dqc-reset {
+  text-align: center;
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--hud-mute);
