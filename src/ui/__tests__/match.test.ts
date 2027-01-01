@@ -12,13 +12,15 @@
  */
 import { describe, expect, it, vi, beforeAll, afterEach } from "vitest";
 import {
-  createGame, defaultContext, NEUTRAL_MODS, SPECIES, seeded, snapshot,
+  allTiles, armyOf, createGame, defaultContext, NEUTRAL_MODS, SPECIES, seeded, snapshot,
 } from "../../engine";
 import type { EngineEvent, GameState, Move, SpeciesId, Tile } from "../../engine";
 import type { LiveMatch, LiveMatchScreen, Verdict } from "../../platform/online/live-match";
 import type { OpponentSource } from "../opponent";
 import { MatchScreen, loudestOf, thinkingTime } from "../match";
 import { RemoteOpponent } from "../opponent";
+import type { BoardRenderer } from "../../render";
+import { SPELLS } from "../../render/spells";
 import { AbilityBlocks, SHOWN_MS } from "../ability-blocks";
 import { abilityArtFor } from "../abilityart";
 
@@ -445,6 +447,49 @@ describe("the opening", () => {
     w.host.querySelector<HTMLButtonElement>("#bEnd")?.click();
     expect(w.state.current).toBe("ai");
     expect(block(w, "you").classList.contains("in"), "it never went back").toBe(false);
+    w.screen.destroy();
+  });
+
+  /** The board's own clock with the rest of them, for what is drawn over a moment. */
+  const CLOCKS = ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "performance", "Date"] as NonNullable<Parameters<typeof vi.useFakeTimers>[0]>["toFake"];
+
+  it("shows an ability before anything it did, and takes no tap in the meantime", async () => {
+    vi.useFakeTimers({ toFake: CLOCKS });
+    const w = watch(undefined, { you: "carpenter", ai: "fire" });
+    w.state.current = "you";
+    w.state.cooldown.you = 0;
+    w.screen.start();
+    opened(w);
+    await vi.advanceTimersByTimeAsync(4000);
+    const { renderer } = w.screen as unknown as { renderer: BoardRenderer };
+    const army = (): string => w.host.querySelector("#youArmy")!.textContent!, was = army(), had = armyOf(w.state, "you");
+    const hit = vi.spyOn(renderer, "hit").mockReturnValue(null), tap = (): void => {
+      w.host.querySelector("canvas")!.dispatchEvent(new Event("pointerdown"));
+    };
+    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
+    expect(armyOf(w.state, "you"), "nobody was added to anything").toBeGreaterThan(had);
+    await vi.advanceTimersByTimeAsync(SPELLS.fortify.ms - 60);
+    expect(army(), "it was counted before it was seen").toBe(was);
+    tap();
+    expect(hit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(120);
+    expect(army()).toContain(`${armyOf(w.state, "you")} /`);
+    tap();
+    expect(hit).toHaveBeenCalledTimes(1);
+    w.screen.destroy();
+  });
+
+  it("does not end on an ability until it has been seen to end it", async () => {
+    vi.useFakeTimers({ toFake: CLOCKS });
+    const w = await readied();
+    const { renderer } = w.screen as unknown as { renderer: BoardRenderer }, wash = vi.spyOn(renderer, "floodWin");
+    for (const t of allTiles(w.state)) if (t.owner === "ai" && t.struct !== "nest") Object.assign(t, { owner: null, struct: null, soldiers: 0 });
+    w.host.querySelector<HTMLButtonElement>("#bAbility")?.click();
+    w.screen.conclude("you", "nest");
+    await vi.advanceTimersByTimeAsync(SPELLS.fire.ms - 60);
+    expect([wash.mock.calls.length, renderer.casting > 0]).toEqual([0, true]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(wash).toHaveBeenCalledTimes(1);
     w.screen.destroy();
   });
 

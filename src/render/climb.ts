@@ -28,6 +28,8 @@ import { canvasFont } from "./typography";
 const TAU = Math.PI * 2;
 /** How long a tile takes to cross, a fight takes to settle, and the lava takes to rise. */
 export const STEP_MS = 150, FIGHT_MS = 170, LAVA_MS = 340, SINK_MS = 900;
+/** The most there is between the first and the last thing an ability did. */
+const SPREAD_MS = 260;
 /** Rows before the country changes. */
 export const LAND_ROWS = 40;
 /** How much of a row the lava's edge stands above the band at the foot of the screen. */
@@ -185,7 +187,7 @@ export class ClimbView {
     return t - start;
   }
 
-  /** An ability, over the board it was used on. Returns when the last of it lands. */
+  /** An ability, over the board it was used on, and then what it did. Returns when that has been seen. */
   cast(kind: AbilityKind, events: readonly ClimbEvent[]): number {
     const from = { c: this.state.c, r: this.state.r }, now = boardNow();
     const struck = events.filter((e) => e.type === "hurt" || e.type === "razed");
@@ -196,14 +198,13 @@ export class ClimbView {
     }));
     // The ones that hurt nobody still land on somebody: on the ants themselves.
     if (!hits.length) hits.push({ at: from, from, lands: this.reduced ? 0 : 300 });
-    this.spells.begin({ kind, owner: "you", from, hits, also: [], t: now });
+    this.spells.begin({ kind, owner: "you", from, hits, t: now });
     const { shake, ms } = SPELLS[kind];
     this.impact.shake(shake.reach, shake.ms, shake.after);
-    let last = 0;
+    // All of it once the ability has played, near enough together to be one thing.
+    const over = this.reduced ? 0 : ms, after = (i: number): number => over + (this.reduced ? 0 : Math.min(SPREAD_MS, i * 22));
     for (const [i, e] of struck.entries()) {
-      const { lands } = hits[i] as Hit;
-      last = Math.max(last, lands);
-      this.beats.push({ at: now + lands, run: () => {
+      this.beats.push({ at: now + after(i), run: () => {
         const row = this.rows.get(e.at.r), t = row?.[e.at.c];
         if (e.type === "razed") { if (row) row[e.at.c] = { kind: "open", troops: 0, gain: 0 }; } else if (t) t.troops = e.left;
         if (e.lost) this.float(e.at, `-${brief(e.lost)}`, BAD);
@@ -213,12 +214,12 @@ export class ClimbView {
       if (e.type !== "gain" && e.type !== "surprise") continue;
       // What a tile gave, where it was and as it goes. Anything else comes to the ants, once it is over.
       const of = struck.findIndex((x) => x.type === "razed" && x.at.c === e.at.c && x.at.r === e.at.r);
-      this.beats.push({ at: now + (hits[of]?.lands ?? last), run: () => {
+      this.beats.push({ at: now + after(of < 0 ? struck.length : of), run: () => {
         if (e.type === "gain") { this.count(e.troops); this.float(e.at, `+${brief(e.amount)}`, GOOD); } else if (e.kind === "cool") this.freeze();
         if (of >= 0) this.opts.onBeat?.(e);
       } });
     }
-    this.busyUntil = now + (this.reduced ? 0 : Math.min(ms, last + 350));
+    this.busyUntil = now + (this.reduced ? 0 : after(struck.length) + 60);
     this.beats.push({ at: this.busyUntil, run: () => this.sync() });
     return this.busyUntil - now;
   }

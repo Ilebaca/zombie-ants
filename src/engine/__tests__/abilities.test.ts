@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankGame, put } from "./helpers";
 import {
-  BUD_MIN, BUD_SHARE, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, PROD, incomeOf, runProduction,
+  BUD_MIN, BUD_SHARE, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, PROD, VENOM_TURNS, incomeOf, runProduction,
   NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, isHiveTerrain, createGame,
   moveOrAttack, defaultContext, recomputeConnectivity, snapshot, restore, startTurn, tile,
   addEffect, tunnelTargets, hiveCells, setHiveDefence, abilityLasting, abilitySpendsTurn, endTurn, FIRE_BITE, VENOM_BITE,
@@ -752,7 +752,7 @@ describe("whether an ability is still going on", () => {
   };
   const both = { you: mods(), ai: mods() };
 
-  it.each([["leafcutter", LEAF_TURNS], ["bullet", 3], ["carpenter", 3]] as const)("lasts for %s until its turns are up", (species, turns) => {
+  it.each([["leafcutter", LEAF_TURNS], ["bullet", VENOM_TURNS - 1], ["carpenter", 3]] as const)("lasts for %s until its turns are up", (species, turns) => {
     const s = cast(species);
     for (let i = 0; i < turns; i++) {
       expect(abilityLasting(s, "you"), `over after ${i}`).toBe(true);
@@ -784,10 +784,31 @@ describe("fire and venom hurt as they land", () => {
     const hit = cast.filter((e) => e.type === "effectDamage" && e.owner === "ai");
     expect(hit.length).toBeGreaterThan(0);
     const bites = (events: EngineEvent[]): number => events.filter((e) => e.type === "effectDamage" && e.owner === "ai").length;
-    // The enemy's turn straight after is the round that has been paid for already.
+    // And the other two at the start of the enemy's next two turns, with none gone by in between.
     const turns = Array.from({ length: 8 }, () => bites(endTurn(s, both)));
-    expect(turns).toEqual([0, 0, hit.length, 0, hit.length, 0, 0, 0]);
+    expect(turns).toEqual([hit.length, 0, hit.length, 0, 0, 0, 0, 0]);
     for (const e of hit) if (e.type === "effectDamage") expect(e.lost).toBe(VENOM_BITE);
+  });
+
+  it("bites the wild three times too, at the start of the turns of whoever cast it", () => {
+    const s = withSpecies("bullet"), both = { you: mods(), ai: mods() };
+    for (const t of allTiles(s)) if (t.terrain === "ground") t.guard = 60;
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: 10 });
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers: 50 });
+    const wild = (events: EngineEvent[]): number => events.filter((e) => e.type === "effectDamage" && e.owner === null).length;
+    const hit = wild(activateAbility(s, "you", mods()));
+    expect(hit).toBeGreaterThan(0);
+    expect(Array.from({ length: 8 }, () => wild(endTurn(s, both)))).toEqual([0, hit, 0, hit, 0, 0, 0, 0]);
+  });
+
+  it("burns what it caught once, and goes on burning until the turn comes back", () => {
+    const s = besieged("fire", 100), both = { you: mods(), ai: mods() };
+    activateAbility(s, "you", mods());
+    expect(s.effects.some((e) => e.kind === "fire")).toBe(true);
+    expect(endTurn(s, both).some((e) => e.type === "effectDamage")).toBe(false);
+    expect(s.effects.some((e) => e.kind === "fire")).toBe(true);
+    endTurn(s, both);
+    expect(s.effects.some((e) => e.kind === "fire")).toBe(false);
   });
 
   it("is softened by the gland of the colony it lands on", () => {

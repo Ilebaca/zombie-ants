@@ -381,6 +381,13 @@ export function snapshot(state: GameState): Snapshot {
   };
 }
 
+/** The board as it is now, on its own: nothing that happens to the other one reaches it. */
+export function boardCopy(state: GameState): GameState {
+  const copy = { ...state, grid: state.grid.map((row) => [...row]) };
+  restore(copy, snapshot(state));
+  return copy;
+}
+
 export function restore(state: GameState, snap: Snapshot): void {
   let i = 0;
   for (const row of state.grid) {

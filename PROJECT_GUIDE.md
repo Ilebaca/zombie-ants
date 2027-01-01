@@ -1609,9 +1609,13 @@ picture begins to pull back (`LET_GO`), and anything drawn over a moment is draw
 motion had left 0.7s ahead, and the wash began with half the board already taken.
 
 **WHAT AN ABILITY LOOKS LIKE** (`render/spells.ts`): eight of them, drawn over the whole board
-from the clock alone. The engine has already finished, so a tile a cast changes is HELD BACK
-until the thing that changes it lands (`holding`, `after`), and captures, routs, buds and
-galleries wait the same way (`render/animate.ts`). Each has its own shake (`SPELLS`), its own
+from the clock alone. **IT IS SEEN FIRST AND FELT AFTER**, asked for directly: "it should first
+show the animation and then it should deal damage, break veins, destroy tiles, etc whatever it
+hits." The engine has already finished, so whoever plays a batch hands the renderer a
+`boardCopy` from before it, and that board is what is shown (`BoardRenderer.shown`, the armies
+at the top too) until the ability is over. Then everything it did happens at once (`land`). A
+tap is not taken while it plays, because it would land on a board nobody can see, and a match
+an ability won is finished after it. Infinite waits the same way (`ClimbView.cast`). Each has its own shake (`SPELLS`), its own
 sound and its own buzz (`cast-<kind>` in `platform/feedback.ts`). None of it plays, and nothing
 is held back, for reduced motion.
 
@@ -1695,9 +1699,10 @@ provisional and say so if asked.
 - A gallery mouth grows `GALLERY_GROWTH` more than its ground, and a tile behind a garden
   `GARDEN_GROWTH` more (`abilityGrowth`). A Pharaoh buds from 20 troops, and onto its own
   trail when there is no open ground.
-- **Fire and venom hurt AS THEY LAND** (`strikeEffect`), asked for directly. That bite is the
-  first of the ones they always took, never an extra: `TileEffect.struck` lets the round it was
-  cast in go by, so venom is still three bites and fire still one.
+- **Fire and venom hurt AS THEY LAND** (`strikeEffect`), and after that **AT THE START OF EVERY
+  TURN**, both asked for directly. The bite of the cast is the first of them, never an extra: venom
+  is three bites, as it lands and at the start of the next two turns of the colony it is on, and
+  fire is one. It used to let the first of those turns go by.
 - **TROOPS LOST ON A TILE THAT HELD ARE COUNTED DOWN IN RED** (`render/toll.ts`): a beaten off
   attack, fire, venom, the Army Ant's bite and the Hive coming back. The number keeps its old
   value until the blow lands. `animate` tells it of each blow (`toll.hit`) and it works out the
@@ -6310,17 +6315,17 @@ equipping automatically. Slots on species and Anthill retain the badge silhouett
 Fuse spares shows its title and available options, without explanatory description.
 
 
-### Crystal collection recording (17 November 2026)
+### Collection recording (17 November 2026, every resource since 1 January 2027)
 
 The supplied Crystal_Collect_Detailed.wav is preserved as public/audio/crystal-collect.wav
-(0.82 seconds, mono PCM). SOUNDS maps only crystalCollect to that recording. WebFeedback
+(0.82 seconds, mono PCM). SOUNDS maps only collect to that recording. WebFeedback
 prefetches and decodes manifest cues on unlock; pending/failed recordings use synthesis
 without delayed playback. Sound/mute and app suspension still use the common audio device.
 The offline worker precaches the file, including before the first collection.
-ProfileStore.onCrystalCollected emits once after a persisted increase in pheromone,
+ProfileStore.onCollected emits once after a persisted increase in crystals, mycelium, larva or honey,
 covering quest/level/road rewards, gifts, mail, purchases and daily challenge rewards.
-Reading/restoring saves, account switches, spending, failed claims and other currencies
-emit nothing. App subscribes only to the current profile and unsubscribes on sign-out,
+Reading/restoring saves, account switches, spending, failed claims and a colony that
+grew emit nothing. App subscribes only to the current profile and unsubscribes on sign-out,
 account change and destroy. Presentation failures never undo or interrupt a saved reward.
 
 

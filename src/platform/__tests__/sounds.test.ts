@@ -17,7 +17,7 @@ describe("the sound manifest", () => {
    * files" is exactly the kind of half-done change that would otherwise ship silent.
    */
   it("ships the supplied crystal cue while leaving other sounds synthesised", () => {
-    expect(SOUNDS.cues).toEqual({crystalCollect: "audio/crystal-collect.wav"});
+    expect(SOUNDS.cues).toEqual({collect: "audio/crystal-collect.wav"});
     expect(Object.keys(SOUNDS.tracks ?? {}), "a bed names a file that is not in the repo").toEqual([]);
   });
 

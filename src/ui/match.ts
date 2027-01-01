@@ -6,7 +6,7 @@
  * decides what to show, what to say, and when to hand the turn over.
  */
 import {
-  actionTargets, canActFrom, otherPlayer, endTurn, incomeOf, armyOf, moveOrAttack,
+  actionTargets, boardCopy, canActFrom, otherPlayer, endTurn, incomeOf, armyOf, moveOrAttack,
   rally, speciesOf, tileAt, travel, distance, isConnected,
   abilityLasting, abilityReady, abilitySpendsTurn, activateAbility, sparePool, tunnelTargets,
   nestTile,
@@ -332,6 +332,7 @@ export class MatchScreen {
       looks: opts.looks,
       ground: opts.ground,
       onPlaced: (board) => this.placeBlocks(board),
+      onLanded: () => this.refreshHUD(),
     });
     const main = this.canvas.parentElement ?? this.root, { species } = opts.state;
     this.blocks = new AbilityBlocks(main, { you: speciesOf(species.you).ability, ai: speciesOf(species.ai).ability },
@@ -997,13 +998,13 @@ export class MatchScreen {
       return;
     }
 
-    const events = activateAbility(s, "you", this.opts.mods.you, { foe: this.opts.mods.ai });
+    const before = boardCopy(s), events = activateAbility(s, "you", this.opts.mods.you, { foe: this.opts.mods.ai });
     if (events.length) this.remember(true, { do: "ability" });
     if (!events.length) {
       return;
     }
     this.opts.onAbilityCast?.(ability.kind);
-    this.act(events);
+    this.act(events, before);
     this.clearSelection();
     this.refreshHUD();
     if (s.over) this.finish();
@@ -1082,10 +1083,10 @@ export class MatchScreen {
   private get mine(): boolean { return this.yours && !this.paused; }
 
   /** Something the player did, on their own turn. */
-  private act(events: readonly EngineEvent[]): void {
+  private act(events: readonly EngineEvent[], before?: GameState): void {
     this.seen = { at: Date.now(), ms: watchMs(events) };
     this.clearTip();
-    this.consume(events);
+    this.consume(events, before);
   }
 
   /**
@@ -1162,10 +1163,11 @@ export class MatchScreen {
     // Whatever was left on their clock is not this player's: once the board says it is their
     // turn, a tick from it would hand the new turn straight back.
     this.stopTimer();
+    const before = boardCopy(this.state);
     adopt(this.state, thought.next);
     this.remember(false, ...thought.moves);
     const events = thought.events;
-    this.consume(events);
+    this.consume(events, before);
     this.refreshHUD();
     // Let the reveal finish before handing over — flipping the turn mid-sweep cuts the
     // animation off. A turn that CAST and then marched plays for a beat longer, because the
@@ -1219,6 +1221,12 @@ export class MatchScreen {
 
   private finish(): void {
     if (this.finishing) return;
+    // One that an ability ended is not over until it has been seen to end it.
+    const { casting } = this.renderer;
+    if (casting) {
+      this.endTimer ??= window.setTimeout(() => { this.endTimer = null; this.renderer.land(); this.finish(); }, casting);
+      return;
+    }
     if (this.opts.live && !this.opts.live.verdict && !this.conceded) {
       // This board says it is over; the server says so too in a moment, or puts it right.
       this.clearTimers();
@@ -1269,6 +1277,7 @@ export class MatchScreen {
     this.thinking.abort();
     this.thinking = new AbortController();
     this.clearTimers();
+    this.renderer.land();
     adopt(this.state, state);
     this.moves = [...moves];
     this.opts.onProgress?.();
@@ -1316,15 +1325,14 @@ export class MatchScreen {
     this.finish();
   }
 
-  /** An ability is heard as it is seen, and a march behind it when its turn comes. */
+  /** An ability is heard as it is seen, then what it did, or the march behind it when its turn comes. */
   private hear(events: readonly EngineEvent[]): void {
-    const wait = actGapOf(events);
+    const wait = actGapOf(events) || this.renderer.casting;
     for (const e of events) {
       if (e.type !== "abilityCast") continue;
       this.used = e.owner;
       this.blocks.show(e.owner);
       this.cue(`cast-${e.kind}`);
-      if (!wait) return;                     // whatever else is in it, the ability did
     }
     if (!wait) { this.cue(loudestOf(events)); return; }
     this.soundTimer = window.setTimeout(() => { this.soundTimer = null; this.cue(loudestOf(events)); }, wait);
@@ -1347,7 +1355,8 @@ export class MatchScreen {
     // A tap during the opening skips it. Sitting through the same opening every match is
     // the fastest way to make an animation hated.
     if (this.introTimer) { this.openMatch(); return; }
-    if (!this.mine) return;
+    // While an ability plays the board on the screen is not the one a tap would land on.
+    if (!this.mine || this.renderer.casting) return;
     const at = this.renderer.hit(e.clientX, e.clientY);
     if (!at) return;
     this.tap(at);
@@ -1361,6 +1370,7 @@ export class MatchScreen {
       if (!this.valid.some((v) => v.c === at.c && v.r === at.r)) {
         return;
       }
+      const before = boardCopy(this.state);
       const events = activateAbility(this.state, "you", this.opts.mods.you, { target: at, foe: this.opts.mods.ai });
       this.setMode("go");
       if (!events.length) {
@@ -1368,7 +1378,7 @@ export class MatchScreen {
       }
       this.opts.onAbilityCast?.("tunnel");
       this.remember(true, { do: "ability", at });
-      this.act(events);
+      this.act(events, before);
       this.refreshHUD();
       // Tunnelling spends the turn — `abilitySpendsTurn` in the engine owns that rule, and
       // the AI obeys the same one. The walkthrough keeps the turn, as everywhere else here.
@@ -1591,7 +1601,8 @@ export class MatchScreen {
   /* ------------------------------------------------------------------------- HUD */
 
   private refreshHUD(): void {
-    const s = this.state;
+    // The armies are counted as the board is showing them, and the button is always up to date.
+    const { state } = this, s = this.renderer.shown;
     this.updateTimerUI();
     this.el.youArmy.textContent = `${armyOf(s, "you")} / +${incomeOf(s, "you", this.opts.mods.you)}`;
     this.el.aiArmy.textContent = `${armyOf(s, "ai")} / +${incomeOf(s, "ai", this.opts.mods.ai)}`;
@@ -1611,18 +1622,18 @@ export class MatchScreen {
       this.el.hiveV.textContent = "Lvl " + s.hive.level;
     }
 
-    const ability = speciesOf(s.species.you).ability;
-    const ready = abilityReady(s, "you") && s.current === "you";
+    const ability = speciesOf(state.species.you).ability;
+    const ready = abilityReady(state, "you") && state.current === "you";
     const lb = this.el.bAbility.querySelector(".lb");
     if (lb) {
       // WORDS, not an hourglass. The turns left is the number a player is counting down,
       // and "3 turns" says what "⏳ 3" only implies — in a glyph the device chose.
-      const turns = s.cooldown.you;
+      const turns = state.cooldown.you;
       const status = turns > 0 ? `${turns} turn${turns === 1 ? "" : "s"}` : "ready";
       lb.replaceChildren(document.createTextNode(ability.name), el("b", undefined, status));
     }
     this.el.bAbility.classList.toggle("armed", ready || this.mode === "tunnel");
-    this.el.bAbility.classList.toggle("cool", s.cooldown.you > 0);
+    this.el.bAbility.classList.toggle("cool", state.cooldown.you > 0);
   }
 
   /**
@@ -1631,9 +1642,9 @@ export class MatchScreen {
    * The renderer goes first: it owns the dramatisation, and a listener must never be able to
    * delay or reorder what the player sees.
    */
-  private consume(events: readonly EngineEvent[]): void {
+  private consume(events: readonly EngineEvent[], before?: GameState): void {
     for (const e of events) if (e.type === "gameOver") this.endReason = e.reason;
-    this.renderer.consume(events as EngineEvent[]);
+    this.renderer.consume(events, before);
     this.hear(events);
     this.keepBlocks();
     this.opts.onEvents?.(events);

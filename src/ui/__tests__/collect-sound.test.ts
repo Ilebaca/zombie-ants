@@ -10,28 +10,33 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("crystal receipts", () => {
-  it("notifies once after persistence for a real gain, never for spending or other currencies", () => {
+describe("the sound of collecting", () => {
+  it("notifies once after persistence for a real gain of any of them, never for spending", () => {
     const memory = new MemoryStore(), store = new ProfileStore(memory);
     const heard: number[] = [];
-    const off = store.onCrystalCollected(() => {
+    const off = store.onCollected(() => {
       heard.push(new ProfileStore(memory).get().pheromone);
     });
     expect(heard).toEqual([]);
-    store.update(p => { p.mycel += 60; p.larva += 1; p.colony += 10; });
+    store.update(p => { p.colony += 10; p.xp += 5; });
     store.update(p => { p.pheromone += 100; });
     store.update(p => { p.pheromone -= 20; });
     store.update(p => { p.pheromone += 0; });
     expect(heard).toEqual([100]);
+    for (const one of ["mycel", "larva", "honey"] as const) store.update(p => { p[one] += 3; });
+    store.update(p => { p.mycel += 5; p.larva += 1; p.honey += 1; p.pheromone -= 10; });
+    expect(heard, "one of them was silent, or rang twice").toEqual([100, 80, 80, 80, 70]);
+    for (const one of ["mycel", "larva", "honey"] as const) store.update(p => { p[one] -= 1; });
+    expect(heard).toHaveLength(5);
     off();
     store.update(p => { p.pheromone += 1; });
-    expect(heard).toEqual([100]);
+    expect(heard).toHaveLength(5);
   });
 
   it("does not replay old balances on restore or reward claims that are refused", () => {
     const store = new ProfileStore(new MemoryStore());
     const collected = vi.fn();
-    store.onCrystalCollected(collected);
+    store.onCollected(collected);
     store.restore({...store.get(), pheromone: 500});
     expect(collected).not.toHaveBeenCalled();
     expect(store.claimDailyGift(1_000_000_000)).toBe(true);
@@ -39,7 +44,7 @@ describe("crystal receipts", () => {
     expect(store.claimDailyGift(1_000_000_000)).toBe(false);
     expect(store.claimRoad("not-a-stop")).toBe(false);
     expect(collected).toHaveBeenCalledTimes(1);
-    const off = store.onCrystalCollected(() => { throw new Error("speaker unavailable"); });
+    const off = store.onCollected(() => { throw new Error("speaker unavailable"); });
     expect(() => store.update(p => { p.pheromone += 1; })).not.toThrow();
     off();
   });
@@ -52,13 +57,13 @@ describe("crystal receipts", () => {
     document.body.replaceChildren(host);
     const app = new App(host, store, new LocalAccounts(new MemoryStore()), feedback);
     apps.push(app); app.start();
-    expect(play).not.toHaveBeenCalledWith("crystalCollect");
+    expect(play).not.toHaveBeenCalledWith("collect");
     store.claimDailyGift(1_000_000_000);
-    expect(play.mock.calls.filter(([cue])=>cue==="crystalCollect")).toHaveLength(1);
-    store.update(p=>{p.mycel+=20; p.pheromone-=10;});
-    expect(play.mock.calls.filter(([cue])=>cue==="crystalCollect")).toHaveLength(1);
+    expect(play.mock.calls.filter(([cue])=>cue==="collect")).toHaveLength(1);
+    store.update(p=>{p.mycel-=1; p.pheromone-=10;});
+    expect(play.mock.calls.filter(([cue])=>cue==="collect")).toHaveLength(1);
     app.destroy(); apps.splice(apps.indexOf(app),1);
     store.update(p=>{p.pheromone+=10;});
-    expect(play.mock.calls.filter(([cue])=>cue==="crystalCollect")).toHaveLength(1);
+    expect(play.mock.calls.filter(([cue])=>cue==="collect")).toHaveLength(1);
   });
 });

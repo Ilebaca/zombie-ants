@@ -122,7 +122,7 @@ afterEach(() => vi.useRealTimers());
 const CUES: Cue[] = [
   "tap", "move", "travel", "fight", "destroy", "blow", "cast-fire", "cast-venom", "cast-swarm", "cast-fortify",
   "cast-leaf", "cast-bud", "cast-flee", "cast-tunnel", "hive", "endTurn",
-  "win", "lose", "claim", "crystalCollect", "deny",
+  "win", "lose", "claim", "collect", "deny",
 ];
 
 describe("before the first gesture", () => {
@@ -953,21 +953,21 @@ describe("the supplied crystal recording", () => {
     vi.stubGlobal("fetch",fetchSound);
     const fb = new WebFeedback(()=>ctx as unknown as AudioContext,()=>{});
     try {
-      fb.play("crystalCollect");
+      fb.play("collect");
       expect(fetchSound).not.toHaveBeenCalled();
       fb.unlock(); fb.unlock();
       for (let i=0;i<8;i++) await Promise.resolve();
       expect(fetchSound).toHaveBeenCalledTimes(1);
       expect(fetchSound.mock.calls[0]?.[0]).toMatch(/audio\/crystal-collect\.wav$/);
       const before=nodes.sources;
-      fb.play("crystalCollect");
+      fb.play("collect");
       expect(nodes.sources).toBe(before+1);
       expect(freqs).toEqual([]);
-      fb.setSound(false); fb.play("crystalCollect");
+      fb.setSound(false); fb.play("collect");
       expect(nodes.sources).toBe(before+1);
-      fb.setSound(true); fb.setAwake(false); fb.play("crystalCollect");
+      fb.setSound(true); fb.setAwake(false); fb.play("collect");
       expect(nodes.sources).toBe(before+1);
-      fb.setAwake(true); fb.play("crystalCollect");
+      fb.setAwake(true); fb.play("collect");
       expect(nodes.sources).toBe(before+2);
     } finally { fb.close(); vi.unstubAllGlobals(); }
   });
@@ -979,14 +979,14 @@ describe("the supplied crystal recording", () => {
     vi.stubGlobal("fetch",vi.fn(()=>new Promise(resolve=>{finish=resolve;})));
     const fb=new WebFeedback(()=>ctx as unknown as AudioContext,()=>{});
     try {
-      fb.unlock(); fb.play("crystalCollect");
+      fb.unlock(); fb.play("collect");
       expect(started).toHaveLength(2);
       expect(nodes.sources).toBe(0);
       finish?.({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});
       for(let i=0;i<8;i++) await Promise.resolve();
       expect(started).toHaveLength(2);
       expect(nodes.sources).toBe(0);
-      fb.play("crystalCollect");
+      fb.play("collect");
       expect(nodes.sources).toBe(1);
     } finally { fb.close(); vi.unstubAllGlobals(); }
   });
@@ -999,7 +999,7 @@ describe("the supplied crystal recording", () => {
     try {
       fb.unlock();
       for(let i=0;i<8;i++) await Promise.resolve();
-      fb.play("crystalCollect");
+      fb.play("collect");
       expect(started).toHaveLength(2);
       fb.play("tap");
       expect(started.length).toBeGreaterThan(2);

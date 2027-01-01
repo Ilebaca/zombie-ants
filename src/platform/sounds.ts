@@ -46,7 +46,7 @@ export interface SoundManifest {
 
 /** Supplied crystal receipt; all other cues retain their synthesised sound. */
 export const SOUNDS: SoundManifest = {
-  cues: { crystalCollect: "audio/crystal-collect.wav" },
+  cues: { collect: "audio/crystal-collect.wav" },
   tracks: {},
 };
 

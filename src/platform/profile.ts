@@ -107,6 +107,9 @@ export interface MatchFacts {
   ranked?: { theirs: number | null };
 }
 
+/** What is kept in the purse, and heard when there is more of it. */
+const RESOURCES = ["pheromone", "mycel", "larva", "honey"] as const;
+
 /** Infinite: the bests (`most` is the biggest the colony has been in a run), and how much of it there has been. */
 export interface ClimbBest { best: number; rows: number; most: number; runs: number; tiles: number }
 
@@ -854,7 +857,7 @@ function granaryElapsed(since: number, now: number): number {
 
 export class ProfileStore {
   private profile: Profile;
-  private crystalListeners = new Set<() => void>();
+  private collectListeners = new Set<() => void>();
   private changeListeners = new Set<() => void>();
 
   /**
@@ -901,10 +904,10 @@ export class ProfileStore {
     return { store: this.store, key: this.key };
   }
 
-  /** Crystal receipts only: opening/restoring a save and spending never emit a collection. */
-  onCrystalCollected(listener: () => void): () => void {
-    this.crystalListeners.add(listener);
-    return () => { this.crystalListeners.delete(listener); };
+  /** Told once for anything collected, whichever it is. Opening or restoring a save and spending are not. */
+  onCollected(listener: () => void): () => void {
+    this.collectListeners.add(listener);
+    return () => { this.collectListeners.delete(listener); };
   }
 
   /**
@@ -923,7 +926,7 @@ export class ProfileStore {
 
   /** Apply a change and persist. The callback receives a mutable draft. */
   update(fn: (p: Profile) => void): Readonly<Profile> {
-    const beforeCrystals = this.profile.pheromone;
+    const had = RESOURCES.map((r) => this.profile[r]);
     // A new week is counted from what the colony was before anything happened in it.
     const at = weekOf();
     // And a season that is over leaves its mask behind, once.
@@ -934,8 +937,8 @@ export class ProfileStore {
     fn(this.profile);
     this.profile = normalise(this.profile);
     writeJson(this.store, this.key, this.profile);
-    if (this.profile.pheromone > beforeCrystals) {
-      for (const listener of this.crystalListeners) {
+    if (RESOURCES.some((r, i) => this.profile[r] > (had[i] as number))) {
+      for (const listener of this.collectListeners) {
         try { listener(); } catch { /* Presentation must never interrupt a banked reward. */ }
       }
     }

@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INFINITE, NEUTRAL_MODS, climb, climbTile, idle, startClimb, useClimbAbility } from "../../engine";
 import type { ClimbEvent, ClimbState } from "../../engine";
+import { SPELLS } from "../spells";
 import { ClimbView, brief } from "../climb";
 import { makeRecorder } from "./recorder";
 import type { Recorder } from "./recorder";
@@ -70,19 +71,19 @@ describe("a turn, played back", () => {
     expect(seen).toEqual(events);
   });
 
-  it("takes an ability's toll as it lands", () => {
+  it("takes an ability's toll once it has been seen", () => {
     Object.assign(climbTile(state, { c: 0, r: 2 })!, { kind: "ants", troops: 20 });
     view.play([]);
     pass(40);
     state.cooldown = 0;
     const ms = view.cast("fire", useClimbAbility(state)!);
-    pass(60);
+    pass(SPELLS.fire.ms - 40);
     expect(view.tileShown({ c: 0, r: 2 })!.troops).toBe(20);
     pass(ms + 40);
     expect(view.tileShown({ c: 0, r: 2 })!.troops).toBe(10);
   });
 
-  it("shows what a tile gave where the venom hit it, as it lands", () => {
+  it("shows what a tile gave where the venom hit it, once it is over", () => {
     for (const row of state.rows.values()) for (const t of row) t.kind = "mine";
     for (let c = 0; c < 6; c++) Object.assign(climbTile(state, { c, r: 3 })!, { kind: "queen", troops: 900, gain: 30 });
     Object.assign(state, { species: "bullet", cooldown: 0 });
@@ -100,7 +101,7 @@ describe("a turn, played back", () => {
     expect(seen.filter((e) => e.type === "gain")).toEqual(events.filter((e) => e.type === "gain"));
   });
 
-  it("clears a tile when the venom lands on it, and not before", () => {
+  it("clears what the venom hit when the rain is over, and not before", () => {
     for (let c = 0; c < INFINITE.width; c++) for (let r = 1; r <= 6; r++) Object.assign(climbTile(state, { c, r })!, { kind: "rock" });
     Object.assign(state, { species: "bullet", cooldown: 0 });
     view.play([]);
@@ -108,11 +109,8 @@ describe("a turn, played back", () => {
     const events = useClimbAbility(state)!, razed = events.filter((e) => e.type === "razed" && e.at.r >= 1 && e.at.r <= 6) as { at: { c: number; r: number } }[];
     expect(razed.length).toBeGreaterThan(3);
     const ms = view.cast("venom", events);
-    pass(60);
+    pass(SPELLS.venom.ms - 40);
     for (const { at } of razed) expect(view.tileShown(at)!.kind).toBe("rock");
-    pass(500);
-    const gone = razed.filter(({ at }) => view.tileShown(at)!.kind === "open").length;
-    expect(gone).toBeGreaterThan(0); expect(gone).toBeLessThan(razed.length);
     pass(ms);
     for (const { at } of razed) expect(view.tileShown(at)!.kind).toBe("open");
   });

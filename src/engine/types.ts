@@ -72,7 +72,7 @@ export interface TileEffect {
   owner: Player;
   /** Turns remaining. PERMANENT marks a Leafcutter permanent wall. */
   left: number;
-  /** It hurt what it landed on as it was cast, and that was this round's worth of it. */
+  /** It hurt what it landed on as it was cast, and that was all of it. */
   struck?: true;
 }
 

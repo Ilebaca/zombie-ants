@@ -11,7 +11,7 @@
  * is drawn reaches replays on the same commit. Nothing is stored but the moves.
  */
 import { groupSections } from "./groups";
-import { applyMove, applyRecordRules, openingBoard, restore, snapshot } from "../engine";
+import { applyMove, applyRecordRules, boardCopy, openingBoard, restore, snapshot } from "../engine";
 import type { GameState, MatchRecord, Player } from "../engine";
 import { MAPS, SPECIES } from "../engine";
 import { BoardRenderer } from "../render";
@@ -193,7 +193,8 @@ export class ReplayScreen {
     if (this.done) this.rewind();
     this.el.play.textContent = "Pause";
     this.el.play.classList.add("on");
-    this.timer = window.setInterval(() => this.advance(), SPEEDS[this.speed]);
+    // An ability is watched to the end, however fast the rest of it goes by.
+    this.timer = window.setInterval(() => { if (!this.renderer.casting) this.advance(); }, SPEEDS[this.speed]);
   }
 
   private pause(): void {
@@ -215,6 +216,7 @@ export class ReplayScreen {
    * searched board lands by, and the reason the renderer needs no rewind of its own.
    */
   private rewind(): void {
+    this.renderer.land();
     restore(this.state, snapshot(openingBoard(this.record.setup)));
     this.at = 0;
     this.stuck = false;
@@ -225,7 +227,7 @@ export class ReplayScreen {
     const move = this.record.moves[this.at];
     if (this.stuck || !move) { this.pause(); return; }
     applyRecordRules(this.state, this.record.setup, this.at);
-    const result = applyMove(this.state, this.state.current, move, this.record.setup.mods);
+    const before = boardCopy(this.state), result = applyMove(this.state, this.state.current, move, this.record.setup.mods);
     // A record that will not replay is a bug in the RECORDING, not in the watching. It
     // stops where it stopped and stays stopped — skipping the move and playing the rest
     // would put the rest of the record onto a board that has diverged, which is a game
@@ -234,7 +236,7 @@ export class ReplayScreen {
     if (!result.ok) { this.stuck = true; this.pause(); return; }
     this.at++;
     applyRecordRules(this.state, this.record.setup, this.at);
-    this.renderer.consume(result.events);
+    this.renderer.consume(result.events, before);
     this.refresh();
   }
 

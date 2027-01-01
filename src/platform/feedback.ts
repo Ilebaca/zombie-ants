@@ -40,7 +40,7 @@ export type Cue =
   | "win"
   | "lose"
   | "claim"      // a reward collected: quest, road, granary, gift
-  | "crystalCollect" // pheromone crystals credited to the purse
+  | "collect" // crystals, mycelium, larva or honey credited to the purse
   | "deny"       // a tap the game refused
   // THE HATCH IS THREE CUES, NOT ONE, and that is the point of it. The whole feature is a
   // moment (PROJECT_GUIDE.md — the lucky hatch): the egg gives way, and then the TIER arrives
@@ -121,7 +121,7 @@ const BUZZ: Record<Cue, number | number[]> = {
   win: [30, 80, 30, 80, 60],
   lose: 90,
   claim: 14,
-  crystalCollect: 14,
+  collect: 14,
   deny: [8, 30, 8],
   hatch: [10, 40, 16],
   prize: 22,
@@ -179,7 +179,7 @@ const VOICES: Record<Exclude<Cue, `cast-${string}`>, Voice[]> = {
     { type: "sine", from: 392, to: 392, dur: 0.2, gain: 0.288 },
     { type: "sine", from: 311, to: 233, dur: 0.5, gain: 0.288, at: 0.16 },
   ],
-  crystalCollect: [
+  collect: [
     { type: "sine", from: 784, to: 1046, dur: 0.1, gain: 0.288 },
     { type: "sine", from: 1046, to: 1318, dur: 0.14, gain: 0.224, at: 0.07 },
   ],

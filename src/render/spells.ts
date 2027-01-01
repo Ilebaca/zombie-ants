@@ -4,12 +4,11 @@
  * "Then we can animate all abilities in a cool way to give more impact and screen effects."
  *
  * A cast is planned once, from the events it left and the board it left them on, and drawn
- * from the clock alone. The engine has already finished by then, so a tile it changed is held
- * back until the thing that changes it lands (`holding`): fire is not burning before the flame
- * gets there. Nothing here is a rule, and none of it plays for somebody who asked for less
- * motion.
+ * from the clock alone. The engine has already finished by then, so the renderer goes on
+ * showing the board from before it until this is over, and only then what it did. Nothing here
+ * is a rule, and none of it plays for somebody who asked for less motion.
  */
-import { key, neighbours, nestTile, tileAt } from "../engine";
+import { neighbours, nestTile, tileAt } from "../engine";
 import type { AbilityKind, Coord, EngineEvent, GameState, Player } from "../engine";
 import { boardNow } from "./clock";
 import type { Layout } from "./layout";
@@ -17,11 +16,7 @@ import { ownerCol } from "./palette";
 
 /** Somewhere it lands, when, and where it came from if that is not the nest. */
 export interface Hit { at: Coord; from: Coord; lands: number }
-export interface Spell {
-  kind: AbilityKind; owner: Player; from: Coord; hits: Hit[]; t: number;
-  /** Tiles it changes without anything coming down on them. */
-  also: Hit[];
-}
+export interface Spell { kind: AbilityKind; owner: Player; from: Coord; hits: Hit[]; t: number }
 
 /** How long each one is on the screen, and how hard the board feels it: when, how far, how long. */
 export const SPELLS: Record<AbilityKind, { ms: number; shake: { after: number; reach: number; ms: number } }> = {
@@ -73,11 +68,7 @@ function plan(events: readonly EngineEvent[], state: GameState): Spell | null {
       hits.push({ at: e.at, from: parent ? { c: parent.c, r: parent.r } : from, lands: 460 + Math.min(4, hits.length) * 70 });
     }
   }
-  // The whole colony is braced, not only the border the plates come down on.
-  const also: Hit[] = kind !== "fortify" ? [] : state.grid.flat()
-    .filter((t) => t.owner === owner && !hits.some((h) => h.at.c === t.c && h.at.r === t.r))
-    .map((t) => ({ at: { c: t.c, r: t.r }, from, lands: spreading(t, 240, 26, 260) }));
-  return { kind, owner, from, hits, also, t: boardNow() };
+  return { kind, owner, from, hits, t: boardNow() };
 }
 
 /** What every one of them is drawn with. */
@@ -85,34 +76,22 @@ interface Brush { ctx: CanvasRenderingContext2D; layout: Layout; ts: number; w: 
 
 export class SpellLayer {
   private spell: Spell | null = null;
-  private landing = new Map<string, number>();
 
   constructor(private reduced: boolean) {}
 
-  clear(): void { this.spell = null; this.landing.clear(); }
+  clear(): void { this.spell = null; }
 
-  /** Put a cast on the screen, if there is one in these events. */
-  cast(events: readonly EngineEvent[], state: GameState): void {
+  /** Put a cast on the screen, if there is one in these events. Returns when it will be over. */
+  cast(events: readonly EngineEvent[], state: GameState): number | null {
     const next = plan(events, state);
-    if (next) this.begin(next);
+    if (!next || this.reduced) return null;
+    this.begin(next);
+    return next.t + SPELLS[next.kind].ms;
   }
 
   /** The same, for a cast somebody else has planned (`climb.ts`, whose board is not a grid). */
   begin(next: Spell): void {
-    if (this.reduced) return;
-    this.spell = next;
-    this.landing = new Map([...next.hits, ...next.also].map((h) => [key(h.at.c, h.at.r), next.t + h.lands]));
-  }
-
-  /** How long from now until the cast reaches this tile. */
-  after(at: Coord): number {
-    return Math.max(0, (this.landing.get(key(at.c, at.r)) ?? 0) - boardNow());
-  }
-
-  /** Whether what the cast does to this tile is still on its way. */
-  holding(at: Coord): boolean {
-    const lands = this.landing.get(key(at.c, at.r));
-    return lands !== undefined && boardNow() < lands;
+    if (!this.reduced) this.spell = next;
   }
 
   draw(ctx: CanvasRenderingContext2D, layout: Layout): void {

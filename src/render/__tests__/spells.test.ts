@@ -1,12 +1,13 @@
-/** What an ability looks like: when it reaches each tile, what waits for it, and that all eight draw. */
+// @vitest-environment jsdom
+/** What an ability looks like: that all eight draw, and that what they did is seen when they are over. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blankGame, put } from "../../engine/__tests__/helpers";
 import type { AbilityKind, EngineEvent, GameState } from "../../engine";
-import { actGapOf, animate, watchMs } from "../animate";
-import { FxLayer } from "../fx";
+import { boardCopy } from "../../engine";
+import { actGapOf, watchMs } from "../animate";
 import { Impact } from "../impact";
 import { Layout } from "../layout";
-import { RevealTracker } from "../reveal";
+import { BoardRenderer } from "../renderer";
 import { SPELLS, SpellLayer } from "../spells";
 import { makeRecorder } from "./recorder";
 
@@ -37,21 +38,27 @@ const LEFT: Record<AbilityKind, (at: typeof near) => EngineEvent> = {
 const KINDS = Object.keys(LEFT) as AbilityKind[];
 
 describe.each(KINDS)("%s", (kind) => {
-  it("changes nothing on a tile until it gets there, and is over when it says", () => {
-    const spells = new SpellLayer(false);
-    spells.cast([cast(kind), LEFT[kind](near), LEFT[kind](far)], board());
-    for (const at of [near, far]) {
-      expect(spells.holding(at), "it was there before it arrived").toBe(true);
-      expect(spells.after(at)).toBeGreaterThan(0);
-      expect(spells.after(at), "it lands after it has finished").toBeLessThan(SPELLS[kind].ms);
-    }
-    expect(spells.holding({ c: 8, r: 0 }), "it held a tile it never touches").toBe(false);
-    const wait = spells.after(near);
-    now += wait - 1;
-    expect(spells.holding(near)).toBe(true);
-    now += 2;
-    expect(spells.holding(near), "it never let go").toBe(false);
-    expect(spells.after(near)).toBe(0);
+  it("changes nothing until it is over, and then everything at once", () => {
+    const g = board(), rec = makeRecorder(), host = document.createElement("div"), canvas = document.createElement("canvas");
+    canvas.getContext = (() => rec.ctx) as unknown as HTMLCanvasElement["getContext"];
+    for (const side of ["clientWidth", "clientHeight"]) Object.defineProperty(host, side, { value: 400 });
+    host.appendChild(canvas);
+    const onLanded = vi.fn(), r = new BoardRenderer(canvas, g, { species: { ...g.species }, onLanded });
+    const frame = (): void => { (r as unknown as { frame(): void }).frame(); };
+    r.resize();
+    const before = boardCopy(g);
+    put(g, near.c, near.r, { owner: "ai", soldiers: 3 });
+    g.shield.you = 3;
+    r.consume([cast(kind), LEFT[kind](near), LEFT[kind](far)], before);
+    expect(r.casting).toBe(SPELLS[kind].ms);
+    now += SPELLS[kind].ms - 1;
+    frame();
+    expect([r.shown, onLanded.mock.calls.length]).toEqual([before, 0]);
+    expect([r.shown.grid[near.r]?.[near.c]?.owner, r.shown.shield.you]).toEqual([null, 0]);
+    now += 1;
+    frame();
+    expect(r.shown).toBe(g);
+    expect([r.casting, onLanded.mock.calls.length]).toEqual([0, 1]);
   });
 
   it("draws the whole way through, leaves the brush as it found it, and stops", () => {
@@ -76,64 +83,43 @@ describe.each(KINDS)("%s", (kind) => {
 
   it("shows nothing and holds nothing back for somebody who asked for less motion", () => {
     const spells = new SpellLayer(true), rec = makeRecorder();
-    spells.cast([cast(kind), LEFT[kind](near)], board());
-    expect(spells.holding(near)).toBe(false);
+    expect(spells.cast([cast(kind), LEFT[kind](near)], board())).toBeNull();
     spells.draw(rec.ctx, layout());
     expect(rec.calls).toEqual([]);
   });
 });
 
-it("braces the whole colony, the ground behind the border as well", () => {
-  const spells = new SpellLayer(false), g = board();
-  put(g, 5, 0, { owner: "ai", soldiers: 6 });
-  spells.cast([cast("fortify"), LEFT.fortify(near)], g);
-  expect(spells.holding({ c: 1, r: 8 }), "a tile was marked before the ability reached it").toBe(true);
-  expect(spells.holding({ c: 5, r: 0 })).toBe(false);
-  now += 600;
-  expect(spells.holding({ c: 1, r: 8 })).toBe(false);
+it("does what it did as soon as anything else happens, or is told to", () => {
+  const g = board(), r = new BoardRenderer(document.createElement("canvas"), g, { species: { ...g.species } });
+  const before = boardCopy(g);
+  for (const next of [() => r.land(), () => r.consume([{ type: "production" } as unknown as EngineEvent]), () => { r.finalBlow("ai"); }, () => { r.floodWin("you"); }]) {
+    r.consume([cast("venom"), LEFT.venom(near)], before);
+    expect(r.shown).toBe(before);
+    next();
+    expect([r.shown === g, r.casting]).toEqual([true, 0]);
+  }
+  r.consume([LEFT.fire(near)], before);
+  expect(r.casting, "it waited for something that is not an ability").toBe(0);
 });
 
-it("spreads from home: further ground catches later", () => {
-  const spells = new SpellLayer(false);
-  spells.cast([cast("fire"), LEFT.fire(near), LEFT.fire(far)], board());
-  expect(spells.after(far)).toBeGreaterThan(spells.after(near));
-});
-
-it("hurts and destroys when it gets there, trails cut by it included", () => {
-  const spells = new SpellLayer(false), fx = new FxLayer(), l = layout();
-  const events: EngineEvent[] = [cast("fire"), LEFT.fire(near), LEFT.fire(far),
-    { type: "effectDamage", at: near, kind: "fire", lost: 5, wiped: true, owner: "ai" },
-    { type: "effectDamage", at: far, kind: "fire", lost: 5, wiped: false, owner: "ai" },
-    { type: "veinPruned", at: { c: 2, r: 7 }, owner: "ai" }];
-  spells.cast(events, board());
-  const crumble = vi.spyOn(fx, "crumble"), clash = vi.spyOn(fx, "clash");
-  animate(events, { reveal: new RevealTracker(), fx, spells });
-  expect(crumble.mock.calls[0]?.[3]).toBeCloseTo(spells.after(near));
-  expect(clash.mock.calls[0]?.[1]).toBeCloseTo(spells.after(far));
-  expect(crumble.mock.calls[1]?.[3], "the trail fell before it was cut").toBeGreaterThan(spells.after(near));
-  // Until then it is still there to be seen.
-  const rec = makeRecorder();
-  fx.draw(rec.ctx, l);
-  expect(rec.of("fill").length).toBe(2);
-  expect(rec.of("stroke").length).toBe(0);
-});
-
-it("is nothing at all without a cast", () => {
-  const spells = new SpellLayer(false);
-  spells.cast([LEFT.fire(near)], board());
-  expect(spells.holding(near)).toBe(false);
+it("copies a board so that nothing after it is on it", () => {
+  const g = board(), copy = boardCopy(g), was = JSON.stringify(copy);
+  Object.assign(g.grid[8]![1]!, { owner: "ai", soldiers: 99 });
+  g.effects.push({ c: 1, r: 1, kind: "fire", owner: "you", left: 1 });
+  g.cooldown.you = 7; g.hive.level = 5; g.turn = 40;
+  expect(JSON.stringify(copy)).toBe(was);
 });
 
 describe("the turn waits for it", () => {
   const move = { type: "move" } as EngineEvent, vein = { type: "veinLaid" } as EngineEvent;
   it("holds the march back until the ability has been seen", () => {
-    expect(actGapOf([cast("fire"), move])).toBeGreaterThan(1000);
+    expect(actGapOf([cast("fire"), move])).toBeGreaterThan(SPELLS.fire.ms + 400);
     expect(actGapOf([vein, move])).toBe(0);
     expect(actGapOf([cast("fire")])).toBe(0);
   });
   it("gives a cast alone longer than a move alone, and nothing no time", () => {
     expect(watchMs([])).toBe(0);
-    expect(watchMs([cast("fire")])).toBeGreaterThan(watchMs([move]));
+    expect(watchMs([cast("fire")])).toBe(SPELLS.fire.ms + watchMs([move]));
     expect(watchMs([cast("fire"), move])).toBeGreaterThan(watchMs([cast("fire")]));
   });
 });

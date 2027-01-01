@@ -49,6 +49,8 @@ export interface RendererOptions {
   ground?: string | null;
   /** Told where the board stands on its canvas, whenever that changes. */
   onPlaced?: (board: { top: number; bottom: number }) => void;
+  /** Told when an ability has played and what it did is on the board. */
+  onLanded?: () => void;
 }
 
 export class BoardRenderer {
@@ -59,6 +61,8 @@ export class BoardRenderer {
   private spells = new SpellLayer(this.fx.reduced);
   private toll = new Toll(this.fx.reduced);
   private impact = new Impact(this.fx.reduced);
+  /** An ability being shown: the board from before it, until when, and what it did. */
+  private held: { board: GameState; until: number; events: readonly EngineEvent[] } | null = null;
   private motes: Mote[] = [];
   private raf = 0;
   private startedAt = performance.now();
@@ -132,6 +136,7 @@ export class BoardRenderer {
     this.impact.clear();
     this.spells.clear();
     this.toll.clear();
+    this.held = null;
     this.hideCounts = false;
     this.flood = null;
     this.opening = false;
@@ -192,19 +197,47 @@ export class BoardRenderer {
     this.opts.onPlaced?.({ top: this.layout.oy, bottom: this.layout.oy + this.layout.ts * this.layout.size });
   }
 
-  /** Dramatise one action's events. */
-  consume(events: readonly EngineEvent[]): void {
-    if (!events.length) return;
-    this.spells.cast(events, this.state);
-    animate(events, { reveal: this.reveal, fx: this.fx, spells: this.spells, toll: this.toll });
-    this.toll.settle(this.state);
+  /**
+   * Dramatise one action's events.
+   *
+   * AN ABILITY IS SEEN FIRST AND FELT AFTER: "it should first show the animation and then it
+   * should deal damage, break veins, destroy tiles, etc whatever it hits." So with a board from
+   * `before` it, that one is what is shown until the ability has played, and then all of what it
+   * did happens at once.
+   */
+  consume(events: readonly EngineEvent[], before?: GameState): void {
+    // That it is over is nothing to draw, and no reason to cut an ability short.
+    if (events.every((e) => e.type === "gameOver")) return;
+    this.land();
+    const over = this.spells.cast(events, this.state);
     for (const e of events) {
-      if (e.type === "hiveCaptured") this.impact.shake(0.17, 650);
       if (e.type !== "abilityCast") continue;
       const { shake } = SPELLS[e.kind];
       this.impact.shake(shake.reach, shake.ms, shake.after);
     }
+    if (before && over !== null) this.held = { board: before, until: over, events }; else this.show(events);
   }
+
+  private show(events: readonly EngineEvent[]): void {
+    animate(events, { reveal: this.reveal, fx: this.fx, toll: this.toll });
+    this.toll.settle(this.state);
+    if (events.some((e) => e.type === "hiveCaptured")) this.impact.shake(0.17, 650);
+  }
+
+  /** What the ability did, now, whether or not it has finished playing. */
+  land(): void {
+    const { held } = this;
+    if (!held) return;
+    this.held = null;
+    this.show(held.events);
+    this.opts.onLanded?.();
+  }
+
+  /** How much longer the ability on the screen goes on for, in milliseconds. */
+  get casting(): number { return this.held ? Math.max(0, this.held.until - boardNow()) : 0; }
+
+  /** The board as it is being shown, which is behind the match while an ability plays. */
+  get shown(): GameState { return this.held?.board ?? this.state; }
 
   /**
    * THE OPENING: the colonies grow out of their nests.
@@ -294,6 +327,7 @@ export class BoardRenderer {
    * was asked for.
    */
   finalBlow(loser: Player): number {
+    this.land();
     const at = this.home[loser];
     if (!at || this.reveal.reduced) return 0;
     slowDown(BLOW_RATE, BLOW_MS * LET_GO);
@@ -310,6 +344,7 @@ export class BoardRenderer {
    * touches the game state — the card still reports the position the match ended in.
    */
   floodWin(winner: Player): number {
+    this.land();
     this.hideCounts = true;
     this.selection = null;
     this.valid = [];
@@ -339,6 +374,7 @@ export class BoardRenderer {
   }
 
   private frame(): void {
+    if (this.held && !this.casting) this.land();
     if (this.needsResize) this.resize();
     const ctx = this.ctx;
     if (!ctx) return;
@@ -359,10 +395,11 @@ export class BoardRenderer {
       drawBackground(ctx, this.layout, this.motes, this.startedAt, this.plateBoxes(ctx),
         this.opts.ground);
 
+      const state = this.shown;
       const scene: Scene = {
         ctx,
         layout: this.layout,
-        state: this.state,
+        state,
         reveal: this.reveal,
         looks: this.looks,
         hideCounts: this.hideCounts,
@@ -370,9 +407,8 @@ export class BoardRenderer {
         selection: this.selection,
         valid: this.valid,
         tip: this.tip,
-        current: this.state.current,
+        current: state.current,
         painted: groundPainted(this.opts.ground),
-        holding: (at) => this.spells.holding(at),
         toll: (t) => this.toll.shown(t),
       };
 
@@ -380,8 +416,8 @@ export class BoardRenderer {
       // colony reads as one slab instead of a grid of separately-shadowed squares.
       drawLeafWalls(scene);
       drawTileBevels(scene);
-      for (const row of this.state.grid) for (const t of row) drawTile(scene, t);
-      this.toll.remember(this.state);
+      for (const row of state.grid) for (const t of row) drawTile(scene, t);
+      this.toll.remember(state);
       drawFillets(scene);
       // The colonies' own markings dissolve as the wash starts — a dashed border stroked
       // half outside a flooded cell would otherwise be left showing at its edge.
@@ -403,7 +439,7 @@ export class BoardRenderer {
         drawPlates(ctx, this.layout, this.opts.plates, this.opts.colonySize ?? String, dim);
         // ...and the seams each side holds, lit into the sockets the ground already has.
         drawSockets(ctx, this.layout, {
-          you: seamsHeld(this.state, "you"), ai: seamsHeld(this.state, "ai"),
+          you: seamsHeld(state, "you"), ai: seamsHeld(state, "ai"),
         }, scene.painted, dim);
       }
 

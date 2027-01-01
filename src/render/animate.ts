@@ -14,6 +14,7 @@ import type { FxLayer } from "./fx";
 import type { RevealTracker, RevealEdge } from "./reveal";
 import { boardNow } from "./clock";
 import { edgeFor } from "./reveal";
+import { SPELLS } from "./spells";
 
 /** The tile an attack came from: the neighbour opposite the direction it travelled. */
 export function sourceOf(at: Coord, movement: Direction): Coord {
@@ -37,44 +38,54 @@ const MAX_RALLY_FLOWS = 14;
  * happens under the comet — which from the sofa is the long move doing the destroying.
  * Reported twice from real matches in exactly those words.
  *
- * So the march waits. The cast resolves, the tile is seen to go, and only then do the
- * troops set off. It is a delay on the FLOURISHES and the fill, never on the board: the
+ * So the march waits. The ability is seen, then what it did, and only then do the troops
+ * set off. It is a delay on the FLOURISHES and the fill, never on the board: the
  * engine has already finished the turn and the searched board lands whole (§ the AI's move
  * lands in the same tick as the events).
  */
 const SECOND_ACT_MS = 420;
 
-/** The same after an ability, which has more to show before anybody marches. */
-const CAST_MS = 1050;
+/** The same after an ability, whose numbers have further to fall before anybody marches. */
+const RESULT_MS = 650;
+
+/** How long an ability plays before anything it did is shown. */
+function castMs(events: readonly EngineEvent[]): number {
+  const cast = events.find((e) => e.type === "abilityCast");
+  return cast?.type === "abilityCast" ? SPELLS[cast.kind].ms : 0;
+}
 
 /** The verbs an ARMY plays. Everything before the first of them in a batch is the cast. */
 const MARCH = new Set<EngineEvent["type"]>(["move", "travel", "rally"]);
 
-/**
- * How long the march in this batch waits for the cast in front of it.
- *
- * Exported because the SCREEN has to know too: it holds the turn open for the animation to
- * finish, and a batch that plays for a beat longer needs that beat before the board is
- * handed back (`ui/match.ts`).
- */
-export function actGapOf(events: readonly EngineEvent[]): number {
+/** How long the march in this batch waits once what came in front of it has landed. */
+function secondActGap(events: readonly EngineEvent[]): number {
   const march = events.findIndex((e) => MARCH.has(e.type));
   if (march <= 0) return 0;
   // A TRAVEL'S OWN TRAIL DOES NOT COUNT AS A CAST. `travel()` pushes one `veinLaid` per
   // step and only then the travel itself, so those always sit in front of the march and
   // belong to it — counted as a first act, every long send would wait for itself.
   const first = events.slice(0, march);
-  if (first.some((e) => e.type === "abilityCast")) return CAST_MS;
+  if (first.some((e) => e.type === "abilityCast")) return RESULT_MS;
   return first.some((e) => e.type !== "veinLaid") ? SECOND_ACT_MS : 0;
+}
+
+/**
+ * How long the march in this batch waits for the cast in front of it, from the cast itself.
+ *
+ * Exported because the SCREEN has to know too: it holds the turn open for the animation to
+ * finish, and a batch that plays for a beat longer needs that beat before the board is
+ * handed back (`ui/match.ts`).
+ */
+export function actGapOf(events: readonly EngineEvent[]): number {
+  const gap = secondActGap(events);
+  return gap && castMs(events) + gap;
 }
 
 /** How long a batch wants to be watched before the turn moves on. */
 export function watchMs(events: readonly EngineEvent[]): number {
   if (!events.length) return 0;
-  const alone = events.some((e) => e.type === "abilityCast") && !events.some((e) => MARCH.has(e.type));
-  return 700 + (alone ? CAST_MS / 2 : actGapOf(events));
+  return 700 + castMs(events) + secondActGap(events);
 }
-
 
 /**
  * Stagger between tiles dying in the same batch, and the point it stops growing.
@@ -90,8 +101,6 @@ const ruin = (i: number): number => Math.min(i, RUIN_STAGGER_MAX) * RUIN_STAGGER
 export interface AnimationSinks {
   reveal: RevealTracker;
   fx: FxLayer;
-  /** The ability on its way, if there is one: how long until it reaches a tile. */
-  spells?: { after(at: Coord): number };
   /** Told of every blow a tile may have stood up to, for its number to count down. */
   toll?: { hit(at: Coord, blow: Blow): void };
 }
@@ -104,10 +113,12 @@ export interface AnimationSinks {
  * sending troops four tiles down a row fills tile 2, then 3, then 4, then 5, and an
  * ability that claims six tiles fills them one after another. Every flourish (streak,
  * clash, pop) is delayed to meet its own tile's fill instead of firing on frame one.
+ *
+ * An ability has been and gone by the time this is called: the renderer plays it over the
+ * board it was used on first.
  */
 export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): void {
   const { reveal, fx } = sinks;
-  const lands = (at: Coord): number => sinks.spells?.after(at) ?? 0;
 
   // A travel's trail is laid BEFORE its own event: `travel()` pushes one `veinLaid` per
   // step and only then the `travel` itself. So the path has to be known before the loop
@@ -152,7 +163,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
    * nothing; a turn that only casts has no march at all.
    */
   const march = events.findIndex((e) => MARCH.has(e.type));
-  const actGap = actGapOf(events);
+  const actGap = secondActGap(events);
   /**
    * The march's half of the batch starts at the first march verb — but a travel's own
    * `veinLaid` trail is emitted just before it and belongs with it, so the boundary walks
@@ -175,8 +186,6 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
   const clashes = new Map<string, { at: Coord; src: Coord; attacker: Player; late: number; left: number }>();
   /** How many tiles have already been destroyed in this batch, for the collapse stagger. */
   let ruins = 0;
-  /** When an ability breaks the last of them, so what hung from it does not fall first. */
-  let broken = 0;
 
   for (const [i, e] of events.entries()) {
     const late = waitAt(i);
@@ -223,16 +232,16 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         if (inTravelRun(e.at)) { fx.pop(e.at, e.owner, late); break; }
         captures.push({
           at: e.at, edge: edgeFor(e.from), prev: e.previous,
-          src: sourceOf(e.at, e.from), owner: e.owner, late: late || lands(e.at),
+          src: sourceOf(e.at, e.from), owner: e.owner, late,
         });
         break;
       }
 
-      // Ground an ability gave: it is there once the pod opens, or the gallery breaks through.
+      // Ground an ability gave.
       case "budded":
       case "tunnelDug":
-        reveal.begin([{ at: e.at, edge: "L", prev: null }], boardNow() + lands(e.at));
-        fx.pop(e.at, e.owner, lands(e.at));
+        reveal.begin([{ at: e.at, edge: "L", prev: null }], boardNow() + late);
+        fx.pop(e.at, e.owner, late);
         break;
 
       case "rally": {
@@ -245,18 +254,12 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         // A hit that killed the tile gets the destruction, not the clash: the tile has
         // already gone from the board and this is the only thing that says it was there.
         // Only a trail is destroyed without losing anybody.
-        if (e.wiped) {
-          broken = Math.max(broken, late || lands(e.at));
-          fx.crumble(e.at, e.owner, e.lost === 0, (late || lands(e.at)) + ruin(ruins++));
-        }
-        else {
-          fx.clash(e.at, late || lands(e.at));
-          sinks.toll?.hit(e.at, { after: late || lands(e.at), lost: e.lost });
-        }
+        if (e.wiped) fx.crumble(e.at, e.owner, e.lost === 0, late + ruin(ruins++));
+        else { fx.clash(e.at, late); sinks.toll?.hit(e.at, { after: late, lost: e.lost }); }
         break;
 
       case "devoured":
-        sinks.toll?.hit(e.at, { after: lands(e.at), lost: e.count });
+        sinks.toll?.hit(e.at, { after: late, lost: e.count });
         break;
 
       case "fled":
@@ -268,7 +271,7 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
         // A trail losing an anchor collapses back to the nearest held tile, and the pruner
         // emits one pass at a time — so staggering by arrival makes the chain reaction read
         // as one thing unravelling rather than a row of tiles blinking out together.
-        fx.crumble(e.at, e.owner, true, (late || broken) + ruin(ruins++));
+        fx.crumble(e.at, e.owner, true, late + ruin(ruins++));
         break;
 
       case "effectApplied":
@@ -362,16 +365,14 @@ export function animate(events: readonly EngineEvent[], sinks: AnimationSinks): 
    */
   if (routed.length) {
     const landed = new Set(routed.map((r) => key(r.to.c, r.to.r)));
-    // They break as the fear reaches them, not before.
-    const scared = Math.max(...routed.map((r) => lands(r.from)));
     reveal.begin(routed.filter((r) => r.claimed).map((r) => ({
       at: r.to, edge: edgeAlongPath([r.from, r.to], 1), prev: null,
-    })), boardNow() + scared);
+    })));
     routed.forEach(({ from, to, owner }, i) => {
-      const at = scared + reveal.slotMs(i, routed.length);
+      const at = reveal.slotMs(i, routed.length);
       fx.flow([from, to], owner, at);
       if (!landed.has(key(from.c, from.r))) fx.blink(from, owner, at);
-      fx.pop(to, owner, scared + reveal.slotMs(i + 1, routed.length));
+      fx.pop(to, owner, reveal.slotMs(i + 1, routed.length));
     });
   }
 

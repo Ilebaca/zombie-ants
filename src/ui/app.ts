@@ -189,7 +189,7 @@ export class App {
    * gesture, and the first press is the earliest honest one.
    */
   private readonly feedback: Feedback;
-  private dropCrystalSound: () => void = () => {};
+  private dropCollectSound: () => void = () => {};
   /** Redraw the home top bar in place. Set when home is built; a no-op before that. */
   private rebuildHomeBar: () => void = () => {};
   /**
@@ -613,7 +613,7 @@ export class App {
    */
   destroy(): void {
     this.destroyed = true;
-    this.dropCrystalSound();
+    this.dropCollectSound();
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
     cancelCollect();
@@ -667,7 +667,7 @@ export class App {
    * same function fixes it.
    */
   private showSignIn(): void {
-    this.dropCrystalSound();
+    this.dropCollectSound();
     this.activeScreen = "home";
     this.clearAccountView();
     this.host.appendChild(buildSignIn(this.accounts, {
@@ -739,8 +739,8 @@ export class App {
     this.feedback.setSound(p.sound);
     this.feedback.setMusicEnabled(p.music);
     this.feedback.setHaptics(p.haptics);
-    this.dropCrystalSound();
-    this.dropCrystalSound = this.profile.onCrystalCollected(() => this.feedback.play("crystalCollect"));
+    this.dropCollectSound();
+    this.dropCollectSound = this.profile.onCollected(() => this.feedback.play("collect"));
   }
 
   /* ----------------------------------------------------------------------- TOUR */
@@ -1794,7 +1794,6 @@ export class App {
     row.appendChild(granaryPill(this.profile, () => {
       this.rebuildHomeBar();
       this.presentHomeGain();
-      this.feedback.play("claim");
     }, () => this.leaveHome(), () => this.show("anthill")));
 
     // A column of three marks down the right edge: the drawer, the daily, the hatch.

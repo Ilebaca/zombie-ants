@@ -172,14 +172,15 @@ function bite(e: TileEffect, t: Tile, foe: PlayerMods, events: EngineEvent[]): v
 }
 
 /**
- * Fire or venom lands on a tile, and hurts what is on it there and then. The rounds after it
- * are `tickEffects`', which lets the one it landed in go by: it has been paid already.
+ * Fire or venom lands on a tile, and hurts what is on it there and then. That is the first of
+ * its `turns`. The rest are `tickEffects`', one at the start of every turn after it.
  */
 export function strikeEffect(
   state: GameState, t: Tile, kind: "fire" | "venom", owner: Player, turns: number, foe: PlayerMods, events: EngineEvent[],
 ): void {
-  const effect = addEffect(state, t.c, t.r, kind, owner, turns);
-  effect.struck = true;
+  const effect = addEffect(state, t.c, t.r, kind, owner, Math.max(1, turns - 1));
+  // One that only ever bites once goes on burning for its round, and hurts nobody else.
+  if (turns === 1) effect.struck = true;
   events.push({ type: "effectApplied", at: { c: t.c, r: t.r }, kind, owner, turns });
   bite(effect, t, foe, events);
 }
@@ -203,7 +204,6 @@ export function tickEffects(
   // Age effects owned by p; permanent leaf walls never expire.
   for (const e of [...state.effects]) {
     if (e.owner !== p || e.left >= PERMANENT) continue;
-    delete e.struck;
     e.left--;
     if (e.left <= 0) {
       // A withered leaf wall leaves defensive armour behind on the tile — unless a trail
