@@ -19,7 +19,7 @@ import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId, WeekendRule } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
 import {
-  QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
+  IN_ONE_GO, QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
   questTroops, rollQuests, unclaimedLevels,
   type QuestFacts, type QuestKind, type QuestReward, type QuestState,
 } from "./quests";
@@ -1264,6 +1264,11 @@ export class ProfileStore {
       };
       p.week.climb = Math.max(p.week.climb, score);
     });
+    if (!over) return;
+    this.questProgress("climb");
+    this.questProgress("rows", rows);
+    this.questProgress("climbBest", rows);
+    this.questProgress("climbTiles", over.tiles);
   }
 
   /** Where they stand in ranked, in the season it is now. */
@@ -1746,6 +1751,7 @@ export class ProfileStore {
     const avatar = rollHatchAvatar(random, this.profile.avatars, drop.tier);
 
     this.update((p) => { p.larva -= HATCH_COST; });
+    this.questProgress("hatch");
     if (avatar) {
       const found = this.findAvatar(avatar);
       return found ? { kind: "avatar", id: found } : null;
@@ -1950,7 +1956,7 @@ export class ProfileStore {
     // AND WHICH COLONIES ARE OWNED. "Play 3 matches as the Fire Ant" is undoable without
     // the Fire Ant, and an objective nobody can clear would sit there all day being
     // uncleared — the one thing a daily list must not contain.
-    const eligible = { canTunnel, owned: this.profile.unlocked };
+    const eligible = { canTunnel, owned: this.profile.unlocked, weekend: weekendAt(now).live };
     if (this.profile.questDay === today && this.profile.quests.length) {
       // Repair only an untouched, impossible legacy goal. Other progress and claims stay put,
       // and the repaired selection is persisted, so reopening or buying a species cannot reroll it.
@@ -1990,6 +1996,7 @@ export class ProfileStore {
       for (const q of p.quests) {
         const def = questDef(q.id);
         if (!def || def.kind !== kind || q.claimed) continue;
+        if (IN_ONE_GO.has(kind) && amount < def.goal) continue;
         q.progress = Math.min(def.goal, q.progress + amount);
       }
     });

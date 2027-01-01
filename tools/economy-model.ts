@@ -13,6 +13,7 @@ import { MemoryStore } from "../src/platform/storage";
 import { ROAD_LAST, ROAD_STOPS, chapterOf, roadKey, stopColony } from "../src/platform/road";
 import { questDef } from "../src/platform/quests";
 import { WIN_LARVA } from "../src/platform/traits";
+import { weekendAt } from "../src/platform/weekend";
 
 const DAY = 86_400_000;
 const START = Date.UTC(2026, 0, 5, 12);
@@ -235,6 +236,15 @@ export function simulateEconomy(options: EconomyOptions): EconomyRun {
         store.questProgress("ability", 2, now);
         if (queens) store.questProgress("queen", queens, now);
         if (SPECIES[species].ability.kind === "tunnel") store.questProgress("tunnel", 1, now);
+        // Every other match for points, and one of each weekend day's by its rule.
+        if (game % 2) { store.questProgress("ranked", 1, now); if (won) store.questProgress("rankedWin", 1, now); }
+        else if (!game && won && weekendAt(now).live) store.questProgress("wild", 1, now);
+        // A win's larva is hatched, and there is one ordinary run of Infinite after the first match.
+        if (won && store.hatchOpen()) store.questProgress("hatch", 1, now);
+        if (!game) {
+          store.questProgress("climb", 1, now); store.questProgress("rows", 40, now);
+          store.questProgress("climbBest", 40, now); store.questProgress("climbTiles", 50, now);
+        }
         if (won) { store.questProgress("win", 1, now); store.questProgress("nest", 1, now); }
         /*
          * AND THE END-OF-MATCH FACTS, or the model measures an economy where two thirds

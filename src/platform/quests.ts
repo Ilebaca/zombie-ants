@@ -24,7 +24,13 @@ import type { SpeciesId } from "../engine";
 export type QuestKind =
   | "play" | "win" | "conquered" | "ability" | "queen" | "nest" | "tunnel" | "turns"
   // Read off the board the match ENDED on rather than counted as it ran (`matchCredit`).
-  | "tiles" | "army" | "seams" | "fast" | "playAs" | "winAs";
+  | "tiles" | "army" | "seams" | "fast" | "playAs" | "winAs"
+  // The other ways there are to play: for points, by the weekend's rule, and in Infinite.
+  | "ranked" | "rankedWin" | "wild" | "climb" | "rows" | "climbTiles" | "climbBest"
+  | "hatch";
+
+/** Asked for in one go: falling short of it is worth nothing towards it. */
+export const IN_ONE_GO: ReadonlySet<QuestKind> = new Set<QuestKind>(["climbBest"]);
 
 export interface QuestReward {
   mycel?: number;
@@ -103,12 +109,13 @@ export interface QuestState {
 }
 
 /**
- * THE POOL — THIRTY OBJECTIVES, TEN A DAY.
+ * THE POOL — FORTY-FIVE OBJECTIVES, TEN A DAY.
  *
  * Asked for directly, and the sentence that decides every line of it: "daily challenges
  * should not be games you play, it should be things you do in the games you normally
  * play." Every one of these is satisfied by playing the game the way a player already
- * plays it — nothing here is a mode, a scenario or a detour.
+ * plays it — nothing here is a scenario or a detour. Ranked, Infinite, Wild Weekend and the
+ * hatch came after it and were asked into it: "Update with all the new things we added."
  *
  * It was FIFTEEN with three drawn a day. Thirty with ten drawn is a day that asks for
  * most of what the game can do rather than a sample of it, and it is the number that
@@ -130,6 +137,10 @@ export const QUEST_POOL: readonly QuestDef[] = [
   { id: "abil5", icon: "spark", text: "Use 5 abilities", kind: "ability", goal: 5, xp: 40, reward: { mycel: 10 } },
   { id: "abil8", icon: "spark", text: "Use 8 abilities", kind: "ability", goal: 8, xp: 60, reward: { pheromone: 10 } },
 
+  // Every win pays a larva, so there is always a way to one.
+  { id: "hatch1", icon: "brood", text: "Hatch a larva", kind: "hatch", goal: 1, xp: 44, reward: { mycel: 14 } },
+  { id: "hatch3", icon: "brood", text: "Hatch 3 larvae", kind: "hatch", goal: 3, xp: 60, reward: { pheromone: 14 } },
+
   // ------------------------------------------------------------------- WIN
   // A result rather than time at the board, and the only bucket that can be refused.
   { id: "win1", icon: "trophy", text: "Win a match", kind: "win", goal: 1, xp: 44, reward: { pheromone: 8 } },
@@ -138,6 +149,24 @@ export const QUEST_POOL: readonly QuestDef[] = [
   { id: "win5", icon: "trophy", text: "Win 5 matches", kind: "win", goal: 5, xp: 110, reward: { troopPct: 5 } },
   { id: "nest1", icon: "anthill", text: "Win by taking the enemy nest", kind: "nest", goal: 1, xp: 68, reward: { mycel: 18 } },
   { id: "fast35", icon: "clock", text: "Win a match in 35 turns or fewer", kind: "fast", goal: 1, within: 35, xp: 76, reward: { troopPct: 3 } },
+
+  // ---------------------------------------------------- RANKED, AND THE WEEKEND
+  // The weekend's are only drawn while it is on.
+  { id: "ranked2", icon: "trophy", text: "Play 2 Ranked matches", kind: "ranked", goal: 2, xp: 56, reward: { pheromone: 16 } },
+  { id: "ranked3", icon: "trophy", text: "Play 3 Ranked matches", kind: "ranked", goal: 3, xp: 68, reward: { pheromone: 18 } },
+  { id: "rankedWin1", icon: "trophy", text: "Win a Ranked match", kind: "rankedWin", goal: 1, xp: 68, reward: { mycel: 22 } },
+  { id: "rankedWin2", icon: "trophy", text: "Win 2 Ranked matches", kind: "rankedWin", goal: 2, xp: 90, reward: { larva: 1 } },
+  { id: "wild1", icon: "crown", text: "Win a Wild Weekend match", kind: "wild", goal: 1, xp: 68, reward: { pheromone: 18 } },
+  { id: "wild2", icon: "crown", text: "Win 2 Wild Weekend matches", kind: "wild", goal: 2, xp: 84, reward: { mycel: 26 } },
+
+  // -------------------------------------------------------------- INFINITE
+  // A run that only ever goes up is about forty rows and fifty tiles (`tools/infinite.ts`), and
+  // all but one of these add up over as many runs as it takes.
+  { id: "climb2", icon: "play", text: "Play 2 runs of Infinite", kind: "climb", goal: 2, xp: 44, reward: { pheromone: 14 } },
+  { id: "rows60", icon: "arrow-up", text: "Climb 60 rows in Infinite", kind: "rows", goal: 60, xp: 60, reward: { mycel: 22 } },
+  { id: "rows120", icon: "arrow-up", text: "Climb 120 rows in Infinite", kind: "rows", goal: 120, xp: 80, reward: { pheromone: 20 } },
+  { id: "climbTiles100", icon: "board", text: "Take 100 tiles in Infinite", kind: "climbTiles", goal: 100, xp: 68, reward: { pheromone: 16 } },
+  { id: "climb40", icon: "arrow-up", text: "Climb 40 rows in one run of Infinite", kind: "climbBest", goal: 40, xp: 76, reward: { mycel: 24 } },
 
   // ---------------------------------------------------------------- GROUND
   // What the game is actually played for: tiles taken, tiles held, and what stands on them.
@@ -170,22 +199,25 @@ export const QUEST_POOL: readonly QuestDef[] = [
   { id: "asFire", icon: "antarium", text: "Play 3 matches as the Fire Ant", kind: "playAs", species: "fire", goal: 3, xp: 60, reward: { pheromone: 10 } },
   { id: "winArmy", icon: "trophy", text: "Win a match as the Army Ant", kind: "winAs", species: "army", goal: 1, xp: 68, reward: { mycel: 18 } },
   { id: "winCarpenter", icon: "trophy", text: "Win a match as the Carpenter Ant", kind: "winAs", species: "carpenter", goal: 1, xp: 68, reward: { troopPct: 3 } },
+  { id: "asBullet", icon: "antarium", text: "Play 3 matches as the Bullet Ant", kind: "playAs", species: "bullet", goal: 3, xp: 60, reward: { pheromone: 12 } },
+  { id: "winDemon", icon: "trophy", text: "Win a match as the Demon Ant", kind: "winAs", species: "demon", goal: 1, xp: 68, reward: { mycel: 18 } },
 ];
 
 /**
  * The buckets a day is drawn from, in the order the list reads.
  *
- * Six of them, each contributing its share of the ten, so a day asks for six different
+ * Seven of them, each contributing its share of the ten, so a day asks for seven different
  * SORTS of thing rather than ten numbers of one. Drawing ten at random from one pile is
  * how a day ends up being four tile counts — which is the fault the three-bucket version
  * of this already existed to prevent, at a scale where it matters three times as much.
  */
 const BUCKETS: readonly { kinds: readonly QuestKind[]; take: number }[] = [
-  { kinds: ["play", "turns", "ability"], take: 2 },
+  { kinds: ["play", "turns", "ability", "hatch"], take: 2 },
   { kinds: ["win", "nest", "fast"], take: 2 },
-  { kinds: ["conquered", "tiles", "army", "seams"], take: 3 },
-  { kinds: ["queen"], take: 1 },
-  { kinds: ["tunnel"], take: 1 },
+  { kinds: ["ranked", "rankedWin", "wild"], take: 1 },
+  { kinds: ["climb", "rows", "climbTiles", "climbBest"], take: 1 },
+  { kinds: ["conquered", "tiles", "army", "seams"], take: 2 },
+  { kinds: ["queen", "tunnel"], take: 1 },
   { kinds: ["playAs", "winAs"], take: 1 },
 ];
 
@@ -242,6 +274,8 @@ export interface QuestEligibility {
   /** Colonies the player owns. A `playAs`/`winAs` objective is drawn only for these. */
   owned?: readonly SpeciesId[];
   canTunnel?: boolean;
+  /** Whether it is a Wild Weekend, which starts and ends with the day. */
+  weekend?: boolean;
 }
 
 export function rollQuests(day: number, eligibility: QuestEligibility | boolean = true): QuestState[] {
@@ -253,6 +287,7 @@ export function rollQuests(day: number, eligibility: QuestEligibility | boolean 
   const owned = rules.owned;
   const allowed = (q: QuestDef): boolean => {
     if (q.kind === "tunnel" && !canTunnel) return false;
+    if (q.kind === "wild" && rules.weekend === false) return false;
     if (q.species && owned && !owned.includes(q.species)) return false;
     return true;
   };

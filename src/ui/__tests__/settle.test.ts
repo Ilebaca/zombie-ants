@@ -8,7 +8,7 @@
  * would report the totals where it means the deltas.
  */
 import { describe, expect, it } from "vitest";
-import { MemoryStore, ProfileStore, WIN_LARVA, questDef } from "../../platform";
+import { MemoryStore, ProfileStore, WIN_LARVA, dayIndex, questDef } from "../../platform";
 import { NEUTRAL_MODS, START_SHAPES, allTiles, createGame } from "../../engine";
 import type { GameState, Player } from "../../engine";
 import { settleMatch } from "../settle";
@@ -227,5 +227,27 @@ describe("Home presentation after settlement", () => {
     expect(s.get().pendingHomeGain).toEqual({ from: before, amount: s.get().colony - before });
     expect(s.get().pendingHomeGain!.amount).toBe(recap.colonyDelta);
     expect(recap.colony).toBe(s.get().colony);
+  });
+});
+
+describe("what a match is worth to the day's objectives", () => {
+  const ids = ["play5", "ranked3", "rankedWin2", "wild2"];
+  const after = (over: Partial<Settlement>): number[] => {
+    const store = new ProfileStore(new MemoryStore());
+    store.update((p) => { p.questDay = dayIndex(); p.quests = ids.map((id) => ({ id, progress: 0, claimed: false })); });
+    settle({ ...over, store });
+    return store.dailyQuests().map((q) => q.progress);
+  };
+  const wild: Settlement["record"] = { moves: [], setup: { map: "small", species: { you: "fire", ai: "ghost" }, seed: 7,
+    shape: START_SHAPES.wedge, rule: "boom", mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } } } };
+
+  it("counts a ranked match when it is one, and its win when it was won", () => {
+    expect(after({})).toEqual([1, 0, 0, 0]);
+    expect(after({ ranked: { theirs: null } })).toEqual([1, 1, 1, 0]);
+    expect(after({ ranked: { theirs: null }, winner: "ai" })).toEqual([1, 1, 0, 0]);
+  });
+  it("counts a win by the weekend's rule, and no defeat", () => {
+    expect(after({ record: wild })).toEqual([1, 0, 0, 1]);
+    expect(after({ record: wild, winner: "ai" })).toEqual([1, 0, 0, 0]);
   });
 });

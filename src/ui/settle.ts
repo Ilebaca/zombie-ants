@@ -97,8 +97,11 @@ export function settleMatch(s: Settlement): Recap {
   store.questProgress("play");
   store.questProgress("turns", s.state.turn);
   if (s.queens > 0) store.questProgress("queen", s.queens);
+  if (s.ranked) store.questProgress("ranked");
   if (won) {
     store.questProgress("win");
+    if (s.ranked) store.questProgress("rankedWin");
+    if (s.record.setup.rule) store.questProgress("wild");
     if (s.reason === "nest") store.questProgress("nest");
   }
   /*

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStore } from "../storage";
 import { ProfileStore, normalise } from "../profile";
+import { weekendAt } from "../weekend";
 import {
   QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, dayIndex, isClaimable, msUntilRollover,
   questDef, questTroops, rollQuests,
@@ -83,7 +84,7 @@ describe("quest rolling", () => {
 
   it("pays larva only for winning", () => {
     for (const q of QUEST_POOL.filter((quest) => quest.reward.larva)) {
-      expect(["win", "winAs", "nest", "fast"], `${q.id} can be finished in a defeat`).toContain(q.kind);
+      expect(["win", "winAs", "nest", "fast", "rankedWin"], `${q.id} can be finished in a defeat`).toContain(q.kind);
     }
   });
 
@@ -304,11 +305,12 @@ describe("the day's spread", () => {
    */
   it("reads in bucket order rather than as a heap", () => {
     const order = [
-      ["play", "turns", "ability"],
+      ["play", "turns", "ability", "hatch"],
       ["win", "nest", "fast"],
+      ["ranked", "rankedWin", "wild"],
+      ["climb", "rows", "climbTiles", "climbBest"],
       ["conquered", "tiles", "army", "seams"],
-      ["queen"],
-      ["tunnel"],
+      ["queen", "tunnel"],
       ["playAs", "winAs"],
     ];
     for (let day = 0; day < 90; day++) {
@@ -334,9 +336,61 @@ describe("the day's spread", () => {
       expect(q.text.length, q.id).toBeGreaterThan(6);
     }
     expect(new Set(QUEST_POOL.map((q) => q.id)).size).toBe(QUEST_POOL.length);
-    // THIRTY, asked for directly: "we need 30 different ones so we have 10 random each day."
-    expect(QUEST_POOL.length, "the pool is no longer thirty objectives").toBe(30);
+    // Thirty was the floor asked for, and then "maybe just add more" for what came after it.
+    expect(QUEST_POOL.length).toBe(45);
     expect(QUESTS_PER_DAY).toBe(10);
+  });
+});
+
+describe("what came after the first thirty", () => {
+  const NEW = ["ranked", "rankedWin", "wild", "climb", "rows", "climbTiles", "climbBest", "hatch"] as const;
+  /** A day that asks for exactly this. */
+  const asking = (id: string): ProfileStore => {
+    const s = store();
+    s.update((p) => { p.questDay = dayIndex(); p.quests = [{ id, progress: 0, claimed: false }]; });
+    return s;
+  };
+  const got = (s: ProfileStore): number => s.dailyQuests()[0]!.progress;
+
+  it("asks for Ranked or the weekend once a day, and for Infinite once a day", () => {
+    const seen = new Set<string>();
+    for (let day = 0; day < 400; day++) {
+      const kinds = rollQuests(day).map((q) => questDef(q.id)!.kind as string);
+      for (const k of kinds) seen.add(k);
+      expect(kinds.filter((k) => ["ranked", "rankedWin", "wild"].includes(k)), `day ${day}`).toHaveLength(1);
+      expect(kinds.filter((k) => ["climb", "rows", "climbTiles", "climbBest"].includes(k)), `day ${day}`).toHaveLength(1);
+    }
+    for (const k of NEW) expect(seen, k).toContain(k);
+  });
+
+  it("only asks for the weekend at the weekend", () => {
+    let wild = 0;
+    for (let day = 19_000; day < 19_210; day++) {
+      if (!store().dailyQuests(at(day)).some((q) => questDef(q.id)!.kind === "wild")) continue;
+      wild++;
+      expect(weekendAt(at(day)).live, `day ${day}`).toBe(true);
+    }
+    expect(wild).toBeGreaterThan(5);
+  });
+
+  it("adds a finished run of Infinite up, and a put-down one not at all", () => {
+    const rows = asking("rows60"), tiles = asking("climbTiles100"), runs = asking("climb2"), best = asking("climb40");
+    for (const s of [rows, tiles, runs, best]) s.recordClimb(500, 39, 0);
+    expect([rows, tiles, runs, best].map(got)).toEqual([0, 0, 0, 0]);
+    for (const s of [rows, tiles, runs, best]) s.recordClimb(500, 39, 0, { tiles: 45 });
+    // Thirty-nine is not forty, however often.
+    expect([rows, tiles, runs, best].map(got)).toEqual([39, 45, 1, 0]);
+    for (const s of [rows, tiles, runs, best]) s.recordClimb(500, 41, 0, { tiles: 45 });
+    expect([rows, tiles, runs, best].map(got)).toEqual([60, 90, 2, 40]);
+  });
+
+  it("counts every larva hatched", () => {
+    const s = asking("hatch3");
+    s.update((p) => { p.colony = 1e9; p.larva = 5; });
+    s.hatch();
+    expect(got(s)).toBe(1);
+    s.hatchMany(2);
+    expect(got(s)).toBe(3);
   });
 });
 

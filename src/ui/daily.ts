@@ -7,7 +7,7 @@
  * normally play." A scenario is a detour from the game; an objective is a reason to play
  * it, and the second is what a daily list is for.
  *
- * TEN A DAY, FROM A POOL OF THIRTY (platform/quests.ts). The pool decides what they are
+ * TEN A DAY, FROM A POOL OF FORTY-FIVE (platform/quests.ts). The pool decides what they are
  * and what they pay; this screen shows them, takes the claims, and says when the day
  * turns over. Progress NEVER moves here — it comes from what a match actually did, so
  * opening this screen can never award anything by itself. That rule predates the list

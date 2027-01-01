@@ -1112,6 +1112,12 @@ each day."
   - **"NEVER THE SAME KIND TWICE" HAD TO GO.** It was right at three a day and is
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
+- **FORTY-FIVE SINCE, asked for directly**: "maybe just add more. Update with all the new things we added." Ranked, Wild
+  Weekend, Infinite, the hatch, the Bullet and the Demon. Every day has one of Ranked or the weekend and one of Infinite;
+  ground gave up one of its three, and the Hive shares its place with tunnels. A weekend one is only drawn while it is
+  on. Friend matches are not asked for: nobody can be made to have a friend online. Infinite is credited by
+  `recordClimb` when a run is over, and adds up over runs except for `climbBest` (`IN_ONE_GO`). What a day pays was
+  held to what it paid before: within 4% of all the mycelium and crystals earned, at every pace (`npm run economy`).
 - **SIX KINDS ARE NEW, and three of them are THRESHOLDS** — which is why `matchCredit` is
   in the pool's own file rather than in the settler. "Win inside 35 turns" and "hold 2 gem
   seams" are not counters the shell can add to without first reading what each live

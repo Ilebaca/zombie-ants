@@ -7,7 +7,7 @@
  *
  * What is held here is the screen's side of that — the list, the claim, the head that
  * counts it, and the "New" sticker that says today's ten have not been looked at. The
- * POOL's side (thirty objectives, ten a day, what each pays) is `platform/__tests__`.
+ * POOL's side (what there is, ten a day, what each pays) is `platform/__tests__`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
