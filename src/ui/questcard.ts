@@ -69,8 +69,8 @@ export function rewardChips(reward: QuestReward): HTMLElement[] {
 
 export interface QuestCardOptions {
   store: ProfileStore;
-  /** Called after a successful claim, with the objective that paid. */
-  onClaimed: (def: QuestDef) => void;
+  /** Called after a successful claim, with the objective that paid and how far down its tile was. */
+  onClaimed: (def: QuestDef, down: string) => void;
 }
 
 /** How long until the day turns over and a fresh ten is drawn. */
@@ -79,6 +79,21 @@ function resetsIn(now: number = Date.now()): string {
   const hours = Math.floor(ms / 3_600_000);
   const minutes = Math.floor((ms % 3_600_000) / 60_000);
   return hours > 0 ? `Resets in ${hours}h ${minutes}m` : `Resets in ${minutes}m`;
+}
+
+/**
+ * THE PRESS, ON THE TILE THAT WAS JUST CLAIMED. The list is drawn again by a claim, so the new tile
+ * starts from as far down as the finger had pushed the old one, and goes the rest of the way.
+ */
+export function pressIn(tile: HTMLElement | null, down: string): void {
+  if (!tile) return;
+  tile.classList.add("fresh");
+  tile.style.transition = "none";
+  tile.style.setProperty("--down", down);
+  void tile.offsetWidth;
+  tile.classList.remove("fresh");
+  tile.style.removeProperty("transition");
+  tile.style.removeProperty("--down");
 }
 
 /** One objective: its mark and name, how far along it is, and what it pays. */
@@ -101,8 +116,9 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
     card.onclick = () => {
       const land = collecting(card, opts.store);
       const at = card.querySelector(".dqc-chip")?.getBoundingClientRect() ?? null;
+      const down = (getComputedStyle(card).translate || "").split(" ")[1] ?? "0px";
       if (!opts.store.claimQuest(state.id)) return;
-      opts.onClaimed(def);
+      opts.onClaimed(def, down);
       land(() => at);
     };
   }

@@ -9410,13 +9410,19 @@ body,
   gap: 8px;
   min-height: 112px;
   padding: 10px;
-  border: none;
-  border-radius: var(--r-card);
+  /* BUILT LIKE THE BUTTONS IN THE BAR UNDER IT, asked for directly: their frame all the way round,
+     their corners and the edge they stand on. `--down` is how far it is pressed into that edge. */
+  --down: 0px;
+  box-sizing: border-box;
+  border: var(--action-stroke) solid var(--action-frame) !important;
+  border-radius: var(--action-radius);
   background: var(--hud-card);
   color: var(--hud-ink);
   text-align: left;
   font: inherit;
-  box-shadow: var(--hud-ledge) !important;
+  box-shadow: 0 calc(var(--action-depth) - var(--down)) 0 var(--action-frame) !important;
+  translate: 0 var(--down);
+  transition: translate 140ms ease-out, box-shadow 140ms ease-out;
   /* It is a BUTTON once there is something to take, so it must not be clipped:
      the exclamation hangs off its corner. */
   overflow: visible;
@@ -9550,7 +9556,10 @@ body,
      lift — and `!important` because of the blanket `box-shadow: none`. */
   box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
 }
-.dqc.ready:active { transform: translateY(1px); }
+/* Pressed by a finger, and then for good once it is claimed. */
+.dqc.ready:active, .dqc.done { --down: var(--action-depth); }
+.dqc .dqc-art { transition: filter 320ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .dqc, .dqc .dqc-art { transition: none; } }
 
 /* THE RED EXCLAMATION — the home screen's "New" sticker, as a circle.
    It inherits `.newtag` for the face, the hairline and the juggle, so the one
@@ -9579,7 +9588,7 @@ body,
 .dqc.done .dqc-name,
 .dqc.done .dqc-count { color: var(--hud-mute); }
 .dqc.done .dqc-ic { background: #2c2e36; color: #6a6e78; }
-.dqc.done .dqc-art { filter: grayscale(1) brightness(.6); }
+.dqc.done:not(.fresh) .dqc-art { filter: grayscale(1) brightness(.6); }
 .dqc.done .dqc-bar > i { background: #3f4753; }
 .dqc-reset {
   text-align: center;

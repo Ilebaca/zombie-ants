@@ -1112,6 +1112,9 @@ each day."
   - **"NEVER THE SAME KIND TWICE" HAD TO GO.** It was right at three a day and is
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
+- **A TILE IS BUILT LIKE A BUTTON OF THE BOTTOM BAR, AND A CLAIMED ONE IS PRESSED**, asked for directly. Same frame,
+  corners and edge (`--action-*`), and `--down` is how far it is pushed in. A claim draws the list again, so `pressIn`
+  starts the new tile from where the finger had the old one: one press, not two.
 - **THE PICTURE IS OVER ITS NAME**, asked for directly once there were pictures: "images and title with vertical alignment
   instead of horizontal." Next to each other was for a small mark.
 - **EVERY KIND HAS ITS PICTURE** (`ui/quest-art/<kind>.webp`, `questPicture`), made for it, and the

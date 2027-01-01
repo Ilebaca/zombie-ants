@@ -18,7 +18,7 @@ import type { ProfileStore, QuestState } from "../platform";
 import { el, redraw, resourceMark, screenEl, screenHeader } from "./chrome";
 import { groupSections } from "./groups";
 import { icon } from "./icons";
-import { questCard } from "./questcard";
+import { pressIn, questCard } from "./questcard";
 import { timeLeft } from "./weekend";
 
 /** "0h 35m" — the countdown the old scenario screen carried, kept for the same reason. */
@@ -55,7 +55,7 @@ export function buildDaily(store: ProfileStore, onBack: () => void, onWeekend: (
     for (const q of quests) {
       grid.appendChild(questCard(q, {
         store,
-        onClaimed: render,
+        onClaimed: (def, down) => { render(); pressIn(root.querySelector(`[data-quest="${def.id}"]`), down); },
       }));
     }
     list.append(grid, sweepNote(quests));

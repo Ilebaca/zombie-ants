@@ -1783,6 +1783,10 @@ describe("legacy markup parity", () => {
     // GREY AS USUAL — it was white for one build and came straight back.
     expect(rule, "the tile is not the app's own card").toMatch(/background:\s*var\(--hud-card\)/);
     expect(rule, "the tile is not squared up").toMatch(/min-height:\s*\d+px/);
+    // BUILT LIKE THE BUTTONS: their frame, their corners, the edge they stand on, and pressed into it.
+    for (const part of ["border: var(--action-stroke) solid var(--action-frame) !important", "border-radius: var(--action-radius)",
+      "box-shadow: 0 calc(var(--action-depth) - var(--down)) 0 var(--action-frame) !important", "translate: 0 var(--down)"]) expect(rule).toContain(part);
+    expect(sheet, "a claimed tile does not stay pressed").toContain(".dqc.ready:active, .dqc.done { --down: var(--action-depth); }");
     // AN EARNED TILE KEEPS ITS ORDINARY FACE — it was filled green for one build and
     // came straight back. What marks it is the red `!` and the word CLAIM on its bar.
     const ready = sheet.slice(sheet.indexOf("\n.dqc.ready {"), sheet.indexOf("/* THE RED"));

@@ -554,3 +554,22 @@ it("has a picture for every challenge there is, and one for each ant", () => {
   expect(seen.size).toBe(28);
   expect(new Set(seen.values()).size, "two of them share one").toBe(seen.size);
 });
+
+it("presses the tile that was claimed from where the finger had it, and no other", () => {
+  const s = store(), first = s.dailyQuests()[0]!;
+  s.update((p) => { for (const q of p.quests.slice(0, 2)) q.progress = questDef(q.id)!.goal; });
+  const root = buildDaily(s, () => {}, () => {}), seen: string[] = [];
+  const tile = root.querySelector<HTMLElement>(`[data-quest="${first.id}"]`)!;
+  tile.style.translate = "0px 3px";
+  document.body.appendChild(root);
+  // The moment it is measured is the moment it is standing where the old one was.
+  const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    if (this.dataset.quest) seen.push(`${this.dataset.quest} ${this.className} ${this.style.getPropertyValue("--down")}`);
+    return 100;
+  });
+  tile.click();
+  width.mockRestore();
+  expect(seen).toEqual([`${first.id} dqc done fresh 3px`]);
+  const after = root.querySelector<HTMLElement>(`[data-quest="${first.id}"]`)!;
+  expect([after.className, after.style.getPropertyValue("--down"), after.style.transition]).toEqual(["dqc done", "", ""]);
+});
