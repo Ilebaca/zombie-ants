@@ -10,7 +10,7 @@
  * This drives the real match screen on a fake clock and watches the BOARD, sampling it
  * between every timer step: nothing may change until the batch of events is handed over.
  */
-import { describe, expect, it, vi, beforeAll, afterEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import {
   allTiles, armyOf, createGame, defaultContext, NEUTRAL_MODS, SPECIES, seeded, snapshot,
 } from "../../engine";
@@ -20,6 +20,7 @@ import type { OpponentSource } from "../opponent";
 import { MatchScreen, loudestOf, thinkingTime } from "../match";
 import { RemoteOpponent } from "../opponent";
 import type { BoardRenderer } from "../../render";
+import { slowDown } from "../../render/clock";
 import { SPELLS } from "../../render/spells";
 import { AbilityBlocks, SHOWN_MS } from "../ability-blocks";
 import { abilityArtFor } from "../abilityart";
@@ -28,6 +29,8 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+// The last blow of a match slows the board's clock for everybody, the next test in here included.
+beforeEach(() => { slowDown(1, 0); });
 
 const sig = (s: GameState): string => JSON.stringify(snapshot(s).tiles);
 
