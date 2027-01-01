@@ -19,7 +19,7 @@ import { weekOf } from "./standings";
 export type RankPrize = { kind: "chest"; chest: ChestId } | { kind: "pheromone" | "larva"; amount: number };
 
 /** A chest for each league, from Silver up, and in Divine for every thousand points of it. */
-const CHEST: readonly (ChestId | null)[] = [null, "worker", "worker", "soldier", "soldier", "royal", "royal", "angel", "demon"];
+const CHEST: readonly (ChestId | null)[] = [null, "worker", "worker", "soldier", "soldier", "royal", "royal", "demon", "angel"];
 /** Crystals for the second division of each, and larva for the third. */
 const CRYSTALS = [20, 30, 40, 50, 60, 70, 80, 90], LARVA = [1, 1, 2, 2, 3, 3, 4, 4];
 

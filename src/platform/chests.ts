@@ -18,7 +18,7 @@ import { TIER_IDS } from "../engine";
 import { TRAITS } from "./traits";
 import type { Drop, TraitTier } from "./traits";
 
-export type ChestId = "worker" | "soldier" | "royal" | "angel" | "demon";
+export type ChestId = "worker" | "soldier" | "royal" | "demon" | "angel";
 type Range = readonly [least: number, most: number];
 
 export interface Chest {
@@ -48,11 +48,11 @@ export const CHESTS: readonly Chest[] = [
     traits: 3, odds: { common: 0, uncommon: 60, rare: 30, exceptional: 8, mythic: 2 },
   },
   {
-    id: "angel", name: "Angel Chest", price: 120, mycel: [600, 1000], pheromone: [220, 380], larva: [12, 18],
+    id: "demon", name: "Demon Chest", price: 120, mycel: [600, 1000], pheromone: [220, 380], larva: [12, 18],
     traits: 4, odds: { common: 0, uncommon: 30, rare: 48, exceptional: 17, mythic: 5 },
   },
   {
-    id: "demon", name: "Demon Chest", price: 250, mycel: [1400, 2200], pheromone: [500, 900], larva: [24, 36],
+    id: "angel", name: "Angel Chest", price: 250, mycel: [1400, 2200], pheromone: [500, 900], larva: [24, 36],
     traits: 5, odds: { common: 0, uncommon: 0, rare: 60, exceptional: 28, mythic: 12 },
   },
 ];

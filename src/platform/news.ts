@@ -61,7 +61,7 @@ export const NEWS: readonly NewsPost[] = [
     major: true,
     body: [
       "Every step of the Ranked ladder has a reward now, and every new league has a chest. Each can be won once a season. Whatever you have climbed already is waiting for you.",
-      "In Divine every 1,000 points is another Demon Chest. And ten ranked wins in a week is a chest in any league.",
+      "In Divine every 1,000 points is another Angel Chest. And ten ranked wins in a week is a chest in any league.",
       "When the season ends you keep the mask of the highest league you reached, as an avatar with the season's number on it. It is never sold.",
     ],
   },

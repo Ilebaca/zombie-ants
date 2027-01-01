@@ -3917,7 +3917,7 @@ the same three things — and the one that is missing is the point.
 the season and only a step above it pays, so losing a division and winning it back is the same achievement. What is won
 waits in `Ranked.owed`, past the end of the season too, until it is tapped on the ladder (`.rkprize`). A chest for each
 new league, crystals for a second division, larva for a third, a Worker Chest for ten wins in a week (`WEEKLY`, step 0).
-- **DIVINE HAS NO END, SO IT HAS STEPS FOR EVER**: a Demon Chest every `DIVINE_STEP` (1,000) points. One chip stands for
+- **DIVINE HAS NO END, SO IT HAS STEPS FOR EVER**: an Angel Chest every `DIVINE_STEP` (1,000) points. One chip stands for
   all of them (`.rkendless`), and it is always the next one.
 - **THE MASK IS A FACE** (`platform/rank-face.ts`, `rank-3-gold`), left by a season that was played and drawn by
   `rankPortrait` from the league's own picture. It is not in the avatar count, which can be finished. The game server

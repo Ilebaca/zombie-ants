@@ -85,7 +85,7 @@ describe("what comes out of one", () => {
 
   it("is paid for and handed over in one go, with nothing for the colony in it", () => {
     const store = rich(), before = store.get(), colony = before.colony;
-    const prize = store.openChest("angel", dice())!;
+    const prize = store.openChest("demon", dice())!;
     const after = store.get();
     expect(after.honey).toBe(5000 - 120);
     expect([after.mycel, after.pheromone, after.larva]).toEqual([prize.mycel, prize.pheromone, prize.larva]);

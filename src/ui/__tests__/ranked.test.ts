@@ -117,7 +117,7 @@ describe("what it pays", () => {
     const says = (): unknown[] => [b.textContent!.replace("!", ""), b.classList.contains("ready"), b.disabled, b.classList.contains("got")];
     expect(says()).toEqual(["10,000", true, false, false]);
     b.click();
-    expect(root.querySelector(".chestopen.is-demon")).not.toBeNull();
+    expect(root.querySelector(".chestopen.is-angel")).not.toBeNull();
     expect([store.ranked().owed, ...says()]).toEqual([[25], "11,000", true, false, false]);
     b.click();
     expect([store.ranked().owed, ...says()]).toEqual([[], "12,000", false, true, false]);

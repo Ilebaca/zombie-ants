@@ -143,7 +143,7 @@ export function buildRanked({ profile, onBack, onPlay, onBoard, onAvatars = () =
       b.disabled = !ready;
       b.dataset.rung = String(rung);
       need.textContent = points;
-      b.setAttribute("aria-label", `Demon Chest at ${points} points${ready ? ". Take it" : ""}`);
+      b.setAttribute("aria-label", `${pays?.kind === "chest" ? chestById(pays.chest)?.name ?? "" : ""} at ${points} points${ready ? ". Take it" : ""}`);
     });
     b.onclick = () => { const { rung, ready } = next(); if (ready) take(rung, b); };
     return b;

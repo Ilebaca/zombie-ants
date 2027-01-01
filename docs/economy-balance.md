@@ -51,8 +51,8 @@ place: 5 on each of eight cards along the Colony Road, where 40 crystals were. T
 | Worker | 10 | 50–90 | 20–40 | 1 | 1 | 1.1× |
 | Soldier | 25 | 100–180 | 35–65 | 2–4 | 2 | 1.2× |
 | Royal | 55 | 250–450 | 100–180 | 5–9 | 3, uncommon or better | 1.2× |
-| Angel | 120 | 600–1,000 | 220–380 | 12–18 | 4, uncommon or better | 1.3× |
-| Demon | 250 | 1,400–2,200 | 500–900 | 24–36 | 5, rare or better | 1.4× |
+| Demon | 120 | 600–1,000 | 220–380 | 12–18 | 4, uncommon or better | 1.3× |
+| Angel | 250 | 1,400–2,200 | 500–900 | 24–36 | 5, rare or better | 1.4× |
 
 A trait is counted at the larva it takes to hatch one that good. The dearest chest is about 5% of
 all the mycelium there is to spend, and none of them has troops in it.
@@ -82,8 +82,8 @@ A pack with the pass or the ant in it is not shown to somebody who has it alread
 | Sapphire | Soldier | 60 | 3 |
 | Crimson | Royal | 70 | 3 |
 | Eternal | Royal | 80 | 4 |
-| Mycelium | Angel | 90 | 4 |
-| Divine | Demon, and another every 1,000 points | | |
+| Mycelium | Demon | 90 | 4 |
+| Divine | Angel, and another every 1,000 points | | |
 
 And a Worker Chest for ten ranked wins in a week. Over a season that is about 15% more mycelium than the
 same player earns anyway at two matches a day (to Crimson), and about 23% at five (to Divine).

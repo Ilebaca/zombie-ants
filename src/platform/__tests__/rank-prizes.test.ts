@@ -24,7 +24,7 @@ describe("the steps", () => {
     const steps = Array.from({ length: 24 }, (_, i) => rankPrize(i + 1));
     expect(steps.every(Boolean)).toBe(true);
     expect([3, 6, 9, 12, 15, 18, 21, 24].map((r) => { const p = rankPrize(r)!; return p.kind === "chest" ? p.chest : p.kind; }))
-      .toEqual(["worker", "worker", "soldier", "soldier", "royal", "royal", "angel", "demon"]);
+      .toEqual(["worker", "worker", "soldier", "soldier", "royal", "royal", "demon", "angel"]);
     const price = (r: number): number => { const p = rankPrize(r); return p?.kind === "chest" ? chestById(p.chest)!.price : 0; };
     for (let r = 6; r <= 24; r += 3) expect(price(r)).toBeGreaterThanOrEqual(price(r - 3));
     expect(LEAGUES.map((l) => rungOf(l.from))).toEqual([0, 3, 6, 9, 12, 15, 18, 21, 24]);
@@ -39,8 +39,8 @@ describe("the steps", () => {
     expect(r.best).toBe(4);
   });
 
-  it("gives another Demon Chest for every thousand points in Divine, each of them once a season", () => {
-    for (const rung of [24, 25, 40]) expect(rankPrize(rung)).toEqual({ kind: "chest", chest: "demon" });
+  it("gives another Angel Chest for every thousand points in Divine, each of them once a season", () => {
+    for (const rung of [24, 25, 40]) expect(rankPrize(rung)).toEqual({ kind: "chest", chest: "angel" });
     expect([9999, 10_000, 10_999, 11_000, 12_999, 13_000].map(rungOf)).toEqual([23, 24, 24, 25, 26, 27]);
     let r = at(10_950, { best: 24 });
     for (let i = 0; i < 5; i++) for (const points of [11_030, 10_960]) r = withPrizes({ ...r, points }, points > r.points);
@@ -48,7 +48,7 @@ describe("the steps", () => {
     r = withPrizes({ ...r, points: 12_010 }, true);
     expect([r.best, r.owed.filter((s) => s !== WEEKLY)]).toEqual([26, [25, 26]]);
     const s = store({ points: 12_010, games: 90, best: 26, owed: [25, 26] });
-    expect([s.takeRank(25)?.traits.length, s.takeRank(25), s.ranked().owed]).toEqual([chestById("demon")!.traits, null, [26]]);
+    expect([s.takeRank(25)?.traits.length, s.takeRank(25), s.ranked().owed]).toEqual([chestById("angel")!.traits, null, [26]]);
   });
 
   it("pays them again in the next season, from where it starts", () => {
