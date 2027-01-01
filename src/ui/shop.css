@@ -8,35 +8,6 @@
   padding: 0;
 }
 
-/* ---- the tabs: buttons in a row, which slides when they are wider than the glass */
-#shop .shoptabs {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  box-sizing: border-box;
-  width: 100vw;
-  margin-inline: calc(50% - 50vw);
-  /* Room under them for the edge they stand on. */
-  padding: 2px max(16px, calc((100vw - var(--page, 100vw)) / 2)) calc(2px + var(--action-depth));
-  overflow: auto hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
-}
-#shop .shoptabs::-webkit-scrollbar { display: none; }
-#app #shop .shoptab {
-  flex: 1 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 48px;
-  padding: 0 14px 0 10px;
-  font-size: var(--fs-body);
-  white-space: nowrap;
-  cursor: pointer;
-}
-#shop .shoptab .hudmark { flex: none; width: 26px; height: 26px; object-fit: contain; }
 /* How much honey there is, in the corner of the tab it is spent on. */
 .honeychip {
   position: absolute;

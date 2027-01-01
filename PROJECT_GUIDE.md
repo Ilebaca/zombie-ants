@@ -3908,6 +3908,22 @@ the same three things — and the one that is missing is the point.
   route to the manual (§ THE HOME ARTWORK), so dropping the row to match a seven-item
   list would make it unreachable from anywhere in the app.
 
+**RANKED PAYS ON EVERY STEP, ONCE A SEASON** (`platform/rank-prizes.ts`). `Ranked.best` is the highest step reached in
+the season and only a step above it pays, so losing a division and winning it back is the same achievement. What is won
+waits in `Ranked.owed`, past the end of the season too, until it is tapped on the ladder (`.rkprize`). A chest for each
+new league, crystals for a second division, larva for a third, a Worker Chest for ten wins in a week (`WEEKLY`, step 0).
+- **DIVINE HAS NO END, SO IT HAS STEPS FOR EVER**: a Demon Chest every `DIVINE_STEP` (1,000) points. One chip stands for
+  all of them (`.rkendless`), and it is always the next one.
+- **THE MASK IS A FACE** (`platform/rank-face.ts`, `rank-3-gold`), left by a season that was played and drawn by
+  `rankPortrait` from the league's own picture. It is not in the avatar count, which can be finished. The game server
+  checks faces with the same table, so it has to be newer than this before others see one.
+- **NO PRIZES FOR PLACES ON THE BOARD** while the points are kept on the phone.
+
+**TABS ARE ONE THING** (`ui/tabs.ts`): the Shop's and the Leaderboard's. They are built once and pressed by the switches'
+rules. The Leaderboard's lists come in from the side their button is on, and everything on it is in one column.
+
+**WILD WEEKEND IS FIVE CIRCLES**, each filled by a win, under one line that says what they are for.
+
 **THE ANT IS IN THE MIDDLE OF THE SCREEN IT IS PICKED ON** (`.picking`, `ui/power-tag.css`), its arrows under
 it, for every mode. What its ability does is not written there: the outlined `!` beside its power opens the
 card a match opens for a tap on an ability (`ui/says.ts`), with Infinite's own words in Infinite.

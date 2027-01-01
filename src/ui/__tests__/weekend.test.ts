@@ -50,6 +50,9 @@ describe("getting to it", () => {
     open(TUESDAY, () => { store.weekend(SATURDAY); store.weekendWon(weekendAt(SATURDAY).rule); });
     expect($(".weekfab .newtag")).toBeTruthy();
     $(".weekfab")!.click();
+    expect($(".wk-what")!.textContent).toBe("Win matches to earn rewards");
+    expect(host.querySelectorAll(".wk-step"), "a circle for every win there is").toHaveLength(5);
+    expect(Array.from(host.querySelectorAll(".wk-step"), (s) => !!s.querySelector(".wk-dot svg"))).toEqual([true, false, false, false, false]);
     $(".wk-step.ready")!.click();
     expect(store.get().weekend.claimed).toEqual([0]);
     expect($(".wk-step.ready")).toBeNull();

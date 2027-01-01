@@ -28,6 +28,7 @@
  */
 import { TIER_IDS } from "../engine";
 import type { TierId } from "../engine";
+import { rankFace } from "./rank-face";
 
 /**
  * EVERY AVATAR THERE IS, and the id IS the filename (`av43` ⇢ `avatars/av43.webp`).
@@ -153,7 +154,10 @@ const AVATAR_NAMES: Readonly<Record<string, string>> = {
  * blank line under it reads as a screen that failed, where `av43` reads as a face whose
  * name has not been written yet — the same null-fallback shape the art folder uses.
  */
-export const avatarName = (id: string): string => AVATAR_NAMES[id] ?? id;
+export function avatarName(id: string): string {
+  const rank = rankFace(id);
+  return rank ? `${rank.name}, season ${rank.season}` : AVATAR_NAMES[id] ?? id;
+}
 
 /** The face to DRAW: the one chosen, or the one every colony starts behind. */
 export const faceOf = (chosen: string | null | undefined): string =>
@@ -186,8 +190,8 @@ export const HATCH_AVATARS: readonly string[] = AVATAR_IDS.filter(
   (id) => !FREE_AVATARS.includes(id) && !ROAD_AVATARS.includes(id),
 );
 
-/** Whether this is an avatar the table knows about. A save can hold anything. */
-export const isAvatar = (id: string): boolean => AVATAR_IDS.includes(id);
+/** Whether there is such a face: one of the table's, or a season's mask. A save can hold anything. */
+export const isAvatar = (id: string): boolean => AVATAR_IDS.includes(id) || !!rankFace(id);
 
 /** Whether every colony has this one from the start. */
 export const isFreeAvatar = (id: string): boolean => FREE_AVATARS.includes(id);
@@ -241,6 +245,6 @@ export function rollHatchAvatar(
 export const avatarProgress = (
   found: readonly string[],
 ): { has: number; of: number } => ({
-  has: new Set([...FREE_AVATARS, ...found.filter(isAvatar)]).size,
+  has: new Set([...FREE_AVATARS, ...found.filter((id) => AVATAR_IDS.includes(id))]).size,
   of: AVATAR_IDS.length,
 });

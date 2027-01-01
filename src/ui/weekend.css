@@ -15,50 +15,59 @@
 #weekend .wk-says { margin: 5px 0 8px; color: var(--hud-dim); font-size: var(--fs-body); font-weight: 700; line-height: 1.4; }
 #weekend .wk-clock { color: var(--grass-glow); font-size: var(--fs-body); font-weight: 900; }
 
+/* FIVE WINS, FIVE CIRCLES on one line, and each fills in as it is won. */
+#weekend .wk-steps { padding: 16px 8px 18px; }
+#weekend .wk-what { margin: 0 0 16px; color: var(--hud-ink); font: 400 var(--fs-title)/1.2 var(--font-display); text-align: center; }
+#weekend .wk-row5 { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#weekend .wk-row5::before, #weekend .wk-row5::after { content: ""; position: absolute; top: 19px; left: 10%; width: 80%; height: 6px; border-radius: 3px; background: var(--hud-well); }
+#weekend .wk-row5::after { background: var(--hud-go); transform: scaleX(var(--won, 0)); transform-origin: left; }
 #app #weekend .wk-step {
+  position: relative;
+  z-index: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  min-height: 54px;
-  padding: 8px 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
   background: none;
   color: var(--hud-ink);
   font: inherit;
-  text-align: left;
 }
-#weekend .wk-n {
-  flex: none;
+#app #weekend .wk-dot {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 4px solid var(--action-frame);
   border-radius: 50%;
   background: var(--hud-well);
-  color: var(--hud-mute);
-  font: 400 var(--fs-body)/1 var(--font-display);
+  color: #fff;
 }
-#weekend :is(.ready, .done) .wk-n { background: var(--hud-go); color: #fff; }
-#weekend .wk-what { flex: 1; min-width: 0; font: 400 var(--fs-body)/1.2 var(--font-display); }
-#weekend .wk-pay { display: flex; align-items: center; gap: 10px; }
-#weekend .done :is(.wk-what, .dqc-chip) { color: var(--hud-mute); }
+#app #weekend .won .wk-dot { border-color: var(--hud-go); background: var(--hud-go); }
+#weekend .wk-pay { display: grid; justify-items: center; gap: 6px; }
+#weekend .won:not(.ready) .wk-pay { opacity: .45; }
 #weekend .wk-crown { color: #ffd23f; }
-#weekend .wk-state { display: grid; place-items: center end; min-width: 20px; color: var(--grass-glow); }
 /* The same sticker a finished challenge wears. */
 #weekend .wk-claim {
-  padding: 2px 9px;
+  padding: 2px 7px;
   border: 2px solid #000;
   border-radius: 3px;
   background: #fff;
   color: #000;
   font-size: var(--fs-label);
   font-weight: 900;
-  letter-spacing: .06em;
   transform: rotate(-2.5deg);
   box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
 }
-#weekend .wk-step.ready { cursor: pointer; }
+#app #weekend .wk-step.ready { cursor: pointer; }
+#app #weekend .ready .wk-dot { animation: wk-ready 900ms ease-in-out infinite alternate; }
+@keyframes wk-ready { from { transform: scale(1); } to { transform: scale(1.1); } }
 #weekend .wk-step.ready:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { #app #weekend .ready .wk-dot { animation: none; } }
 #weekend .cta { flex: none; margin-top: var(--block); }
 #weekend .cta:disabled { cursor: default; background: var(--hud-well) !important; color: var(--hud-mute) !important; }
 

@@ -197,7 +197,7 @@ export class Deck<T extends string> {
     // A second finger mid-drag would fight the first.
     if (this.pointer !== null) return;
     // A row of cards goes sideways by itself, and only one of the two can have the finger.
-    const row = e.target instanceof Element ? e.target.closest(".shoprail, .shoptabs") : null;
+    const row = e.target instanceof Element ? e.target.closest(".shoprail, .tabrow") : null;
     if (row && (row.matches(".shoprail") || row.scrollWidth > row.clientWidth + 1)) return;
     this.pointer = e.pointerId;
     this.startX = e.clientX;

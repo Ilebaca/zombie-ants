@@ -62,7 +62,7 @@ describe("going up one", () => {
     expect(app.goBack()).toBe(true);
     expect(app.goBack()).toBe(true);
     expect(host.querySelector(".chestopen")).toBeNull();
-    expect(host.querySelector(".shoptab.on")?.textContent).toBe("Chests");
+    expect(host.querySelector(".tabbtn.on")?.textContent).toBe("Chests");
     app.destroy();
   });
 

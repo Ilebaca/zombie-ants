@@ -29,7 +29,7 @@ describe("the leaderboard", () => {
   it("opens from Home on the colonies, with the player's own place always in sight, and goes back", () => {
     $(".boardfab")!.click();
     expect($("#leaderboard .screenh")!.textContent).toBe("Leaderboard");
-    expect($("#leaderboard .frtab.on")!.textContent).toBe("Colony");
+    expect($("#leaderboard .tabbtn.on")!.textContent).toBe("Colony");
     expect(texts(".lb-list .me .lb-name")).toEqual(["Zed"]);
     expect(texts(".lb-mine .lb-name, .lb-mine .lb-score")).toEqual(["Zed", compact(12_345)]);
     expect($(".lb-mine .lb-rank")!.textContent).toBe($(".lb-list .me .lb-rank")!.textContent);
@@ -39,15 +39,32 @@ describe("the leaderboard", () => {
 
   it("switches to Infinite, which wants a score first", () => {
     $(".boardfab")!.click();
-    $('[data-board="climb"]')!.click();
-    expect($("#leaderboard .frtab.on")!.textContent).toBe("Infinite");
+    $('[data-tab="climb"]')!.click();
+    expect($("#leaderboard .tabbtn.on")!.textContent).toBe("Infinite");
     expect($(".lb-mine")!.textContent).toBe("Play Infinite to get a place here.");
     expect($(".lb-list .me")).toBeNull();
     store.recordClimb(1234, 90);
-    $('[data-board="climb"]')!.click();
+    $('[data-tab="colony"]')!.click();
+    $('[data-tab="climb"]')!.click();
     expect(texts(".lb-mine .lb-score")).toEqual([exact(1234)]);
-    $('[data-board="colony"]')!.click();
+    $('[data-tab="colony"]')!.click();
     expect(texts(".lb-mine .lb-score")).toEqual([compact(12_345)]);
+  });
+
+  it("keeps its buttons, and brings each list in from the side its button is on", async () => {
+    answer((board, period) => ({ board, period, total: 1, above: 1, top: [] }));
+    $(".boardfab")!.click();
+    const buttons = Array.from(host.querySelectorAll("#leaderboard .tabbtn"));
+    const way = (): string | null => $(".lb-list")!.classList.contains("in") ? $(".lb-list")!.style.getPropertyValue("--way") : null;
+    expect(way()).toBeNull();
+    $('[data-tab="ranked"]')!.click();
+    expect(way()).toBe("1");
+    expect($("#leaderboard .tabrow.small")!.hidden, "ranked has a season and no weeks").toBe(true);
+    await Promise.resolve(); await Promise.resolve();
+    expect(way(), "the server's answer is the same list, and does not come in again").toBeNull();
+    $('[data-tab="colony"]')!.click();
+    expect(way()).toBe("-1");
+    expect(Array.from(host.querySelectorAll("#leaderboard .tabbtn")).every((b, i) => b === buttons[i])).toBe(true);
   });
 
   it("puts real players on it when the server answers, each on their own board", async () => {
@@ -55,28 +72,29 @@ describe("the leaderboard", () => {
     $(".boardfab")!.click();
     await Promise.resolve(); await Promise.resolve();
     expect(texts(".lb-list .lb-name")[0]).toBe("Best colony all");
-    $('[data-board="climb"]')!.click();
+    $('[data-tab="climb"]')!.click();
     await Promise.resolve(); await Promise.resolve();
     expect(texts(".lb-list .lb-name")[0]).toBe("Best climb all");
-    $('[data-period="week"]')!.click();
+    $('[data-tab="week"]')!.click();
     await Promise.resolve(); await Promise.resolve();
     expect(texts(".lb-list .lb-name")[0]).toBe("Best climb week");
   });
 
   it("is of all time until this week is asked for, and stays on it from one board to the other", () => {
     $(".boardfab")!.click();
-    expect(texts(".lb-chip.on")).toEqual(["All time"]);
-    expect($(".lb-left")).toBeNull();
-    $('[data-period="week"]')!.click();
-    expect(texts(".lb-chip.on")).toEqual(["This week"]);
+    expect(texts(".tabrow.small .tabbtn.on")).toEqual(["All time"]);
+    expect($(".lb-left")!.hidden).toBe(true);
+    $('[data-tab="week"]')!.click();
+    expect(texts(".tabrow.small .tabbtn.on")).toEqual(["This week"]);
     expect($(".lb-left")!.textContent).toMatch(/left$/);
     expect($(".lb-mine")!.textContent).toBe("Win a match to get a place here.");
     store.update((p) => { p.colony += 250; });
-    $('[data-period="week"]')!.click();
+    $('[data-tab="all"]')!.click();
+    $('[data-tab="week"]')!.click();
     expect(texts(".lb-mine .lb-score")).toEqual(["+250"]);
-    $('[data-board="climb"]')!.click();
-    expect(texts(".lb-chip.on")).toEqual(["This week"]);
-    $('[data-period="all"]')!.click();
-    expect($(".lb-left")).toBeNull();
+    $('[data-tab="climb"]')!.click();
+    expect(texts(".tabrow.small .tabbtn.on")).toEqual(["This week"]);
+    $('[data-tab="all"]')!.click();
+    expect($(".lb-left")!.hidden).toBe(true);
   });
 });

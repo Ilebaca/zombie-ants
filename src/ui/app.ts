@@ -553,7 +553,7 @@ export class App {
       // the answer, which is why both ways in ask the same function.
       this.online.awake(awake);
       // The phone may never bring the app back, so a run is written down as it is put away.
-      if (this.climb && !awake) this.profile.recordClimb(climbScore(this.climb.state), this.climb.state.best);
+      if (this.climb && !awake) this.profile.recordClimb(climbScore(this.climb.state), this.climb.state.best, this.climb.state.most);
       // Practice has nobody waiting, so it waits. It is on no shelf to be forfeited from.
       if (this.match?.practising) { if (!awake) this.match.pause(); return; }
       // A match against a person is timed by the server, which has just been told.
@@ -1381,6 +1381,7 @@ export class App {
         profile: this.profile, onBack: () => this.show("home"),
         onPlay: () => { this.ranked = true; this.show("formation"); },
         onBoard: () => { this.boardFrom = "ranked"; this.show("leaderboard"); },
+        onAvatars: () => this.show("avatars"),
       });
     }
     if (id === "practice") {
@@ -1859,6 +1860,11 @@ export class App {
     ranked.title = "Ranked";
     ranked.setAttribute("aria-label", `Ranked, ${placeName(place)}`);
     ranked.appendChild(rankBadge(place));
+    if (this.profile.ranked().owed.length) {
+      const tag = el("span", "newtag dailyfab-bang", "!");
+      tag.setAttribute("aria-hidden", "true");
+      ranked.appendChild(tag);
+    }
     ranked.onclick = () => this.show("ranked");
 
     fabs.append(settings, ranked, board, hatch);
@@ -2065,7 +2071,7 @@ export class App {
       best,
       play: (cue) => this.feedback.play(cue),
       onOver: (end) => {
-        this.profile.recordClimb(climbScore(end), end.best);
+        this.profile.recordClimb(climbScore(end), end.best, end.most, { tiles: end.tiles });
         this.overlay = this.host.appendChild(buildClimbResult(end, best, {
           onAgain: () => { this.clearOverlay(); this.startClimb(); },
           onChange: () => { this.clearOverlay(); this.show("climbers"); },

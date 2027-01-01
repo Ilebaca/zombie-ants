@@ -1159,11 +1159,11 @@ describe("the shop is written in the shared language", () => {
   /** "Tabs in the shop to be animated in the same way exactly" as the switches in Settings. */
   it("presses a tab exactly as a switch in Settings is pressed, by the same rules", () => {
     const css = code(read("buttons.css"));
-    const lists = [...css.matchAll(/#app button:is\(([^{]*)\{([^}]*)\}/g)].filter((m) => m[1]?.includes(".shoptab.on"));
+    const lists = [...css.matchAll(/#app button:is\(([^{]*)\{([^}]*)\}/g)].filter((m) => m[1]?.includes(".tabbtn.on"));
     expect(lists).toHaveLength(2);
     expect(lists[0]?.[1], "the frame").toContain(".setswitch.on");
     expect(lists[1]?.[1], "staying down").toContain('[role="switch"][aria-checked="true"]');
-    expect(shop, "the Shop has a pressed look of its own").not.toMatch(/\.shoptab\.on/);
+    expect(shop, "the Shop has a pressed look of its own").not.toMatch(/\.tabbtn\.on/);
   });
 
   /** The deck lets go of what starts on the row, so the row has to be able to take it. */

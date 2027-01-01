@@ -75,7 +75,7 @@ describe("dragging the deck", () => {
 
   it("leaves the Shop's tabs to themselves only when there are more of them than fit", () => {
     const { deck } = make(), tabs = document.createElement("div");
-    tabs.className = "shoptabs";
+    tabs.className = "tabrow";
     deck.el.querySelector(".screen")!.appendChild(tabs);
     Object.defineProperty(tabs, "clientWidth", { value: 300 });
     Object.defineProperty(tabs, "scrollWidth", { value: 380, configurable: true });

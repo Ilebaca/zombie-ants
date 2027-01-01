@@ -1,12 +1,13 @@
 /** The ladder: a page for every league, and the player's own points on theirs and nowhere else. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LEAGUES, MemoryStore, ProfileStore, seasonOf } from "../../platform";
+import { LEAGUES, MemoryStore, ProfileStore, WEEKLY, seasonOf } from "../../platform";
+import { weekOf } from "../../platform/standings";
 import { buildRanked, rankBadge } from "../ranked";
 import { placeOf } from "../../platform";
 
 let store: ProfileStore;
 const spy = { back: vi.fn(), play: vi.fn(), board: vi.fn() };
-const build = (points: number, ended: { season: number; points: number } | null = null): HTMLElement => {
+const build = (points: number, ended: { season: number; points: number; best: number } | null = null): HTMLElement => {
   store.update((p) => { p.ranked = { ...p.ranked, points, games: 3, ended }; });
   const root = buildRanked({ profile: store, onBack: spy.back, onPlay: spy.play, onBoard: spy.board });
   document.body.replaceChildren(root);
@@ -66,10 +67,71 @@ describe("the ladder", () => {
   });
 
   it("says once how the last season went", async () => {
-    const root = build(0, { season: 1, points: 2950 });
+    const root = build(0, { season: 1, points: 2950, best: 11 });
     await Promise.resolve();
     expect(root.textContent).toContain("Season 1 is over. You finished in Emerald II.");
     expect(store.ranked().ended).toBeNull();
+  });
+});
+
+describe("what it pays", () => {
+  const chip = (root: HTMLElement, rung: number): HTMLButtonElement => root.querySelector(`.rkprize[data-rung="${rung}"]`)!;
+  const owe = (owed: number[], best: number, points: number, wins = 0): HTMLElement => {
+    store.update((p) => { p.ranked = { ...p.ranked, best, owed, week: { at: weekOf(), wins } }; });
+    return build(points);
+  };
+
+  it("has something beside every mask but the first, and says which are won and which are taken", () => {
+    const root = owe([4, 6], 6, 1500);
+    expect(root.querySelectorAll(".rkprize")).toHaveLength(24);
+    expect([chip(root, 4), chip(root, 6), chip(root, 3), chip(root, 7)].map((c) => [c.classList.contains("ready"), c.classList.contains("got"), c.disabled]))
+      .toEqual([[true, false, false], [true, false, false], [false, true, true], [false, false, true]]);
+    expect(root.querySelectorAll(".rkprize .newtag")).toHaveLength(2);
+  });
+
+  it("gives what is tapped, once, and ticks it off", () => {
+    const root = owe([4, 6], 6, 1500), before = store.get().pheromone;
+    chip(root, 4).click();
+    chip(root, 4).click();
+    expect(store.get().pheromone - before).toBe(30);
+    expect(chip(root, 4).classList.contains("got")).toBe(true);
+    chip(root, 6).click();
+    expect(root.querySelector(".chestopen.is-worker"), "a chest is opened").not.toBeNull();
+    expect(store.ranked().owed).toEqual([]);
+  });
+
+  it("counts the week's wins to a chest, and says what it is for when it is not there yet", () => {
+    const root = owe([], 3, 700, 7), week = root.querySelector<HTMLElement>(".rkweek")!;
+    expect(week.textContent).toBe("7/10");
+    week.click();
+    expect(root.textContent).toContain("Win 10 ranked matches in a week");
+    const full = owe([WEEKLY], 3, 700, 10).querySelector<HTMLElement>(".rkweek")!;
+    expect(full.classList.contains("ready")).toBe(true);
+    full.click();
+    expect(document.querySelector(".chestopen")).not.toBeNull();
+    expect(full.classList.contains("got")).toBe(true);
+  });
+
+  it("has one chest in Divine that is always the next, a thousand points on", () => {
+    const root = owe([24, 25], 25, 11_300), b = root.querySelector<HTMLButtonElement>(".rkendless")!;
+    const says = (): unknown[] => [b.textContent!.replace("!", ""), b.classList.contains("ready"), b.disabled, b.classList.contains("got")];
+    expect(says()).toEqual(["10,000", true, false, false]);
+    b.click();
+    expect(root.querySelector(".chestopen.is-demon")).not.toBeNull();
+    expect([store.ranked().owed, ...says()]).toEqual([[25], "11,000", true, false, false]);
+    b.click();
+    expect([store.ranked().owed, ...says()]).toEqual([[], "12,000", false, true, false]);
+  });
+
+  it("starts that chest at the line for whoever is not there yet", () => {
+    expect(owe([], 14, 4900).querySelector(".rkendless")!.textContent).toBe("10,000");
+  });
+
+  it("shows the mask a season left, once", async () => {
+    store.update((p) => { p.avatars = ["rank-1-emerald"]; });
+    const root = build(0, { season: 1, points: 2950, best: 11 });
+    await Promise.resolve();
+    expect(root.querySelector(".reward-name")?.textContent).toBe("Emerald, season 1");
   });
 });
 

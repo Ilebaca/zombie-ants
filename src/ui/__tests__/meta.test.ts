@@ -732,7 +732,20 @@ describe("profile screen", () => {
     const root = buildProfile(played(), nowhere);
     const order = Array.from(root.querySelectorAll<HTMLElement>(".pf-hero, .secthead, #pfHistory"))
       .map((e) => e.id === "pfHistory" ? "matches" : e.classList.contains("pf-hero") ? "who" : e.textContent);
-    expect(order).toEqual(["who", "matches", "Record", "In the field", "Collection"]);
+    expect(order).toEqual(["who", "matches", "Record", "Infinite", "In the field", "Collection"]);
+  });
+
+  it("has a place of its own for Infinite", () => {
+    const kv = new MemoryStore(), s = new ProfileStore(kv);
+    s.recordClimb(6242, 210, 4000, { tiles: 500 });
+    s.recordClimb(1000, 90, 48_210, { tiles: 250 });
+    const lead = buildProfile(s, nowhere).querySelector("#pfClimb")!, most = lead.nextElementSibling!, rest = most.nextElementSibling!;
+    expect(lead.textContent).toBe("Best score6,242points");
+    // Not the run with the best score: the biggest the colony has ever been in one.
+    expect(most.textContent).toBe("Biggest colony48,210troops");
+    s.recordClimb(0, 0, 50);
+    expect(new ProfileStore(kv).get().climb).toEqual({ best: 6242, rows: 210, most: 48_210, runs: 2, tiles: 750 });
+    expect(Array.from(rest.querySelectorAll(".pf-v"), (v) => v.textContent)).toEqual(["210", "6,242", "2", "750"]);
   });
 
   // A door with a count behind it, not a label: how many there are to look at is the

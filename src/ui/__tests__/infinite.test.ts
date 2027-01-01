@@ -246,11 +246,14 @@ describe("the end of one", () => {
     const before = { ...store.get() };
     toClimb();
     press("ArrowUp");
+    const most = state().most;
     drown();
     expect($("#overTitle")!.textContent).toBe("11");
     expect($("#overSub")!.textContent).toBe("New best score");
     const now = store.get();
-    expect(now.climb).toEqual({ best: 11, rows: 1 });
+    expect(now.climb).toMatchObject({ best: 11, rows: 1, runs: 1 });
+    expect(now.climb.most).toBeGreaterThanOrEqual(most);
+    expect(most).toBeGreaterThan(0);
     for (const k of ["colony", "mycel", "pheromone", "larva", "xp"] as const) expect(now[k], k).toBe(before[k]);
     expect(now.stats).toEqual(before.stats);
     $("#overHome")!.click();
@@ -265,7 +268,7 @@ describe("the end of one", () => {
     const seed = JSON.stringify([...state().rows]);
     drown();
     expect($("#overSub")!.textContent).toBe("Best 5,000");
-    expect(store.get().climb).toEqual({ best: 5000, rows: 90 });
+    expect(store.get().climb).toMatchObject({ best: 5000, rows: 90, runs: 1 });
     $("#again")!.click();
     expect($("#over")).toBeNull();
     expect(state().turn).toBe(1);
@@ -288,18 +291,18 @@ describe("the end of one", () => {
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
     Object.defineProperty(document, "hidden", { value: false, configurable: true });
-    expect(new ProfileStore(slot).get().climb.best).toBe(11);
+    expect(new ProfileStore(slot).get().climb).toMatchObject({ best: 11, runs: 0, most: state().most });
   });
 });
 
 it("keeps the best score and the best row, whichever runs they came from", () => {
   store.recordClimb(900, 40);
   store.recordClimb(700, 55);
-  expect(store.get().climb).toEqual({ best: 900, rows: 55 });
+  expect(store.get().climb).toMatchObject({ best: 900, rows: 55 });
 });
 
 it("reads a save that has never heard of it, or has been spoiled", () => {
-  expect(normalise({}).climb).toEqual({ best: 0, rows: 0 });
-  expect(normalise({ climb: { best: "x", rows: -4 } }).climb).toEqual({ best: 0, rows: 0 });
-  expect(normalise({ climb: null }).climb).toEqual({ best: 0, rows: 0 });
+  expect(normalise({}).climb).toEqual({ best: 0, rows: 0, most: 0, runs: 0, tiles: 0 });
+  expect(normalise({ climb: { best: "x", rows: -4 } }).climb).toEqual({ best: 0, rows: 0, most: 0, runs: 0, tiles: 0 });
+  expect(normalise({ climb: null }).climb).toEqual({ best: 0, rows: 0, most: 0, runs: 0, tiles: 0 });
 });

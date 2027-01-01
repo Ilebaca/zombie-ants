@@ -12,13 +12,13 @@ import {
   COLONY_START, ROAD_STOPS, compact, freeReward, levelReward, roadKey, rewardText, stopColony,
   stopReached, tierOf,
 } from "../platform";
-import { faceOf } from "../platform";
+import { faceOf, rankFace } from "../platform";
 import type { Profile, ProfileStore, RoadReward } from "../platform";
 import type { Look, SpeciesId } from "../engine";
 import { antHead, basicLook, lookCol } from "../render";
 import { icon } from "./icons";
 import { hudIcon } from "./hud";
-import { avatarArt } from "./avatars";
+import { avatarArt, rankPortrait } from "./avatars";
 import { faceFor } from "./faces";
 
 /**
@@ -642,11 +642,11 @@ export function avatarFace(
   // face sharp (drawn at twice what it is shown at) and the only way this can go in a
   // 30px disc whose rule is in `skin.css`: an inline `width` outranks the sheet, and the
   // app has paid for that one before (§5, the zero-sized canvas).
-  cv.width = size;
-  cv.height = size;
+  const season = id ? rankFace(id) : null;
+  cv.width = cv.height = season ? size * 2 : size;
   if (cls) cv.className = cls;
   cv.setAttribute("aria-hidden", "true");
-  drawAvatar(cv);
+  if (season) rankPortrait(cv, season); else drawAvatar(cv);
   return cv;
 }
 

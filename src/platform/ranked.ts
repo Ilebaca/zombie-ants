@@ -93,6 +93,16 @@ export function placeOf(points: number): Place {
   return { league, at, division, from, to: wide === undefined ? Infinity : from + wide };
 }
 
+/** Divine has no divisions and no end, and so a step every so many points. */
+export const DIVINE_STEP = 1000;
+/** Which step this is, counted from the bottom: three to a league, and then Divine's. */
+export function rungOf(points: number): number {
+  const { league, at, division } = placeOf(points);
+  return at * 3 + (at === DIVINE ? Math.floor((points - league.from) / DIVINE_STEP) : division - 1);
+}
+/** The league a step is in. */
+export const leagueOf = (rung: number): League => LEAGUES[Math.min(DIVINE, Math.floor(rung / 3))] as League;
+
 const NUMERALS = ["I", "II", "III"] as const;
 export const numeral = (division: number): string => NUMERALS[division - 1] ?? "";
 /** "Gold II", or plain "Divine". */
@@ -132,12 +142,18 @@ export interface Ranked {
    * Null before the first match, when it is guessed from how far their colony has come.
    */
   strength: number | null;
-  /** What the last season came to, until they have been told. */
-  ended: { season: number; points: number } | null;
+  /** What the last season came to, and the highest step of it, until they have been told. */
+  ended: { season: number; points: number; best: number } | null;
+  /** The highest step reached this season (`rungOf`). What is under it has been won already. */
+  best: number;
+  /** Steps won and not taken yet, whatever season they are from (rank-prizes.ts). */
+  owed: number[];
+  /** The week they last played in, and how many they won in it. */
+  week: { at: number; wins: number };
 }
 
 export const newRanked = (now: number = Date.now()): Ranked =>
-  ({ season: seasonOf(now), points: 0, games: 0, wins: 0, strength: null, ended: null });
+  ({ season: seasonOf(now), points: 0, games: 0, wins: 0, strength: null, ended: null, best: 0, owed: [], week: { at: 0, wins: 0 } });
 
 /** The same, in the season it is now. Whatever was missed in between is taken a season at a time. */
 export function inSeason(r: Ranked, now: number = Date.now()): Ranked {
@@ -145,7 +161,10 @@ export function inSeason(r: Ranked, now: number = Date.now()): Ranked {
   if (r.season >= season) return r;
   let { points } = r;
   for (let s = r.season; s < season && points > 0; s++) points = startAfter(points);
-  return { ...newRanked(now), points, strength: r.strength, ended: r.games ? { season: r.season, points: r.points } : r.ended };
+  return {
+    ...newRanked(now), points, strength: r.strength, owed: r.owed, week: r.week, best: rungOf(points),
+    ended: r.games ? { season: r.season, points: r.points, best: r.best } : r.ended,
+  };
 }
 
 /** What they stand on the board with: nothing until they have played in this season. */
@@ -192,14 +211,24 @@ export function rankedAfter(r: Ranked, won: boolean, theirs: number | null, colo
   };
 }
 
+/** The last step, and more waiting to be taken than a player who never looked would have in years. */
+const RUNGS = rungOf(RANKED_MOST), OWED_MOST = 200;
+
 /** A save's own, whatever is in it. */
 export function rankedOf(raw: unknown): Ranked {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Ranked>;
   const int = (v: unknown, max: number, or = 0): number =>
     typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : or;
-  const ended = r.ended && typeof r.ended === "object" ? { season: int(r.ended.season, 1000), points: int(r.ended.points, RANKED_MOST) } : null;
+  const points = int(r.points, RANKED_MOST), here = rungOf(points), week = (r.week && typeof r.week === "object" ? r.week : {}) as Partial<Ranked["week"]>;
+  const ended = r.ended && typeof r.ended === "object"
+    ? { season: int(r.ended.season, 1000), points: int(r.ended.points, RANKED_MOST), best: int(r.ended.best, RUNGS, rungOf(int(r.ended.points, RANKED_MOST))) } : null;
+  // A save from before there was anything on the steps is owed every one it has climbed.
+  const steps = typeof r.best === "number" ? (Array.isArray(r.owed) ? r.owed : []) : Array.from({ length: here }, (_, i) => i + 1);
   return {
-    season: int(r.season, 1000), points: int(r.points, RANKED_MOST), games: int(r.games, 1e6), wins: int(r.wins, 1e6),
+    best: Math.max(here, int(r.best, RUNGS)),
+    owed: steps.filter((s): s is number => Number.isInteger(s) && s >= 0 && s <= RUNGS).slice(-OWED_MOST),
+    week: { at: int(week.at, 1e15), wins: int(week.wins, 1e5) },
+    season: int(r.season, 1000), points, games: int(r.games, 1e6), wins: int(r.wins, 1e6),
     strength: typeof r.strength === "number" && Number.isFinite(r.strength) ? Math.max(WEAKEST, Math.min(STRONGEST, r.strength)) : null,
     ended: ended?.season ? ended : null,
   };

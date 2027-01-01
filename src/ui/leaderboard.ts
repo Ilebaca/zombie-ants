@@ -2,25 +2,18 @@
  * THE LEADERBOARD: the biggest colonies, and at a tap the best runs of Infinite or the season's
  * ranked points, which have no other time to be of. The first two are of all time until this week is asked for, which starts again from nothing every Monday.
  */
-import { compact, exact, faceOf, placeOf, placesOn, scoreFor, seasonLeft, seasonOf, weekLeft } from "../platform";
-import type { Board, Online, Period, Placed, ProfileStore, RealStandings, Standing } from "../platform";
+import { LEAGUES, compact, exact, faceOf, placeOf, placesOn, scoreFor, seasonLeft, seasonOf, weekLeft } from "../platform";
+import type { Board, League, Online, Period, Placed, ProfileStore, RealStandings, Standing } from "../platform";
 import type { Loadout } from "../platform/online/loadout";
 import type { SpeciesId } from "../engine";
-import { avatarFace, el, redraw, screenEl, screenHeader } from "./chrome";
+import { avatarFace, el, hudMark, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import { rankMask } from "./ranked";
+import { buildTabs } from "./tabs";
 import { timeLeft } from "./weekend";
 import "./leaderboard.css";
 
-const BOARDS: readonly { id: Board; label: string }[] = [
-  { id: "colony", label: "Colony" },
-  { id: "climb", label: "Infinite" },
-  { id: "ranked", label: "Ranked" },
-];
-const PERIODS: readonly { id: Period; label: string }[] = [
-  { id: "all", label: "All time" },
-  { id: "week", label: "This week" },
-];
+const ORDER: readonly string[] = ["colony", "climb", "ranked", "all", "week"];
 
 export interface LeaderboardOptions {
   profile: ProfileStore;
@@ -45,40 +38,47 @@ export function buildLeaderboard({ profile, online, entry, onBack, board: first 
     };
   };
 
-  const render = (): void => {
-    redraw(root);
-    screenHeader(root, { title: "Leaderboard", onBack });
-    const tabs = el("div", "frtabs");
-    for (const { id, label } of BOARDS) {
-      const tab = el("button", "frtab" + (id === board ? " on" : ""), label);
-      tab.dataset.board = id;
-      tab.setAttribute("aria-pressed", String(id === board));
-      tab.onclick = () => { board = id; render(); ask(); };
-      tabs.appendChild(tab);
-    }
-    const span = el("div", "lb-span");
-    for (const { id, label } of board === "ranked" ? [] : PERIODS) {
-      const chip = el("button", "lb-chip" + (id === period ? " on" : ""), label);
-      chip.dataset.period = id;
-      chip.setAttribute("aria-pressed", String(id === period));
-      chip.onclick = () => { period = id; render(); ask(); };
-      span.appendChild(chip);
-    }
-    if (board === "ranked") {
-      span.append(el("b", "lb-season", `Season ${seasonOf()}`), el("span", "lb-left", `${timeLeft(seasonLeft())} left`));
-    } else if (period === "week") span.appendChild(el("span", "lb-left", `${timeLeft(weekLeft())} left`));
-    const gain = period === "week" && board === "colony";
+  const go = (next: { board?: Board; period?: Period }): void => {
+    const was = ORDER.indexOf(next.board ? board : period);
+    ({ board = board, period = period } = next);
+    render(Math.sign(ORDER.indexOf(next.board ?? next.period ?? "") - was));
+    root.scrollTop = 0;
+    ask();
+  };
+  /* Built once. What is under them changes, and they only go down and up. */
+  screenHeader(root, { title: "Leaderboard", onBack });
+  const boards = buildTabs<Board>([
+    { id: "colony", label: "Colony", mark: hudMark("swords", 26) },
+    { id: "climb", label: "Infinite", mark: hudMark("trophy", 26) },
+    { id: "ranked", label: "Ranked", mark: rankMask({ league: LEAGUES[2] as League, division: 1 }) },
+  ], (id) => go({ board: id }), { label: "Leaderboards" });
+  const periods = buildTabs<Period>([{ id: "all", label: "All time" }, { id: "week", label: "This week" }],
+    (id) => go({ period: id }), { label: "Since when", small: true });
+  const span = el("div", "lb-span"), season = el("b", "lb-season"), left = el("span", "lb-left");
+  span.append(periods.el, season, left);
+  const body = el("div", "lb-body"), foot = el("div", "lb-mine");
+  root.append(boards.el, span, body, foot);
+
+  /** `way` is the side the next list comes in from, when it is another one and not the same one again. */
+  const render = (way = 0): void => {
+    const ranked = board === "ranked", week = period === "week";
+    boards.set(board);
+    periods.set(period);
+    periods.el.hidden = ranked;
+    season.hidden = !ranked;
+    season.textContent = `Season ${seasonOf()}`;
+    left.hidden = !ranked && !week;
+    left.textContent = `${timeLeft(ranked ? seasonLeft() : weekLeft())} left`;
+    const gain = week && board === "colony";
     const show = (n: number): string => (gain ? "+" : "") + (board === "colony" ? compact(n) : exact(n));
     const { list, mine } = placesOn(board, period, me(), real[`${board} ${period}`] ?? null);
-    const rows = el("div", "lb-list");
+    const rows = el("div", "lb-list" + (way ? " in" : ""));
+    rows.style.setProperty("--way", String(way));
     rows.setAttribute("role", "list");
     for (const one of list) rows.appendChild(placeRow(one, show, board));
-    const body = el("div", "screenbody sb-top lb-body");
-    body.appendChild(rows);
-    const foot = el("div", "lb-mine");
-    foot.appendChild(mine ? placeRow(mine, show, board)
-      : el("p", "lb-none", board === "ranked" ? "Play Ranked to get a place here." : board === "climb" ? "Play Infinite to get a place here." : "Win a match to get a place here."));
-    root.append(tabs, span, body, foot);
+    body.replaceChildren(rows);
+    foot.replaceChildren(mine ? placeRow(mine, show, board)
+      : el("p", "lb-none", ranked ? "Play Ranked to get a place here." : board === "climb" ? "Play Infinite to get a place here." : "Win a match to get a place here."));
   };
 
   /** The server's word for it, when it comes. Until then, and without one, the page stands. */

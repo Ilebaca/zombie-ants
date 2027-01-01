@@ -1,0 +1,32 @@
+/* TABS: buttons in a row, which slides when they are wider than the glass */
+#app .tabrow {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  /* Room under them for the edge they stand on. */
+  padding: 2px max(16px, calc((100vw - var(--page, 100vw)) / 2)) calc(2px + var(--action-depth));
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+#app .tabrow::-webkit-scrollbar { display: none; }
+#app .tabbtn {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 0 14px 0 10px;
+  font-size: var(--fs-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#app .tabbtn .tabmark { flex: none; width: 26px; height: 26px; object-fit: contain; }
+/* A second row under a first, for a smaller question. */
+#app .tabrow.small { width: auto; margin: 0; padding-inline: 0; }
+#app .tabrow.small .tabbtn { flex: 0 0 auto; min-height: 40px; padding: 0 14px; font-size: var(--fs-small); }

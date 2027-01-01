@@ -13,6 +13,7 @@ import {
 } from "../engine";
 import { defaultName, isNamed } from "./names";
 import { inSeason, rankedAfter, rankedOf } from "./ranked";
+import { rankPrize, seasonFace, withPrizes } from "./rank-prizes";
 import type { Ranked } from "./ranked";
 import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId, WeekendRule } from "../engine";
@@ -47,6 +48,7 @@ import type { PlayedWeek } from "./standings";
 import { faceOf, isAvatar, isFreeAvatar, rollHatchAvatar } from "./avatars";
 import { LARVA_MYCEL, fuseDeal } from "./exchange";
 import { chestById, rollChest } from "./chests";
+import type { Chest } from "./chests";
 import type { Fielded } from "./campaign-ai";
 import type { SupportGateway, Ticket, TicketKind } from "./support";
 import type { Grant } from "./purchases";
@@ -105,7 +107,8 @@ export interface MatchFacts {
   ranked?: { theirs: number | null };
 }
 
-export interface ClimbBest { best: number; rows: number }
+/** Infinite: the bests (`most` is the biggest the colony has been in a run), and how much of it there has been. */
+export interface ClimbBest { best: number; rows: number; most: number; runs: number; tiles: number }
 
 export interface Profile {
   v: number;
@@ -384,7 +387,7 @@ export function defaultProfile(): Profile {
     questDay: 0,
     questStreak: 0,
     weekend: { ...NO_WEEKEND, claimed: [] },
-    climb: { best: 0, rows: 0 },
+    climb: { best: 0, rows: 0, most: 0, runs: 0, tiles: 0 },
     ranked: rankedOf(null),
     week: { at: 0, from: 0, climb: 0 },
     crowns: 0,
@@ -565,7 +568,9 @@ export function normalise(raw: unknown): Profile {
     questDay: int(p.questDay, 0, 1e9, 0),
     questStreak: int(p.questStreak, 0, 1e9, 0),
     weekend: weekendOf(p.weekend),
-    climb: { best: int(p.climb?.best, 0, 1e9, 0), rows: int(p.climb?.rows, 0, 1e9, 0) },
+    climb: { best: int(p.climb?.best, 0, 1e9, 0), rows: int(p.climb?.rows, 0, 1e9, 0), most: int(p.climb?.most, 0, Number.MAX_SAFE_INTEGER, 0),
+      // Nobody counted them at first, and whoever has a best has been up there.
+      runs: int(p.climb?.runs, 0, 1e9, int(p.climb?.best, 0, 1e9, 0) ? 1 : 0), tiles: int(p.climb?.tiles, 0, 1e12, 0) },
     week: { at: int(p.week?.at, 0, 1e14, 0), from: int(p.week?.from, 0, Number.MAX_SAFE_INTEGER, 0), climb: int(p.week?.climb, 0, 1e9, 0) },
     ranked: rankedOf(p.ranked),
     crowns: int(p.crowns, 0, 1e6, 0),
@@ -921,6 +926,9 @@ export class ProfileStore {
     const beforeCrystals = this.profile.pheromone;
     // A new week is counted from what the colony was before anything happened in it.
     const at = weekOf();
+    // And a season that is over leaves its mask behind, once.
+    const mask = seasonFace(this.profile.ranked);
+    if (mask && !this.profile.avatars.includes(mask)) this.profile.avatars = [...this.profile.avatars, mask];
     this.profile.ranked = inSeason(this.profile.ranked);
     if (this.profile.week.at !== at) this.profile.week = { at, from: this.profile.colony, climb: 0 };
     fn(this.profile);
@@ -1243,10 +1251,14 @@ export class ProfileStore {
     };
   }
 
-  /** Keep a run of Infinite, if any of it was a best. */
-  recordClimb(score: number, rows: number): void {
+  /** Keep the bests of a run of Infinite, and count it when it is `over`. */
+  recordClimb(score: number, rows: number, most = 0, over?: { tiles: number }): void {
     this.update((p) => {
-      p.climb = { best: Math.max(p.climb.best, score), rows: Math.max(p.climb.rows, rows) };
+      const { climb } = p;
+      p.climb = {
+        best: Math.max(climb.best, score), rows: Math.max(climb.rows, rows), most: Math.max(climb.most, Math.round(most)),
+        runs: climb.runs + (over ? 1 : 0), tiles: climb.tiles + Math.max(0, Math.round(over?.tiles ?? 0)),
+      };
       p.week.climb = Math.max(p.week.climb, score);
     });
   }
@@ -1290,7 +1302,7 @@ export class ProfileStore {
       }
       const beforeColony = p.colony;
       // One or the other: ranked is played for its own points and leaves the colony alone.
-      if (match.ranked) p.ranked = rankedAfter(p.ranked, won, match.ranked.theirs, beforeColony);
+      if (match.ranked) p.ranked = withPrizes(rankedAfter(p.ranked, won, match.ranked.theirs, beforeColony), won);
       else p.colony = grownColony(beforeColony, won);
       const gained = Math.min(1e15, p.colony) - beforeColony;
       if (won && gained > 0) {
@@ -1784,11 +1796,35 @@ export class ProfileStore {
    */
   openChest(id: string, random: () => number = Math.random): ChestPrize | null {
     const chest = chestById(id);
-    if (!chest || this.chestStop(id)) return null;
+    return !chest || this.chestStop(id) ? null : this.takeChest(chest, random, (p) => { p.honey -= chest.price; });
+  }
+
+  /** Whether something won in Ranked can be taken now: it is a chest, and the bag has no room for it. */
+  rankStop(rung: number): "bag" | "none" | null {
+    const prize = rankPrize(rung), chest = prize?.kind === "chest" ? chestById(prize.chest) : null;
+    if (!prize || !this.ranked().owed.includes(rung)) return "none";
+    return chest && this.profile.bag.length + chest.traits > BAG_MAX ? "bag" : null;
+  }
+
+  /** Take one thing won in Ranked, in one write. What was in it, or null when it cannot be taken. */
+  takeRank(rung: number, random: () => number = Math.random): ChestPrize | null {
+    const prize = rankPrize(rung);
+    if (!prize || this.rankStop(rung)) return null;
+    const taken = (p: Profile): void => { p.ranked = { ...p.ranked, owed: p.ranked.owed.filter((_, i, all) => i !== all.indexOf(rung)) }; };
+    const chest = prize.kind === "chest" ? chestById(prize.chest) : null;
+    if (chest) return this.takeChest(chest, random, taken);
+    const amount = prize.kind === "chest" ? 0 : prize.amount, out: ChestPrize = { mycel: 0, pheromone: 0, larva: 0, traits: [] };
+    if (prize.kind !== "chest") out[prize.kind] = amount;
+    this.update((p) => { taken(p); p.pheromone += out.pheromone; p.larva += out.larva; });
+    return out;
+  }
+
+  /** Everything in a chest, with what it cost, in the one write. */
+  private takeChest(chest: Chest, random: () => number, pay: (p: Profile) => void): ChestPrize {
     const { traits, ...money } = rollChest(chest, random);
     const items = traits.map((drop, i): TraitItem => ({ uid: `t${this.profile.traitSeq + i}`, ...drop }));
     this.update((p) => {
-      p.honey -= chest.price;
+      pay(p);
       p.mycel += money.mycel;
       p.pheromone += money.pheromone;
       p.larva += money.larva;

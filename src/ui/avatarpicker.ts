@@ -25,7 +25,7 @@
  */
 import {
   AVATAR_IDS, DEFAULT_AVATAR, FREE_AVATARS, HATCH_AVATARS, ROAD_AVATARS, TRAITS_CHAPTER,
-  avatarName, avatarProgress,
+  avatarName, avatarProgress, rankFace,
 } from "../platform";
 import type { ProfileStore } from "../platform";
 import { avatarFace, el, redraw, screenEl, screenHeader } from "./chrome";
@@ -57,6 +57,7 @@ interface Route {
 }
 
 function route(id: string): Route {
+  if (rankFace(id)) return { from: "Ranked", how: "Ranked" };
   if (FREE_AVATARS.includes(id)) {
     // Unreachable as a `how` — one of the ten is never locked — and it is spelled out
     // rather than left to fall through, because a bubble reading "undefined" on a save
@@ -209,7 +210,8 @@ export function buildAvatarPicker(
 
     const grid = el("div", "avgrid");
     grid.id = "avGrid";
-    for (const id of AVATAR_IDS) {
+    // The masks of seasons gone by lead, for whoever has one. Nobody else is shown a thing they cannot get.
+    for (const id of [...store.avatars.filter((a) => rankFace(a)).reverse(), ...AVATAR_IDS]) {
       const had = store.hasAvatar(id);
       const on = worn === id;
       const tile = el("button", `av-t${had ? "" : " off"}${on ? " on" : ""}`) as HTMLButtonElement;

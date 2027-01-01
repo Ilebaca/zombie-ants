@@ -47,11 +47,13 @@ export function buildWeekend(store: ProfileStore, opts: WeekendOptions): HTMLEle
 
     // Between weekends the ladder belongs to the last one for as long as it owes anything.
     const wins = event.live || owed.length ? held.wins : 0;
-    const steps = el("div", "panel-group wk-steps");
+    const block = el("div", "panel-group"), steps = el("div", "wk-steps"), row = el("div", "wk-row5");
+    steps.append(el("h3", "wk-what", "Win matches to earn rewards"), row);
+    // As much of the line as has been won, from the middle of the first to the middle of the last.
+    row.style.setProperty("--won", String(Math.max(0, wins - 1) / (WEEKEND_STEPS.length - 1)));
     WEEKEND_STEPS.forEach((reward, i) => {
-      const ready = owed.includes(i), done = i < wins && !ready;
-      const row = el(ready ? "button" : "div", `wk-step${ready ? " ready" : ""}${done ? " done" : ""}`);
-      row.dataset.groupRow = "";
+      const ready = owed.includes(i), won = i < wins;
+      const step = el(ready ? "button" : "div", `wk-step${won ? " won" : ""}${ready ? " ready" : ""}`);
       const pay = el("span", "wk-pay");
       pay.append(...rewardChips(reward));
       if (i === WEEKEND_STEPS.length - 1) {
@@ -59,23 +61,24 @@ export function buildWeekend(store: ProfileStore, opts: WeekendOptions): HTMLEle
         crown.append(icon("crown", 18), el("span", undefined, "+1"));
         pay.appendChild(crown);
       }
-      row.append(el("b", "wk-n", String(i + 1)), el("span", "wk-what", i ? `Win ${i + 1} matches` : "Win a match"), pay);
-      const state = el("span", "wk-state");
-      if (done) state.appendChild(icon("check", 18));
-      else if (ready) state.appendChild(el("span", "wk-claim", "CLAIM"));
-      row.appendChild(state);
-      if (row instanceof HTMLButtonElement) {
-        row.type = "button";
-        row.onclick = () => {
+      const dot = el("span", "wk-dot");
+      if (won) dot.appendChild(icon("check", 20));
+      step.append(dot, pay);
+      if (ready) step.appendChild(el("span", "wk-claim", "CLAIM"));
+      step.setAttribute("aria-label", `${i + 1} ${i ? "wins" : "win"}: ${pay.textContent ?? ""}${ready ? ". Claim" : won ? ", taken" : ""}`);
+      if (step instanceof HTMLButtonElement) {
+        step.type = "button";
+        step.onclick = () => {
           const land = collecting(root, store), at = pay.getBoundingClientRect();
           if (!store.claimWeekend(i)) return;
           render();
           land(() => at);
         };
       }
-      steps.appendChild(row);
+      row.appendChild(step);
     });
-    list.appendChild(steps);
+    block.appendChild(steps);
+    list.appendChild(block);
 
     const play = el("button", "cta begin", event.live ? "Play" : `Starts in ${timeLeft(event.left)}`);
     play.id = "weekendPlay";

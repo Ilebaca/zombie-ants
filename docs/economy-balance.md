@@ -71,6 +71,25 @@ against the cheapest way of buying the same things one by one, and rounded down.
 
 A pack with the pass or the ant in it is not shown to somebody who has it already.
 
+## Ranked
+
+| League | Chest | Division II | Division III |
+| --- | --- | ---: | ---: |
+| Bronze | | 20 crystals | 1 larva |
+| Silver | Worker | 30 | 1 |
+| Gold | Worker | 40 | 2 |
+| Emerald | Soldier | 50 | 2 |
+| Sapphire | Soldier | 60 | 3 |
+| Crimson | Royal | 70 | 3 |
+| Eternal | Royal | 80 | 4 |
+| Mycelium | Angel | 90 | 4 |
+| Divine | Demon, and another every 1,000 points | | |
+
+And a Worker Chest for ten ranked wins in a week. Over a season that is about 15% more mycelium than the
+same player earns anyway at two matches a day (to Crimson), and about 23% at five (to Divine).
+In Divine a win is 80 points and a defeat takes 64, so 1,000 points is about 125 matches for a player who wins
+half of them, and about 45 for one who wins six in ten.
+
 ## Measured pacing
 
 One reproducible seed, with balanced purchases and all daily claims remembered:

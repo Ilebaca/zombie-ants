@@ -56,7 +56,7 @@
 
 /* Preserve the information conveyed by selected modes and destructive confirmation. */
 /* A tab of the Shop is the same switch: "animated in the same way exactly". */
-#app button:is(.setswitch.on, .shoptab.on, .btn.on, .btn.ability.armed) {
+#app button:is(.setswitch.on, .tabbtn.on, .btn.on, .btn.ability.armed) {
   --action-edge: var(--action-primary);
 }
 #app button:is(.setdanger.armed, .btn.surr.armed, .frdrop.armed) {
@@ -135,7 +135,7 @@
 
 /* Latched controls stay pressed while on; cooling abilities use the same depth. */
 #app button:is([role="switch"][aria-checked="true"], [aria-pressed="true"],
-    .shoptab.on, .btn.on, .replaybtn.on),
+    .tabbtn.on, .btn.on, .replaybtn.on),
 #app .match button.btn.ability.cool {
   translate: 0 var(--action-depth);
   box-shadow: 0 0 0 var(--action-edge) !important;

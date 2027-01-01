@@ -6,7 +6,7 @@ import { ProfileStore } from "../profile";
 import { MemoryStore } from "../storage";
 import {
   DIVINE, LEAGUES, RANKED_WIN, STRONGEST, WEAKEST, inSeason, kitOf, leagueAt, newRanked, placeName, placeOf, rankedAfter, rankedOf, rankedScore,
-  seasonBegan, seasonLeft, seasonOf, startAfter, strengthOf, swing, wantsPerson,
+  seasonBegan, seasonLeft, seasonOf, startAfter, strengthOf, swing, wantsPerson, RANKED_MOST, rungOf,
 } from "../ranked";
 import type { Ranked } from "../ranked";
 
@@ -96,10 +96,11 @@ describe("a save", () => {
 
   it("is held to what there is, whatever is in it", () => {
     for (const junk of [null, 7, "x", { points: "9", games: -4, strength: "a", ended: 3 }, { points: Number.NaN, ended: {} }]) {
-      expect(rankedOf(junk)).toEqual({ season: 0, points: 0, games: 0, wins: 0, strength: null, ended: null });
+      expect(rankedOf(junk)).toEqual({ season: 0, points: 0, games: 0, wins: 0, strength: null, ended: null, best: 0, owed: [], week: { at: 0, wins: 0 } });
     }
     expect(rankedOf({ points: 1e12, strength: 99 })).toMatchObject({ points: 200_000, strength: STRONGEST });
     expect(rankedOf({ strength: -99 }).strength).toBe(WEAKEST);
+    expect(rankedOf({ points: 700, best: 9999, owed: [1, 9999, -1, "2", 2.5, 3] })).toMatchObject({ best: rungOf(RANKED_MOST), owed: [1, 3] });
   });
 });
 

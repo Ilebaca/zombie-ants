@@ -118,7 +118,7 @@ describe("this week", () => {
     store.recordClimb(300, 20);
     store.recordClimb(200, 25);
     expect(now()).toEqual([400, 300]);
-    expect(store.get().climb).toEqual({ best: 900, rows: 60 });
+    expect(store.get().climb).toMatchObject({ best: 900, rows: 60 });
     store.update((p) => { p.colony -= 1000; });
     expect(now()[0], "a bad week is nothing, not less").toBe(0);
   });

@@ -26,7 +26,7 @@
 import { groupSections } from "./groups";
 import { CHAMBER_MAX, SPECIES } from "../engine";
 import {
-  CHAMBERS, RESEARCH_TOTAL_MAX, SPECIES_ORDER, TRAIT_SLOTS, avatarProgress, exact,
+  CHAMBERS, RESEARCH_TOTAL_MAX, SPECIES_ORDER, TRAIT_SLOTS, avatarProgress, compact, exact, scoreFor,
 } from "../platform";
 import type { ProfileStore, TraitScope } from "../platform";
 import { antPortrait, avatarFace, clockOf, el, levelRewardChip, redraw, screenEl, screenHeader } from "./chrome";
@@ -108,10 +108,7 @@ export function buildProfile(store: ProfileStore, opts: ProfileOptions): HTMLEle
     // in the top bar, where seven digits do not fit (§8a); this is the one screen that is
     // ABOUT the number, there is a whole card for it, and a player who wants to know
     // whether they are at 1,960 or 2,040 has nowhere else to look.
-    const size = el("div", "pf-colony");
-    const fig = el("div", "pf-colony-n", exact(profile.colony));
-    size.append(el("div", "pf-colony-k", "Colony"), fig, el("div", "pf-colony-s", "troops"));
-    scroll.append(el("div", "secthead", "Record"), size);
+    scroll.append(el("div", "secthead", "Record"), lead("Colony", exact(profile.colony), "troops", "pfColony"));
 
     scroll.append(
       cells([
@@ -121,6 +118,16 @@ export function buildProfile(store: ProfileStore, opts: ProfileOptions): HTMLEle
         ["Win rate", `${rate}%`],
         ["Streak", String(s.winStreak)],
         ["Best streak", String(s.bestStreak)],
+      ]),
+      el("div", "secthead", "Infinite"),
+      lead("Best score", exact(profile.climb.best), "points", "pfClimb"),
+      // A colony that runs away with itself is written short, as it is when the run ends.
+      lead("Biggest colony", profile.climb.most < 1e9 ? exact(profile.climb.most) : compact(profile.climb.most), "troops", "pfMost"),
+      cells([
+        ["Most rows", exact(profile.climb.rows)],
+        ["Best this week", exact(scoreFor("climb", "week", profile))],
+        ["Runs", exact(profile.climb.runs)],
+        ["Tiles taken", exact(profile.climb.tiles)],
       ]),
       el("div", "secthead", "In the field"),
       cells([
@@ -237,6 +244,14 @@ function who(
 }
 
 /** A grid of labelled figures. Two columns, so nothing is stranded on a row of its own. */
+/** The one number a part of the record is about, over the rest of it. */
+function lead(name: string, figure: string, of: string, id: string): HTMLElement {
+  const box = el("div", "pf-colony");
+  box.id = id;
+  box.append(el("div", "pf-colony-k", name), el("div", "pf-colony-n", figure), el("div", "pf-colony-s", of));
+  return box;
+}
+
 function cells(items: readonly (readonly [string, string])[]): HTMLElement {
   const grid = el("div", "pf-stats");
   for (const [k, v] of items) {

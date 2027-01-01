@@ -52,6 +52,20 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "ranked-prizes",
+    tag: "update",
+    title: "Ranked pays",
+    lead: "Chests for every league, one for every week, and a mask to keep.",
+    at: Date.UTC(2027, 0, 1, 10),
+    art: { kind: "mark", icon: "trophy", col: "#ffd91a" },
+    major: true,
+    body: [
+      "Every step of the Ranked ladder has a reward now, and every new league has a chest. Each can be won once a season. Whatever you have climbed already is waiting for you.",
+      "In Divine every 1,000 points is another Demon Chest. And ten ranked wins in a week is a chest in any league.",
+      "When the season ends you keep the mask of the highest league you reached, as an avatar with the season's number on it. It is never sold.",
+    ],
+  },
+  {
     id: "chests",
     tag: "update",
     title: "Surprise chests",

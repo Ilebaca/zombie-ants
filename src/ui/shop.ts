@@ -23,6 +23,7 @@ import { buildOdds } from "./odds";
 import { shelfArt } from "./shelf";
 import { SPECIES_SCREEN_BACKGROUNDS, speciesCoverFor } from "./species-covers";
 import { buildRail } from "./shop-rail";
+import { buildTabs } from "./tabs";
 import type { Rail } from "./shop-rail";
 import { collecting } from "./collect";
 import { traitEmblem } from "./trait-emblem";
@@ -30,9 +31,6 @@ import { showRewardReveal } from "./reward-reveal";
 import "./shop.css";
 
 export type ShopTab = "resources" | "chests" | "offers";
-const TABS: readonly (readonly [ShopTab, string])[] = [
-  ["resources", "Resources"], ["chests", "Chests"], ["offers", "Offers"],
-];
 
 /** What the Shop can be opened at, and the tab and the card that is. */
 export type ShopPlace = "larva" | "offers";
@@ -81,38 +79,24 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
    * and that takes the same two buttons being there before and after.
    */
   screenHeader(root, { title: "Shop" });
-  const body = el("div", "screenbody shopbody shopwrap"), tabs = el("div", "shoptabs"), coins = el("div", "honeychip");
+  const body = el("div", "screenbody shopbody shopwrap"), coins = el("div", "honeychip");
   body.id = "shopBody";
-  tabs.setAttribute("role", "tablist");
-  for (const [id, name] of TABS) {
-    const b = el("button", "action-button secondary shoptab");
-    b.type = "button";
-    b.dataset.tab = id;
-    b.setAttribute("role", "tab");
-    b.append(id === "chests" ? chestPicture("worker", "hudmark") : hudMark(id === "offers" ? "star" : "pheromone", 26),
-      el("span", undefined, name));
-    b.onclick = () => { if (id !== tab) open(id); };
-    tabs.appendChild(b);
-  }
-  body.appendChild(tabs);
+  const tabs = buildTabs<ShopTab>([
+    { id: "resources", label: "Resources", mark: hudMark("pheromone", 26) },
+    { id: "chests", label: "Chests", mark: chestPicture("worker", "") },
+    { id: "offers", label: "Offers", mark: hudMark("star", 26) },
+  ], (id) => open(id), { label: "Parts of the shop" });
+  body.appendChild(tabs.el);
   if (!gateway.live) body.appendChild(el("p", "shopnote-test", "Test shop. Nothing is charged."));
   root.querySelector(".screentop")?.appendChild(coins);
   root.appendChild(body);
 
   const render = (): void => {
-    for (const b of Array.from(tabs.querySelectorAll<HTMLElement>(".shoptab"))) {
-      const on = b.dataset.tab === tab;
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-selected", String(on));
-      if (!on) continue;
-      // The one that is on is never half off the glass.
-      const gap = (tabs.firstElementChild as HTMLElement).offsetLeft;
-      tabs.scrollLeft = Math.min(b.offsetLeft - gap, Math.max(tabs.scrollLeft, b.offsetLeft + b.offsetWidth + gap - tabs.clientWidth));
-    }
+    tabs.set(tab);
     // Whatever was bought, the row stays where it was.
     const left = rail?.el.scrollLeft ?? 0, was = rail?.el;
     rail = buildRail(shelf(tab));
-    if (was) was.replaceWith(rail.el); else tabs.after(rail.el);
+    if (was) was.replaceWith(rail.el); else tabs.el.after(rail.el);
     rail.el.scrollLeft = left;
     // How much there is to spend, where something is sold for it. Everything else here is money.
     const { honey } = store.get();

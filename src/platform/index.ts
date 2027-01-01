@@ -23,9 +23,13 @@ export type { NewsArt, NewsPost, NewsTag } from "./news";
 export { FRIEND_MAX } from "./friends";
 export type { Friend, Person, Rivalry } from "./friends";
 export {
-  DIVINE, LEAGUES, inSeason, kitOf, numeral, placeName, placeOf, rankedScore, rivalPoints, seasonLeft, seasonOf, startAfter, strengthOf, wantsPerson,
+  DIVINE, LEAGUES, inSeason, kitOf, numeral, placeName, placeOf, rankedScore, rungOf, leagueOf, DIVINE_STEP, rivalPoints, seasonLeft, seasonOf, startAfter, strengthOf, wantsPerson,
 } from "./ranked";
 export type { League, LeagueId, Place, Ranked } from "./ranked";
+export { rankFace, rankFaceId } from "./rank-face";
+export type { RankFace } from "./rank-face";
+export { WEEKLY, WEEK_WINS, rankPrize, weekWins } from "./rank-prizes";
+export type { RankPrize } from "./rank-prizes";
 export { placesOn, scoreFor, weekLeft, weekOf } from "./standings";
 export type { Board, Period, Placed, PlayedWeek, RealStandings, Standing } from "./standings";
 export { OnlineClient } from "./online/client";

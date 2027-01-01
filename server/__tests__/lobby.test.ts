@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardKey, seeded } from "../../src/engine";
 import type { ClientMessage } from "../../src/platform/online/wire";
 import type { Profile } from "../../src/platform/profile";
-import { seasonOf } from "../../src/platform/ranked";
+import { newRanked } from "../../src/platform/ranked";
 import { DISCONNECT_MS } from "../../src/platform/suspend";
 import { PARTY_GRACE_MS, Lobby, reachAfter } from "../lobby";
 import type { Player } from "../lobby";
@@ -113,7 +113,7 @@ describe("finding somebody", () => {
 });
 
 describe("the ranked queue", () => {
-  const on = (name: string, points: number): Guest => guest(name, { ranked: { season: seasonOf(), points, games: 5, wins: 2, strength: null, ended: null } });
+  const on = (name: string, points: number): Guest => guest(name, { ranked: { ...newRanked(), points, games: 5, wins: 2 } });
   const find = (g: Guest, ranked = true): void => g.say({ t: "find", entry: entryOf(g.profile), ranked });
 
   it("puts together the two who are nearest, tells each what the other has, and says it is ranked", () => {

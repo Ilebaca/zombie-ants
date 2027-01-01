@@ -243,7 +243,7 @@ it("puts a resource's own mark beside every amount of it", () => {
 
 it("has a button for each part of it, with a picture and a name, and one of them down", () => {
   const root = build(store(), new DemoGateway());
-  const tabs = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(".shoptab.action-button"));
+  const tabs = (): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(".tabbtn.action-button"));
   expect(tabs().map((t) => t.textContent)).toEqual(["Resources", "Chests", "Offers"]);
   for (const t of tabs()) expect(t.querySelector("img")?.getAttribute("src"), t.textContent!).toBeTruthy();
   // The same buttons before and after: one that was replaced has nothing to move from.
@@ -385,7 +385,7 @@ describe("a chest", () => {
     expect(yes().textContent).toBe("Get honey");
     yes().click();
     expect(s.get().honey).toBe(40);
-    expect(root.querySelector(".shoptab.on")?.textContent).toBe("Resources");
+    expect(root.querySelector(".tabbtn.on")?.textContent).toBe("Resources");
     expect(first(), "15 short").toBe("honey.25");
   });
 

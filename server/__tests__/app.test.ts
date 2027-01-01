@@ -667,7 +667,7 @@ describe("a colony's name", () => {
     await wait(100);
     expect(await rename(b, rival)).toBe(rival);
     b.kill();
-    await a.press('[data-period="all"]');
+    await a.press('[data-tab="all"]');
     await wait(200);
     expect(names().filter((n) => n === rival.toLowerCase())).toHaveLength(1);
   });
@@ -680,9 +680,10 @@ describe("the leaderboard", () => {
     for (const [p, best] of [[a, 9_000], [b, 8_000]] as const) {
       (p.app as unknown as { profile: ProfileStore }).profile.recordClimb(best, 300);
       await p.press(".boardfab");
-      await p.press('[data-board="climb"]');
+      await p.press('[data-tab="climb"]');
     }
-    await a.press('[data-board="climb"]');
+    await a.press('[data-tab="colony"]');
+    await a.press('[data-tab="climb"]');
     for (const p of [a, b]) expect(p.read(".lb-list")).toMatch(/^Ada9,000Bo8,000/);
     expect(b.read(".lb-mine .lb-rank")).toBe("");
     expect(b.see(".lb-mine .lb-rank")!.getAttribute("aria-label")).toBe("2");
