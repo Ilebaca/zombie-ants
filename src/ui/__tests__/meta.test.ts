@@ -1767,7 +1767,7 @@ describe("legacy markup parity", () => {
 
     const tile = root.querySelector(".dqc")!;
     // The mark and the name share a line, and the count rides on the bar.
-    expect(tile.querySelector(".dqc-head .dqc-ic"), "the mark left the name's line").toBeTruthy();
+    expect(tile.querySelector(".dqc-head > .dqc-art"), "the picture left the name's line").toBeTruthy();
     expect(tile.querySelector(".dqc-head .dqc-name")?.textContent?.length).toBeGreaterThan(6);
     expect(tile.querySelector(".dqc-bar .dqc-count")?.textContent).toMatch(/^\d+\/\d+$/);
     expect(tile.querySelector(".dqc-pay"), "a tile that says nothing about its reward")

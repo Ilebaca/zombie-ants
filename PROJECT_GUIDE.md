@@ -1112,6 +1112,8 @@ each day."
   - **"NEVER THE SAME KIND TWICE" HAD TO GO.** It was right at three a day and is
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
+- **EVERY KIND HAS ITS PICTURE** (`ui/quest-art/<kind>.webp`, `questPicture`), made for it and named by the challenge. The
+  ones about an ant show that ant's own icon until there is a `playAs-<ant>` or `winAs-<ant>`.
 - **FORTY-FIVE SINCE, asked for directly**: "maybe just add more. Update with all the new things we added." Ranked, Wild
   Weekend, Infinite, the hatch, the Bullet and the Demon. Every day has one of Ranked or the weekend and one of Infinite;
   ground gave up one of its three, and the Hive shares its place with tunnels. A weekend one is only drawn while it is

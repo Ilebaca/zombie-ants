@@ -13,11 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_SWEEP_BONUS, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
+  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
   questDef,
 } from "../../platform";
 import { App } from "../app";
 import { buildDaily, untilRollover } from "../daily";
+import { faceFor } from "../faces";
+import { questPicture } from "../quest-art";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
 
@@ -539,4 +541,15 @@ describe("the shop's purse", () => {
       .toHaveLength(0);
     expect(head.textContent).toContain("Shop");
   });
+});
+
+it("has a picture for every challenge there is, and the ant's own for one about an ant", () => {
+  const seen = new Map<string, string>();
+  for (const def of QUEST_POOL) {
+    const art = questPicture(def) as HTMLImageElement | null;
+    expect(art?.getAttribute("src"), `${def.id} has none`).toBeTruthy();
+    if (def.species) expect(art!.getAttribute("src"), def.id).toBe(faceFor(def.species));
+    else seen.set(def.kind, art!.getAttribute("src")!);
+  }
+  expect(new Set(seen.values()).size, "two kinds share one").toBe(seen.size);
 });

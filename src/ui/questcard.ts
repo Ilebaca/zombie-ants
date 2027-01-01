@@ -30,6 +30,7 @@ import { isClaimable, isComplete, msUntilRollover, questDef } from "../platform"
 import type { ProfileStore, QuestDef, QuestReward, QuestState } from "../platform";
 import { el, resourceMark } from "./chrome";
 import { icon } from "./icons";
+import { questPicture } from "./quest-art";
 
 /**
  * WHAT AN OBJECTIVE PAYS — the loudest thing on the tile after its name.
@@ -108,8 +109,8 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
   // THE MARK AND THE NAME ARE ONE LINE, asked for directly. They are one fact — what
   // this objective is — and the mark in a box of its own was a second object beside it.
   const head = el("div", "dqc-head");
-  const mark = el("span", "dqc-ic");
-  mark.appendChild(icon(def.icon, 18));
+  const picture = questPicture(def), mark = picture ?? el("span", "dqc-ic");
+  if (!picture) mark.appendChild(icon(def.icon, 18));
   head.append(mark, el("h3", "dqc-name", def.text));
   card.appendChild(head);
 

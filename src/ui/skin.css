@@ -9424,7 +9424,10 @@ body,
 /* THE MARK AND THE NAME ARE ONE LINE. The mark keeps a tinted disc so it is
    still a mark rather than a glyph in the sentence, but it is no longer a
    box beside the text — it is the first thing ON the line. */
-.dqc-head { display: flex; align-items: flex-start; gap: 7px; }
+.dqc-head { display: flex; align-items: center; gap: 8px; }
+/* The picture is a card of its own, so there is nothing behind it. An ant's is a plain square. */
+.dqc-art { flex: none; width: clamp(40px, 13cqw, 56px); height: clamp(40px, 13cqw, 56px); object-fit: contain; user-select: none; }
+.dqc-ant { box-sizing: border-box; border-radius: 9px; }
 .dqc-ic {
   flex: none;
   display: grid;
@@ -9577,6 +9580,7 @@ body,
 .dqc.done .dqc-name,
 .dqc.done .dqc-count { color: var(--hud-mute); }
 .dqc.done .dqc-ic { background: #2c2e36; color: #6a6e78; }
+.dqc.done .dqc-art { filter: grayscale(1) brightness(.6); }
 .dqc.done .dqc-bar > i { background: #3f4753; }
 .dqc-reset {
   font-size: var(--fs-label);
