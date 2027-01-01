@@ -18,7 +18,6 @@ import {
 } from "../../platform";
 import { App } from "../app";
 import { buildDaily, untilRollover } from "../daily";
-import { faceFor } from "../faces";
 import { questPicture } from "../quest-art";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -543,13 +542,14 @@ describe("the shop's purse", () => {
   });
 });
 
-it("has a picture for every challenge there is, and the ant's own for one about an ant", () => {
+it("has a picture for every challenge there is, and one for each ant", () => {
   const seen = new Map<string, string>();
   for (const def of QUEST_POOL) {
-    const art = questPicture(def) as HTMLImageElement | null;
-    expect(art?.getAttribute("src"), `${def.id} has none`).toBeTruthy();
-    if (def.species) expect(art!.getAttribute("src"), def.id).toBe(faceFor(def.species));
-    else seen.set(def.kind, art!.getAttribute("src")!);
+    const src = questPicture(def)?.getAttribute("src");
+    expect(src, `${def.id} has none`).toBeTruthy();
+    if (def.species) expect(src, def.id).toContain(`ant-${def.species}`);
+    seen.set(def.species ? `ant ${def.species}` : def.kind, src!);
   }
-  expect(new Set(seen.values()).size, "two kinds share one").toBe(seen.size);
+  expect(seen.size).toBe(28);
+  expect(new Set(seen.values()).size, "two of them share one").toBe(seen.size);
 });
