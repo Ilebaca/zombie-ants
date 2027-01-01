@@ -33,6 +33,8 @@ export interface MenuEntry {
  */
 export const MENU_ENTRIES: readonly MenuEntry[] = [
   { id: "friends", icon: "friends", label: "Friends" },
+  // A button on Home until it was asked for here. Ranked still has one of its own.
+  { id: "leaderboard", icon: "trophy", label: "Leaderboard" },
   { id: "settings", icon: "gear", label: "Settings" },
   { id: "rules", icon: "book", label: "How to play" },
   { id: "news", icon: "news", label: "News" },

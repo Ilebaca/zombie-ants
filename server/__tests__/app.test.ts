@@ -660,7 +660,7 @@ describe("a colony's name", () => {
     const rival = rivalNames()[0]!;
     const a = new Phone("Ada");
     await wait(100);
-    await a.press(".boardfab");
+    await a.press(".settingsfab"); await a.press(".menuitem[data-go=leaderboard]");
     const names = (): string[] => Array.from(a.host.querySelectorAll(".lb-name"), (e) => e.textContent!.toLowerCase());
     expect(names()).toContain(rival.toLowerCase());
     const b = new Phone("Bobby");
@@ -679,7 +679,7 @@ describe("the leaderboard", () => {
     await wait(100);
     for (const [p, best] of [[a, 9_000], [b, 8_000]] as const) {
       (p.app as unknown as { profile: ProfileStore }).profile.recordClimb(best, 300);
-      await p.press(".boardfab");
+      await p.press(".settingsfab"); await p.press(".menuitem[data-go=leaderboard]");
       await p.press('[data-tab="climb"]');
     }
     await a.press('[data-tab="colony"]');

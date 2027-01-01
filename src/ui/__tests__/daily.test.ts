@@ -238,7 +238,7 @@ describe("the New sticker on the daily tab", () => {
     expect(tag?.getAttribute("aria-hidden")).toBe("true");
     // AND THE FLOATING BUTTON IS GONE FROM HOME. It was a second door to this very
     // slide, so what it bought was a shortcut to a screen already one tap away.
-    expect(host.querySelector("#home .dailyfab:not(.hatchfab, .weekfab, .boardfab, .rankedfab)"),
+    expect(host.querySelector("#home .dailyfab:not(.hatchfab, .weekfab, .rankedfab)"),
       "the daily button came back to home").toBeNull();
 
     host.querySelector<HTMLButtonElement>(TAB)?.click();

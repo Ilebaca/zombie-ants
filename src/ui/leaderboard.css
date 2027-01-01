@@ -1,5 +1,4 @@
 /* THE LEADERBOARD: the page scrolls, and the player's own place stays at its foot. */
-#home .homefabs .boardfab svg { color: #ffd23f; }
 /* One column: the title, both rows of buttons, the list and the player's own place. */
 #leaderboard > :is(.lb-span, .lb-body, .lb-mine) { width: min(100%, var(--page)); margin-inline: auto; box-sizing: border-box; }
 #leaderboard .lb-span { display: flex; flex: none; align-items: center; gap: 8px; min-height: 48px; margin-block: 8px 12px; }

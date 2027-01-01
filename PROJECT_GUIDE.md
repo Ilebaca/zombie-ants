@@ -1201,7 +1201,8 @@ screen we have daily challenges on the floating right side. I need it to be inst
 challenges in the bottom main navigation."
 - **THE FLOATING BUTTON IS GONE.** It called `onNav("challenges")` — exactly what a tab
   press does — so what it bought was a shortcut to a screen already one tap away, and a
-  floating control over the artwork to get it. Home keeps two: the drawer and the hatch.
+  floating control over the artwork to get it. Home keeps the drawer, Ranked and the hatch. The
+  LEADERBOARD was one too, and was asked into the drawer.
 - **THE TAB WEARS THE CALENDAR NOW.** It always opened the ten objectives but wore the
   old ladder's shield, so the only thing on the glass CALLING itself daily challenges was
   the button that is now gone. The mark came off that button.

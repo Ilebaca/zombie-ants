@@ -1859,12 +1859,6 @@ export class App {
     }
     hatch.onclick = () => this.show("luckyhatch");
 
-    const board = el("button", "dailyfab boardfab");
-    board.title = "Leaderboard";
-    board.setAttribute("aria-label", "Leaderboard");
-    board.appendChild(icon("trophy", 26));
-    board.onclick = () => this.show("leaderboard");
-
     const place = placeOf(this.profile.ranked().points);
     const ranked = el("button", "dailyfab rankedfab");
     ranked.title = "Ranked";
@@ -1877,7 +1871,7 @@ export class App {
     }
     ranked.onclick = () => this.show("ranked");
 
-    fabs.append(settings, ranked, board, hatch);
+    fabs.append(settings, ranked, hatch);
     // Only while it is on, or still owes something. The challenges screen has it every day.
     const event = weekendAt(), owed = weekendOwed(this.profile.weekend()).length > 0;
     if (event.live || owed) {

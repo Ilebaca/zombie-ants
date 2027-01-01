@@ -114,7 +114,7 @@ export const NEWS: readonly NewsPost[] = [
     at: Date.UTC(2026, 11, 27, 13),
     art: { kind: "mark", icon: "trophy", col: "#ffd23f" },
     body: [
-      "Press the trophy on Home to see where your colony stands. Every win brings the next place closer.",
+      "Open the menu on Home and press Leaderboard to see where your colony stands. Every win brings the next place closer.",
       "Tap Infinite for the other board: your best score there is your place on it.",
       "Tap This week to see who is having the best one. It starts again every Monday.",
     ],

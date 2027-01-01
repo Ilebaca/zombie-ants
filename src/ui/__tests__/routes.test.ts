@@ -96,14 +96,14 @@ describe("the lucky hatch", () => {
     app.destroy();
   });
 
-  it("is the bottom button on home, under the menu, friends and the leaderboard", () => {
+  it("is the bottom button on home, under the menu and Ranked", () => {
     const { host, app } = open();
     const fabs = Array.from(host.querySelectorAll<HTMLElement>(".settingsfab, .dailyfab:not(.weekfab)"));
     const hatch = host.querySelector<HTMLButtonElement>(".hatchfab");
     expect(hatch, "the hatch has no button on home").toBeTruthy();
-    // FOUR, not five: the daily button went to the bottom bar, where the list already
+    // THREE: the leaderboard went into the menu, and the daily button went to the bottom bar, where the list already
     // had a tab. On a stack laid out in DOM order the hatch is the last of them.
-    expect(fabs.length, "another floating button came back to home").toBe(4);
+    expect(fabs.length, "another floating button came back to home").toBe(3);
     expect(fabs.indexOf(hatch as HTMLElement), "the hatch is not the bottom one")
       .toBe(fabs.length - 1);
     hatch?.click();
@@ -156,15 +156,15 @@ describe("the bottom bar", () => {
   it("leaves every page over the deck", () => {
     const { host, app } = open();
     drawer(host);
-    for (const page of ["rules", "settings", "news", "support", "profile"]) {
+    for (const page of ["rules", "settings", "news", "support", "profile", "leaderboard"]) {
       drawer(host);
       const row = host.querySelector<HTMLButtonElement>(`.menuitem[data-go='${page}']`);
-      if (!row) continue;
-      row.click();
+      if (page === "profile" && !row) continue;
+      row!.click();
       expect(showing(host), `${page} did not open`).toContain(page);
       expect(navShowing(host), `the bar is still standing on ${page}`).toBe(false);
     }
-    for (const [fab, page] of [["hatchfab", "luckyhatch"], ["rankedfab", "ranked"], ["boardfab", "leaderboard"]] as const) {
+    for (const [fab, page] of [["hatchfab", "luckyhatch"], ["rankedfab", "ranked"]] as const) {
       host.querySelector<HTMLButtonElement>(`.${fab}`)?.click();
       expect(showing(host)).toContain(page);
       expect(navShowing(host), `the bar is still standing on ${page}`).toBe(false);

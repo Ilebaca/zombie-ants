@@ -25,9 +25,12 @@ const answer = (make: (board: Board, period: Period) => RealStandings): void => 
   vi.spyOn(online, "standings").mockImplementation((board, period) => Promise.resolve(make(board, period)));
 };
 
+/** It is in the drawer, and nowhere on Home itself. */
+const open = (): void => { $(".settingsfab")!.click(); $(".menuitem[data-go=leaderboard]")!.click(); };
+
 describe("the leaderboard", () => {
   it("opens from Home on the colonies, with the player's own place always in sight, and goes back", () => {
-    $(".boardfab")!.click();
+    open();
     expect($("#leaderboard .screenh")!.textContent).toBe("Leaderboard");
     expect($("#leaderboard .tabbtn.on")!.textContent).toBe("Colony");
     expect(texts(".lb-list .me .lb-name")).toEqual(["Zed"]);
@@ -38,7 +41,7 @@ describe("the leaderboard", () => {
   });
 
   it("switches to Infinite, which wants a score first", () => {
-    $(".boardfab")!.click();
+    open();
     $('[data-tab="climb"]')!.click();
     expect($("#leaderboard .tabbtn.on")!.textContent).toBe("Infinite");
     expect($(".lb-mine")!.textContent).toBe("Play Infinite to get a place here.");
@@ -53,7 +56,7 @@ describe("the leaderboard", () => {
 
   it("keeps its buttons, and brings each list in from the side its button is on", async () => {
     answer((board, period) => ({ board, period, total: 1, above: 1, top: [] }));
-    $(".boardfab")!.click();
+    open();
     const buttons = Array.from(host.querySelectorAll("#leaderboard .tabbtn"));
     const way = (): string | null => $(".lb-list")!.classList.contains("in") ? $(".lb-list")!.style.getPropertyValue("--way") : null;
     expect(way()).toBeNull();
@@ -69,7 +72,7 @@ describe("the leaderboard", () => {
 
   it("puts real players on it when the server answers, each on their own board", async () => {
     answer((board, period) => ({ board, period, total: 1, above: 1, top: [{ id: "x", name: `Best ${board} ${period}`, species: "fire", avatar: null, score: 9e8 }] }));
-    $(".boardfab")!.click();
+    open();
     await Promise.resolve(); await Promise.resolve();
     expect(texts(".lb-list .lb-name")[0]).toBe("Best colony all");
     $('[data-tab="climb"]')!.click();
@@ -81,7 +84,7 @@ describe("the leaderboard", () => {
   });
 
   it("is of all time until this week is asked for, and stays on it from one board to the other", () => {
-    $(".boardfab")!.click();
+    open();
     expect(texts(".tabrow.small .tabbtn.on")).toEqual(["All time"]);
     expect($(".lb-left")!.hidden).toBe(true);
     $('[data-tab="week"]')!.click();
