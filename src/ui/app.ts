@@ -27,7 +27,8 @@ import { buildAntarium } from "./antarium";
 import { buildSpeciesPage } from "./species";
 import { buildProfile } from "./profile";
 import { icon } from "./icons";
-import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, toast, topBar, upTag } from "./chrome";
+import { tell } from "./sheet";
+import { NAV_SCREENS, bottomNav, el, granaryPill, hudMark, screenEl, setTag, topBar, upTag } from "./chrome";
 import type { NavId } from "./chrome";
 import { MatchScreen } from "./match";
 import { buildDaily, dailyWaiting } from "./daily";
@@ -330,8 +331,16 @@ export class App {
     const was = this.profile.get().name;
     if (!name || name === was) return;
     this.profile.update((p) => { p.name = name; });
-    if (isNamed(was)) toast(this.host, `${was} is taken, so you are ${name}. Change it in Settings.`, "bad");
+    if (isNamed(was)) this.tell(`You are ${name} now`, `${was} is taken. You can change your name in Settings.`);
   }
+
+  /** Something the player has to know. It is kept while there is a match or a lesson it would be in the way of. */
+  private tell(title: string, body?: string): void {
+    const busy = this.match || this.climb || this.matchmaking || this.replay || this.overlay || this.tour.running;
+    this.untold = busy ? [title, body] : null;
+    if (!busy) tell(this.host, title, body);
+  }
+  private untold: [title: string, body?: string] | null = null;
 
   /** The app was closed on a match that is still being played: straight back to the board. */
   private returnTo(live: LiveMatch): void {
@@ -972,7 +981,7 @@ export class App {
     if (this.overlay?.id === "updateAvailable") return true;
     if (dismissTraitPopups(this.host)) return true;
     if (dismissRewardReveal(this.host)) return true;
-    const sheet = this.host.querySelector<HTMLElement>(".shopask");
+    const sheet = this.host.querySelector<HTMLElement>(".sheet");
     if (sheet) { sheet.click(); return true; }
     // The tour holds the interface until it gets the tap it asked for. Swallowed rather
     // than obeyed: closing the app is not the answer to a step somebody is reading.
@@ -1038,6 +1047,7 @@ export class App {
   }
 
   private show(id: ScreenId): void {
+    this.host.querySelectorAll(".sheet").forEach((one) => one.remove());
     this.seeDaily(id);
     dismissTraitPopups(this.host, true);
     dismissRewardReveal(this.host);
@@ -1052,6 +1062,7 @@ export class App {
       this.presentUpdate();
       this.badgeFriends();
       if (this.late && this.activeScreen === "home") this.settleAway(this.late);
+      if (this.untold) this.tell(...this.untold);
     });
     // Asked on the way round the app too, not only when it is opened: an app left open
     // all day would otherwise go on playing an old build. Throttled to once a minute.
@@ -1526,7 +1537,7 @@ export class App {
         onBack: () => this.show("friends"),
         onClosed: () => {
           this.show("friends");
-          toast(this.host, `The room with ${roommate.name} is closed`, "bad");
+          this.tell(`The room with ${roommate.name} is closed`);
         },
       });
     }
@@ -2035,7 +2046,7 @@ export class App {
   /** Into the room with a friend, whichever of the two of them opened it. */
   private openRoom(friend: Person, ask: () => boolean): void {
     if (this.mustUpdate) { this.show("home"); return; }
-    if (!ask()) { toast(this.host, "No connection to the game server", "bad"); return; }
+    if (!ask()) { this.tell("No connection", "The game server could not be reached."); return; }
     this.roommate = friend;
     this.show("room");
   }
@@ -2425,9 +2436,8 @@ export class App {
   private loseLine(why: "offline" | "gone"): void {
     if (why === "gone") this.heldLive.clear();
     this.show("home");
-    toast(this.host, why === "gone"
-      ? "The match was cancelled. Nothing was lost."
-      : "Connection lost. The result will be settled when you are back online.", "bad");
+    if (why === "gone") this.tell("The match was cancelled", "Nothing was lost.");
+    else this.tell("Connection lost", "The result will be settled when you are back online.");
   }
 
   private clearMatch(): void {

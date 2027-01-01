@@ -3913,6 +3913,12 @@ the same three things — and the one that is missing is the point.
   route to the manual (§ THE HOME ARTWORK), so dropping the row to match a seven-item
   list would make it unreachable from anywhere in the app.
 
+**NOTHING DROPS IN AT THE TOP OF THE SCREEN TO SAY SOMETHING**, asked for directly: "need to be removed entirely for good
+throughout the game." What can be seen to have happened is not said. What a button did is said by the button, for a
+moment (`answer`, chrome.ts). What is left, which is a lost line, a closed room or a name somebody else has, is a sheet
+that stays until it is put away (`ui/sheet.ts`), and waits for the end of a match or a lesson (`App.tell`).
+`sheet.test.ts` fails on the word `toast`.
+
 **RANKED PAYS ON EVERY STEP, ONCE A SEASON** (`platform/rank-prizes.ts`). `Ranked.best` is the highest step reached in
 the season and only a step above it pays, so losing a division and winning it back is the same achievement. What is won
 waits in `Ranked.owed`, past the end of the season too, until it is tapped on the ladder (`.rkprize`). A chest for each
@@ -3922,6 +3928,7 @@ new league, crystals for a second division, larva for a third, a Worker Chest fo
 - **THE MASK IS A FACE** (`platform/rank-face.ts`, `rank-3-gold`), left by a season that was played and drawn by
   `rankPortrait` from the league's own picture. It is not in the avatar count, which can be finished. The game server
   checks faces with the same table, so it has to be newer than this before others see one.
+- **THE WEEK'S CHEST** opens a sheet when it is tapped and is not ready: what it takes, and ten circles that fill in.
 - **NO PRIZES FOR PLACES ON THE BOARD** while the points are kept on the phone.
 
 **TABS ARE ONE THING** (`ui/tabs.ts`): the Shop's and the Leaderboard's. They are built once and pressed by the switches'

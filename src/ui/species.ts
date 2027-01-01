@@ -10,7 +10,7 @@ import {
   SKINS,
 } from "../platform";
 import type { ProfileStore, TraitKind } from "../platform";
-import { antPortrait, buyButton, el, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { antPortrait, buyButton, el, redraw, screenEl, screenHeader } from "./chrome";
 import { researchPips } from "./research";
 import { abilityArtFor } from "./abilityart";
 import { SPECIES_SCREEN_BACKGROUNDS, speciesCoverFor } from "./species-covers";
@@ -70,7 +70,6 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
       onBuy: () => {
         if (!store.buyResearch(id)) return;
         render();
-        toast(root, `${species.name} → Lv ${level + 1}`, "hive");
       },
     });
     upgrade.id = "spgUpgrade";

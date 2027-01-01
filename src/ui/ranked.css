@@ -39,6 +39,10 @@
 #app :is(.rkprize, .rkweek).got > * { filter: grayscale(1) brightness(.5); }
 #app :is(.rkprize, .rkweek).got::after { content: ""; position: absolute; top: 46%; left: 50%; width: 9px; height: 18px; border: solid var(--hud-go); border-width: 0 5px 5px 0; transform: translate(-50%, -60%) rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { #app :is(.rkprize, .rkweek).ready { animation: none; } }
+/* Ten wins, ten circles, and each fills in as it is won. */
+#app .rkwins { display: grid; grid-template-columns: repeat(5, 44px); justify-content: center; gap: 10px; margin: 6px 0 8px; }
+#app .rkwins i { display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; border: 4px solid var(--action-frame) !important; border-radius: 50%; background: var(--hud-well); color: #fff; }
+#app .rkwins .won { border-color: var(--hud-go) !important; background: var(--hud-go); }
 .rkrail { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .rkrail::-webkit-scrollbar { display: none; }
 .rkpage {

@@ -528,23 +528,11 @@ footer { background: var(--bg1); }
 .settingsfab:active, .dailyfab:active { transform: translateY(2px); }
 
 /* ======================================================================
-   OVERLAYS & TOASTS
+   OVERLAYS
    ====================================================================== */
 .overlay { background: rgba(28, 42, 22, .58); }
 .card { box-shadow: var(--bevel), var(--lift); }
 .rc { background: var(--panel-hi); border: none; border-radius: var(--r-md); box-shadow: var(--bevel-sm); }
-.toast {
-  background: var(--panel-hi);
-  border: none;
-  border-radius: var(--r-pill);
-  box-shadow: var(--bevel-sm), var(--lift);
-  color: var(--ink);
-}
-.toast.good { box-shadow: 0 3px 0 var(--grass-edge), var(--lift); }
-.toast.bad { box-shadow: 0 3px 0 var(--danger-edge), var(--lift); }
-.toast.warn { box-shadow: 0 3px 0 var(--gold-edge), var(--lift); }
-.toast.hive { box-shadow: 0 3px 0 var(--hive-glow), var(--lift); }
-
 /* ======================================================================
    SETUP PICKERS
    ====================================================================== */
@@ -666,12 +654,6 @@ footer { background: var(--bg1); }
 .stile .sub { min-height: 32px; display: flex; align-items: center; justify-content: center; }
 .stile .art { min-height: 92px; }
 
-/* ------------------------------------------------------------------ MATCH
-   The tutorial toasts are 98px of card sitting on top of the board. They
-   are a hint, not a headline: one tight line of type, and out of the way. */
-.toast { padding: 7px 13px; font-size: var(--fs-small); line-height: 1.3; }
-#toast { top: 8px; gap: 5px; width: 96%; }
-
 /* --------------------------------------------------------------- SETUP
    Dead-centring left a void above and below the picker while the header
    floated alone at the top. The content sits under its header now, with
@@ -753,7 +735,6 @@ footer { background: var(--bg1); }
 .tb-ai span { color: var(--ai-glow); }
 .pubtag, .ac-chip.got { color: var(--hive-glow); }
 .card h1 .z, .hometitle .z { color: var(--hive-glow); text-shadow: none; }
-.toast.warn { color: var(--gold-glow); }
 .mycelchip b, .curchip b, .tn-coin b, .lootchip b { color: var(--gold); }
 /* "What this buys you" — a light mint, which is what a dark ground wants. */
 .rtrack .re,
@@ -7751,7 +7732,7 @@ button:not(.playbtn):active,
    lifting the figure toward white. On one shared card face the name measures
    9.6 and the figure 13.2 against the same two colours everywhere, and the
    swatch still says which rung it is. */
-#app .shopask .hatchodds,
+#app .sheet .hatchodds,
 #luckyhatch .hatchodds {
   display: flex;
   flex-direction: column;
@@ -7763,7 +7744,7 @@ button:not(.playbtn):active,
   border-radius: var(--r-card);
   background: var(--hud-well);
 }
-#app .shopask .hatchodds .ho-h,
+#app .sheet .hatchodds .ho-h,
 #luckyhatch .hatchodds .ho-h {
   font-family: var(--font-display);
   font-weight: 400;
@@ -7772,7 +7753,7 @@ button:not(.playbtn):active,
   text-transform: uppercase;
   color: var(--hud-dim);
 }
-#app .shopask .hatchodds .ho-rows,
+#app .sheet .hatchodds .ho-rows,
 #luckyhatch .hatchodds .ho-rows {
   display: grid;
   grid-template-columns: repeat(var(--tiers, 5), 1fr);
@@ -7785,7 +7766,7 @@ button:not(.playbtn):active,
      in this block are the whole point of it. */
   gap: 4px;
 }
-#app .shopask .hatchodds .ho-row,
+#app .sheet .hatchodds .ho-row,
 #luckyhatch .hatchodds .ho-row {
   display: flex;
   flex-direction: column;
@@ -7799,7 +7780,7 @@ button:not(.playbtn):active,
   background: var(--hud-card);
   box-shadow: var(--hud-ledge) !important;
 }
-#app .shopask .hatchodds .ho-dot,
+#app .sheet .hatchodds .ho-dot,
 #luckyhatch .hatchodds .ho-dot {
   width: 8px;
   height: 8px;
@@ -7810,7 +7791,7 @@ button:not(.playbtn):active,
   border-radius: 999px;
   background: var(--tier);
 }
-#app .shopask .hatchodds .ho-n,
+#app .sheet .hatchodds .ho-n,
 #luckyhatch .hatchodds .ho-n {
   font-size: var(--fs-label);
   line-height: 1.1;
@@ -7822,7 +7803,7 @@ button:not(.playbtn):active,
      the day the ladder grows. */
   overflow-wrap: anywhere;
 }
-#app .shopask .hatchodds .ho-p,
+#app .sheet .hatchodds .ho-p,
 #luckyhatch .hatchodds .ho-p {
   font-family: var(--font-display);
   font-weight: 400;
@@ -7831,7 +7812,7 @@ button:not(.playbtn):active,
   text-align: center;
   color: var(--hud-ink);
 }
-#app .shopask .hatchodds .ho-note,
+#app .sheet .hatchodds .ho-note,
 #luckyhatch .hatchodds .ho-note {
   display: flex;
   flex-direction: column;

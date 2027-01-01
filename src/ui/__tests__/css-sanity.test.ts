@@ -315,13 +315,13 @@ describe("the design scales", () => {
    */
   it("fits all five tier names in the odds panel on the narrowest phone", () => {
     const css = code(read("skin.css"));
-    const panel = ruleFor(css, "#app .shopask .hatchodds,\n#luckyhatch .hatchodds");
+    const panel = ruleFor(css, "#app .sheet .hatchodds,\n#luckyhatch .hatchodds");
     expect(panel).toMatch(/padding:\s*10px 6px/);
-    const rows = ruleFor(css, "#app .shopask .hatchodds .ho-rows,\n#luckyhatch .hatchodds .ho-rows");
+    const rows = ruleFor(css, "#app .sheet .hatchodds .ho-rows,\n#luckyhatch .hatchodds .ho-rows");
     expect(rows).toMatch(/gap:\s*4px/);
-    const row = ruleFor(css, "#app .shopask .hatchodds .ho-row,\n#luckyhatch .hatchodds .ho-row");
+    const row = ruleFor(css, "#app .sheet .hatchodds .ho-row,\n#luckyhatch .hatchodds .ho-row");
     expect(row).toMatch(/padding:\s*5px 1px/);
-    const nm = ruleFor(css, "#app .shopask .hatchodds .ho-n,\n#luckyhatch .hatchodds .ho-n");
+    const nm = ruleFor(css, "#app .sheet .hatchodds .ho-n,\n#luckyhatch .hatchodds .ho-n");
     expect(nm, "the label is no longer on one of the app's sizes")
       .toMatch(/font-size:\s*var\(--fs-label\)/);
     expect(nm, "a sixth rung's name would be clipped in half rather than wrapped")
@@ -1238,9 +1238,9 @@ describe("the shop is written in the shared language", () => {
   it("dresses the odds panel on both screens that show it", () => {
     for (const part of [".hatchodds", ".hatchodds .ho-rows", ".hatchodds .ho-row"]) {
       expect(odds, `${part} is dressed on the shop alone`)
-        .toMatch(new RegExp(`#app \\.shopask ${part.replace(/[.\s]/g, (c) => (c === "." ? "\\." : "\\s"))},\\s*\\n#luckyhatch `));
+        .toMatch(new RegExp(`#app \\.sheet ${part.replace(/[.\s]/g, (c) => (c === "." ? "\\." : "\\s"))},\\s*\\n#luckyhatch `));
     }
-    expect(ruleFor(odds, "#app .shopask .hatchodds,\n#luckyhatch .hatchodds"))
+    expect(ruleFor(odds, "#app .sheet .hatchodds,\n#luckyhatch .hatchodds"))
       .toMatch(/background:\s*var\(--hud-well\)/);
   });
 });

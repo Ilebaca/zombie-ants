@@ -171,7 +171,7 @@ describe("full-screen reward reveals", () => {
     await vi.waitFor(() => expect(store.get().mycel).toBe(123));
     expect(store.get().larva).toBe(2);
     expect(root.querySelector(".reward-reveal")).toBeNull();
-    expect(root.querySelector(".toast")).toBeNull();
+    expect(root.querySelector(".sheet")).toBeNull();
   });
 
   it("reveals a species after an Antarium purchase without charging again on close", () => {

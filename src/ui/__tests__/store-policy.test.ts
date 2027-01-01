@@ -89,7 +89,7 @@ describe("restoring a purchase", () => {
     press(root);
     await vi.waitFor(() => expect(s.get().pass).toBe(true));
     expect(s.isUnlocked("demon")).toBe(true);
-    expect(root.textContent).toContain("Your purchases are back");
+    expect(root.textContent).toContain("Restored");
   });
 
   it("gives nothing on a no, whatever comes with it, and says so", async () => {

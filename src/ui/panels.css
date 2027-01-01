@@ -235,22 +235,22 @@
 }
 
 /* Hatch odds are one divided information block on both of their screens. */
-#app :is(#luckyhatch, .shopask) .hatchodds {
+#app :is(#luckyhatch, .sheet) .hatchodds {
   gap: 0;
   padding: 0;
   overflow: hidden;
   background: var(--hud-card);
 }
-#app :is(#luckyhatch, .shopask) .hatchodds .ho-h {
+#app :is(#luckyhatch, .sheet) .hatchodds .ho-h {
   margin: 0;
   padding: var(--block);
   border-bottom: var(--action-stroke) solid var(--action-frame);
 }
-#app :is(#luckyhatch, .shopask) .hatchodds .ho-rows {
+#app :is(#luckyhatch, .sheet) .hatchodds .ho-rows {
   gap: 0;
   background: var(--hud-card);
 }
-#app :is(#luckyhatch, .shopask) .hatchodds .ho-row {
+#app :is(#luckyhatch, .sheet) .hatchodds .ho-row {
   margin: 0;
   padding: 10px 2px;
   border: none !important;
@@ -259,10 +259,10 @@
   box-shadow: none !important;
   background: var(--hud-card);
 }
-#app :is(#luckyhatch, .shopask) .hatchodds .ho-row + .ho-row {
+#app :is(#luckyhatch, .sheet) .hatchodds .ho-row + .ho-row {
   border-inline-start: var(--action-stroke) solid var(--action-frame) !important;
 }
-#app :is(#luckyhatch, .shopask) .hatchodds .ho-note {
+#app :is(#luckyhatch, .sheet) .hatchodds .ho-note {
   padding: var(--block);
   border-top: var(--action-stroke) solid var(--action-frame);
 }

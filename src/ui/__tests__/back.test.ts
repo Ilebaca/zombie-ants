@@ -55,10 +55,10 @@ describe("going up one", () => {
     const ask = (): void => host.querySelector<HTMLButtonElement>("[data-chest='worker'] .buybar")!.click();
     ask();
     expect(app.goBack()).toBe(true);
-    expect(host.querySelector(".shopask")).toBeNull();
+    expect(host.querySelector(".sheet")).toBeNull();
     expect(profile.get().honey, "Back paid for it").toBe(100);
     ask();
-    host.querySelector<HTMLButtonElement>(".shopask .buyask-yes")!.click();
+    host.querySelector<HTMLButtonElement>(".sheet .buyask-yes")!.click();
     expect(app.goBack()).toBe(true);
     expect(app.goBack()).toBe(true);
     expect(host.querySelector(".chestopen")).toBeNull();

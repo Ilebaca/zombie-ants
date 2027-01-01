@@ -9,7 +9,7 @@
  */
 import { exportProfile } from "../platform";
 import type { ProfileStore } from "../platform";
-import { el, toast } from "./chrome";
+import { answer, el } from "./chrome";
 
 /**
  * A read-only field holding the code, and a Copy button under it.
@@ -35,7 +35,7 @@ export function codePanel(
     // that silently does nothing is worse than one that hands over the selection.
     field.select();
     void writeClipboard(field.value).then((ok) => {
-      toast(root, ok ? "Code copied" : "Code selected — copy it", "hive");
+      answer(copy, ok ? "Copied" : "Selected. Now copy it");
     });
   };
 

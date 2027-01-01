@@ -16,7 +16,8 @@ import {
 } from "../platform";
 import type { Chest, Grant, ProfileStore, Product, PurchaseGateway } from "../platform";
 import { SPECIES } from "../engine";
-import { el, hudMark, screenEl, screenHeader, toast } from "./chrome";
+import { el, hudMark, screenEl, screenHeader } from "./chrome";
+import { openSheet, tell } from "./sheet";
 import { chestPicture } from "./chest-art";
 import { showChestOpen } from "./chest-open";
 import { buildOdds } from "./odds";
@@ -223,7 +224,7 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     if (stop === "honey") go.textContent = "Get honey";
     else if (stop) { go.textContent = stop === "bag" ? "Trait bag is full" : "Closed"; go.disabled = true; }
     else inHoney(go, chest.price, "Open");
-    const close = ask(chest.name, [chestPicture(chest.id, "ck-art"), amounts(inside(chest)), odds], go);
+    const close = openSheet(root, chest.name, [chestPicture(chest.id, "ck-art"), amounts(inside(chest)), odds], go);
     go.onclick = () => {
       // A second tap on a button that is already gone must not pay for a second chest.
       go.onclick = null;
@@ -241,29 +242,6 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     };
   };
 
-  /** A sheet over the Shop. Back, the cross and the dark round it all put it away. */
-  const ask = (title: string, inner: readonly HTMLElement[], go: HTMLElement): (() => void) => {
-    const host = root.closest<HTMLElement>("#app") ?? root, wrap = el("div", "buyask shopask"), box = el("div", "buyask-card");
-    const from = document.activeElement, no = el("button", "btn buyask-no", "Cancel");
-    const row = el("div", "buyask-row");
-    row.append(no, go);
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-modal", "true");
-    box.setAttribute("aria-label", title);
-    box.append(el("h2", "buyask-h", title), ...inner, row);
-    wrap.appendChild(box);
-    const close = (): void => {
-      wrap.remove();
-      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
-    };
-    wrap.onclick = (e) => { if (e.target === wrap) close(); };
-    wrap.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    no.onclick = close;
-    host.appendChild(wrap);
-    queueMicrotask(() => { if (wrap.isConnected) go.focus({ preventScroll: true }); });
-    return close;
-  };
-
   /* ------------------------------------------------------------------- MONEY */
 
   const purchase = (product: Product): void => {
@@ -272,7 +250,7 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     void gateway.buy(product.id)
       .then((result) => {
         if (!result.ok) {
-          toast(root, result.note ?? "That purchase did not go through.", "bad");
+          tell(root, "That purchase did not go through", result.note);
           return;
         }
         const land = collecting(root, store);
@@ -281,10 +259,9 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
         // What was bought to spend is seen to arrive; only what was unlocked is announced.
         land(() => null);
         if (result.grant?.species) showRewardReveal(root, [{ kind: "species", species: result.grant.species }]);
-        else if (result.grant?.pass) toast(root, "Colony Pass unlocked", "hive");
-        if (result.note) toast(root, result.note, "warn");
+        else if (result.grant?.pass) tell(root, "Colony Pass unlocked");
       })
-      .catch(() => toast(root, "The store could not be reached.", "bad"))
+      .catch(() => tell(root, "The store could not be reached"))
       .finally(() => { busy = false; });
   };
 

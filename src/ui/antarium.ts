@@ -10,7 +10,7 @@ import { showColonyInfo } from "./colony-info";
 import { researchPips } from "./research";
 import { powerTag } from "./power-tag";
 import { showRewardReveal } from "./reward-reveal";
-import { el, hudMark, redraw, resourcePrice, screenEl, screenHeader, toast, upTag } from "./chrome";
+import { el, hudMark, redraw, resourcePrice, screenEl, screenHeader, upTag } from "./chrome";
 
 export interface AntariumOptions {
   /** Opens the per-species page. The app router owns which screen is showing. */
@@ -128,7 +128,6 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
     btn.onclick = () => {
       if (owned) { opts.onOpenSpecies(id); return; }
       if (product) { opts.onShop?.(); return; }
-      if (!affordable) { toast(root, "Not enough mycel — win matches to earn more.", "warn"); return; }
       if (store.unlockSpecies(id)) {
         render();
         showRewardReveal(root, [{ kind: "species", species: id }]);

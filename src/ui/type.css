@@ -13,7 +13,7 @@ button, input, textarea, select { font-size: var(--fs-body); }
 .qhero .qxp, .claimchip, .qstreak, .tn-coin .ophio-pts, .tn-coin .pher-pts {
   font-size: var(--fs-small);
 }
-.hivechip .v, .toast, .btn, .card .tag, .sp .mods, .rules, .mycelchip span, .mycelchip b,
+.hivechip .v, .btn, .card .tag, .sp .mods, .rules, .mycelchip span, .mycelchip b,
 .tn-coin .tn-ic, .tn-plus, .menuitem {
   font-size: var(--fs-body);
 }

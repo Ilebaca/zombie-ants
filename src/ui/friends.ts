@@ -15,7 +15,7 @@
  */
 import { FRIEND_MAX, compact, faceOf } from "../platform";
 import type { Friend, Invite, Online, Person, ProfileStore, Rivalry } from "../platform";
-import { avatarFace, el, hudMark, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { answer, avatarFace, el, hudMark, redraw, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import "./friends.css";
 
@@ -54,7 +54,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
   let tab: Tab = "list";
   let query = "";
   /** What the last search found, or null before there has been one. */
-  let results: Person[] | null = null;
+  let results: Person[] | "silent" | null = null;
   /** Whose page is open, or null for the lists. */
   let open: string | null = null;
 
@@ -78,7 +78,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
     else if (tab === "requests") requestPanel(panel);
     else findPanel(panel);
     if (tab === "list") {
-      const invite = button("Invite friends", "cta frshare", () => { void share(); });
+      const invite: HTMLElement = button("Invite friends", "cta frshare", () => { void share(invite); });
       panel.appendChild(invite);
     }
     body.appendChild(panel);
@@ -134,7 +134,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
   };
 
   /** The game's own address, by whatever the phone sends things with. */
-  const share = async (): Promise<void> => {
+  const share = async (from: HTMLElement): Promise<void> => {
     const url = location.origin + location.pathname;
     try {
       if (navigator.share) {
@@ -142,10 +142,10 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
         return;
       }
       await navigator.clipboard.writeText(url);
-      toast(root, "Link copied", "hive");
+      answer(from, "Link copied");
     } catch (e) {
       // Closing the phone's own sheet is an answer, not a failure.
-      if ((e as Error).name !== "AbortError") toast(root, "The link could not be copied", "bad");
+      if ((e as Error).name !== "AbortError") answer(from, "Could not copy the link");
     }
   };
 
@@ -281,8 +281,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
 
     const run = (): void => {
       void online.search(query).then((found) => {
-        if (found) results = found;
-        else toast(root, "No answer from the game server", "bad");
+        results = found ?? "silent";
         render();
       });
     };
@@ -294,12 +293,21 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
     form.append(field, go);
     panel.appendChild(form);
 
-    if (!results) panel.appendChild(hint("Search for a player by name."));
+    if (results === "silent") panel.appendChild(hint("No answer from the game server."));
+    else if (!results) panel.appendChild(hint("Search for a player by name."));
     else if (!results.length) panel.appendChild(hint("No player found with that name."));
     else panel.appendChild(rows(results, findRow));
   };
 
   /* --------------------------------------------------------------------- THE ROWS */
+
+  /** A button that makes a friend of somebody, or says there is no room for one. */
+  const adding = (label: string, go: () => void): HTMLElement => {
+    const b: HTMLElement = button(label, "frbtn", () => {
+      if (online.circle.friends.length >= FRIEND_MAX) answer(b, "List is full"); else go();
+    });
+    return b;
+  };
 
   const findRow = (person: Person): HTMLElement => {
     const row = personRow(person);
@@ -307,10 +315,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
       case "friend": row.appendChild(el("span", "frstate", "Friends")); break;
       case "asked": row.appendChild(button("Asked", "frbtn frghost", () => online.unfriend(person.id))); break;
       case "asks": row.appendChild(button("Accept", "frbtn", () => online.answerAsk(person.id, true))); break;
-      default: row.appendChild(button("Add", "frbtn", () => {
-        if (online.circle.friends.length >= FRIEND_MAX) toast(root, "Your list is full", "bad");
-        else if (online.ask(person.id)) toast(root, `Asked ${person.name}`, "hive");
-      }));
+      default: row.appendChild(adding("Add", () => online.ask(person.id)));
     }
     return row;
   };
@@ -319,10 +324,7 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
     const row = personRow(person);
     const pair = el("div", "frpair");
     pair.append(
-      button("Accept", "frbtn", () => {
-        if (online.circle.friends.length >= FRIEND_MAX) toast(root, "Your list is full", "bad");
-        else if (online.answerAsk(person.id, true)) toast(root, `${person.name} joined you`, "hive");
-      }),
+      adding("Accept", () => online.answerAsk(person.id, true)),
       button("Decline", "frbtn frghost", () => online.answerAsk(person.id, false)),
     );
     row.appendChild(pair);

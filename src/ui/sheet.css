@@ -1,0 +1,7 @@
+/* A question or a word in the middle of the screen (sheet.ts), over everything else. */
+#app .sheet { z-index: 1100; padding: 12px; }
+/* As wide as the page, because five names have to fit across it. */
+#app .sheet .buyask-card { width: min(100%, var(--page)); padding: 16px 10px; max-height: 100%; box-sizing: border-box; overflow-y: auto; justify-items: center; }
+#app .sheet .buyask-row { width: 100%; }
+#app .sheet .buyask-yes { flex-grow: 1.5; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.sheet .buyask-h { text-wrap: balance; }

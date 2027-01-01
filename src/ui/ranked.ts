@@ -14,7 +14,8 @@ import { DIVINE, DIVINE_STEP, LEAGUES, WEEKLY, WEEK_WINS, chestById, exact, leag
 import type { League, Place, ProfileStore } from "../platform";
 import { chestPicture } from "./chest-art";
 import { showChestOpen } from "./chest-open";
-import { el, hudMark, screenEl, toast } from "./chrome";
+import { el, hudMark, screenEl } from "./chrome";
+import { openSheet, tell } from "./sheet";
 import { collecting } from "./collect";
 import { icon } from "./icons";
 import { showRewardReveal } from "./reward-reveal";
@@ -160,11 +161,21 @@ export function buildRanked({ profile, onBack, onPlay, onBoard, onAvatars = () =
   });
   weekly.onclick = () => {
     if (profile.ranked().owed.includes(WEEKLY)) take(WEEKLY, weekly);
-    else toast(root, weekly.classList.contains("got") ? "A new chest on Monday" : `Win ${WEEK_WINS} ranked matches in a week`, "hive");
+    else {
+      const won = weekWins(profile.ranked()), dots = el("div", "rkwins");
+      dots.setAttribute("role", "img");
+      dots.setAttribute("aria-label", `${won} of ${WEEK_WINS} wins`);
+      dots.append(...Array.from({ length: WEEK_WINS }, (_, i) => {
+        const dot = el("i", i < won ? "won" : undefined);
+        if (i < won) dot.appendChild(icon("check", 20));
+        return dot;
+      }));
+      openSheet(root, won < WEEK_WINS ? `Win ${WEEK_WINS} ranked matches in a week` : "A new chest on Monday", [chestPicture("worker", "ck-art"), dots]);
+    }
   };
   const paint = (): void => { for (const one of marks.values()) one(); };
   const take = (rung: number, from: HTMLElement): void => {
-    if (profile.rankStop(rung) === "bag") { toast(root, "Your trait bag is full", "warn"); return; }
+    if (profile.rankStop(rung) === "bag") { tell(root, "Your trait bag is full", "The chest waits here until there is room in it."); return; }
     const land = collecting(root, profile), at = from.getBoundingClientRect(), pays = rankPrize(rung), won = profile.takeRank(rung);
     if (!won) return;
     paint();
@@ -214,12 +225,11 @@ export function buildRanked({ profile, onBack, onPlay, onBoard, onAvatars = () =
     if (!root.isConnected) return;
     rail.scrollLeft = mine.at * rail.clientWidth;
     if (!ended) return;
-    toast(root, `Season ${ended.season} is over. You finished in ${placeName(placeOf(ended.points))}.`, "hive");
     profile.rankedTold();
     const mask = rankFaceId(ended.season, leagueOf(ended.best).id);
     if (profile.hasAvatar(mask)) {
       showRewardReveal(root, [{ kind: "avatar", id: mask }], { equip: (id) => { profile.wearAvatar(id); }, all: onAvatars });
-    }
+    } else tell(root, `Season ${ended.season} is over`, `You finished in ${placeName(placeOf(ended.points))}.`);
   });
   return root;
 }

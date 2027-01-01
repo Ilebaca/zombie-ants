@@ -66,4 +66,24 @@ describe("the sound of collecting", () => {
     store.update(p=>{p.pheromone+=10;});
     expect(play.mock.calls.filter(([cue])=>cue==="collect")).toHaveLength(1);
   });
+
+  it("keeps something to be told until nothing is in its way, and says it once", async () => {
+    const store = new ProfileStore(new MemoryStore());
+    store.update(p => { p.tourSeen = TOUR_VERSION; p.guardSeen = true; });
+    const host = document.createElement("div"); host.id = "app";
+    document.body.replaceChildren(host);
+    const app = new App(host, store, new LocalAccounts(new MemoryStore()), new SilentFeedback());
+    apps.push(app); app.start();
+    const inside = app as unknown as { tell(title: string): void; show(id: string): void; overlay: HTMLElement | null };
+    const said = (): string[] => Array.from(host.querySelectorAll(".sheet h2"), (h) => h.textContent ?? "");
+    inside.overlay = host.appendChild(document.createElement("div"));
+    inside.tell("Connection lost");
+    expect(said()).toEqual([]);
+    inside.show("home");
+    await Promise.resolve();
+    expect(said()).toEqual(["Connection lost"]);
+    inside.show("settings");
+    await Promise.resolve();
+    expect(said()).toEqual([]);
+  });
 });

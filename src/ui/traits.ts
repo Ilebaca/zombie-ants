@@ -8,7 +8,7 @@ import {
   TRAIT_TIER, byRarity, effectFigure, effectText, fitsScope, itemDef, scopeName, slotChapter,
 } from "../platform";
 import type { ProfileStore, TraitItem, TraitScope } from "../platform";
-import { buyButton, el, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { answer, buyButton, el, redraw, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import { traitEmblem, traitSocket } from "./trait-emblem";
 import { mountTraitPicker, traitPopupHost } from "./trait-popovers";
@@ -455,7 +455,7 @@ export function buildInventory(store: ProfileStore, opts: InventoryOptions): HTM
         if (!made) return;
         const def = itemDef(made);
         render();
-        toast(root, `${into.name} ${def?.name ?? "trait"}`, "hive");
+        answer(root.querySelector(`[data-fuse="${deal.from}"]`), `${into.name} ${def?.name ?? "trait"}`);
       },
     });
     go.dataset.fuse = deal.from;

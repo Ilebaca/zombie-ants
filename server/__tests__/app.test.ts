@@ -458,7 +458,7 @@ describe("friends", () => {
     const link = location.origin + location.pathname;
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => { copied.push(t); } } });
     await a.press(".frshare");
-    expect([copied, a.read(".screentoast")]).toEqual([[link], "Link copied"]);
+    expect([copied, a.read(".frshare")]).toEqual([[link], "Link copied"]);
     Object.defineProperty(navigator, "share", { configurable: true, value: async (d: { url?: string; text?: string }) => { sent.push(d); } });
     try {
       await a.press(".frshare");
@@ -577,14 +577,14 @@ describe("a colony's name", () => {
     const a = new Phone("Ada"), b = new Phone("Bobby");
     await wait(100);
     expect(await rename(b, "ada")).toBe("Bobby");
-    expect(b.read(".screentoast")).toContain("ada is taken");
+    expect(b.read("#setNameRow .setrow-t")).toBe("ada is taken");
     expect(await rename(b, "sh1t")).toBe("Bobby");
     expect(await rename(a, "Zed")).toBe("Zed");
     expect(await rename(b, "Ada")).toBe("Ada");
     a.lose();
     await wait(100);
     expect(await rename(a, "Nobody has this", 3500), "given out with nobody to ask").toBe("Zed");
-    expect(a.read(".screentoast")).toContain("online");
+    expect(a.read("#setNameRow .setrow-t")).toBe("You are offline");
   });
 
   it("can still be changed, and everything else still works, on a server that has not been updated", async () => {
@@ -604,7 +604,7 @@ describe("a colony's name", () => {
     await wait(200);
     expect(a.saved.name).toBe("Ada");
     expect(b.saved.name).toMatch(/^ada\d{3}$/);
-    expect(b.read(".screentoast")).toContain("ada is taken");
+    expect(b.read(".sheet")).toContain("ada is taken");
   });
 
   it("is refused before the colony is started", async () => {

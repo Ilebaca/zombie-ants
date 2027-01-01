@@ -15,7 +15,7 @@
 import { groupSections } from "./groups";
 import { BUILD, FAQ, SUPPORT_EMAIL, TICKET_KINDS, TICKET_MAX, mailLink } from "../platform";
 import type { ProfileStore, SupportGateway, TicketKind } from "../platform";
-import { el, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { answer, el, redraw, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import { displayReport } from "./display-report";
 
@@ -89,13 +89,13 @@ export function buildSupport(
     send.id = "spSend";
     send.onclick = () => {
       const ticket = store.fileTicket(kind, box.value, gateway);
-      if (!ticket) { toast(root, "Write something first", "bad"); return; }
+      if (!ticket) { answer(send, "Write something first"); box.focus(); return; }
       draft = "";
       // Kept first, THEN the mail app. If the link does not open — a browser with no mail
       // handler — the message is still saved rather than gone.
       openMail(mailLink(ticket));
       render();
-      toast(root, "Saved. Your mail app has the rest.", "hive");
+      answer(root.querySelector("#spSend"), "Saved");
     };
     compose.appendChild(send);
     // Said plainly, because it is surprising: this build has nowhere to post to.
@@ -182,12 +182,12 @@ export function buildSupport(
       try {
         if (!navigator.clipboard) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(report);
-        toast(root, "Display report copied", "hive");
+        answer(copyDisplay, "Copied");
       } catch {
         reportField.value = report;
         reportField.hidden = false;
         reportField.select();
-        toast(root, "Report selected — copy it", "hive");
+        answer(copyDisplay, "Selected. Now copy it");
       }
     };
     diagnostics.append(copyDisplay, reportField);

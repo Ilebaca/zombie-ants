@@ -175,11 +175,6 @@
 /* ---- under the row */
 #shop .shopnote-test { flex: none; margin: 0; color: var(--hud-dim); font-size: var(--fs-small); text-align: center; }
 
-/* ---- the sheet over it */
-#app .shopask { z-index: 1100; padding: 12px; }
-/* As wide as the page, because five names have to fit across it. */
-#app .shopask .buyask-card { width: min(100%, var(--page)); padding: 16px 10px; max-height: 100%; box-sizing: border-box; overflow-y: auto; justify-items: center; }
-#app .shopask .buyask-row { width: 100%; }
-#app .shopask .buyask-yes { flex-grow: 1.5; display: flex; align-items: center; justify-content: center; gap: 6px; }
-#app .shopask .hatchodds { width: 100%; }
+/* ---- what a chest is, on the sheet over it */
+#app .sheet .hatchodds { width: 100%; }
 #app .ck-art { display: block; width: auto; height: min(96px, calc(14 * var(--game-vh, 1vh))); }

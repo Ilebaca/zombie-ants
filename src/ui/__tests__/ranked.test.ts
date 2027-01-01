@@ -67,9 +67,9 @@ describe("the ladder", () => {
   });
 
   it("says once how the last season went", async () => {
-    const root = build(0, { season: 1, points: 2950, best: 11 });
+    build(0, { season: 1, points: 2950, best: 11 });
     await Promise.resolve();
-    expect(root.textContent).toContain("Season 1 is over. You finished in Emerald II.");
+    expect(document.querySelector(".sheet")!.textContent).toContain("Season 1 is overYou finished in Emerald II.");
     expect(store.ranked().ended).toBeNull();
   });
 });
@@ -104,12 +104,19 @@ describe("what it pays", () => {
     const root = owe([], 3, 700, 7), week = root.querySelector<HTMLElement>(".rkweek")!;
     expect(week.textContent).toBe("7/10");
     week.click();
-    expect(root.textContent).toContain("Win 10 ranked matches in a week");
+    const sheet = (): HTMLElement => Array.from(document.querySelectorAll<HTMLElement>(".sheet")).pop()!;
+    expect(sheet().querySelector("h2")!.textContent).toBe("Win 10 ranked matches in a week");
+    expect(Array.from(sheet().querySelectorAll(".rkwins i"), (i) => i.classList.contains("won"))).toEqual(Array.from({ length: 10 }, (_, i) => i < 7));
+    sheet().querySelector<HTMLButtonElement>(".buyask-no")!.click();
+    expect(document.querySelector(".sheet"), "it did not go away").toBeNull();
     const full = owe([WEEKLY], 3, 700, 10).querySelector<HTMLElement>(".rkweek")!;
     expect(full.classList.contains("ready")).toBe(true);
     full.click();
     expect(document.querySelector(".chestopen")).not.toBeNull();
     expect(full.classList.contains("got")).toBe(true);
+    full.click();
+    expect(sheet().querySelector("h2")!.textContent).toBe("A new chest on Monday");
+    expect(sheet().querySelectorAll(".rkwins .won")).toHaveLength(10);
   });
 
   it("has one chest in Divine that is always the next, a thousand points on", () => {

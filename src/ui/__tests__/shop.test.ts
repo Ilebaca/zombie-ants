@@ -325,9 +325,9 @@ describe("a chest", () => {
   const ask = (root: HTMLElement, id: string): HTMLElement => {
     turnTo(root, "chests");
     root.querySelector<HTMLButtonElement>(`[data-chest="${id}"] .buybar`)?.click();
-    return document.querySelector<HTMLElement>(".shopask")!;
+    return document.querySelector<HTMLElement>(".sheet")!;
   };
-  const yes = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(".shopask .buyask-yes")!;
+  const yes = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>(".sheet .buyask-yes")!;
 
   it("says what can be in it, and how likely, before anything is paid", () => {
     for (const chest of CHESTS) {
@@ -341,7 +341,7 @@ describe("a chest", () => {
       expect(yes().textContent).toBe(`Open${chest.price}`);
       expect(s.get().honey, "looking at it cost something").toBe(5000);
       sheet.querySelector<HTMLButtonElement>(".buyask-no")!.click();
-      expect(document.querySelector(".shopask")).toBeNull();
+      expect(document.querySelector(".sheet")).toBeNull();
       expect(s.get().honey).toBe(5000);
     }
   });

@@ -127,8 +127,7 @@ describe("the settings screen", () => {
     press(root, "setUpdate");
     await Promise.resolve(); await Promise.resolve();
     expect(spy.update, "a second press asked twice").toBe(1);
-    expect(root.querySelector("#setUpdate")?.textContent).toBe("Update");
-    expect(root.querySelector(".toast")?.textContent).toBe("You have the newest version");
+    expect(root.querySelector("#setUpdate")?.textContent).toBe("Up to date");
   });
 
   /**
@@ -268,7 +267,8 @@ describe("the settings screen", () => {
     field!.value = "definitely not a code";
 
     press(root, "setRestoreGo");
-    expect(root.querySelector("#setRestoreGo")?.textContent).toBe("Restore");
+    expect(root.querySelector("#setRestoreGo")?.textContent).toBe("That is not a backup code");
+    expect(root.querySelector("#setRestoreGo")?.classList.contains("armed")).toBe(false);
     press(root, "setRestoreGo");
     expect(store.get().name).toBe(was);
     expect(spy.restored).toBe(0);

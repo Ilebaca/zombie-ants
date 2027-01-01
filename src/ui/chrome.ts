@@ -794,26 +794,26 @@ export function clockOf(ms: number): string {
   return `${h ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
 }
 
-export type ToastKind = "good" | "bad" | "warn" | "hive";
+/** How long a button says what came of pressing it. */
+export const ANSWER_MS = 2200;
 
-/** Transient message. Mounts into the screen so it dies with it. */
-export function toast(host: HTMLElement, msg: string, kind: ToastKind = "good"): void {
-  let box = host.querySelector<HTMLElement>(".screentoast");
-  if (!box) {
-    box = el("div", "screentoast");
-    box.id = "toast";                 // the legacy stylesheet positions the stack by id
-    host.appendChild(box);
-  }
-  const line = el("div", "toast " + kind, msg);
-  box.appendChild(line);
-  setTimeout(() => {
-    line.style.transition = "opacity .4s, transform .4s";
-    line.style.opacity = "0";
-    line.style.transform = "translateY(-6px)";
-    setTimeout(() => line.remove(), 400);
-  }, 1900);
-  while (box.children.length > 3) box.removeChild(box.firstChild as ChildNode);
+/** What was pressed says what came of it, in its own place, and is then itself again. */
+export function answer(on: HTMLElement | null, said: string): void {
+  if (!on) return;
+  const last = answering.get(on);
+  clearTimeout(last?.timer);
+  // A second answer over the first still goes back to what it was before either.
+  const was = last && on.textContent === last.said ? last.was : Array.from(on.childNodes);
+  on.setAttribute("aria-live", "polite");
+  on.replaceChildren(said);
+  const timer = setTimeout(() => {
+    answering.delete(on);
+    // Unless it has been given something else to say by then.
+    if (on.textContent === said) on.replaceChildren(...was);
+  }, ANSWER_MS);
+  answering.set(on, { said, was, timer });
 }
+const answering = new WeakMap<HTMLElement, { said: string; was: Node[]; timer: ReturnType<typeof setTimeout> }>();
 
 /** A mark in a wrapper, so the flex row can size it without the SVG shrinking. */
 /**

@@ -6,7 +6,7 @@ import { BUILD, importProfile, isNamed } from "../platform";
 import { plainName } from "../platform/online/loadout";
 import type { ForcedUpdate } from "../platform/live";
 import type { ProfileStore, PurchaseGateway } from "../platform";
-import { el, screenEl, screenHeader, toast } from "./chrome";
+import { answer, el, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import { settingsIcon } from "./settings-icons";
 import { codeCopy, codeField, codePanel } from "./backupcode";
@@ -217,8 +217,8 @@ function switchRow(
 }
 
 const UPDATE_SAID: Record<Exclude<ForcedUpdate, "going">, string> = {
-  newest: "You have the newest version",
-  soon: "The new version is almost here. Try again in a minute",
+  newest: "Up to date",
+  soon: "Try in a minute",
   offline: "No connection",
 };
 
@@ -234,7 +234,7 @@ function updateRow(onUpdate: () => Promise<ForcedUpdate>, root: HTMLElement): HT
     const came = await onUpdate();
     btn.disabled = false;
     btn.textContent = "Update";
-    if (came !== "going") toast(root, UPDATE_SAID[came], came === "newest" ? "good" : "bad");
+    if (came !== "going") answer(btn, UPDATE_SAID[came]);
   };
   row.appendChild(btn);
   return row;
@@ -252,11 +252,11 @@ function purchasesRow({ profile, purchases }: SettingsOptions, root: HTMLElement
     if (btn.disabled) return;
     btn.disabled = true;
     try {
-      const { ok, grant, note } = await purchases.restore();
+      const { ok, grant } = await purchases.restore();
       if (ok && grant) profile.applyGrant(grant);
       // Finding nothing is the commonest answer, and what was used up is never found.
-      toast(root, ok && grant ? "Your purchases are back" : note ?? "Nothing to restore", ok && grant ? "good" : "warn");
-    } catch { toast(root, "The store could not be reached", "bad"); }
+      answer(btn, ok && grant ? "Restored" : "Nothing found");
+    } catch { answer(btn, "No connection"); }
     btn.disabled = false;
   };
   row.appendChild(btn);
@@ -352,23 +352,24 @@ function nameRow({ profile: store, onRename }: SettingsOptions, root: HTMLElemen
   field.value = store.get().name;
   field.setAttribute("aria-label", "Colony name");
 
+  /** In the row's own title, over the field it is about. */
+  const said = (what: string): void => answer(row.querySelector(".setrow-t"), what);
   const save = async (): Promise<void> => {
     const was = store.get().name, typed = plainName(field.value);
     // Nothing typed, or nothing new: the field goes back to what the colony is called.
     if (!field.value.trim() || typed === was) { field.value = was; return; }
     if (!isNamed(typed)) {
       field.value = was;
-      toast(root, "That name cannot be used", "bad");
+      said("That name cannot be used");
       return;
     }
     // A name belongs to one player, and it is the server that knows whose (server/people.ts).
     field.disabled = true;
-    const answer = onRename ? await onRename(typed) : "ok";
+    const came = onRename ? await onRename(typed) : "ok";
     field.disabled = false;
-    if (answer === "ok") store.update((p) => { p.name = typed; });
+    if (came === "ok") store.update((p) => { p.name = typed; });
     field.value = store.get().name;
-    if (answer === "ok") toast(root, `Name → ${field.value}`, "hive");
-    else toast(root, answer === "taken" ? `${typed} is taken` : "You need to be online to change your name", "bad");
+    if (came !== "ok") said(came === "taken" ? `${typed} is taken` : "You are offline");
   };
   field.onblur = () => { void save(); };
   field.onkeydown = (e: KeyboardEvent): void => { if (e.key === "Enter") field.blur(); };
@@ -465,7 +466,7 @@ function restoreRow(store: ProfileStore, root: HTMLElement, onRestored: () => vo
     const read = importProfile(field.value);
     if (!read.ok) {
       disarm();
-      toast(root, whyNot(read.why), "bad");
+      answer(go, whyNot(read.why));
       return;
     }
     if (!armed) {
@@ -494,7 +495,7 @@ function restoreRow(store: ProfileStore, root: HTMLElement, onRestored: () => vo
 /** Say what is actually wrong with the code, not that it is "invalid". */
 function whyNot(why: "not-a-code" | "damaged" | "unreadable"): string {
   if (why === "not-a-code") return "That is not a backup code";
-  if (why === "damaged") return "That code is incomplete — copy all of it";
+  if (why === "damaged") return "That code is incomplete";
   return "That code could not be read";
 }
 

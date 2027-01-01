@@ -27,7 +27,7 @@ import { chamberCost } from "../engine";
 import { granaryHourPct } from "../platform";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
 import type { ChamberDef, GranaryState, Horizon, ProfileStore } from "../platform";
-import { buyButton, el, pips, redraw, screenEl, screenHeader, toast } from "./chrome";
+import { buyButton, el, pips, redraw, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import { buildTraitSlots } from "./traits";
 import { chamberArt } from "./anthill-art";
@@ -75,14 +75,12 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
           onBuy: () => {
             if (!store.buyGranary()) return;
             render();
-            toast(root, `Granary → Lv ${store.get().granary}`, "hive");
           },
         })
         : chamberBand(horizon, store, {
           onBuy: (ch) => {
             if (!store.buyChamber(ch.id)) return;
             render();
-            toast(root, `${ch.name} → Lv ${store.get().hill[ch.id] ?? 0}`, "hive");
           },
         });
       if (band) column.appendChild(band);
