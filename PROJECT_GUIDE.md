@@ -5753,14 +5753,12 @@ never relabelled wins. The shipping turn budget is larger than the screening bud
 - `incomeOf` includes Brood Nursery's extra nest production, matching `runProduction`.
   The Impossible evaluator must not add the nursery a second time.
 
-## Deployment image optimisation
+## The pictures ship exactly as they are in the repository
 
-Pages runs `tools/optimize_images.py` on the runner before tests and Vite hashing.
-Original source artwork stays untouched in GitHub. WebP uses quality 86 with exact
-alpha; PNG stays pixel-exact; JPEG uses progressive encoding. Dimensions and formats
-are preserved, animated files are retained, and larger/negligible candidates are rejected.
-The generated `image-optimization.json` reports actual source/deployment byte totals.
-Run on a fresh checkout with Pillow 11.3.0; do not repeatedly recompress delivered files.
+Asked for directly: "why does it recompress? I want the best resolution for every image." A step on
+the runner used to encode every WebP again at quality 86 before the build. It took up to five minutes
+of each deploy and made 48 MB of pictures into 26. Nothing may be put back between the file and the
+player: whoever adds a picture saves it once, from the original, at a quality with nothing to see.
 The service worker keeps complete offline precaching, with at most four requests at
 once and reuse of content-hashed assets from the previous cache.
 
@@ -6354,9 +6352,7 @@ piles. ui/hud/mycel.png and pheromone.png serve every shared resource mark; the 
 matching PNGs under ui/shelf serve shop offers and the road. Keep their existing
 resource/product identities and layout sizes. hud.ts and shelf.ts accept PNG and WebP;
 the superseded six WebP copies are removed so each name resolves to one image.
-Deployment's RESOURCE_ORIGINALS set preserves these six PNG files byte for byte,
-including transparency and colour metadata. Do not apply lossy WebP conversion to them.
-Other artwork keeps its existing optimization policy. The source files are the supplied
+Do not apply lossy WebP conversion to them. The source files are the supplied
 ZIP originals, with no resize, recolouring, sharpening or upscaling.
 
 
@@ -6496,23 +6492,12 @@ coin.
 
 They are **400x400**, four times the 100x100 set they replace, and they stay that way —
 "reupload all resource images again and keep them high res like they are, dont compress
-them". `RESOURCE_ORIGINALS` in `tools/optimize_images.py` now names all six shelf files
-and both marks, so the build leaves every byte alone. `shelf.test.ts` reads each PNG's
+them". The build leaves every byte of every picture alone. `shelf.test.ts` reads each PNG's
 IHDR width and holds the 400, and holds that all six currency shelves are painted;
 `hostile.test.ts` derives its PNG allowlist from `SHOP_PRODUCTS` rather than a typed-out
 list, because the hand-written one went stale the moment two more were painted — and a
 stale allowlist there fails a test about script injection, which is the last place to
 raise a false alarm.
-
-**TWO HAND-COUNTED NUMBERS BROKE ON THIS, and the second one is the lesson.**
-`test_optimize_images.py` asserted a hard `6` images and failed the DEPLOY, not the
-suite, because it only runs in CI. Deriving the count from `RESOURCE_ORIGINALS` fixes
-that and makes the assertion say almost nothing — the test writes one file per name and
-then counts them, so the two sides move together. What it cannot see is a painting added
-to the REPO and left out of the set, whose symptom is a supplied original quietly losing
-its pixels in a deploy. So there is a second test that looks at the repo instead: every
-PNG under `src/ui/hud` and `src/ui/shelf` has to be named in the set.
-
 
 ### Supplied splash scene (24 November 2026)
 
