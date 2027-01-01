@@ -3939,8 +3939,9 @@ shelf folder and odds panel all still stand.
   `onSale` keeps the pass and the ant from being sold to whoever has them, inside a pack too. A card has marks and
   figures and no sentences.
 - **RESTORE PURCHASES IS IN SETTINGS.** Apple requires it (3.1.1) and does not say where.
-- **THE CHANCES COME BEFORE THE PRICE.** A chest is only paid for on the sheet that prints them, and each
-  larva card has "See chances". Both stores require it (`store-policy.test.ts`).
+- **A CHEST'S CHANCES COME BEFORE ITS PRICE**, on the sheet that opens it. Larva's are on the hatch only: "See
+  chances" was asked off its cards. Google and Apple want them before a real sale, so `store-policy.test.ts`
+  fails the day a live gateway goes in, until there is an answer.
 - **EVERYTHING IN A CHEST IS BANKED BEFORE IT SHAKES** (`ProfileStore.openChest`, one write), so closing the
   app in the middle of it loses nothing.
 

@@ -200,16 +200,6 @@
 #app .scard .buybar:focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
 /* Darker and not see-through: a button that lets the card show reads as gone. */
 #app .scard .buybar[disabled] { background: #3a3c45; color: #c9ccd2; opacity: 1; cursor: default; }
-#app .sc-odds {
-  min-height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 99px;
-  background: #14181f;
-  color: #fff;
-  font: 400 var(--fs-small)/1 var(--font-display);
-  cursor: pointer;
-}
 
 /* ---- under the row */
 #shop .shopnote-test { flex: none; margin: 0; color: var(--hud-dim); font-size: var(--fs-small); text-align: center; }

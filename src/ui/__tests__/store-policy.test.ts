@@ -23,7 +23,7 @@ import {
   DemoGateway, MemoryStore, ProfileStore, SUPPORT_EMAIL, TRAIT_TIERS, tierOdds,
 } from "../../platform";
 import type { PurchaseGateway } from "../../platform";
-import { buildShop } from "../shop";
+import { buildHatch } from "../hatch";
 import { buildSettings } from "../settings";
 import { MatchmakingScreen } from "../matchmaking";
 import type { Opponent } from "../../platform";
@@ -49,41 +49,23 @@ const ROSTER: Opponent[] = [
 
 describe("loot box odds, before the purchase", () => {
   /**
-   * The odds lived on the hatch, where a player ROLLS. The purchase is larva, and larva is
-   * bought in the shop — two screens away from any statement of what a larva is worth.
+   * NOT MET FOR LARVA, ON PURPOSE, WHILE NOTHING IS CHARGED. Its cards said "See chances" and were
+   * asked not to. The chances are on the hatch, and a chest's are on the sheet that opens it. A store
+   * will want them before the price too, so this fails the day real money is switched on, which is
+   * the day to agree on where they go.
    */
-  /** What a larva card says about its chances, on the glass and asked for by one tap. */
-  const chances = (): HTMLElement => {
-    const root = buildShop(store(), gateway());
-    document.body.replaceChildren(root);
-    for (const card of Array.from(root.querySelectorAll('[data-product^="larva"]'))) {
-      expect(card.querySelector(".sc-odds"), "larva is sold with nothing about its chances").not.toBeNull();
-    }
-    root.querySelector<HTMLButtonElement>('[data-product^="larva"] .sc-odds')!.click();
-    return document.querySelector<HTMLElement>(".shopask")!;
-  };
-
-  it("prints every tier's chance on the screen that sells larva", () => {
-    const text = chances().textContent ?? "";
-    for (const tier of TRAIT_TIERS) {
-      expect(text, `${tier} has no printed chance in the shop`)
-        .toContain(`${trimPct(tierOdds(tier))}%`);
-    }
+  it("has larva's chances off the shop only for as long as the shop is a test one", () => {
+    const app = readFileSync(resolve(__dirname, "../app.ts"), "utf8");
+    expect(app, "real money is on: larva's chances have to be said before it is bought")
+      .toMatch(/purchases: PurchaseGateway = new DemoGateway\(\)/);
+    expect(new DemoGateway().live).toBe(false);
   });
 
-  /** And it says what they are the odds OF. A row of percentages under a price with no
-   *  subject is worse than no disclosure at all. */
-  it("says what the percentages are for", () => {
-    expect(chances().textContent).toMatch(/larva can hatch/i);
-  });
-
-  /** DERIVED, never restated: a printed chance that has drifted from the real one is the
-   *  game lying about the only thing a player has to go on. */
-  it("discloses the avatar split and trait-only tiers without offering skins", () => {
-    const note = chances().querySelector(".ho-note")?.textContent ?? "";
-    expect(note).toContain("Uncommon–Rare: 90% traits · 10% avatars.");
-    expect(note).toContain("Common, Exceptional and Mythic: traits only.");
-    expect(note).not.toContain("skin");
+  it("prints every tier's chance where a larva is hatched", () => {
+    const text = buildHatch(store(), { onBack: () => {}, onBuyLarva: () => {} } as never).textContent ?? "";
+    for (const tier of TRAIT_TIERS) expect(text, tier).toContain(`${trimPct(tierOdds(tier))}%`);
+    expect(text).toContain("Uncommon–Rare: 90% traits · 10% avatars.");
+    expect(text).toContain("Common, Exceptional and Mythic: traits only.");
   });
 
   it("reads the same weights the roll uses", () => {

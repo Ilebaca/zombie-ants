@@ -184,13 +184,6 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     } else if (product.kind === "bundle") box.appendChild(amounts(inPack(grant)));
     // What the pass pays along the road, in kind and not in figures: none of it is handed over here.
     else if (product.kind === "pass") box.appendChild(amounts([["mycel", "", "Mycelium"], ["pheromone", "", "Crystals"], ["trait", "", "Traits"]]));
-    // What a larva can turn into is said where larva is sold, before it is paid for.
-    if (grant.larva) {
-      const odds = el("button", "sc-odds", "See chances");
-      odds.type = "button";
-      odds.onclick = () => ask("Larva", [buildOdds("What a larva can hatch")]);
-      box.appendChild(odds);
-    }
     const buy = el("button", "buybar" + (owned ? " off" : ""), owned ? "Owned" : product.price);
     buy.disabled = owned;
     if (!owned) buy.onclick = () => purchase(product);
@@ -265,11 +258,11 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
   };
 
   /** A sheet over the Shop. Back, the cross and the dark round it all put it away. */
-  const ask = (title: string, inner: readonly HTMLElement[], go?: HTMLElement): (() => void) => {
+  const ask = (title: string, inner: readonly HTMLElement[], go: HTMLElement): (() => void) => {
     const host = root.closest<HTMLElement>("#app") ?? root, wrap = el("div", "buyask shopask"), box = el("div", "buyask-card");
-    const from = document.activeElement, no = el("button", go ? "btn buyask-no" : "cta buyask-no", go ? "Cancel" : "OK");
+    const from = document.activeElement, no = el("button", "btn buyask-no", "Cancel");
     const row = el("div", "buyask-row");
-    row.append(no, ...(go ? [go] : []));
+    row.append(no, go);
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-label", title);
@@ -283,7 +276,7 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     wrap.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     no.onclick = close;
     host.appendChild(wrap);
-    queueMicrotask(() => { if (wrap.isConnected) (go ?? no).focus({ preventScroll: true }); });
+    queueMicrotask(() => { if (wrap.isConnected) go.focus({ preventScroll: true }); });
     return close;
   };
 

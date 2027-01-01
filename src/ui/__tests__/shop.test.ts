@@ -284,6 +284,14 @@ describe("the offers", () => {
   });
 });
 
+it("has one button on a card, and that is the price", () => {
+  const root = build(store(), new DemoGateway());
+  for (const tab of TABS) {
+    turnTo(root, tab);
+    for (const c of Array.from(root.querySelectorAll(".scard"))) expect(c.querySelectorAll("button")).toHaveLength(1);
+  }
+});
+
 describe("the row", () => {
   it("stays where it was pulled to when something in it is taken", () => {
     const root = build(store(), new DemoGateway());
