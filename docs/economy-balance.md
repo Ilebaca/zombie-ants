@@ -43,8 +43,9 @@ track; buying it never grants free levels.
 
 ## Honey and chests
 
-Honey is bought (€0.99 for 10 up to €19.99 for 250) and spent on chests only. It is free in one
-place: 5 on each of eight cards along the Colony Road, where 40 crystals were. Two make a Worker Chest.
+Honey is bought (€0.99 for 10 up to €19.99 for 250) and spent on chests only. It is free in two
+places: 5 for clearing all ten of a day's challenges, where 48 mycelium were, and 5 on each of eight cards along the
+Colony Road, where 40 crystals were. Two make a Worker Chest, so a player who clears every day opens one every other day.
 
 | Chest | Honey | Mycelium | Crystals | Larva | Traits | Worth, against the shop's own prices |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

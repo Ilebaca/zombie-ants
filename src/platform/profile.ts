@@ -2039,7 +2039,7 @@ export class ProfileStore {
       p.xp += def.xp;
       if (p.quests.every((x) => x.claimed)) {
         p.questStreak += 1;
-        p.mycel += QUEST_SWEEP_BONUS.mycel;
+        p.honey += QUEST_SWEEP_BONUS.honey;
       }
     });
     return true;

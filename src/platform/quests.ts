@@ -224,11 +224,10 @@ const BUCKETS: readonly { kinds: readonly QuestKind[]; take: number }[] = [
 /**
  * Paid on top when every one of a day's objectives is claimed.
  *
- * A HUNDRED in the legacy build, and it was the single biggest faucet in this game. It is
- * priced against the sink now, like everything else — and clearing TEN is a real day's
- * play rather than the three it used to sit on top of.
+ * FIVE HONEY, every day, asked for directly. It is the one thing in the game that is hard to come
+ * by for nothing, so it is the one thing worth clearing all ten for.
  */
-export const QUEST_SWEEP_BONUS = { mycel: 48 } as const;
+export const QUEST_SWEEP_BONUS = { honey: 5 } as const;
 
 export const QUESTS_PER_DAY = 10;
 

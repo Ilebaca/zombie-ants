@@ -3,7 +3,7 @@ import { MemoryStore } from "../storage";
 import { ProfileStore, normalise } from "../profile";
 import { weekendAt } from "../weekend";
 import {
-  QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, dayIndex, isClaimable, msUntilRollover,
+  QUESTS_PER_DAY, QUEST_POOL, dayIndex, isClaimable, msUntilRollover,
   questDef, questTroops, rollQuests,
 } from "../quests";
 
@@ -169,7 +169,7 @@ describe("claiming quests", () => {
     expect(s.get().mycel).toBe(0);
   });
 
-  it("pays the sweep bonus exactly once, on the last claim", () => {
+  it("pays five honey for the whole day, once, on the last claim", () => {
     const s = store();
     const day = at(19_000);
     const quests = [...s.dailyQuests(day)];
@@ -178,9 +178,11 @@ describe("claiming quests", () => {
       finish(s, day, q.id);
       expect(s.claimQuest(q.id, day)).toBe(true);
       expected += questDef(q.id)!.reward.mycel ?? 0;
-      if (i === quests.length - 1) expected += QUEST_SWEEP_BONUS.mycel;
       expect(s.get().mycel).toBe(expected);
+      expect(s.get().honey).toBe(i === quests.length - 1 ? 5 : 0);
     });
+    for (const q of quests) s.claimQuest(q.id, day);
+    expect(s.get().honey, "it was paid again").toBe(5);
   });
 });
 

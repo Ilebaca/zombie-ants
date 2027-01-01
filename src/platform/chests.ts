@@ -4,7 +4,8 @@
  * HONEY IS THE ONE THING THAT IS MOSTLY BOUGHT, and chests are what it is for. Nothing else in the
  * game is priced in it and nothing a player earns by playing can be turned into it, so what is
  * earned (mycelium, crystals, larva) keeps the prices it was tuned to. The one place it
- * is free is the Colony Road, a little every now and then (`HONEY_CHAPTERS`, road.ts).
+ * is free is the Colony Road, a little every now and then (`HONEY_CHAPTERS`, road.ts), and a day
+ * whose ten challenges were all cleared (`QUEST_SWEEP_BONUS`, quests.ts).
  *
  * WHAT ONE IS WORTH is measured against the shop's own shelves, in money, and held there by
  * `chests.test.ts`. Whoever wants one thing should buy that thing, and whoever is happy to be

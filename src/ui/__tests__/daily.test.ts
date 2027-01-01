@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
+  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_POOL, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
   questDef,
 } from "../../platform";
 import { App } from "../app";
@@ -178,8 +178,9 @@ describe("the day's list", () => {
 
   it("states the sweep bonus, and says so once it is banked", () => {
     const s = store();
-    expect(buildDaily(s, () => {}, () => {}).querySelector(".dqsweep")?.textContent)
-      .toContain(String(QUEST_SWEEP_BONUS.mycel));
+    const note = buildDaily(s, () => {}, () => {}).querySelector(".dqsweep")!;
+    expect(note.textContent).toBe("Clear all 10 for+5");
+    expect(note.querySelector("img")?.getAttribute("src")).toContain("honey");
     finishAll(s);
     for (const q of [...s.dailyQuests()]) s.claimQuest(q.id);
     const swept = buildDaily(s, () => {}, () => {});

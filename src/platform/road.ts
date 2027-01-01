@@ -83,7 +83,7 @@ export type RoadTrack = "free" | "pass";
 export interface RoadReward {
   mycel?: number;
   pheromone?: number;
-  /** On a few stops of the free track (`HONEY_CHAPTERS`), and nowhere else in the game for nothing. */
+  /** On a few stops of the free track (`HONEY_CHAPTERS`). The only other honey for nothing is a cleared day's. */
   honey?: number;
   /** An avatar id (`platform/avatars.ts`). One checkpoint a chapter pays one of these. */
   avatar?: string;

@@ -105,7 +105,7 @@ export function buildDaily(store: ProfileStore, onBack: () => void, onWeekend: (
       // The tiles' own reward chip, so the mark and the figure sit on one line here
       // too — `.qpay` was the old dark card's class and its rule went with the card.
       const pay = el("span", "dqc-chip");
-      pay.append(resourceMark("mycel", 13), el("span", undefined, `+${QUEST_SWEEP_BONUS.mycel}`));
+      pay.append(resourceMark("honey", 20), el("span", undefined, `+${QUEST_SWEEP_BONUS.honey}`));
       note.appendChild(pay);
     }
     return note;

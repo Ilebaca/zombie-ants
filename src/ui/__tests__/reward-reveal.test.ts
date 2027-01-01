@@ -125,8 +125,8 @@ describe("full-screen reward reveals", () => {
     // level the XP pays into and a row through to it.
     const root = buildDaily(store, () => {}, () => {});
     root.querySelector<HTMLButtonElement>(".dqc.ready")!.click();
-    const mycel = (def.reward.mycel ?? 0) + QUEST_SWEEP_BONUS.mycel;
-    expect(store.get().mycel).toBe(mycel);
+    expect(store.get().mycel).toBe(def.reward.mycel ?? 0);
+    expect(store.get().honey).toBe(QUEST_SWEEP_BONUS.honey);
     expect(store.get().xp).toBe(def.xp);
     expect(root.querySelector(".reward-reveal")).toBeNull();
     expect(store.claimQuest(id)).toBe(false);
