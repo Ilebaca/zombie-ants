@@ -19,7 +19,8 @@
     .tn-id, .granpill, .mycelchip, .hatchpurse, .hatchtrade, .hatchodds,
     .ho-row, .shopnote, .testnote, .demo-note, .passnote,
     .stat, .hivechip, .timeband, .tourbubble,
-    .sirow, .saveguard .sg-body, .rd-card, .rd-breaker),
+    .sirow, .saveguard .sg-body, .rd-card, .rd-breaker,
+    .hz-block, .hz-lock),
 #app #setupBoard {
   border-radius: var(--action-radius) !important;
   /* An inward frame preserves each block's dimensions and content padding. */

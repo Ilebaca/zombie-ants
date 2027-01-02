@@ -1118,7 +1118,7 @@ each day."
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
 - **TEN NEW ONES COST TEN HONEY** (`QUEST_REFRESH_COST`, `store.refreshQuests`), asked for directly, from a button at the
-  top left where a Back would be. As often as anybody likes; none of the ten was on the list it replaces, and the roll is
+  top left where a Back would be. The button is the icon alone and the price is in the question. As often as anybody likes; none of the ten was on the list it replaces, and the roll is
   the day's seed and `questRound`, so a reload still cannot change it. It asks first, and refuses while something finished
   is not taken. A new list cleared pays its five honey again, which is less than it cost. The days in a row count a DAY
   (`questSwept`), so a second list neither adds one nor breaks it.
@@ -6460,6 +6460,8 @@ different upgrade type we have."
   upgrades somewhat done since i did it before the changes. That shouldn't matter, it
   should be locked anyway." The levels are KEPT and go on working in a match; the gate is
   about what can be bought.
+- **ITS BLOCKS WEAR THE SHARED FRAME** (`panels.css`): a line all round and the ledge, as the buttons and the
+  challenges have. They had only the ledge.
 - **A LOCKED ROOM IS A CARD WITH THE LOCK ON IT** and nothing else: no name, no squares, no price.
 - **NO UPGRADE ARROW ON A BAND.** It rode the corner, then the room's picture, and went
   ("no need for upgrade tag on the icons"): a green button with a price on it already

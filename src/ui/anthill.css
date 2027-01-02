@@ -136,15 +136,13 @@
 }
 
 /* ---- THE CARD: the squares, then the stat and the price ----
-   The app's standard block. Everything a player compares between rooms is
+   The app's standard block, framed with all the others in panels.css. Everything a player compares between rooms is
    inside one rectangle, in the same place on every layer. */
 #app #anthill .hz-block {
   display: grid;
   gap: 8px;
   padding: 9px;
-  border-radius: var(--r-card);
   background: var(--hud-card);
-  box-shadow: var(--hud-ledge) !important;
 }
 #app #anthill .hz-foot {
   display: flex;
@@ -250,14 +248,13 @@
 
 /* ---- A ROOM THAT HAS NOT BEEN REACHED ----
    A card with the lock on it and nothing else: a band listing a price it will not take is a
-   control pretending to be one. Flat, because there is nothing on it to press. */
+   control pretending to be one. */
 #app #anthill .hz-lock {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-height: 72px;
-  border-radius: var(--r-card);
   background: var(--hud-card);
   color: var(--hud-mute);
   font-size: var(--fs-label);

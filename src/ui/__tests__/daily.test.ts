@@ -203,15 +203,16 @@ describe("the day's list", () => {
         names: () => Array.from(root.querySelectorAll<HTMLElement>(".dqc"), (c) => c.dataset.quest) };
     };
 
-    it("are at the top left with what they cost, and asked about before anything is spent", () => {
+    it("are at the top left, with what they cost only where it is asked, and asked about before anything is spent", () => {
       const s = store();
       s.update((p) => { p.honey = 25; });
       const { app, root, press, yes, names } = screen(s), before = names();
       const b = root.querySelector(".screentop")!.firstElementChild!;
       expect(b.className).toContain("dqnew");
-      expect(b.textContent).toBe(String(QUEST_REFRESH_COST));
-      expect(b.querySelector(".shortfall")).toBeNull();
+      expect(b.textContent, "the price is on the button").toBe("");
+      expect(b.querySelector("svg")).toBeTruthy();
       press();
+      expect(yes()!.textContent).toBe(`Refresh${QUEST_REFRESH_COST}`);
       expect(s.get().honey).toBe(25);
       expect(app.querySelector(".sheet .buyask-p"), "nothing is under way, so nothing is lost").toBeNull();
       const go = yes()!;
@@ -234,9 +235,9 @@ describe("the day's list", () => {
     });
 
     it("lead to the honey in the Shop when there is not enough", () => {
-      const s = store(), { root, press, yes, onHoney, names } = screen(s), before = names();
-      expect(root.querySelector(".dqnew .shortfall")).toBeTruthy();
+      const s = store(), { app, press, yes, onHoney, names } = screen(s), before = names();
       press();
+      expect(app.querySelector(".sheet .dqcost .shortfall")?.textContent).toBe(String(QUEST_REFRESH_COST));
       expect(yes()!.textContent).toBe("Get honey");
       yes()!.click();
       expect(onHoney).toHaveBeenCalledOnce();

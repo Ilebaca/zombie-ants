@@ -72,7 +72,8 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
   const refresh = (): HTMLElement => {
     const b = el("button", "action-button secondary dqnew");
     b.type = "button";
-    b.append(icon("refresh", 18), hudMark("honey", 18), resourcePrice(QUEST_REFRESH_COST, store.get().honey < QUEST_REFRESH_COST));
+    // What it costs is said where it is asked, not here.
+    b.append(icon("refresh", 20));
     b.setAttribute("aria-label", `New challenges for ${QUEST_REFRESH_COST} honey`);
     b.onclick = ask;
     return b;
@@ -85,8 +86,13 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
     if (stop) go.textContent = "Get honey";
     else go.append(el("span", undefined, "Refresh"), hudMark("honey", 24), el("span", undefined, String(QUEST_REFRESH_COST)));
     const begun = store.dailyQuests().some((q) => !q.claimed && q.progress > 0);
-    const close = openSheet(root, `Get ${QUESTS_PER_DAY} new challenges?`,
-      begun ? [el("p", "buyask-p", "Progress on the ones you have not finished is lost.")] : [], go);
+    const inner = begun ? [el("p", "buyask-p", "Progress on the ones you have not finished is lost.")] : [];
+    if (stop) {
+      const price = el("p", "buyask-p dqcost");
+      price.append(hudMark("honey", 24), resourcePrice(QUEST_REFRESH_COST, true));
+      inner.unshift(price);
+    }
+    const close = openSheet(root, `Get ${QUESTS_PER_DAY} new challenges?`, inner, go);
     go.onclick = () => {
       // A second tap on a button that is already gone must not pay twice.
       go.onclick = null;

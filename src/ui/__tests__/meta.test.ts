@@ -243,6 +243,13 @@ describe("anthill screen", () => {
       && /background|filter|mask/.test(what!)).map(([, on]) => on!.trim());
     expect(painted, "a room has a ground of its own").toEqual([]);
     expect(sheet).toMatch(/--hill-ground: var\(--hud-face, #1c1e25\);\s*background: var\(--hill-ground\)/);
+    // Its blocks wear the frame the buttons and every other block do, and nothing of their own.
+    const framed = /#app :is\(([^)]*)\),\s*#app #setupBoard \{/.exec(
+      readFileSync(resolve(__dirname, "..", "panels.css"), "utf8"))![1]!.split(/,\s*/);
+    expect(framed).toEqual(expect.arrayContaining([".hz-block", ".hz-lock"]));
+    for (const [, on, what] of rules) {
+      if (/\.hz-(?:block|lock)$/.test(on!.trim())) expect(what).not.toMatch(/box-shadow|border|outline/);
+    }
     expect(sheet, "a room that is locked is not a card").toMatch(/\.hz-lock \{[^}]*background: var\(--hud-card\)/);
 
     /*

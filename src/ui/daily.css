@@ -1,15 +1,19 @@
-/* Ten new challenges, where the other screens have their way back, and as tall. */
+/* Ten new challenges, where the other screens have their way back, and the same size. */
 #app #challenges .dqnew {
   grid-area: back;
   justify-self: start;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  padding: 0;
+  color: var(--hud-ink) !important;
+}
+#app .dqcost {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 43px;
-  padding: 0 8px;
-  color: var(--hud-ink) !important;
-  font-size: var(--fs-body);
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
 }
-#app #challenges .dqnew .resource-price { font-family: var(--font-display); }
-/* The smallest phones have just enough room for it beside the title. */
-@media (max-width: 350px) { #app #challenges .dqnew { gap: 2px; padding: 0 5px; } }
