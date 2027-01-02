@@ -8,8 +8,8 @@
  * they have brought home, my army is bigger, and it gets there first." This is that sum.
  */
 import {
-  KEEP_TUNNEL, allTiles, attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, distance, endTurn, flatDefence,
-  hiveCells, incomeOf, isConnected, isHiveTerrain, keepOn, moveTargets, neighbours, nestTile,
+  DIGGERS, GALLERY_GROWTH, PROD, allTiles, attackMultiplier, blockedByEnemyLeaf, connectedSet, defenceMultiplier, distance, endTurn, flatDefence,
+  hiveCells, incomeOf, isConnected, isHiveTerrain, KEEP_NORMAL, key, moveTargets, neighbours, nestTile,
   otherPlayer, queenIsTakeable, rallyTargets, restore, snapshot, sparePool, tileAt, travelTargets, tunnelTargets, TRAVEL_RANGE,
 } from "../engine";
 import type { ActionContext, Coord, GameState, Player, Tile } from "../engine";
@@ -20,7 +20,7 @@ import type { Action } from "./moves";
 const MARGIN = 1.1;
 
 const xy = (t: Coord): Coord => ({ c: t.c, r: t.r });
-const spareOn = (t: Tile): number => Math.max(0, t.soldiers - keepOn(t));
+const spareOn = (t: Tile): number => Math.max(0, t.soldiers - KEEP_NORMAL);
 
 export interface March {
   /** The most turns ahead it can plan one, the blow included. */
@@ -153,24 +153,87 @@ export function hunt(state: GameState, p: Player, ctx: ActionContext, most: numb
     (soldiers, turns) => soldiers * atk > MARGIN * (queen.soldiers + (turns > 1 ? guard : 0)));
 }
 
+/** A gallery dug to strike from: where, the tile of theirs it would take, and what that costs them. */
+export interface Strike { at: Coord; cut: Coord; worth: number }
+
+/** How many turns of growth a tile is counted for when it is lost. */
+const PAYS = 4;
+/** What a tile is to the colony holding it: who stands there, and what it raises. */
+const worthOf = (t: Tile): number => t.soldiers
+  + (t.struct === "vein" ? 0 : PAYS * (t.struct === "nest" ? PROD.nest : t.terrain === "resource" ? PROD.resourceStable : PROD.stable))
+  + (t.tunnel ? PAYS * GALLERY_GROWTH : 0);
+
+/** What `holder` is out of if `t` falls: the tile, and everything that hung on it. Less if `force` cannot keep it. */
+function costOfLosing(state: GameState, t: Tile, holder: Player, force: number): number {
+  const { owner, tunnel } = t;
+  t.owner = null; t.tunnel = false;
+  const still = connectedSet(state, holder);
+  t.owner = owner; t.tunnel = tunnel;
+  let cost = worthOf(t);
+  // Cut off is not dead: they can win the way back.
+  for (const o of allTiles(state)) {
+    if (o !== t && o.owner === holder && isConnected(state, o) && !isHiveTerrain(o) && !still.has(key(o.c, o.r))) cost += worthOf(o) * 0.7;
+  }
+  // Whoever was cut off cannot strike back. Whoever was not can, and then the way is open again.
+  const back = neighbours(state, t).some((n) => n.owner === holder && still.has(key(n.c, n.r)) && spareOn(n) > force);
+  return back ? cost / 2 : cost;
+}
+
 /**
- * Where a gallery is worth a turn: beside their nest, when the whole colony coming up out of
- * it would break in, or on a seam nobody holds. Digging one because it can be dug costs a
- * turn in six and buys a single tile.
+ * COMING UP BEHIND THEM. Every tile a gallery could open on, by what its workers could do to the
+ * enemy the turn after: take a trail or a thinly held tile, and with it all the ground that hung
+ * on it. Two such tiles beside one mouth are better still, because only one can be seen to.
+ */
+export function strikes(state: GameState, p: Player, ctx: ActionContext): Strike[] {
+  const foe = otherPlayer(p), atk = attackMultiplier(state, p, ctx.mods[p]), theirs = attackMultiplier(state, foe, ctx.mods[foe]);
+  const def = defenceMultiplier(state, foe, ctx.mods[foe]), ours = defenceMultiplier(state, p, ctx.mods[p]);
+  const costs = new Map<Tile, number>();
+  const cost = (t: Tile): number => {
+    const known = costs.get(t) ?? costOfLosing(state, t, foe, DIGGERS);
+    costs.set(t, known);
+    return known;
+  };
+  const found: Strike[] = [];
+  for (const at of tunnelTargets(state, p)) {
+    const mouth = tileAt(state, at.c, at.r);
+    if (!mouth) continue;
+    const beside = neighbours(state, mouth).filter((n) => n.owner === foe && !n.hidden && !isHiveTerrain(n) && !blockedByEnemyLeaf(state, n, p));
+    const raises = (mouth.terrain === "resource" ? PROD.resourceStable : PROD.stable) + GALLERY_GROWTH;
+    const blow = (DIGGERS + raises - KEEP_NORMAL) * atk;
+    const open = beside.filter((n) => n.struct === "vein" || blow > (n.soldiers + 1) * def + flatDefence(state, n, ctx.mods[foe]))
+      .sort((a, b) => cost(b) - cost(a));
+    const [first, second] = open;
+    if (!first) continue;
+    // An army next door walks over the mouth before anybody has come out of it.
+    const eaten = beside.some((n) => isConnected(state, n) && spareOn(n) * theirs > DIGGERS * ours + 1);
+    found.push({ at, cut: xy(first), worth: (cost(first) + (second ? cost(second) / 2 : 0)) * (eaten ? 0.2 : 1) });
+  }
+  return found.sort((a, b) => b.worth - a.worth);
+}
+
+/** A strike is worth a turn from here: about a seam with a few troops on it. */
+const WORTH_IT = 14;
+
+/**
+ * Where a gallery is worth a turn: beside their nest, when the whole colony coming up out of it
+ * would break in; behind their lines, where its workers can cut a good piece of the colony off;
+ * or on a seam nobody holds.
  */
 export function whereToDig(state: GameState, p: Player, ctx: ActionContext): Coord | null {
   const foe = otherPlayer(p), nest = nestTile(state, foe);
   if (!nest) return null;
   const open = tunnelTargets(state, p);
   const holds = nestHolds(state, foe, ctx, 1), atk = attackMultiplier(state, p, ctx.mods[p]);
-  const strong = (sparePool(state, p) - KEEP_TUNNEL) * atk > MARGIN * (holds.now + 2 * holds.growth);
+  const strong = (sparePool(state, p) - KEEP_NORMAL) * atk > MARGIN * (holds.now + 2 * holds.growth);
   if (strong && danger(state, foe, ctx) > 2) {
     const door = open.find((t) => distance(t, nest) === 1);
     if (door) return door;
   }
+  const [strike] = strikes(state, p, ctx);
+  if (strike && strike.worth >= WORTH_IT) return strike.at;
   const home = nestTile(state, p);
   const seams = open.filter((t) => tileAt(state, t.c, t.r)?.terrain === "resource");
-  // Failing both, somewhere quiet: it grows like a seam, so it is worth keeping.
+  // Failing all of them, somewhere quiet: it grows like a seam, so it is worth keeping.
   const quiet = (t: Coord): number => Math.min(...allTiles(state).filter((e) => e.owner === foe).map((e) => distance(e, t)));
   return seams.sort((a, b) => (home ? distance(a, home) - distance(b, home) : 0))[0]
     ?? open.sort((a, b) => quiet(b) - quiet(a))[0] ?? null;

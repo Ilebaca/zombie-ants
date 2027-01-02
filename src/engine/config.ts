@@ -20,9 +20,11 @@ export const START_SOLDIERS = { nest: 10, stable: 3 } as const;
 /** Long-range Travel reach, in tiles. Same on every map. */
 export const TRAVEL_RANGE = 4;
 
-/** A tile can never be emptied: this many always stay behind. Tunnels must hold 5. */
+/** A tile can never be emptied: this many always stay behind, in a tunnel mouth like anywhere else. */
 export const KEEP_NORMAL = 1;
-export const KEEP_TUNNEL = 5;
+
+/** Workers a gallery is dug by. They march from the colony and come up in the mouth, free to go on. */
+export const DIGGERS = 5;
 
 /** Hive defenders grow one step every N turns, from the first. */
 export const HIVE_GROW_EVERY = 5;

@@ -13,7 +13,7 @@
  */
 import {
   GALLERY_GROWTH, PROD, attackMultiplier, defenceMultiplier, distance, flatDefence,
-  isConnected, isHiveTerrain, keepOn, neighbours, nestTile, otherPlayer,
+  isConnected, isHiveTerrain, KEEP_NORMAL, neighbours, nestTile, otherPlayer,
 } from "../engine";
 import type { GameState, Player, PlayerMods, Tile } from "../engine";
 
@@ -35,6 +35,11 @@ export interface EvalWeights {
   assault: number;
   /** What the opponent can capture on their next move, and what we can capture on ours. */
   hanging: number;
+  /**
+   * A nest that could be taken, when it is its own colony's move: a threat they have to answer, and no
+   * more than that. Without this figure it is priced as a nest all but taken, whoever moves next.
+   */
+  check?: number;
   nestThreat: number;
   nestPressure: number;
   advance: number;
@@ -193,10 +198,10 @@ export function evaluate(
     } else oppArmy += soldiers;
 
     if (!isConnected(state, t)) continue;
-    if (w.assault > 0 && t.soldiers > keepOn(t)) {
+    if (w.assault > 0 && t.soldiers > KEEP_NORMAL) {
       const target = t.owner === me ? oppNest : myNest;
       const steps = Math.max(1, distance(t, target) - 1);
-      const strength = Math.min(1.5, (t.soldiers - keepOn(t)) * atk[t.owner]
+      const strength = Math.min(1.5, (t.soldiers - KEEP_NORMAL) * atk[t.owner]
         / Math.max(1, nestDemand(otherPlayer(t.owner), steps))) / steps;
       const best = assault[t.owner];
       if (strength > best[0]) {best[1] = best[0];best[0] = strength;}
@@ -225,9 +230,12 @@ export function evaluate(
     const defPower = t.soldiers * def[holder] + flatDefence(state, t, mods[holder]);
     for (const n of neighbours(state, t)) {
       if (n.owner !== raider || !isConnected(state, n)) continue;
-      const commit = n.soldiers - keepOn(n);
+      const commit = n.soldiers - KEEP_NORMAL;
       if (commit < 1) continue;
-      if (commit * atk[raider] > defPower) { s.hanging += tileValue(t, w); break; }
+      if (commit * atk[raider] > defPower) {
+        s.hanging += t.struct === "nest" && w.check !== undefined && state.current === holder ? w.check : tileValue(t, w);
+        break;
+      }
     }
   }
 

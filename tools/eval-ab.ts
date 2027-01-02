@@ -12,7 +12,7 @@ for (const p of Object.values(PROFILES)) {
   p.timeBudgetMs = 3_600_000;
   p.nodeBudget = Math.max(100, Math.round(p.nodeBudget / SPEED));
 }
-const original = FULL[KEY];
+const original = FULL[KEY] ?? 0;
 for (const v of VALUES) {
   FULL[KEY] = v;
   const r = match("hard", "normal", N);

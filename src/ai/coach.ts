@@ -7,7 +7,8 @@
  * plan that only pays off in five turns shows up that way, and so does a trap.
  */
 import {
-  abilityOf, abilityReady, abilitySpendsTurn, activateAbility, endTurn, otherPlayer, restore, snapshot, tunnelTargets,
+  KEEP_NORMAL, abilityOf, abilityReady, abilitySpendsTurn, activateAbility, endTurn, isConnected, neighbours, otherPlayer,
+  restore, snapshot, tileAt, tunnelTargets,
 } from "../engine";
 import type { ActionContext, Coord, EngineEvent, GameState, Move, Player } from "../engine";
 import { WIN, evaluate } from "./evaluate";
@@ -16,18 +17,20 @@ import type { Action } from "./moves";
 import { SEASONED } from "./policy";
 import { PROFILES, aiTurn, playTurn } from "./search";
 import type { AiLevel, Profile } from "./search";
-import { whereToDig } from "./siege";
+import { strikes, whereToDig } from "./siege";
 
 export type Thinks = AiLevel | "coach";
 
 export const COACH = {
   /** How many moves are played out, and how far, both sides counted. */
   moves: 12, plies: 8,
+  /** Places to come up behind the enemy, for an ant that digs. */
+  strikes: 4,
   /** Then the best of those again, further. */
   finalists: 4, finalPlies: 20,
   timeBudgetMs: 2500,
   /** What it is all worth in the end. */
-  weights: { ...SEASONED },
+  weights: { ...SEASONED, check: 60 },
 };
 
 /** Who plays on from there, on both sides. Quick, because it plays hundreds of turns a tip. */
@@ -147,6 +150,7 @@ function candidates(state: GameState, me: Player, ctx: ActionContext): Plan[] {
   if (ready && abilitySpendsTurn(kind)) {
     const at = whereToDig(state, me, ctx);
     if (at) add({ cast: { at } });
+    for (const s of strikes(state, me, ctx).slice(0, COACH.strikes)) add({ cast: { at: s.at } });
     for (const t of tunnelTargets(state, me).filter((t) => state.grid[t.r]?.[t.c]?.terrain === "resource").slice(0, 2)) add({ cast: { at: { c: t.c, r: t.r } } });
   } else if (ready) {
     state.current = me;
@@ -154,6 +158,15 @@ function candidates(state: GameState, me: Player, ctx: ActionContext): Plan[] {
       if (state.over) add({ cast: {} }); else likely({}, Math.ceil(COACH.moves / 2));
     }
     restore(state, start);
+  }
+  // Against an ant that digs, and is about to: troops on the joint it would come up beside.
+  const foe = otherPlayer(me);
+  if (abilityOf(state, foe).kind === "tunnel" && state.cooldown[foe] <= 1) {
+    for (const cut of new Set(strikes(state, foe, ctx).slice(0, COACH.strikes).map((s) => tileAt(state, s.cut.c, s.cut.r)))) {
+      const from = cut && neighbours(state, cut).filter((n) => n.owner === me && isConnected(state, n) && n.soldiers > KEEP_NORMAL)
+        .sort((a, b) => b.soldiers - a.soldiers)[0];
+      if (cut && from) add({ action: { kind: "move", from: { c: from.c, r: from.r }, to: { c: cut.c, r: cut.r } } });
+    }
   }
   add({});
   return plans;

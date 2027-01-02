@@ -24,7 +24,7 @@ export interface Tile {
   soldiers: number;
   /** Neutral wild garrison defending an unowned tile. */
   guard: number;
-  /** Ghost Ant gallery mouth: always connected, must hold 5 workers. */
+  /** Ghost Ant gallery mouth: always connected. */
   tunnel: boolean;
   /** Ghost Ant cloak: soldier count hidden from the enemy. */
   hidden: boolean;

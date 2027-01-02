@@ -17,7 +17,7 @@
  * manual quietly lying about the game.
  */
 import {
-  DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, KEEP_TUNNEL, PROD, SPECIES,
+  DEF, HIVE_COOLDOWN, HIVE_GROW_EVERY, KEEP_NORMAL, PROD, SPECIES,
   TRAVEL_RANGE, clearBoard, createGame, recomputeConnectivity, tile,
 } from "../engine";
 import type { GameState, Player, Structure, Terrain } from "../engine";
@@ -197,7 +197,7 @@ const SECTIONS: Section[] = [
       { p: [
         "Moving onto empty ground claims it. Moving onto an occupied tile is an attack. ",
         "Either way a tile always leaves ", { b: `${KEEP_NORMAL} soldier` }, " behind — you ",
-        "can never empty one (a tunnel mouth must keep ", { b: String(KEEP_TUNNEL) }, ").",
+        "can never empty one.",
       ] },
       { p: [
         { b: "Combat is completely deterministic." }, " The same attack against the same ",

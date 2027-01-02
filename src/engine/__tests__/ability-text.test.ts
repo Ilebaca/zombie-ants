@@ -15,7 +15,7 @@ import { SPECIES } from "../species";
 import type { SpeciesId } from "../types";
 import {
   ARMOUR_DEF, BUD_MIN, FIRE_BITE, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
-  FORTIFY_TURNS, GALLERY_GROWTH, GARDEN_GROWTH, BUD_SHARE, KEEP_TUNNEL, LEAF_TURNS, SWARM_BITE, VENOM_BITE, VENOM_TURNS, asPct, sharePct,
+  FORTIFY_TURNS, GALLERY_GROWTH, GARDEN_GROWTH, BUD_SHARE, DIGGERS, LEAF_TURNS, SWARM_BITE, VENOM_BITE, VENOM_TURNS, asPct, sharePct,
 } from "../config";
 
 const descOf = (id: SpeciesId): string => SPECIES[id].ability.desc;
@@ -29,7 +29,7 @@ describe("what an ability says it does", () => {
   });
 
   it("quotes the engine for every number a player counts with", () => {
-    expect(descOf("ghost")).toContain(`${KEEP_TUNNEL} workers`);
+    expect(descOf("ghost")).toContain(`${DIGGERS} workers`);
     expect(descOf("pharaoh")).toContain(`${BUD_MIN}+ troops`);
     expect(descOf("leafcutter")).toContain(`${LEAF_TURNS} turns`);
     expect(descOf("leafcutter")).toContain(`+${asPct(ARMOUR_DEF)}% and grows ${GARDEN_GROWTH} more`);
@@ -55,7 +55,7 @@ describe("what an ability says it does", () => {
     const cases: [SpeciesId, keyof typeof config, string][] = [
       ["bullet", "VENOM_BITE", " troops/turn"],
       ["pharaoh", "BUD_MIN", "+ troops"],
-      ["ghost", "KEEP_TUNNEL", " workers"],
+      ["ghost", "DIGGERS", " workers"],
       ["demon", "FLEE_REACH", " tiles"],
     ];
     for (const [id, key, tail] of cases) {

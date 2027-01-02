@@ -52,6 +52,18 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "ghost-raids",
+    tag: "balance",
+    title: "Ghost Ants raid",
+    lead: "Tunnelling is back sooner, and its workers no longer have to stay.",
+    at: Date.UTC(2027, 0, 2, 12),
+    art: { kind: "board", map: "small", species: "ghost" },
+    body: [
+      "Tunnelling recharges in four turns instead of five. The workers who dug the gallery can march on out of it, leaving one behind as on any other tile.",
+      "Come up behind the enemy and cut the trail their far ground hangs on. And when you meet a Ghost Ant, mind what you leave behind you.",
+    ],
+  },
+  {
     id: "ranked-prizes",
     tag: "update",
     title: "Ranked pays",

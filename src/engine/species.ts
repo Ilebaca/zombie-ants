@@ -1,6 +1,6 @@
 import {
-  ARMOUR_DEF, BUD_MIN, BUD_SHARE, FIRE_BITE, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
-  FORTIFY_TURNS, GALLERY_GROWTH, GARDEN_GROWTH, KEEP_TUNNEL, LEAF_TURNS, SWARM_BITE, VENOM_BITE,
+  ARMOUR_DEF, BUD_MIN, BUD_SHARE, DIGGERS, FIRE_BITE, FLEE_REACH, FORTIFY_DEF, FORTIFY_GAIN,
+  FORTIFY_TURNS, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, SWARM_BITE, VENOM_BITE,
   VENOM_TURNS, asPct, sharePct,
 } from "./config";
 import type { Species, SpeciesId } from "./types";
@@ -21,8 +21,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
     id: "ghost", name: "Ghost Ant", atk: 1.06, def: 1.0,
     blurb: "Stealth over strength.",
     trait: "Pheromone mask — soldier counts hidden until contact.",
-    ability: { name: "Tunnelling", kind: "tunnel", cooldown: 5, startSpent: true,
-      desc: `Dig a gallery to any empty tile. The mouth is yours at once with ${KEEP_TUNNEL} workers, grows ${GALLERY_GROWTH} more troops a turn than other ground, and stays linked to the colony even when surrounded. Rally to it or expand from it like any tile. It must always hold ${KEEP_TUNNEL} workers. Digging costs your turn.` },
+    ability: { name: "Tunnelling", kind: "tunnel", cooldown: 4, startSpent: true,
+      desc: `Dig a gallery to any empty tile. The mouth is yours at once with ${DIGGERS} workers, grows ${GALLERY_GROWTH} more troops a turn than other ground, and stays linked to the colony even when surrounded. March on from it, rally to it or expand from it like any tile. Digging costs your turn.` },
   },
   pharaoh: {
     id: "pharaoh", name: "Pharaoh Ant", atk: 0.97, def: 1.1,

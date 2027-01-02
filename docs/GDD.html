@@ -198,7 +198,7 @@ table tbody tr:hover { background: #f5f1ea; }
     <div class="tw"><table>
       <thead><tr><th>Action</th><th>What it does</th><th>Rules</th></tr></thead>
       <tbody>
-        <tr><td><strong>Move / Attack</strong></td><td>Send a tile's garrison to an <em>adjacent</em> tile</td><td>Always leaves 1 soldier behind (5 on a tunnel mouth). Moving onto your own tile reinforces it; onto anything else, resolves as a capture or a fight.</td></tr>
+        <tr><td><strong>Move / Attack</strong></td><td>Send a tile's garrison to an <em>adjacent</em> tile</td><td>Always leaves 1 soldier behind. Moving onto your own tile reinforces it; onto anything else, resolves as a capture or a fight.</td></tr>
         <tr><td><strong>Rally</strong></td><td>Pull every spare soldier in the colony onto one chosen tile</td><td>Only connected tiles you own, and only <strong>captured</strong> tiles (stables/nest) — never a bare vein. Each source keeps its 1 (or 5) soldier floor.</td></tr>
         <tr><td><strong>Travel</strong></td><td>Long-range send up to <strong>4 tiles</strong> through your own or empty ground</td><td>Lays a <strong>vein</strong> trail along the path, destination promotes to a stable. Blocked by enemy leaf walls, cloaked enemy tiles, wild garrisons and enemy territory.</td></tr>
       </tbody>
@@ -256,7 +256,7 @@ table tbody tr:hover { background: #f5f1ea; }
         <tr><td><strong>Nest</strong></td><td>2/turn</td><td>+6 flat defence bonus</td><td>Your queen. One per colony. Losing it loses the match.</td></tr>
         <tr><td><strong>Stable</strong></td><td>1/turn (3 on resource)</td><td>+1 (+2 on resource)</td><td>A properly captured tile. Holds troops, can be selected and moved from.</td></tr>
         <tr><td><strong>Vein</strong></td><td>0</td><td><strong>None</strong></td><td>An uncaptured supply trail laid by Travel. Conducts connectivity but cannot fight.</td></tr>
-        <tr><td><strong>Tunnel mouth</strong></td><td>as its tile</td><td>as its tile</td><td>Ghost Ant gallery. Always connected, must always hold 5 workers.</td></tr>
+        <tr><td><strong>Tunnel mouth</strong></td><td>as its tile</td><td>as its tile</td><td>Ghost Ant gallery. Always connected. Its workers may march on and leave one behind, like any tile.</td></tr>
       </tbody>
     </table></div>
 
@@ -302,7 +302,7 @@ table tbody tr:hover { background: #f5f1ea; }
       <li><strong>Attacker wins:</strong> survivors = committed × (1 − defence/attack), minimum 1. A crushing attack keeps nearly everything; a narrow win arrives almost spent.</li>
       <li><strong>Defender wins:</strong> survivors = defenders × (1 − attack/defence), minimum 1. The attacking force is destroyed entirely.</li>
     </ul>
-    <p>The attacking tile always keeps its floor of 1 soldier (5 on a tunnel mouth) — you can never fully empty a tile.</p>
+    <p>The attacking tile always keeps its floor of 1 soldier — you can never fully empty a tile.</p>
 
     <h2>Flat defence bonuses</h2>
     <div class="tw"><table>
@@ -349,12 +349,12 @@ table tbody tr:hover { background: #f5f1ea; }
   <div class="page">
     <div class="eyebrow">Abilities</div>
     <h1>One free cast, on cooldown</h1>
-    <p>Each species has exactly one ability. Casting is <strong>free</strong> — it does not consume your action, so a turn with an ability ready is a turn with two plays in it. Cooldowns run <strong>5–8 turns</strong> and are reduced by 1 at max Exocrine reservoir research. Wildfire is the one on 8. <strong>One ability spends the turn</strong> — Ghost Ant tunnelling lands five workers anywhere on the board, which <em>is</em> the move.</p>
+    <p>Each species has exactly one ability. Casting is <strong>free</strong> — it does not consume your action, so a turn with an ability ready is a turn with two plays in it. Cooldowns run <strong>4–8 turns</strong> and are reduced by 1 at max Exocrine reservoir research. Wildfire is the one on 8 and Tunnelling the one on 4. <strong>One ability spends the turn</strong> — Ghost Ant tunnelling lands five workers anywhere on the board, which <em>is</em> the move.</p>
 
     <div class="tw"><table>
       <thead><tr><th>Species</th><th>Ability</th><th>CD</th><th>Effect (as built)</th></tr></thead>
       <tbody>
-        <tr><td>Ghost Ant · Tower</td><td><strong>Tunnelling</strong></td><td>5</td><td>Digs a gallery to a chosen empty tile anywhere on the field. The mouth is yours instantly with 5 workers, is <em>always connected</em> even if surrounded, and can be rallied to or expanded from. Costs the whole turn. Starts on cooldown.</td></tr>
+        <tr><td>Ghost Ant · Tower</td><td><strong>Tunnelling</strong></td><td>4</td><td>Digs a gallery to a chosen empty tile anywhere on the field. The mouth is yours instantly with 5 workers, is <em>always connected</em> even if surrounded, and can be marched on from, rallied to or expanded from: the way to come up behind the enemy and cut their trails. Costs the whole turn. Starts on cooldown.</td></tr>
         <tr><td>Pharaoh Ant</td><td><strong>Bud</strong></td><td>6</td><td>Every tile holding 40+ troops buds a new colony onto an adjacent empty tile, free.</td></tr>
         <tr><td>Leafcutter Ant</td><td><strong>Fungal Garden</strong></td><td>6</td><td>Grows leaf walls on your borders — impassable to the enemy for 4 turns, then leave +40% defence on the tile. Research Lv 2–4 makes <strong>one wall per cast permanent</strong>, accumulating to a total of 1/2/3.</td></tr>
         <tr><td>Fire Ant</td><td><strong>Wildfire</strong></td><td>8</td><td>Your borders ignite for one turn. Enemy tiles burning lose <strong>30%</strong> of their garrison; garrisons of 5 or fewer are wiped out entirely. Your own fire also burns wild garrisons and the Hive. Detached tiles don't ignite.</td></tr>

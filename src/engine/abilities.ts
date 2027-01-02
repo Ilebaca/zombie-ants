@@ -9,8 +9,8 @@
  * and replays stay deterministic (see random.ts).
  */
 import {
-  BUD_MIN, BUD_SHARE, FIRE_TURNS, FLEE_REACH, FORTIFY_GAIN, FORTIFY_TURNS,
-  LEAF_TURNS, RESEARCH_MAX, SWARM_BITE, VENOM_TURNS,
+  BUD_MIN, BUD_SHARE, DIGGERS, FIRE_TURNS, FLEE_REACH, FORTIFY_GAIN, FORTIFY_TURNS,
+  KEEP_NORMAL, LEAF_TURNS, RESEARCH_MAX, SWARM_BITE, VENOM_TURNS,
 } from "./config";
 import {
   allTiles, isHiveTerrain, neighbours, nestTile, otherPlayer, tileAt,
@@ -24,7 +24,7 @@ import { turned } from "./weekend-rules";
 import type {
   Ability, Coord, EngineEvent, GameState, Player, PlayerMods, Tile,
 } from "./types";
-import { blockedByEnemyLeaf, checkWipe, keepOn, promote } from "./actions";
+import { blockedByEnemyLeaf, checkWipe, promote } from "./actions";
 
 /** The share of a bordering garrison the Army Ant devours per cast, before research. */
 export { SWARM_BITE } from "./config";
@@ -109,7 +109,7 @@ export function frontline(state: GameState, p: Player): Tile[] {
 export function sparePool(state: GameState, p: Player): number {
   let n = 0;
   for (const t of allTiles(state)) {
-    if (t.owner === p && isConnected(state, t)) n += Math.max(0, t.soldiers - keepOn(t));
+    if (t.owner === p && isConnected(state, t)) n += Math.max(0, t.soldiers - KEEP_NORMAL);
   }
   return n;
 }
@@ -122,9 +122,9 @@ function payWorkers(state: GameState, p: Player, n: number): boolean {
   if (sparePool(state, p) < n) return false;
   const tiles = allTiles(state).filter((t) => t.owner === p && isConnected(state, t));
   for (let need = n; need > 0; need--) {
-    // The fullest tile that can SPARE one. A gallery holds five back, so the fullest tile
-    // of all may have none to give; stopping there took some workers and dug nothing.
-    const spare = tiles.filter((t) => t.soldiers > keepOn(t));
+    // The fullest tile that can SPARE one. Every tile holds one back, so stopping at
+    // the first with none to give would take some workers and dig nothing.
+    const spare = tiles.filter((t) => t.soldiers > KEEP_NORMAL);
     if (!spare.length) return false;
     spare.reduce((most, t) => (t.soldiers > most.soldiers ? t : most)).soldiers--;
   }
@@ -518,7 +518,7 @@ function castFlee(state: GameState, p: Player, mods: PlayerMods, events: EngineE
   return true;
 }
 
-/** Ghost — dig a gallery anywhere. The mouth is always connected and must hold 5 workers. */
+/** Ghost — dig a gallery anywhere. The mouth is always connected, and its workers may march on. */
 function castTunnel(state: GameState, p: Player, target: Coord | null, events: EngineEvent[]): boolean {
   let best: Tile | null = target ? tileAt(state, target.c, target.r) ?? null : null;
 
@@ -539,12 +539,12 @@ function castTunnel(state: GameState, p: Player, target: Coord | null, events: E
   if (!best || best.owner !== null || best.guard > 0) return false;
   if (best.terrain !== "ground" && best.terrain !== "resource") return false;
   if (walledAgainst(state, best, p)) return false;         // no surfacing inside a wall
-  if (!payWorkers(state, p, 5)) return false;                      // the diggers march from your own tiles
+  if (!payWorkers(state, p, DIGGERS)) return false;                      // the diggers march from your own tiles
 
   best.owner = p;
   best.tunnel = true;
   best.struct = "stable";
-  best.soldiers = 5;
+  best.soldiers = DIGGERS;
   best.hidden = false;
   events.push({ type: "tunnelDug", at: { c: best.c, r: best.r }, owner: p });
   return true;

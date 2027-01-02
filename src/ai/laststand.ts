@@ -21,7 +21,7 @@
  * chapter one, certain by chapter ten.
  */
 import {
-  allTiles, isConnected, keepOn, neighbours, nestTile, otherPlayer,
+  allTiles, isConnected, KEEP_NORMAL, neighbours, nestTile, otherPlayer,
 } from "../engine";
 import type { GameState, Player } from "../engine";
 import type { AiLevel } from "./search";
@@ -49,7 +49,7 @@ export function homeGuardGain(state: GameState, me: Player): number {
   let spare = 0;
   for (const t of allTiles(state)) {
     if (t === nest || t.owner !== me || !isConnected(state, t)) continue;
-    spare += Math.max(0, t.soldiers - keepOn(t));
+    spare += Math.max(0, t.soldiers - KEEP_NORMAL);
   }
   return spare;
 }
@@ -69,7 +69,7 @@ export function nestUnderThreat(state: GameState, me: Player): boolean {
   let worst = 0;
   for (const n of neighbours(state, nest)) {
     if (n.owner !== foe || !isConnected(state, n)) continue;
-    worst = Math.max(worst, n.soldiers - keepOn(n));
+    worst = Math.max(worst, n.soldiers - KEEP_NORMAL);
   }
   return worst > 0 && worst >= nest.soldiers;
 }

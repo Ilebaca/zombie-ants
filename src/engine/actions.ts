@@ -1,4 +1,4 @@
-import { KEEP_NORMAL, KEEP_TUNNEL, TRAVEL_RANGE } from "./config";
+import { KEEP_NORMAL, TRAVEL_RANGE } from "./config";
 import {
   allTiles, directionFromTo, isHiveTerrain, neighbours, otherPlayer, tileAt,
 } from "./board";
@@ -29,12 +29,9 @@ export const defaultContext = (): ActionContext => ({
   mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } },
 });
 
-/** Soldiers that must stay behind. A tile can never be emptied (PROJECT_GUIDE.md §4.7). */
-export const keepOn = (t: Tile): number => (t.tunnel ? KEEP_TUNNEL : KEEP_NORMAL);
-
 /** A tile can act if it is yours, connected, and has more than its floor. */
 export function canActFrom(state: GameState, t: Tile): boolean {
-  return t.owner === state.current && isConnected(state, t) && t.soldiers > keepOn(t);
+  return t.owner === state.current && isConnected(state, t) && t.soldiers > KEEP_NORMAL;
 }
 
 /** Promote a captured tile to a stable. Nests and hive terrain are never re-labelled here. */
@@ -72,7 +69,7 @@ export function moveOrAttack(
   if (blockedByEnemyLeaf(state, dst, src.owner)) return events;
 
   const attacker = src.owner;
-  const keep = keepOn(src);
+  const keep = KEEP_NORMAL;
   const commit = src.soldiers - keep;
   if (commit < 1) return events;
 
@@ -226,7 +223,7 @@ export function rally(state: GameState, to: Coord): EngineEvent[] {
   let moved = 0;
   for (const t of allTiles(state)) {
     if (t === dst || t.owner !== state.current || !isConnected(state, t)) continue;
-    const keep = keepOn(t);
+    const keep = KEEP_NORMAL;
     if (t.soldiers > keep) {
       const give = t.soldiers - keep;
       t.soldiers = keep;
@@ -320,7 +317,7 @@ export function travel(state: GameState, from: Coord, to: Coord): EngineEvent[] 
   if (!path) return events;
 
   const owner = src.owner;
-  const keep = keepOn(src);
+  const keep = KEEP_NORMAL;
   const commit = src.soldiers - keep;
   src.soldiers = keep;
 

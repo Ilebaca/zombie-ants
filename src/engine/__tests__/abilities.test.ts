@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankGame, put } from "./helpers";
 import {
-  BUD_MIN, BUD_SHARE, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, PROD, VENOM_TURNS, incomeOf, runProduction,
+  BUD_MIN, BUD_SHARE, DIGGERS, KEEP_NORMAL, GALLERY_GROWTH, GARDEN_GROWTH, LEAF_TURNS, PROD, VENOM_TURNS, incomeOf, runProduction,
   NEUTRAL_MODS, PERMANENT, activateAbility, abilityCooldown, allTiles, isHiveTerrain, createGame,
   moveOrAttack, defaultContext, recomputeConnectivity, snapshot, restore, startTurn, tile,
   addEffect, tunnelTargets, hiveCells, setHiveDefence, abilityLasting, abilitySpendsTurn, endTurn, FIRE_BITE, VENOM_BITE,
@@ -527,6 +527,25 @@ describe("tunnel (Ghost)", () => {
     expect(mouth.tunnel).toBe(true);
     expect(mouth.soldiers).toBe(5);
     expect(tile(s, 1, 1).soldiers).toBe(15);          // the diggers marched from home
+  });
+
+  it("lets the workers march on out of the mouth, all but the one every tile keeps", () => {
+    const s = withSpecies("ghost");
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 20 });
+    put(s, 5, 6, { owner: "ai", struct: "vein", soldiers: 0 });
+    recomputeConnectivity(s);
+    activateAbility(s, "you", mods(), { target: { c: 5, r: 5 } });
+    expect(moveOrAttack(s, { c: 5, r: 5 }, { c: 5, r: 6 }, defaultContext()).length).toBeGreaterThan(0);
+    expect(tile(s, 5, 5)).toMatchObject({ owner: "you", tunnel: true, soldiers: KEEP_NORMAL });
+    expect(tile(s, 5, 6)).toMatchObject({ owner: "you", soldiers: DIGGERS - KEEP_NORMAL });
+  });
+
+  it("recharges in four turns", () => {
+    const s = withSpecies("ghost");
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 20 });
+    recomputeConnectivity(s);
+    activateAbility(s, "you", mods(), { target: { c: 5, r: 5 } });
+    expect(s.cooldown.you).toBe(4);
   });
 
   it("refuses when the colony cannot spare five workers", () => {

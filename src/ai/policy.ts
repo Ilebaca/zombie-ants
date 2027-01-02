@@ -43,7 +43,7 @@ export function campaignProfile(base: Profile, level: AdaptiveControl): Profile 
   const lean = level.style ? LEANS[level.style] : null;
   const weights = { ...base.weights };
   for (const name of Object.keys(weights) as Array<keyof EvalWeights>) {
-    weights[name] = (weights[name] * (1 - learnt) + SEASONED[name] * learnt) * (lean?.weights[name] ?? 1);
+    weights[name] = ((weights[name] ?? 0) * (1 - learnt) + (SEASONED[name] ?? 0) * learnt) * (lean?.weights[name] ?? 1);
   }
   const profile: Profile = { ...base, weights, lookout: chapter >= LEARNS.lookout, digs: chapter >= LEARNS.digs };
   if (chapter >= LEARNS.march) {

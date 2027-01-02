@@ -16,7 +16,7 @@
  */
 import {
   allTiles, attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, distance, fight,
-  flatDefence, guardDefence, isConnected, isHiveTerrain, keepOn, moveOrAttack, neighbours,
+  flatDefence, guardDefence, isConnected, isHiveTerrain, KEEP_NORMAL, moveOrAttack, neighbours,
   nestTile, otherPlayer, rally, rallyTargets, travel, travelTargets,
 } from "../engine";
 import type { ActionContext, Coord, EngineEvent, GameState, Player, Tile } from "../engine";
@@ -72,7 +72,7 @@ export function generate(
 
   for (const src of allTiles(state)) {
     if (src.owner !== p || !isConnected(state, src)) continue;
-    const commit = src.soldiers - keepOn(src);
+    const commit = src.soldiers - KEEP_NORMAL;
     if (commit < 1) continue;
     const srcDist = oppNest ? distance(src, oppNest) : 0;
 
@@ -170,7 +170,7 @@ function nestDefenceCandidates(
   for (const t of allTiles(state)) {
     if (t.owner !== opp || !isConnected(state, t)) continue;
     if (Math.abs(t.c - nest.c) + Math.abs(t.r - nest.r) > 2) continue;
-    worst = Math.max(worst, t.soldiers - keepOn(t));
+    worst = Math.max(worst, t.soldiers - KEEP_NORMAL);
   }
   if (worst < 1) return [];
   if (worst * atkOpp <= nest.soldiers * defMe + flat) return [];   // she already holds
@@ -178,7 +178,7 @@ function nestDefenceCandidates(
   const out: Candidate[] = [];
   for (const n of neighbours(state, nest)) {
     if (n.owner !== p) continue;
-    const give = n.soldiers - keepOn(n);
+    const give = n.soldiers - KEEP_NORMAL;
     if (give < 1) continue;
     const holds = worst * atkOpp <= (nest.soldiers + give) * defMe + flat;
     out.push({
@@ -207,7 +207,7 @@ function veinGuardCandidates(state: GameState, p: Player, opp: Player): Candidat
     if (!neighbours(state, v).some((n) => n.owner === opp && n.soldiers > 1)) continue;
     if (!severs(state, v, p)) continue;
     const feeder = neighbours(state, v)
-      .filter((n) => n.owner === p && n.soldiers - keepOn(n) >= 1)
+      .filter((n) => n.owner === p && n.soldiers - KEEP_NORMAL >= 1)
       .sort((a, b) => b.soldiers - a.soldiers)[0];
     if (feeder) out.push({ action: { kind: "move", from: xy(feeder), to: xy(v) }, score: 85 });
   }
@@ -317,14 +317,14 @@ function rateReinforce(
   for (const n of neighbours(state, dst)) {
     if (n.owner === opp) {
       const flat = flatDefence(state, n, ctx.mods[opp]);
-      const before = fight(dst.soldiers - keepOn(dst), atkMul, n.soldiers, defMulOpp, flat);
-      const after = fight(merged - keepOn(dst), atkMul, n.soldiers, defMulOpp, flat);
+      const before = fight(dst.soldiers - KEEP_NORMAL, atkMul, n.soldiers, defMulOpp, flat);
+      const after = fight(merged - KEEP_NORMAL, atkMul, n.soldiers, defMulOpp, flat);
       // The whole point of a fist: a fight neither pile could win, the pair can.
       if (before.winner !== "atk" && after.winner === "atk") {
         score += 60 + (n.struct === "nest" ? 400 : 0) + (n.terrain === "resource" ? 25 : 0);
       }
       // ...or it turns a tile that was hanging into one that holds.
-      const raid = n.soldiers - keepOn(n);
+      const raid = n.soldiers - KEEP_NORMAL;
       if (raid >= 1) {
         const flatMine = flatDefence(state, dst, ctx.mods[p]);
         const fell = raid * atkMulOpp > dst.soldiers * defMulMe + flatMine;
@@ -358,13 +358,13 @@ function rallyCandidates(
 ): Candidate[] {
   let spare = 0;
   for (const t of allTiles(state)) {
-    if (t.owner === p && isConnected(state, t)) spare += Math.max(0, t.soldiers - keepOn(t));
+    if (t.owner === p && isConnected(state, t)) spare += Math.max(0, t.soldiers - KEEP_NORMAL);
   }
   if (spare < (complete ? 1 : 6)) return [];
 
   const out: Candidate[] = [];
   for (const dst of rallyTargets(state, p)) {
-    const pooled = dst.soldiers + spare - Math.max(0, dst.soldiers - keepOn(dst));
+    const pooled = dst.soldiers + spare - Math.max(0, dst.soldiers - KEEP_NORMAL);
     let best = 0;
     if (complete && pooled > dst.soldiers + 3) {
       const foe = nestTile(state, opp);
@@ -378,8 +378,8 @@ function rallyCandidates(
     for (const n of neighbours(state, dst)) {
       if (n.owner !== opp || n.struct !== "nest") continue;
       const flat = flatDefence(state, n, ctx.mods[opp]);
-      const now = fight(Math.max(0, dst.soldiers - keepOn(dst)), atkMul, n.soldiers, defMul, flat);
-      const then = fight(pooled - keepOn(dst), atkMul, n.soldiers, defMul, flat);
+      const now = fight(Math.max(0, dst.soldiers - KEEP_NORMAL), atkMul, n.soldiers, defMul, flat);
+      const then = fight(pooled - KEEP_NORMAL, atkMul, n.soldiers, defMul, flat);
       if (then.winner === "atk" && now.winner !== "atk") best = 99999;
     }
 

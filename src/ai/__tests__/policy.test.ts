@@ -1,7 +1,7 @@
 /** An opponent learns as the player does, and has a style of its own (ai/policy.ts). */
 import { describe, expect, it } from "vitest";
 import {
-  NEUTRAL_MODS, STYLES, clearBoard, createGame, defaultContext, distance, hiveCells, recomputeConnectivity, snapshot,
+  NEUTRAL_MODS, STYLES, clearBoard, createGame, defaultContext, distance, hiveCells, recomputeConnectivity, snapshot, tile,
 } from "../../engine";
 import type { GameState } from "../../engine";
 import { blankGame, put } from "../../engine/__tests__/helpers";
@@ -9,7 +9,7 @@ import { applyAction } from "../moves";
 import { evaluate } from "../evaluate";
 import { LEARNS, SEASONED } from "../policy";
 import { PROFILES, chooseMove, profileFor } from "../search";
-import { danger, hunt, siege, whereToDig } from "../siege";
+import { danger, hunt, siege, strikes, whereToDig } from "../siege";
 
 const ctx = { ...defaultContext(), mods: { you: { ...NEUTRAL_MODS }, ai: { ...NEUTRAL_MODS } } };
 const at = (chapter: number) => profileFor({ version: 1, chapter, skill: 0 });
@@ -138,6 +138,41 @@ describe("digging", () => {
     expect(distance(whereToDig(s, "ai", ctx)!, { c: 0, r: 8 })).toBeGreaterThan(10);
     put(s, 4, 7, { terrain: "resource" });
     expect(whereToDig(s, "ai", ctx)).toEqual({ c: 4, r: 7 });
+  });
+
+  /** A trail out of their nest along the bottom, and a rich colony at the far end of it. */
+  const stretched = (): GameState => {
+    const s = board(20, 40);
+    for (const c of [1, 2, 3, 4]) put(s, c, 8, { owner: "you", struct: "vein", soldiers: 0 });
+    for (const c of [5, 6]) put(s, c, 8, { owner: "you", struct: "stable", soldiers: 12 });
+    recomputeConnectivity(s);
+    return s;
+  };
+
+  it("comes up behind them, beside the trail their far colony hangs on", () => {
+    const s = stretched(), before = snapshot(s);
+    put(s, 8, 3, { terrain: "resource" });                // a free seam is worth less than that
+    const [best] = strikes(s, "ai", ctx), at = whereToDig(s, "ai", ctx)!;
+    expect(at).toEqual(best!.at);
+    expect(best!.cut).toEqual({ c: at.c, r: 8 });
+    expect([2, 3, 4], "beside their nest they would only take it back").toContain(at.c);
+    expect(snapshot(s).tiles.filter((t) => t.owner), "working it out changed the board").toEqual(before.tiles.filter((t) => t.owner));
+  });
+
+  it("counts everything past the cut, and not what hangs on a gallery of its own", () => {
+    const s = stretched(), worth = (): number => strikes(s, "ai", ctx).find((d) => d.at.c === 2 && d.at.r === 7)!.worth;
+    const whole = worth();
+    tile(s, 5, 8).tunnel = true;
+    recomputeConnectivity(s);
+    expect(worth()).toBeLessThan(whole / 3);
+  });
+
+  it("does not come up beside an army that would walk over it", () => {
+    const s = stretched();
+    put(s, 2, 6, { owner: "you", struct: "stable", soldiers: 30, tunnel: true });
+    recomputeConnectivity(s);
+    expect(distance(whereToDig(s, "ai", ctx)!, { c: 2, r: 6 })).toBeGreaterThan(1);
+    expect(distance(strikes(s, "ai", ctx)[0]!.at, { c: 2, r: 6 })).toBeGreaterThan(1);
   });
 });
 

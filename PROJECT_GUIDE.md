@@ -205,7 +205,9 @@ These were each decided deliberately, several after bugs. Changing one silently 
    two AIs that never crack a nest will play forever without one — which is why `arena.ts`
    stops the match itself rather than waiting for the engine to.
 
-9. **A tile always keeps a floor of 1 soldier** (5 on a tunnel mouth). You can never empty one.
+9. **A tile always keeps a floor of 1 soldier**, a tunnel mouth too. You can never empty one. A mouth
+   used to hold all five of its `DIGGERS` back, which made a gallery a post and never a raid. Asked for
+   directly: the Ghost Ant strikes deep behind the enemy and cuts their trails.
 
 10. **An ability is a free extra action — except one that spends the turn.** Tunnelling lands
    five workers anywhere on the board, which IS the move: a digging colony that could plant a
@@ -1721,7 +1723,7 @@ provisional and say so if asked.
   attack, fire, venom, the Army Ant's bite and the Hive coming back. The number keeps its old
   value until the blow lands. `animate` tells it of each blow (`toll.hit`) and it works out the
   rest from the counts the board was last showing. Troops sent away are not lost.
-- Ability cooldowns are 5–8 turns. Wildfire is the one on 8. It burns ONCE, whatever the
+- Ability cooldowns are 4–8 turns. Wildfire is the one on 8 and Tunnelling the one on 4. It burns ONCE, whatever the
   research, for `FIRE_BITE` of each bordering garrison; venom takes four soldiers flat a turn
   (`VENOM_BITE`). The Army Ant's bite is 15% of each bordering garrison (`SWARM_BITE`).
   A garrison of five or fewer is wiped by fire outright — that is a separate rule from the
@@ -6755,5 +6757,13 @@ when there are servers. `App.startPractice` never looks for anybody and goes str
   finalist was tried and won no more, and neither did a judge learned from finished games, wider
   and bolder quick players, or playing the finalists out five times over: each looked better in
   a first set of matches and was even or worse in a second. Always run the second.
+- **The coach digs to strike from behind**, asked for directly. `strikes` (`ai/siege.ts`) rates every
+  place a gallery could open by what its workers could take the turn after: a trail or a thin tile,
+  with everything that hangs on it (`costOfLosing`), less if an army next door would walk over the
+  mouth or take the cut straight back. The coach plays the best `COACH.strikes` out; the quick
+  players and Impossible choose by the same figures, so an opponent from chapter `LEARNS.digs` does it
+  too. Against a colony that is about to dig, the coach also tries putting troops on the joint it would
+  come up beside. `check` in its values is what a threat on a nest is worth while its colony can still
+  answer it: it used to count as the nest itself and hid everything else.
 - **It pays nothing and costs nothing**: no troops, resources, stats, quests, history or
   suspended match. Otherwise beating Easy would be the fastest way through the game.

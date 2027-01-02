@@ -8,13 +8,14 @@
 import {
   abilityOf, abilityReady, abilitySpendsTurn, activateAbility, allTiles,
   attackMultiplier, blockedByEnemyLeaf, defenceMultiplier, distance, endTurn,
-  flatDefence, incomeOf, isConnected, keepOn, nestTile, otherPlayer, restore,
+  flatDefence, incomeOf, isConnected, KEEP_NORMAL, key, nestTile, otherPlayer, restore,
   PROD, hiveBuffMultiplier, snapshot, tunnelTargets,
 } from "../engine";
 import type { ActionContext, Coord, EngineEvent, GameState, Move, Player } from "../engine";
 import { FULL, WIN, evaluate } from "./evaluate";
 import { applyAction, generate } from "./moves";
 import type { Action } from "./moves";
+import { strikes } from "./siege";
 
 interface AbilityChoice { target?: Coord }
 export interface PlannedTurn {
@@ -70,7 +71,7 @@ export function evaluateImpossible(state: GameState, me: Player, context: Action
       if (tile.owner !== raider || !isConnected(state, tile)) continue;
       const range = distance(tile, nest);
       if (range > 3 || blockedByEnemyLeaf(state, nest, raider)) continue;
-      const power = Math.max(0, tile.soldiers - keepOn(tile)) * attack;
+      const power = Math.max(0, tile.soldiers - KEEP_NORMAL) * attack;
       danger = Math.max(danger, Math.max(0, power - defence) / Math.max(1, range));
     }
     score += (owner === me ? -1 : 1) * danger * 18;
@@ -89,7 +90,7 @@ export function evaluateImpossible(state: GameState, me: Player, context: Action
     let first = 0, second = 0;
     for (const tile of tiles) {
       if (tile.owner !== attacker || !isConnected(state, tile)) continue;
-      const spare = Math.max(0, tile.soldiers - keepOn(tile));
+      const spare = Math.max(0, tile.soldiers - KEEP_NORMAL);
       if (spare < 1) continue;
       const steps = Math.max(1, distance(tile, nest) - 1);
       const demand = nest.soldiers * defence + flat + growth * steps;
@@ -105,7 +106,7 @@ export function evaluateImpossible(state: GameState, me: Player, context: Action
     if (resource.terrain !== "resource" || resource.owner) continue;
     let mine = 20, theirs = 20;
     for (const tile of tiles) {
-      if (!tile.owner || !isConnected(state, tile) || tile.soldiers <= keepOn(tile)) continue;
+      if (!tile.owner || !isConnected(state, tile) || tile.soldiers <= KEEP_NORMAL) continue;
       const reach = distance(tile, resource);
       if (tile.owner === me) mine = Math.min(mine, reach);
       else theirs = Math.min(theirs, reach);
@@ -135,19 +136,20 @@ function exhausted(search: Search): boolean {
 }
 
 /** Tunnel locations are strategic choices too, rather than always the nearest nest tile. */
-function abilities(state: GameState, player: Player, root: boolean): AbilityChoice[] {
+function abilities(state: GameState, player: Player, root: boolean, context: ActionContext): AbilityChoice[] {
   if (!abilityReady(state, player)) return [];
   if (abilityOf(state, player).kind !== "tunnel") return [{}];
   const foe = nestTile(state, otherPlayer(player));
   const targets = tunnelTargets(state, player);
+  const behind = new Map(strikes(state, player, context).map((s) => [key(s.at.c, s.at.r), s.worth]));
   const rank = (at: Coord): number => {
     const tile = state.grid[at.r]?.[at.c];
-    let score = tile?.terrain === "resource" ? 45 : 0;
+    let score = (tile?.terrain === "resource" ? 45 : 0) + Math.min(90, behind.get(key(at.c, at.r)) ?? 0);
     if (foe) score -= distance(at, foe) * 3;
     // A five-worker tunnel should not be donated to an adjacent enemy stack.
     for (const other of allTiles(state)) {
       if (other.owner !== otherPlayer(player) || distance(at, other) !== 1) continue;
-      score -= Math.max(0, other.soldiers - keepOn(other)) * 3;
+      score -= Math.max(0, other.soldiers - KEEP_NORMAL) * 3;
     }
     return score;
   };
@@ -234,7 +236,7 @@ function rankedTurns(state: GameState, player: Player, search: Search, root: boo
   // Winning attacks and urgent reinforcements are ordered first by the generator.
   for (const candidate of plain) consider({ action: candidate.action }, candidate.score);
   consider({}); // Waiting for production can be better than a losing attack.
-  const available = actionsOnly ? [] : abilities(state, player, root);
+  const available = actionsOnly ? [] : abilities(state, player, root, search.context);
   for (const before of available) {
     if (exhausted(search)) break;
     const saved = snapshot(state);
