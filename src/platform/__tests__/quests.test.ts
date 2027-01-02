@@ -3,7 +3,7 @@ import { MemoryStore } from "../storage";
 import { ProfileStore, normalise } from "../profile";
 import { weekendAt } from "../weekend";
 import {
-  QUESTS_PER_DAY, QUEST_POOL, dayIndex, isClaimable, msUntilRollover,
+  QUESTS_PER_DAY, QUEST_REFRESH_COST, QUEST_POOL, dayIndex, isClaimable, msUntilRollover,
   questDef, questTroops, rollQuests,
 } from "../quests";
 
@@ -240,6 +240,87 @@ describe("daily rollover", () => {
     s.claimQuest(q.id, day);           // one of three: not a sweep
     s.dailyQuests(at(19_001));
     expect(s.get().questStreak).toBe(0);
+  });
+
+  describe("ten new ones for honey", () => {
+    const day = at(19_000), ids = (s: ProfileStore): string[] => s.get().quests.map((q) => q.id);
+    const rich = (honey: number): ProfileStore => {
+      const s = store();
+      s.dailyQuests(day);
+      s.update((p) => { p.honey = honey; });
+      return s;
+    };
+    const clear = (s: ProfileStore, now = day): void => {
+      s.update((p) => { for (const q of p.quests) q.progress = questDef(q.id)!.goal; });
+      for (const id of ids(s)) s.claimQuest(id, now);
+    };
+
+    it("takes the honey and gives ten that are not one of the old ones, every time", () => {
+      const s = rich(3 * QUEST_REFRESH_COST), seen = [ids(s)];
+      for (let n = 1; n <= 3; n++) {
+        expect(s.refreshQuests(day)).toBe(true);
+        expect(s.get().honey).toBe((3 - n) * QUEST_REFRESH_COST);
+        expect(new Set(ids(s)).size).toBe(QUESTS_PER_DAY);
+        expect(ids(s).filter((id) => seen[n - 1]!.includes(id))).toEqual([]);
+        seen.push(ids(s));
+      }
+      expect(new Set(seen.map((list) => [...list].sort().join())).size, "the same list came back").toBe(4);
+      expect(s.dailyQuests(day).map((q) => q.id), "it did not keep").toEqual(seen[3]);
+    });
+
+    it("only ever gives what this colony can do", () => {
+      const s = rich(20 * QUEST_REFRESH_COST);
+      for (let n = 0; n < 20; n++) {
+        expect(s.refreshQuests(day)).toBe(true);
+        for (const def of ids(s).map((id) => questDef(id)!)) {
+          expect(def.kind).not.toBe("tunnel");
+          if (def.species) expect(s.get().unlocked).toContain(def.species);
+        }
+      }
+    });
+
+    it("changes nothing when there is too little honey", () => {
+      const s = rich(QUEST_REFRESH_COST - 1), before = ids(s);
+      expect(s.refreshStop(day)).toBe("honey");
+      expect(s.refreshQuests(day)).toBe(false);
+      expect(ids(s)).toEqual(before);
+      expect(s.get().honey).toBe(QUEST_REFRESH_COST - 1);
+    });
+
+    it("never throws away something finished and not yet taken", () => {
+      const s = rich(QUEST_REFRESH_COST), before = ids(s);
+      s.update((p) => { const q = p.quests[0]!; q.progress = questDef(q.id)!.goal; });
+      expect(s.refreshStop(day)).toBe("claim");
+      expect(s.refreshQuests(day)).toBe(false);
+      expect(ids(s)).toEqual(before);
+      s.claimQuest(before[0]!, day);
+      expect(s.refreshQuests(day)).toBe(true);
+    });
+
+    it("is free when the day turned while it was being asked", () => {
+      const s = rich(QUEST_REFRESH_COST);
+      expect(s.refreshQuests(at(19_001))).toBe(true);
+      expect(s.get()).toMatchObject({ honey: QUEST_REFRESH_COST, questDay: dayIndex(at(19_001)), questRound: 0 });
+    });
+
+    it("counts a day once in the row, and a list left over does not break it", () => {
+      const s = rich(2 * QUEST_REFRESH_COST);
+      clear(s);
+      s.refreshQuests(day);
+      clear(s);
+      expect(s.get().questStreak).toBe(1);
+      s.refreshQuests(day);
+      s.dailyQuests(at(19_001));
+      expect(s.get()).toMatchObject({ questStreak: 1, questRound: 0 });
+      s.dailyQuests(at(19_002));
+      expect(s.get().questStreak).toBe(0);
+    });
+
+    it("keeps the row of a save from before it was written down", () => {
+      const old = (claimed: boolean) => normalise({ questDay: 50, questStreak: 4, quests: [{ id: "play3", progress: 3, claimed }] });
+      expect(old(true).questSwept).toBe(50);
+      expect(old(false).questSwept).toBe(0);
+    });
   });
 
   it("drops quest ids that no longer exist in the pool", () => {

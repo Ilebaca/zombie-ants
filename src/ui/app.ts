@@ -1480,7 +1480,7 @@ export class App {
      */
     // THE DECK'S FIFTH SLIDE IS THE LIST, and it is the only place it is built: every
     // way in slides to this tab (`onNav`), so there is never a second copy of it.
-    if (id === "challenges") return buildDaily(this.profile, () => this.show("home"), () => this.show("weekend"));
+    if (id === "challenges") return buildDaily(this.profile, () => this.showShop("honey"), () => this.show("weekend"));
     if (id === "weekend") {
       return buildWeekend(this.profile, {
         onBack: () => this.show("home"),

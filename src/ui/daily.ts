@@ -13,13 +13,15 @@
  * opening this screen can never award anything by itself. That rule predates the list
  * and is the whole reason the quest machinery could be pointed at this screen unchanged.
  */
-import { QUESTS_PER_DAY, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover, weekendAt } from "../platform";
+import { QUESTS_PER_DAY, QUEST_REFRESH_COST, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover, weekendAt } from "../platform";
 import type { ProfileStore, QuestState } from "../platform";
-import { el, redraw, resourceMark, screenEl, screenHeader } from "./chrome";
+import { el, hudMark, redraw, resourceMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { groupSections } from "./groups";
 import { icon } from "./icons";
 import { pressIn, questCard } from "./questcard";
+import { openSheet, tell } from "./sheet";
 import { timeLeft } from "./weekend";
+import "./daily.css";
 
 /** "0h 35m" — the countdown the old scenario screen carried, kept for the same reason. */
 export function untilRollover(now: number = Date.now()): string {
@@ -29,7 +31,7 @@ export function untilRollover(now: number = Date.now()): string {
   return `${hours}h ${minutes}m`;
 }
 
-export function buildDaily(store: ProfileStore, onBack: () => void, onWeekend: () => void): HTMLElement {
+export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: () => void): HTMLElement {
   /*
    * THE SCREEN IS `challenges`, WHICH IS THE TAB IT IS.
    *
@@ -43,7 +45,9 @@ export function buildDaily(store: ProfileStore, onBack: () => void, onWeekend: (
   const render = (): void => {
     const quests = [...store.dailyQuests()];
     redraw(root);
-    screenHeader(root, { title: "Daily challenges", onBack });
+    // No way back, like the other four tabs: what is at the top left is ten new ones.
+    screenHeader(root, { title: "Daily challenges" });
+    root.querySelector(".screentop")?.prepend(refresh());
 
     const body = el("div", "screenbody sb-top");
     const list = el("div", "antscroll");
@@ -63,6 +67,33 @@ export function buildDaily(store: ProfileStore, onBack: () => void, onWeekend: (
     body.appendChild(list);
     root.appendChild(body);
     groupSections(root);
+  };
+
+  const refresh = (): HTMLElement => {
+    const b = el("button", "action-button secondary dqnew");
+    b.type = "button";
+    b.append(icon("refresh", 18), hudMark("honey", 18), resourcePrice(QUEST_REFRESH_COST, store.get().honey < QUEST_REFRESH_COST));
+    b.setAttribute("aria-label", `New challenges for ${QUEST_REFRESH_COST} honey`);
+    b.onclick = ask;
+    return b;
+  };
+
+  /** Asked first, because ten honey and whatever was under way both go with one tap. */
+  const ask = (): void => {
+    const stop = store.refreshStop(), go = el("button", "cta buyask-yes");
+    if (stop === "claim") { tell(root, "Collect your finished challenges first"); return; }
+    if (stop) go.textContent = "Get honey";
+    else go.append(el("span", undefined, "Refresh"), hudMark("honey", 24), el("span", undefined, String(QUEST_REFRESH_COST)));
+    const begun = store.dailyQuests().some((q) => !q.claimed && q.progress > 0);
+    const close = openSheet(root, `Get ${QUESTS_PER_DAY} new challenges?`,
+      begun ? [el("p", "buyask-p", "Progress on the ones you have not finished is lost.")] : [], go);
+    go.onclick = () => {
+      // A second tap on a button that is already gone must not pay twice.
+      go.onclick = null;
+      close();
+      if (stop) { onHoney(); return; }
+      if (store.refreshQuests()) render();
+    };
   };
 
   /**

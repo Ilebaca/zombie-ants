@@ -19,7 +19,7 @@ import { COLONY_LEAST, COLONY_START, grownColony } from "./colony";
 import type { Difficulty, Look, Player, PlayerMods, SpeciesId, WeekendRule } from "../engine";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, SPECIES_UNLOCK } from "./catalogue";
 import {
-  IN_ONE_GO, QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
+  IN_ONE_GO, QUEST_REFRESH_COST, QUEST_SWEEP_BONUS, dayIndex, isClaimable, levelProgress, levelReward, matchCredit, questDef,
   questTroops, rollQuests, unclaimedLevels,
   type QuestFacts, type QuestKind, type QuestReward, type QuestState,
 } from "./quests";
@@ -277,6 +277,9 @@ export interface Profile {
   quests: QuestState[];
   questDay: number;
   questStreak: number;
+  /** How many times today's were swapped for new ones, and the last day a whole list was cleared. */
+  questRound: number;
+  questSwept: number;
   /** The weekend event last played, and how many of them have been won right through. */
   weekend: WeekendState;
   /** Infinite: the best score there has been, and the highest row. It pays nothing. */
@@ -389,6 +392,8 @@ export function defaultProfile(): Profile {
     quests: [],
     questDay: 0,
     questStreak: 0,
+    questRound: 0,
+    questSwept: 0,
     weekend: { ...NO_WEEKEND, claimed: [] },
     climb: { best: 0, rows: 0, most: 0, runs: 0, tiles: 0 },
     ranked: rankedOf(null),
@@ -570,6 +575,10 @@ export function normalise(raw: unknown): Profile {
       : [],
     questDay: int(p.questDay, 0, 1e9, 0),
     questStreak: int(p.questStreak, 0, 1e9, 0),
+    questRound: int(p.questRound, 0, 1e6, 0),
+    // A save from before this was written down: a list with nothing left on it was cleared that day.
+    questSwept: int(p.questSwept, 0, 1e9,
+      Array.isArray(p.quests) && p.quests.length && p.quests.every((q) => q?.claimed === true) ? int(p.questDay, 0, 1e9, 0) : 0),
     weekend: weekendOf(p.weekend),
     climb: { best: int(p.climb?.best, 0, 1e9, 0), rows: int(p.climb?.rows, 0, 1e9, 0), most: int(p.climb?.most, 0, Number.MAX_SAFE_INTEGER, 0),
       // Nobody counted them at first, and whoever has a best has been up there.
@@ -1952,11 +1961,7 @@ export class ProfileStore {
    */
   dailyQuests(now: number = Date.now()): readonly QuestState[] {
     const today = dayIndex(now);
-    const canTunnel = this.profile.unlocked.some(id => SPECIES[id].ability.kind === "tunnel");
-    // AND WHICH COLONIES ARE OWNED. "Play 3 matches as the Fire Ant" is undoable without
-    // the Fire Ant, and an objective nobody can clear would sit there all day being
-    // uncleared — the one thing a daily list must not contain.
-    const eligible = { canTunnel, owned: this.profile.unlocked, weekend: weekendAt(now).live };
+    const eligible = this.questRules(now), { canTunnel } = eligible;
     if (this.profile.questDay === today && this.profile.quests.length) {
       // Repair only an untouched, impossible legacy goal. Other progress and claims stay put,
       // and the repaired selection is persisted, so reopening or buying a species cannot reroll it.
@@ -1977,14 +1982,41 @@ export class ProfileStore {
 
     // The streak is incremented by the sweep itself (claimQuest); a new day only has to
     // decide whether the run survives — it does when yesterday was swept and was yesterday.
-    const swept = this.profile.quests.length > 0 && this.profile.quests.every((q) => q.claimed);
-    const consecutive = this.profile.questDay === today - 1;
     this.update((p) => {
-      if (!swept || !consecutive) p.questStreak = 0;
+      if (p.questSwept !== today - 1) p.questStreak = 0;
       p.questDay = today;
+      p.questRound = 0;
       p.quests = rollQuests(today, eligible);
     });
     return this.profile.quests;
+  }
+
+  private questRules(now: number): { canTunnel: boolean; owned: SpeciesId[]; weekend: boolean } {
+    // WHICH COLONIES ARE OWNED. "Play 3 matches as the Fire Ant" is undoable without
+    // the Fire Ant, and an objective nobody can clear would sit there all day being
+    // uncleared — the one thing a daily list must not contain.
+    const owned = this.profile.unlocked;
+    return { canTunnel: owned.some((id) => SPECIES[id].ability.kind === "tunnel"), owned, weekend: weekendAt(now).live };
+  }
+
+  /** Why today's ten cannot be swapped now. Something finished is taken first, or it would be lost. */
+  refreshStop(now: number = Date.now()): "claim" | "honey" | null {
+    if (this.dailyQuests(now).some(isClaimable)) return "claim";
+    return this.profile.honey < QUEST_REFRESH_COST ? "honey" : null;
+  }
+
+  /** Pay for ten new ones, none of them one of these. */
+  refreshQuests(now: number = Date.now()): boolean {
+    const day = this.profile.questDay, stop = this.refreshStop(now);
+    // Midnight went by while it was being asked: there are ten new ones, and they were free.
+    if (this.profile.questDay !== day) return true;
+    if (stop) return false;
+    this.update((p) => {
+      p.honey -= QUEST_REFRESH_COST;
+      p.questRound += 1;
+      p.quests = rollQuests(p.questDay, { ...this.questRules(now), round: p.questRound, besides: p.quests.map((q) => q.id) });
+    });
+    return true;
   }
 
   /** Advance every unclaimed quest of this kind. Called by the shell, never by the engine. */
@@ -2038,7 +2070,9 @@ export class ProfileStore {
       pay(p, def.reward);
       p.xp += def.xp;
       if (p.quests.every((x) => x.claimed)) {
-        p.questStreak += 1;
+        // A day is one day in the row, however many lists are cleared in it.
+        if (p.questSwept !== p.questDay) p.questStreak += 1;
+        p.questSwept = p.questDay;
         p.honey += QUEST_SWEEP_BONUS.honey;
       }
     });

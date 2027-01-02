@@ -1,26 +1,14 @@
 /**
- * THE NEST, READ AS A SOIL PROFILE.
+ * THE NEST: one room under another, and everything about each of them on the screen.
  *
- * It used to be a shaft: rooms alternating left and right of a drawn tunnel, each one a
- * button that opened a panel with the description, the comparison, the pips and the
- * price. Everything a player wanted was two taps away and the screen itself said only
- * "there are six rooms".
+ * It was drawn as the layers of the soil, a colour each, until the colours were asked off it;
+ * `HORIZONS` still orders them. The level squares, what the next level buys and the BUY BUTTON
+ * are all there, so nothing a player acts on is behind a tap.
  *
- * Asked for directly: "it needs to be like we are looking at the layers of dirt ... they
- * have a name for each layer of the dirt ... each layer is a different upgrade type we
- * have ... block should also show immediately what the upgrade is and it should also
- * have button for upgrade immediately there."
- *
- * So: SIX HORIZONS, top to bottom (platform/catalogue.ts names them), each one a band of
- * soil with its upgrade cut into it. The level squares, what the next level buys and the
- * BUY BUTTON are all on the band — nothing a player acts on is behind a tap any more.
- * What is left for the popup is the description, which is the one thing that is read once
- * and never again, so it moved behind a `!` of its own.
- *
- * AND THE LAYERS OPEN DOWNWARD. The first chamber is open from the start and each one
+ * AND THE ROOMS OPEN DOWNWARD. The first chamber is open from the start and each one
  * below it waits for the one above to reach level 3 (`store.chamberUnlocked`). A locked
- * band is dimmed with a lock on it, which is the whole of what it says: a band that
- * listed a price it will not take is a control pretending to be one.
+ * one is a card with a lock on it: a room that listed a price it will not take is a control
+ * pretending to be one.
  */
 import { groupSections } from "./groups";
 import { chamberCost } from "../engine";
@@ -41,21 +29,6 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
     const profile = store.get();
     redraw(root);
 
-    /*
-     * THE WHOLE SCREEN IS THE SOIL, and the title's own band is the first layer of it.
-     *
-     * Asked for directly: "that whole top part before granary should feel also like
-     * layer." It holds what every other screen's header holds — the title and the purse —
-     * and the traits directly under it at the gap every screen keeps between a title and
-     * its first content. It is the SURFACE: the ground a player is standing on before
-     * any of it has been dug.
-     *
-     * The 420px meadow painting that used to be here is gone ("we dont need that
-     * background image anymore"), and so is the excavation bar that sat on it ("remove
-     * that excavation progress bar, we dont need that") — six bands that each show their
-     * own squares are already the count, and a seventh figure summing them was the same
-     * fact once more in smaller type.
-     */
     const column = el("div", "hzs");
 
     const surface = el("section", "hz hz-surface");

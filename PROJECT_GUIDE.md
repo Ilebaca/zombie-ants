@@ -1117,6 +1117,11 @@ each day."
   - **"NEVER THE SAME KIND TWICE" HAD TO GO.** It was right at three a day and is
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
+- **TEN NEW ONES COST TEN HONEY** (`QUEST_REFRESH_COST`, `store.refreshQuests`), asked for directly, from a button at the
+  top left where a Back would be. As often as anybody likes; none of the ten was on the list it replaces, and the roll is
+  the day's seed and `questRound`, so a reload still cannot change it. It asks first, and refuses while something finished
+  is not taken. A new list cleared pays its five honey again, which is less than it cost. The days in a row count a DAY
+  (`questSwept`), so a second list neither adds one nor breaks it.
 - **A TILE IS BUILT LIKE A BUTTON OF THE BOTTOM BAR, AND A CLAIMED ONE IS PRESSED**, asked for directly. Same frame,
   corners and edge (`--action-*`), and `--down` is how far it is pushed in. A claim draws the list again, so `pressIn`
   starts the new tile from where the finger had the old one: one press, not two.
@@ -2432,11 +2437,6 @@ which is the one thing a player cannot not see.
 - **THREE THINGS WERE WRONG ON THE FIRST PASS AND ONLY LOOKING FOUND THEM.** Each is a
   case of the shared card list catching something that is not a card, and each is now
   held by its own assertion:
-  - **The anthill's earth is not a surface.** It is a cross-section of soil with
-    chambers cut into it, so the excavation summary written ON it came up as a tile
-    floating in front of the dirt — and it sits over the mound, so a raised one covered
-    the nest's entrance. The summary and the granary's store stay flat; the CHAMBERS are
-    cards, which is what the screen wanted all along.
   - **A paragraph is not a card.** The manual's prose was in the list, so every sentence
     in How to play became its own raised tile and the page read as a wall of objects —
     the exact fault the no-shadows decision was taken to fix (§10). Its FIGURES stay
@@ -6431,10 +6431,9 @@ different upgrade type we have."
   remember — and **home does not draw the granary pill until the room exists**, because a
   store reading "+0.0/h · foraging" over an empty hole describes something that is not
   there. `normalise` clamps a level 6 or 7 from an older save down to the new top.
-- **THE SOIL IS THE BACKGROUND, FULL BLEED, WITH STRAIGHT BOUNDARIES.** The column is appended
-  to the SCREEN, not to a reading body, so each band runs the width of the glass while its
-  content keeps the same column every other screen uses. The boundary was a
-  wavy crest until a straight line was asked for directly: one colour stops and the next starts.
+- **THE GROUND IS THE APP'S ONE DARK GRAY**, asked for directly: "remove those colours in the
+  background, put it same dark gray as in the daily challenges." It was seven soils with wavy
+  edges, then straight ones. `anthill.css` paints nothing behind a room, and a test holds it.
 - **THE LEVEL SQUARES ARE THE SPECIES PAGE'S, IN GOLD.** "Level indicator needs to be the
   same as in the species. Maybe just that yellow instead of green. But should be clear
   squares." `.pip` is a 5px PILL everywhere else; here it is that page's row — `flex: 1 1
@@ -6447,12 +6446,6 @@ different upgrade type we have."
     ratio's selector is, so without it the row draws DASHES. Measured that way twice —
     once at the legacy 5px, once at a fixed 30 — which is why the test holds `height:
     auto` by name rather than any particular size.
-- **SEVEN SOILS, LIGHT TO DARK, DRIFTING RED** — and the test computes that direction out
-  of the stylesheet rather than asserting seven hex codes nobody can check by eye: each
-  must be darker than the one above, the deepest redder than the surface, and all of them
-  dark enough to carry the cream ink. **Read by CLASS, in stacking order** — they were
-  written out of order once (B above E) and a file-order read passed while the screen's
-  gradient stepped back up in the middle.
 - **THE TITLE'S OWN BAND IS THE FIRST LAYER**, holding the header and the traits
   (standalone: no heading, no attack/defence/CDR summary). The gap between them is
   **33.9px at 390px, measured against the Shop**, which is the screen it was asked to
@@ -6467,15 +6460,7 @@ different upgrade type we have."
   upgrades somewhat done since i did it before the changes. That shouldn't matter, it
   should be locked anyway." The levels are KEPT and go on working in a match; the gate is
   about what can be bought.
-- **THE LAST LAYER IS THE FLOOR, and it GROWS.** Below the deepest band the page showed
-  through as a grey strip. Painting the page the same hex would not do, because the band
-  is dimmed by a filter when it is locked and a page underneath would not dim with it —
-  "it has to be the same color as a last layer, including when it's dimmed". So `.hzs` is
-  a flex column at `min-height: 100%` and the last band takes `flex: 1`.
-- **A LOCKED BAND HOLDS THE LOCK AND NOTHING ELSE** — no name, no squares, no effect, no
-  price and no picture. It was a veil over the full row, and the veil had to be nearly
-  opaque to stop the caption colliding with the name underneath, which took the soil's
-  colour with it and made three horizons one black block.
+- **A LOCKED ROOM IS A CARD WITH THE LOCK ON IT** and nothing else: no name, no squares, no price.
 - **NO UPGRADE ARROW ON A BAND.** It rode the corner, then the room's picture, and went
   ("no need for upgrade tag on the icons"): a green button with a price on it already
   says the level can be bought. The Anthill TAB still wears one, which is the job that

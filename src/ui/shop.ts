@@ -34,9 +34,9 @@ import "./shop.css";
 export type ShopTab = "resources" | "chests" | "offers";
 
 /** What the Shop can be opened at, and the tab and the card that is. */
-export type ShopPlace = "larva" | "offers";
+export type ShopPlace = "larva" | "honey" | "offers";
 const PLACES: Record<ShopPlace, { tab: ShopTab; card: string }> = {
-  larva: { tab: "resources", card: "larva.3" }, offers: { tab: "offers", card: "species.demon" },
+  larva: { tab: "resources", card: "larva.3" }, honey: { tab: "resources", card: "honey.10" }, offers: { tab: "offers", card: "species.demon" },
 };
 const doors = new WeakMap<Element, (place: ShopPlace) => void>();
 /** Turn a Shop that is on the glass to something in it. */

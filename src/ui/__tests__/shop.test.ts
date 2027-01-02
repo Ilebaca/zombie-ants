@@ -104,6 +104,8 @@ describe("the shop's shelves", () => {
     turnTo(root, "chests");
     shopTo(root, "larva");
     expect(first()).toBe("larva.3");
+    shopTo(root, "honey");
+    expect(first()).toBe("honey.10");
     shopTo(root, "offers");
     expect(first()).toBe("species.demon");
   });

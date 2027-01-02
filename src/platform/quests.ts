@@ -231,6 +231,9 @@ export const QUEST_SWEEP_BONUS = { honey: 5 } as const;
 
 export const QUESTS_PER_DAY = 10;
 
+/** What ten new ones cost in honey, as often in a day as anybody likes. Asked for directly. */
+export const QUEST_REFRESH_COST = 10;
+
 export const questDef = (id: string): QuestDef | undefined =>
   QUEST_POOL.find((q) => q.id === id);
 
@@ -254,7 +257,7 @@ export function msUntilRollover(now: number = Date.now()): number {
 /**
  * A day's ten objectives, derived from the day number.
  *
- * DERIVED, never rolled and stored (§11) — a reload cannot reroll, and a test can ask for
+ * DERIVED, never rolled and stored (§11) — a reload cannot reroll (paying for new ones can), and a test can ask for
  * any day it likes. Taken a few from each bucket rather than ten off the pile, because
  * ten independent draws regularly produce four tile counts and no win.
  *
@@ -275,6 +278,9 @@ export interface QuestEligibility {
   canTunnel?: boolean;
   /** Whether it is a Wild Weekend, which starts and ends with the day. */
   weekend?: boolean;
+  /** How many times today's have been swapped already, and what the new ones must not be. */
+  round?: number;
+  besides?: readonly string[];
 }
 
 export function rollQuests(day: number, eligibility: QuestEligibility | boolean = true): QuestState[] {
@@ -290,7 +296,8 @@ export function rollQuests(day: number, eligibility: QuestEligibility | boolean 
     if (q.species && owned && !owned.includes(q.species)) return false;
     return true;
   };
-  const rng = mulberry32(hash(day));
+  const fresh = (q: QuestDef): boolean => allowed(q) && !rules.besides?.includes(q.id);
+  const rng = mulberry32(hash(day + (rules.round ?? 0) * 1_000_003));
   const picked: QuestDef[] = [];
   /*
    * A BUCKET SPENDS ITS SHARE ON DIFFERENT KINDS FIRST.
@@ -304,8 +311,8 @@ export function rollQuests(day: number, eligibility: QuestEligibility | boolean 
     let bag = [...from];
     const used = new Set<QuestKind>();
     for (let n = 0; n < count && bag.length && picked.length < QUESTS_PER_DAY; n++) {
-      const fresh = bag.filter((q) => !used.has(q.kind));
-      const pool = fresh.length ? fresh : bag;
+      const unused = bag.filter((q) => !used.has(q.kind));
+      const pool = unused.length ? unused : bag;
       const q = pool[Math.floor(rng() * pool.length)];
       if (!q) break;
       picked.push(q);
@@ -314,10 +321,10 @@ export function rollQuests(day: number, eligibility: QuestEligibility | boolean 
     }
   };
   for (const bucket of BUCKETS) {
-    draw(QUEST_POOL.filter((q) => bucket.kinds.includes(q.kind) && allowed(q)), bucket.take);
+    draw(QUEST_POOL.filter((q) => bucket.kinds.includes(q.kind) && fresh(q)), bucket.take);
   }
   // Backstop: never hand back fewer than ten, whatever the eligibility happens to leave.
-  draw(QUEST_POOL.filter((q) => !picked.includes(q) && allowed(q)), QUESTS_PER_DAY);
+  for (const may of [fresh, allowed]) draw(QUEST_POOL.filter((q) => !picked.includes(q) && may(q)), QUESTS_PER_DAY);
   return picked.map((q) => ({ id: q.id, progress: 0, claimed: false }));
 }
 

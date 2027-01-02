@@ -21,7 +21,7 @@ import {
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
-import { CHAMBERS, CHAMBER_UNLOCK_AT, HORIZONS } from "../../platform";
+import { CHAMBERS, CHAMBER_UNLOCK_AT } from "../../platform";
 import { buildProfile } from "../profile";
 import { clockOf, colonyBanner, granaryPill } from "../chrome";
 import { LEVEL_MAX, buildAntarium, levelOf } from "../antarium";
@@ -229,69 +229,21 @@ describe("anthill screen", () => {
   });
 
   /**
-   * THE SOIL ITSELF: full bleed, wavy between layers, and lighter to darker with a drift
-   * into red — asked for directly, "background should be the layers, they should be full
-   * width, their borders should be wavy a bit" and "i would go from lighter to darker.
-   * make it earthy slowly going to slightly redish in it towards the end."
-   *
-   * jsdom paints nothing and measures nothing, so the layout is held by WHERE the column
-   * sits in the tree — a child of the screen rather than of a reading body is what makes
-   * it full width — and the colours are computed out of the stylesheet, so the rule is
-   * the direction rather than seven hex codes nobody can check by eye.
+   * ONE DARK GROUND. It was seven soils with wavy edges; straight edges and then no colours
+   * at all were asked for: "put it same dark gray as it is in the background in the daily
+   * challenges".
    */
-  it("draws the layers full width, straight, and lighter to darker into red", () => {
+  it("lies on the same dark ground as every other screen, with nothing painted on it", () => {
     const root = buildAnthill(store());
-    const column = root.querySelector(".hzs");
-    expect(column?.parentElement, "the layers sit inside a reading column")
-      .toBe(root);
-    expect(root.querySelector(".screenbody"), "a body with gutters came back").toBeNull();
+    expect(root.querySelector(".hzs")?.parentElement).toBe(root);
 
     const sheet = readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8");
-    // One soil stops where the next starts: nothing is drawn over the line between them.
-    expect(sheet, "the layers meet on a drawn edge").not.toMatch(/\.hz(?:-\w+)?(?::[\w-]+(?:\([^)]*\))?)*::(?:before|after)/);
-    expect(sheet, "the layers are cut to a shape").not.toMatch(/mask|clip-path/);
-
-    /*
-     * READ BY CLASS, IN STACKING ORDER — not in the order they happen to be written.
-     * The declarations were once out of order (B above E) and a file-order read passed
-     * while the screen's gradient stepped back up in the middle, which is the exact
-     * mistake this is for.
-     */
-    const soilFor = (cls: string): string => {
-      const found = new RegExp(`\\.${cls} \\{ --hz-soil: #([0-9a-f]{6}); \\}`).exec(sheet);
-      expect(found, `${cls} has no soil`).toBeTruthy();
-      return found![1]!;
-    };
-    const soils = ["hz-surface", ...HORIZONS.map((h) => `hz-${h.code.toLowerCase()}`)]
-      .map(soilFor);
-    expect(soils.length, "the seven soils moved").toBe(7);
-    const part = (hex: string, at: number): number => parseInt(hex.slice(at, at + 2), 16);
-    const light = (hex: string): number =>
-      0.2126 * part(hex, 0) + 0.7152 * part(hex, 2) + 0.0722 * part(hex, 4);
-    // How much of the colour is red, which is what "earthy going redish" means: the
-    // absolute red can fall while the soil darkens and still be a redder soil.
-    const redness = (hex: string): number =>
-      part(hex, 0) / (part(hex, 0) + part(hex, 2) + part(hex, 4));
-    for (let i = 1; i < soils.length; i++) {
-      expect(light(soils[i]!), `layer ${i} is not darker than the one above it`)
-        .toBeLessThan(light(soils[i - 1]!));
-    }
-    expect(redness(soils[soils.length - 1]!), "the deep soil is no redder than the surface")
-      .toBeGreaterThan(redness(soils[0]!));
-    // ...and every one is dark enough to carry the cream ink the whole app is set in.
-    for (const soil of soils) expect(light(soil)).toBeLessThan(128);
-
-    /*
-     * AND THE LAST LAYER IS THE FLOOR. Below the deepest band the page used to show
-     * through as a grey strip. Painting the page the same hex would not do: the band is
-     * DIMMED by a filter when it is locked, and a page painted underneath would not dim
-     * with it — "it has to be the same color as a last layer, including when it's
-     * dimmed". The band has to GROW into the space, which is these two rules.
-     */
-    expect(sheet, "the column does not reach the bottom of the glass")
-      .toMatch(/\.hzs \{[^}]*min-height:\s*100%/);
-    expect(sheet, "the last layer does not fill what is left of it")
-      .toMatch(/\.hz:last-child \{[^}]*flex:\s*1/);
+    const rules = [...sheet.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const painted = rules.filter(([, on, what]) => /\.hzs?(?:-surface|\.locked|:[\w-]+)?\s*$/.test(on!.trim())
+      && /background|filter|mask/.test(what!)).map(([, on]) => on!.trim());
+    expect(painted, "a room has a ground of its own").toEqual([]);
+    expect(sheet).toMatch(/--hill-ground: var\(--hud-face, #1c1e25\);\s*background: var\(--hill-ground\)/);
+    expect(sheet, "a room that is locked is not a card").toMatch(/\.hz-lock \{[^}]*background: var\(--hud-card\)/);
 
     /*
      * AND THE LEVEL SQUARES ARE THE SPECIES PAGE'S — "level indicator needs to be the
@@ -573,6 +525,7 @@ describe("anthill screen", () => {
   it("carries no back button, being a bottom-nav tab", () => {
     expect(buildAnthill(store()).querySelector(".backbtn")).toBeNull();
     expect(buildAntarium(store(), { onOpenSpecies: () => {} }).querySelector(".backbtn")).toBeNull();
+    expect(buildDaily(store(), () => {}, () => {}).querySelector(".backbtn")).toBeNull();
   });
 });
 

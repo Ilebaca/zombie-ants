@@ -86,7 +86,7 @@ export { scoreQuestEvents } from "./scoring";
 export { DemoGateway, SHOP_PRODUCTS, onSale, productById, productForSpecies, savingOf } from "./purchases";
 export type { Grant, Product, ProductKind, PurchaseGateway, PurchaseResult } from "./purchases";
 export {
-  QUESTS_PER_DAY, QUEST_POOL, QUEST_SWEEP_BONUS, dayIndex, isClaimable, isComplete,
+  QUESTS_PER_DAY, QUEST_POOL, QUEST_REFRESH_COST, QUEST_SWEEP_BONUS, dayIndex, isClaimable, isComplete,
   levelProgress, levelReward, matchCredit, msUntilRollover, questDef, questTroops, rollQuests,
   unclaimedLevels, xpForLevel,
 } from "./quests";

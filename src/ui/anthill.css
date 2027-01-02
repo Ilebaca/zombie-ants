@@ -19,92 +19,12 @@
   position: relative;
   top: auto;
 }
-/* ================================================================ THE SOIL
-   Six horizons, top to bottom, each one an upgrade cut into it. The column is
-   one continuous body of soil rather than six cards with gaps: a layer is the
-   thing ABOVE the next one, and air between them would say otherwise. */
-#app #anthill .hzs {
-  /* The soil starts at the top of the glass. A margin here left a strip of page
-     above the surface layer, which is the one thing a ground-up screen cannot
-     have — the safe-area clearance belongs INSIDE the first band.
-     FULL BLEED: it is appended to the screen, not the reading body, so it is
-     already the width of the glass; what it must not do is pick up the body's
-     own gutters or rounding. */
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  margin-top: 0;
-  width: 100%;
-  min-height: 100%;
-}
-/*
- * THE LAST LAYER IS THE FLOOR, so it GROWS rather than being padded.
- *
- * It used to end where its content did and the page showed underneath — a grey
- * strip below the bedrock. Padding the band only moves that line; what it has
- * to do is fill what is left, so the colour under the last upgrade is the last
- * upgrade's own, and stays its own when the band is DIMMED (the dim is a
- * filter on the band, and a page painted the same hex underneath would not
- * dim with it).
- */
-#app #anthill .hz:last-child {
-  flex: 1;
-  padding-bottom: calc(var(--nav-space) + var(--block));
-}
-#app #anthill .hz {
-  position: relative;
-  display: block;
-  /* ROOMIER, asked for directly: "layers are too short, give them a bit more
-     hight and space." A band is a stratum of earth with a room cut into it,
-     and at 14px of air it was a table row with a soil colour. */
-  /* The layers meet on a STRAIGHT LINE, asked for directly, with the same air on each side. */
-  padding: 24px 0;
-  color: var(--hud-ink);
-  /*
-   * ONE BODY OF SOIL, NOT SIX CARDS. Each band is its own earth with a dark
-   * floor under it, and the whole column is wrapped in one rounded box — a
-   * layer is the thing ABOVE the next one, and air between them would say
-   * otherwise.
-   *
-   * The grain is two repeating gradients at a shallow angle, which is a lot
-   * closer to soil than a flat fill and costs nothing: no texture file to
-   * precache, and it scales to any band height.
-   */
-  background:
-    repeating-linear-gradient(101deg,
-      rgba(0, 0, 0, .07) 0 2px, rgba(255, 255, 255, .03) 2px 5px),
-    repeating-linear-gradient(-78deg,
-      rgba(0, 0, 0, .05) 0 3px, rgba(255, 255, 255, .02) 3px 9px),
-    linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(0, 0, 0, .18)),
-    var(--hz-soil);
-  box-shadow: none !important;
-}
+/* One dark ground from top to bottom, the same as every other screen's. It was a cross-section of
+   seven soils until the colours were asked off it. */
+#app #anthill .hzs { flex: none; width: 100%; }
+#app #anthill .hz { padding: 14px 0; color: var(--hud-ink); }
 
-/* SEVEN SOILS, LIGHT TO DARK, DRIFTING RED — asked for directly: "i would go
-   from lighter to darker. make it earthy slowly going to slightly redish in it
-   towards the end."
-   It is also what a real profile does: humus and leached sand near the surface,
-   then the iron and clay that washed down out of them, which is exactly what
-   makes deep subsoil red. Every one is dark enough to carry the cream ink, so
-   nothing on the page has to flip colour on its way down. */
-/* IN THE ORDER THEY ARE STACKED, which is not alphabetical: O, A, E, B, C, R.
-   They were written out of order once and the test passed anyway, because it
-   read the file top to bottom — so it now reads them by CLASS, in horizon
-   order, and the two cannot drift apart again. */
-#app #anthill .hz-surface { --hz-soil: #7d6440; }
-#app #anthill .hz-o { --hz-soil: #6e5330; }
-#app #anthill .hz-a { --hz-soil: #644322; }
-#app #anthill .hz-e { --hz-soil: #5c3620; }
-#app #anthill .hz-b { --hz-soil: #5a2d1c; }
-#app #anthill .hz-c { --hz-soil: #55221a; }
-#app #anthill .hz-r { --hz-soil: #491612; }
-
-/* ---- THE SURFACE, which is the title's own layer ----
-   It wears the same soil and grain as the six below it, so the screen
-   is ground from its first pixel rather than a page with ground under it. The
-   title lands where every other screen's does and the traits fall the same
-   distance below it — measured against the Shop, which is the screen this was
-   asked to match. */
+/* The title lands where every other screen's does, and the traits the same distance below it. */
 #app #anthill .hz-surface {
   padding-top: var(--screen-top);
   /* MORE AIR UNDER THE TRAITS than under an upgrade's row, asked for directly. */
@@ -131,9 +51,7 @@
    already says the level can be bought, and a second mark beside it said the
    same thing quieter. */
 
-/* THE SOIL IS FULL BLEED AND ITS CONTENT IS NOT. Every band runs the width of
-   the glass; what sits in one keeps the same reading column as every other
-   screen, or the icons touch one edge and the prices the other. */
+/* The same reading column as every other screen. */
 #app #anthill :is(.hz-head, .hz-block, .hz-lock) {
   width: min(calc(100% - var(--sp8)), var(--page));
   margin-inline: auto;
@@ -149,7 +67,7 @@
   display: grid;
   place-items: center;
   border-radius: var(--r-btn);
-  background: rgba(0, 0, 0, .28);
+  background: var(--hud-card);
   color: var(--hud-ink);
 }
 /* ---- THE LEVEL SQUARES ----
@@ -208,7 +126,7 @@
   display: grid;
   place-items: center;
   border-radius: var(--r-btn);
-  background: rgba(0, 0, 0, .28);
+  background: var(--hud-card);
   color: var(--hud-ink);
 }
 #app #anthill .hz-nm {
@@ -330,33 +248,19 @@
   text-transform: uppercase;
 }
 
-/* ---- A LAYER THAT HAS NOT BEEN REACHED ----
-   Dimmed with a lock over it, and nothing else: a band listing a price it
-   will not take is a control pretending to be one. The veil is a layer OVER
-   the band rather than an opacity on it, because a see-through row reads as
-   one that failed to paint. */
-/* DARKER, asked for directly — and it can be, because a locked layer now holds
-   the lock and nothing else: there is no art and no name underneath for the
-   dim to swallow, so it only has to say "not this one yet". The soil keeps
-   enough of its own colour to still be the layer it is. */
-#app #anthill .hz.locked {
-  /* Darker again, asked for twice. It can go this far now the soils are vivid:
-     half of a saturated red earth is still a red earth, where half of a muddy
-     one was a black block. */
-  filter: saturate(.6) brightness(.44);
-}
+/* ---- A ROOM THAT HAS NOT BEEN REACHED ----
+   A card with the lock on it and nothing else: a band listing a price it will not take is a
+   control pretending to be one. Flat, because there is nothing on it to press. */
 #app #anthill .hz-lock {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-height: 72px;
-  color: rgba(252, 247, 230, .9);
+  border-radius: var(--r-card);
+  background: var(--hud-card);
+  color: var(--hud-mute);
   font-size: var(--fs-label);
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-
-/* The floating chamber panel's dressing lived here. It went with the panel:
-   the soil redesign states every upgrade on its own layer, so there is nothing
-   left to open and nothing left to dress. */

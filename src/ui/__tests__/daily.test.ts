@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_POOL, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
+  MemoryStore, ProfileStore, QUESTS_PER_DAY, QUEST_POOL, QUEST_REFRESH_COST, ROAD_LAST, TOUR_VERSION, TRAITS, dayIndex,
   questDef,
 } from "../../platform";
 import { App } from "../app";
@@ -190,6 +190,69 @@ describe("the day's list", () => {
 
   it("counts down to the next local midnight", () => {
     expect(untilRollover()).toMatch(/^\d+h \d+m$/);
+  });
+
+  describe("ten new ones", () => {
+    const screen = (s: ProfileStore, onHoney = vi.fn()) => {
+      const app = document.createElement("div"), root = buildDaily(s, onHoney, () => {});
+      app.id = "app";
+      app.appendChild(root);
+      document.body.replaceChildren(app);
+      return { app, root, onHoney, press: () => root.querySelector<HTMLButtonElement>(".dqnew")!.click(),
+        yes: () => app.querySelector<HTMLButtonElement>(".sheet .buyask-yes"),
+        names: () => Array.from(root.querySelectorAll<HTMLElement>(".dqc"), (c) => c.dataset.quest) };
+    };
+
+    it("are at the top left with what they cost, and asked about before anything is spent", () => {
+      const s = store();
+      s.update((p) => { p.honey = 25; });
+      const { app, root, press, yes, names } = screen(s), before = names();
+      const b = root.querySelector(".screentop")!.firstElementChild!;
+      expect(b.className).toContain("dqnew");
+      expect(b.textContent).toBe(String(QUEST_REFRESH_COST));
+      expect(b.querySelector(".shortfall")).toBeNull();
+      press();
+      expect(s.get().honey).toBe(25);
+      expect(app.querySelector(".sheet .buyask-p"), "nothing is under way, so nothing is lost").toBeNull();
+      const go = yes()!;
+      go.click();
+      go.click();
+      expect(s.get().honey).toBe(15);
+      expect(app.querySelector(".sheet")).toBeNull();
+      expect(names()).toHaveLength(QUESTS_PER_DAY);
+      expect(names().filter((id) => before.includes(id))).toEqual([]);
+    });
+
+    it("say so when something under way would be lost", () => {
+      const s = store();
+      s.update((p) => { p.honey = 25; });
+      s.dailyQuests();
+      s.update((p) => { p.quests.find((q) => questDef(q.id)!.goal > 1)!.progress = 1; });
+      const { app, press } = screen(s);
+      press();
+      expect(app.querySelector(".sheet .buyask-p")?.textContent).toMatch(/lost/);
+    });
+
+    it("lead to the honey in the Shop when there is not enough", () => {
+      const s = store(), { root, press, yes, onHoney, names } = screen(s), before = names();
+      expect(root.querySelector(".dqnew .shortfall")).toBeTruthy();
+      press();
+      expect(yes()!.textContent).toBe("Get honey");
+      yes()!.click();
+      expect(onHoney).toHaveBeenCalledOnce();
+      expect(names()).toEqual(before);
+    });
+
+    it("wait until what is finished has been taken", () => {
+      const s = store();
+      s.update((p) => { p.honey = 25; });
+      finishAll(s);
+      const { app, press, yes } = screen(s);
+      press();
+      expect(yes()).toBeNull();
+      expect(app.querySelector(".sheet")?.textContent).toMatch(/finished/);
+      expect(s.get().honey).toBe(25);
+    });
   });
 
   /*
