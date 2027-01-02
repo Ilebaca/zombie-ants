@@ -52,6 +52,17 @@ const LATEST = Date.UTC(2026, 7, 30);
 
 export const NEWS: readonly NewsPost[] = [
   {
+    id: "venom-sooner",
+    tag: "balance",
+    title: "More rain from the Bullet Ant",
+    lead: "Venom Rain is back a turn sooner.",
+    at: Date.UTC(2027, 0, 2, 15),
+    art: { kind: "board", map: "small", species: "bullet" },
+    body: [
+      "Venom Rain recharges in five turns instead of six. What it does when it lands is the same.",
+    ],
+  },
+  {
     id: "ghost-raids",
     tag: "balance",
     title: "Ghost Ants raid",

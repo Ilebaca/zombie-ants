@@ -1726,7 +1726,7 @@ provisional and say so if asked.
   attack, fire, venom, the Army Ant's bite and the Hive coming back. The number keeps its old
   value until the blow lands. `animate` tells it of each blow (`toll.hit`) and it works out the
   rest from the counts the board was last showing. Troops sent away are not lost.
-- Ability cooldowns are 4–8 turns. Wildfire is the one on 8 and Tunnelling the one on 4. It burns ONCE, whatever the
+- Ability cooldowns are 4–8 turns. Wildfire is the one on 8, Tunnelling the one on 4 and Venom Rain the one on 5. It burns ONCE, whatever the
   research, for `FIRE_BITE` of each bordering garrison; venom takes four soldiers flat a turn
   (`VENOM_BITE`). The Army Ant's bite is 15% of each bordering garrison (`SWARM_BITE`).
   A garrison of five or fewer is wiped by fire outright — that is a separate rule from the

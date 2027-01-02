@@ -840,6 +840,15 @@ describe("whether an ability is still going on", () => {
   });
 });
 
+it("has Venom Rain back in five turns", () => {
+  const s = withSpecies("bullet");
+  put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 20 });
+  put(s, 7, 7, { owner: "ai", struct: "nest", soldiers: 20 });
+  recomputeConnectivity(s);
+  activateAbility(s, "you", mods());
+  expect(s.cooldown.you).toBe(5);
+});
+
 describe("fire and venom hurt as they land", () => {
   /** The whole board belongs to the enemy, so every cloud lands on somebody. */
   const besieged = (species: SpeciesId, soldiers: number): GameState => {

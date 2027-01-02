@@ -63,7 +63,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
     id: "bullet", name: "Bullet Ant", atk: 1.1, def: 0.84,
     blurb: "Hits hardest, holds least.",
     trait: "Pain gland — chemical barrage.",
-    ability: { name: "Venom Rain", kind: "venom", cooldown: 6,
+    ability: { name: "Venom Rain", kind: "venom", cooldown: 5,
       desc: `Venom rains across the whole board at random. Enemy tiles caught in it lose ${VENOM_BITE} troops/turn for ${VENOM_TURNS} turns — your tiles, both main bases and tunnels are immune.` },
   },
   demon: {
