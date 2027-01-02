@@ -44,6 +44,8 @@ export type Cue =
   | "deny"       // a tap the game refused
   | "levelUp"    // a level bought: the square filling, and then the light going across
   | "unlock"     // a room of the Anthill opening: the lock rattles, springs, and the room is there
+  | "equip"      // a trait set into its slot
+  | "unequip"    // and lifted out of it
   // THE HATCH IS THREE CUES, NOT ONE, and that is the point of it. The whole feature is a
   // moment (PROJECT_GUIDE.md — the lucky hatch): the egg gives way, and then the TIER arrives
   // before the trait is named. The colour says it and so should the sound — a mythic that
@@ -126,12 +128,14 @@ const BUZZ: Record<Cue, number | number[]> = {
   hive: [40, 50, 70],
   endTurn: 0,
   blow: [60, 40, 90],
-  win: [30, 80, 30, 80, 60],
-  lose: 90,
+  win: [30, 100, 30, 100, 30, 110, 60, 400, 40, 200, 40, 200, 160],
+  lose: [90, 1110, 160],
   claim: 14,
   collect: 14,
   deny: [8, 30, 8],
   levelUp: 16,
+  equip: [10, 40, 20],
+  unequip: 8,
   // The press, the rattle, and then the lock giving: a second buzz replaces the first, so the
   // level's own is in here too.
   unlock: [16, 434, 10, 50, 10, 50, 10, 270, 45],
@@ -186,11 +190,9 @@ const VOICES: Record<Exclude<Cue, `cast-${string}`>, Voice[]> = {
   // sweep and this table cannot hold one. It was three triangle notes, which is the sound
   // a puzzle game makes when a row clears, on the one moment the whole match was played for.
   win: [],
-  // Down, and slower. Not a buzzer: a defeat is disappointing, not an error.
-  lose: [
-    { type: "sine", from: 392, to: 392, dur: 0.2, gain: 0.288 },
-    { type: "sine", from: 311, to: 233, dur: 0.5, gain: 0.288, at: 0.16 },
-  ],
+  // And a defeat is the same horns going the other way (`lament`). It was two quiet notes, over in
+  // half a second, and it was not noticed: a sound for losing was asked for while there was one.
+  lose: [],
   collect: [
     { type: "sine", from: 784, to: 1046, dur: 0.1, gain: 0.288 },
     { type: "sine", from: 1046, to: 1318, dur: 0.14, gain: 0.224, at: 0.07 },
@@ -213,6 +215,17 @@ const VOICES: Record<Exclude<Cue, `cast-${string}`>, Voice[]> = {
     { type: "sine", from: 1318, to: 1318, dur: 0.26, gain: 0.22, at: 0.54 },
     { type: "sine", from: 1568, to: 1568, dur: 0.28, gain: 0.2, at: 0.66 },
     { type: "sine", from: 2093, to: 2093, dur: 0.5, gain: 0.18, at: 0.78 },
+  ],
+  // A piece going home: the knock of it (noise, in `play`), and the slot lighting up behind it.
+  equip: [
+    { type: "triangle", from: 392, to: 392, dur: 0.14, gain: 0.3 },
+    { type: "triangle", from: 587, to: 587, dur: 0.18, gain: 0.3, at: 0.07 },
+    { type: "triangle", from: 880, to: 880, dur: 0.42, gain: 0.28, at: 0.14 },
+    { type: "sine", from: 1760, to: 1760, dur: 0.5, gain: 0.12, at: 0.16 },
+  ],
+  unequip: [
+    { type: "triangle", from: 587, to: 587, dur: 0.12, gain: 0.24 },
+    { type: "triangle", from: 392, to: 330, dur: 0.24, gain: 0.24, at: 0.07 },
   ],
   // The rattle and the clack are noise (`unlatch`). What is a pitch is the ring of the shackle and
   // then the room itself, a warm chord that opens upward as the card does.
@@ -1217,23 +1230,45 @@ export class WebFeedback implements Feedback {
   /**
    * THE VICTORY CALL.
    *
-   * A rising major arpeggio to a held top note, dotted so it reads as a CALL rather than as
-   * a scale — three short notes and one that arrives. The last one is a CHORD, because one
-   * horn is a signal and three are a celebration, and it is the only thing in this file
-   * allowed to run past a second: it plays over the winner's colour washing across the
-   * whole board, and a cue shorter than that leaves the finale in silence.
+   * Three short calls on one note and then the whole band: four chords climbing to one that is
+   * held, a drum under each of them and a cymbal on the last. It plays over the winner's colour
+   * washing across the whole board and into the card after it. It was a little call of four notes,
+   * and it was asked for as if there had been nothing there at all.
    *
    * The match bed is stopped by the screen before this fires (`MatchScreen.finish`). A
    * fanfare over a war drum is two pieces of music at once, and neither of them wins.
    */
   private fanfare(ctx: AudioContext, out: AudioNode, at: number): void {
-    const G4 = 392, C5 = 523.25, E5 = 659.25, G5 = 784;
-    this.brass(ctx, out, G4, at, 0.15, 0.26);
-    this.brass(ctx, out, C5, at + 0.13, 0.15, 0.26);
-    this.brass(ctx, out, E5, at + 0.26, 0.15, 0.26);
-    this.brass(ctx, out, G5, at + 0.40, 0.62, 0.28);
-    this.brass(ctx, out, C5, at + 0.40, 0.62, 0.17);
-    this.brass(ctx, out, E5, at + 0.42, 0.60, 0.13);
+    const G3 = 196, C4 = 261.63, F4 = 349.23, G4 = 392, A4 = 440, B4 = 493.88;
+    const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 784, C6 = 1046.5;
+    for (let i = 0; i < 3; i++) this.brass(ctx, out, G4, at + i * 0.13, 0.12, 0.24);
+    const band: readonly (readonly [after: number, dur: number, notes: readonly number[]])[] = [
+      [0.4, 0.42, [C4, G4, C5, E5]], [0.86, 0.22, [F4, A4, C5, F5]], [1.1, 0.22, [G3, B4, D5, G5]],
+      [1.36, 1.25, [C4, C5, E5, G5, C6]],
+    ];
+    for (const [after, dur, notes] of band) {
+      for (const note of notes) this.brass(ctx, out, note, at + after, dur, 0.13);
+      this.drum(ctx, out, at + after, 0.42);
+    }
+    this.tick(ctx, out, at + 1.36, 6200, 1.1, 0.9, 0.5);
+  }
+
+  /** A defeat: three steps down and a dark chord at the bottom of them, with a slow drum. */
+  private lament(ctx: AudioContext, out: AudioNode, at: number): void {
+    const C3 = 130.81, G3 = 196, C4 = 261.63, Eb4 = 311.13, F4 = 349.23, G4 = 392;
+    this.drum(ctx, out, at, 0.4);
+    for (const [i, note] of [G4, F4, Eb4].entries()) {
+      this.brass(ctx, out, note, at + i * 0.4, 0.42, 0.24);
+      this.brass(ctx, out, note / 2, at + i * 0.4, 0.42, 0.14);
+    }
+    for (const note of [C3, G3, C4, Eb4]) this.brass(ctx, out, note, at + 1.2, 1.35, 0.15);
+    this.drum(ctx, out, at + 1.2, 0.5);
+  }
+
+  /** One big drum: a low note falling, and the skin of it being struck. */
+  private drum(ctx: AudioContext, out: AudioNode, at: number, gain: number): void {
+    this.noteAtGain(ctx, out, "sine", 130, 44, at, 0.42, gain);
+    this.tick(ctx, out, at, 320, 0.08, gain * 2, 0.8);
   }
 
   /**
@@ -1430,8 +1465,10 @@ export class WebFeedback implements Feedback {
       // under it, not the break itself.
       else if (cue === "hatch") this.crack(ctx, master, now, 0.55);
       else if (cue === "unlock") this.unlatch(ctx, master, now);
-      // The one cue that is a whole phrase, and the only one that earns it.
+      else if (cue === "equip") this.tick(ctx, master, now, 1700, 0.05, 1.8, 1.6, 700);
+      // The two that are a whole phrase, and the only ones that earn it.
       else if (cue === "win") this.fanfare(ctx, master, now);
+      else if (cue === "lose") this.lament(ctx, master, now);
       if (isCast(cue)) { this.cast(ctx, master, now, cue); return; }
       for (const v of VOICES[cue]) {
         const at = now + (v.at ?? 0);

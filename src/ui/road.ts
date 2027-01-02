@@ -7,7 +7,8 @@ import {
   avatarName, compact, isChapterEnd, regionName, regionOf, roadKey, roadStops,
 } from "../platform";
 import type { ProfileStore, RoadReward, RoadStop, RoadTrack } from "../platform";
-import { avatarFace, el, hudMark, redraw, screenEl } from "./chrome";
+import { avatarFace, el, hudMark, screenEl } from "./chrome";
+import { live, redraw } from "./patch";
 import { icon } from "./icons";
 import { shelfArt } from "./shelf";
 import { roadPalette } from "./road-theme";
@@ -59,11 +60,9 @@ export function buildColonyRoad(
     root.style.setProperty(`--rd-${end}-pass`, palette.pass);
   }
   const stops = roadStops();
-  let scrollTop: number | null = null;
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const profile = store.get();
-    redraw(root);
     const body = el("div", "screenbody achbody");
     body.id = "achBody";
     const nextStop = stops.find((stop) => profile.colony < stop.colony)?.index ?? -1;
@@ -97,24 +96,21 @@ export function buildColonyRoad(
     }
     // The bar itself leads to what is waiting, from however far up or down it was scrolled.
     road.classList.toggle("waiting", store.roadWaiting());
-    road.addEventListener("click", (event) => {
+    road.onclick = (event) => {
       if (!store.roadWaiting() || !(event.target as Element).closest(".rd-progress, .rd-player, .rd-mid")) return;
-      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      body.scrollTo({ top: restTop(body), behavior: still ? "auto" : "smooth" });
-    });
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, shown = live(body);
+      shown.scrollTo({ top: restTop(shown), behavior: still ? "auto" : "smooth" });
+    };
     body.appendChild(road);
-    root.appendChild(body);
+    page.appendChild(body);
 
     const back = el("button", "backbtn rd-back");
     back.type = "button";
     back.setAttribute("aria-label", "Back");
     back.appendChild(icon("back", 28));
     back.onclick = onBack;
-    root.appendChild(back);
-
-    requestAnimationFrame(() => { body.scrollTop = scrollTop ?? restTop(body); });
-    body.addEventListener("scroll", () => { scrollTop = body.scrollTop; }, { passive: true });
-  };
+    page.appendChild(back);
+  });
 
   const restTop = (body: HTMLElement): number => {
     // Something to take comes first: the banner on Home that says so leads here.
@@ -252,7 +248,7 @@ export function buildColonyRoad(
     }
     for (const image of Array.from(art.querySelectorAll("img"))) {
       image.loading = "lazy";
-      image.decoding = "async";
+      image.decoding = "sync";
     }
     button.appendChild(art);
     if (reward.avatar || reward.trait) button.appendChild(el("span", "rd-caption", reward.trait ? "Trait" : "Avatar"));
@@ -277,7 +273,7 @@ export function buildColonyRoad(
     if (claimable) {
       button.appendChild(el("span", "rd-action", "CLAIM"));
       button.onclick = () => {
-        const land = collecting(root, store), from = art.getBoundingClientRect();
+        const land = collecting(root, store), from = live(art).getBoundingClientRect();
         if (!store.claimRoad(key)) return;
         const item = reward.trait ? store.get().bag[0] : null;
         render();
@@ -298,8 +294,11 @@ export function buildColonyRoad(
     return button;
   };
 
-
-
   render();
+  // It opens on where the player is, and after that it stays where they leave it.
+  requestAnimationFrame(() => {
+    const body = root.querySelector<HTMLElement>(".achbody");
+    if (body) body.scrollTop = restTop(body);
+  });
   return root;
 }

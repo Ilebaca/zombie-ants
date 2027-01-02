@@ -10,7 +10,11 @@ import { showColonyInfo } from "./colony-info";
 import { researchPips } from "./research";
 import { powerTag } from "./power-tag";
 import { showRewardReveal } from "./reward-reveal";
-import { el, hudMark, redraw, resourcePrice, screenEl, screenHeader, upTag } from "./chrome";
+import { el, hudMark, resourcePrice, screenEl, screenHeader, upTag } from "./chrome";
+import { abilityArtFor } from "./abilityart";
+import { drawWith, live, redraw } from "./patch";
+import { warm } from "./pictures";
+import { speciesCoverFor } from "./species-covers";
 
 export interface AntariumOptions {
   /** Opens the per-species page. The app router owns which screen is showing. */
@@ -24,17 +28,20 @@ export interface AntariumOptions {
 export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLElement {
   const root = screenEl("antarium");
   /** The colony the banner is describing — the one the player last tapped. */
-  let selected: SpeciesId = store.get().lastSpecies;
+  let selected: SpeciesId = store.get().lastSpecies, fielded = selected;
 
-  const render = (): void => {
-    redraw(root);
+  const render = (): void => redraw(root, (page) => {
+    // Whoever was picked somewhere else since is the one it opens on.
+    if (store.get().lastSpecies !== fielded) selected = fielded = store.get().lastSpecies;
     // This page spends mycelium; the shared header chip shows the current balance.
-    screenHeader(root, { title: "Antarium", mycel: store.get().mycel });
+    screenHeader(page, { title: "Antarium", mycel: store.get().mycel });
 
     const body = el("div", "screenbody sb-top");
     body.append(banner(), cta(), grid());
-    root.appendChild(body);
-  };
+    page.appendChild(body);
+    // The two ways on from here are its page and what it can do.
+    warm([speciesCoverFor(selected), abilityArtFor(SPECIES[selected].ability)]);
+  });
 
   /**
    * A tile carries the colony art and rarity color; levels are shown by research pips.
@@ -87,7 +94,7 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
     about.type = "button";
     about.setAttribute("aria-label", `About ${species.name}`);
     about.setAttribute("aria-haspopup", "dialog");
-    about.onclick = () => showColonyInfo(root, id, levelOf(store, id), about);
+    about.onclick = () => showColonyInfo(root, id, levelOf(store, id), live(about));
     box.append(info, about);
     return box;
   };
@@ -203,7 +210,7 @@ export function buildAntarium(store: ProfileStore, opts: AntariumOptions): HTMLE
     return card;
   };
 
-  render();
+  drawWith(root, render);
   return root;
 }
 

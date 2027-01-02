@@ -14,7 +14,9 @@
 .chestopen.open .co-haul { display: grid; }
 .chestopen.open .co-hint { opacity: 1; transition: opacity 300ms ease 1200ms; }
 
-.co-traits { display: flex; flex-wrap: wrap; justify-content: center; gap: min(14px, calc(1.6 * var(--game-vh, 1vh))) 8px; }
+/* As wide as the chest's own column: a trait is a share of this, and a share of something that
+   shrinks to fit its traits is a trait narrower than its own name. */
+.co-traits { display: flex; width: 100%; flex-wrap: wrap; justify-content: center; gap: min(14px, calc(1.6 * var(--game-vh, 1vh))) 8px; }
 .co-trait { display: grid; justify-items: center; align-content: start; gap: 4px; width: min(30%, 104px); color: var(--hud-ink); text-align: center; }
 .co-emblem { display: grid; place-items: center; width: min(72px, calc(9.5 * var(--game-vh, 1vh))); aspect-ratio: 1; box-sizing: border-box; border: 3px solid var(--tier); border-radius: 14px; background: var(--fill); }
 .co-emblem svg { width: 70%; height: 70%; }

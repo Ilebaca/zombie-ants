@@ -17,6 +17,7 @@ import type { Profile, ProfileStore, RoadReward } from "../platform";
 import type { Look, SpeciesId } from "../engine";
 import { antHead, basicLook, lookCol } from "../render";
 import { icon } from "./icons";
+import { drawWith, hold, live, redraw, release } from "./patch";
 import { hudIcon } from "./hud";
 import { avatarArt, rankPortrait } from "./avatars";
 import { faceFor } from "./faces";
@@ -119,50 +120,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-/**
- * EMPTY A SCREEN FOR A REBUILD, AND PUT IT BACK WHERE THE PLAYER LEFT IT.
- *
- * Every progression screen redraws itself in place after a tap — buy a research level and
- * the price, the NOW row, the purse in the header and the bar at the top all have to
- * change — and every one of them does it by throwing the whole screen away and building a
- * new one. That is the right shape: one function decides what the screen looks like, and
- * there is no second path that updates half of it.
- *
- * What it cost was the SCROLL. A new element starts at the top, so buying the fifth
- * chamber down a long nest snapped the player back to the mound; so did claiming a level,
- * collecting the granary, equipping a trait, opening a news post. It reads as the app
- * losing your place, and it was reported exactly that way.
- *
- * The restore runs on a MICROTASK rather than here, because at this moment the new content
- * does not exist yet — this is called at the START of a render and the rest of it runs
- * synchronously after. By the time the microtask fires the screen is whole and can be
- * scrolled to where it was. A screen torn down in between simply finds nothing and stops.
- *
- * The scroller is found by looking for the one that IS scrolled: every screen has exactly
- * one, they are all named differently (`.hillwrap`, `.antscroll`, `.spgwrap`, …), and a
- * list of those names here would be a list to keep in step with twelve other files.
- */
-export function redraw(root: HTMLElement): void {
-  const scrolled = root.scrollTop > 0 ? root : Array.from(root.querySelectorAll<HTMLElement>("*"))
-    .find((e) => e.scrollTop > 0);
-  const top = scrolled?.scrollTop ?? 0;
-  const self = scrolled === root;
-  const key = scrolled && !self ? selectorFor(scrolled) : null;
-  root.replaceChildren();
-  if ((!self && !key) || top <= 0) return;
-  queueMicrotask(() => {
-    const again = self ? root : key ? root.querySelector<HTMLElement>(key) : null;
-    if (again) again.scrollTop = top;
-  });
-}
-
-/** How to find this element again in the rebuilt screen: its id, else its classes. */
-function selectorFor(node: HTMLElement): string | null {
-  if (node.id) return `#${CSS.escape(node.id)}`;
-  const classes = Array.from(node.classList);
-  return classes.length ? `.${classes.map((c) => CSS.escape(c)).join(".")}` : null;
 }
 
 /**
@@ -501,9 +458,8 @@ export function granaryPill(
   const pill = el("button", "granpill");
   pill.id = "granaryPill";
 
-  const draw = (): void => {
+  const draw = (): void => redraw(pill, (page) => {
     const g = store.granary();
-    pill.replaceChildren();
     /*
      * AN UNDUG GRANARY STILL HAS A PILL — "I know it's not unlocked but we need to still
      * have it for the ui, just to show it as locked or unavailable or resting or just
@@ -523,9 +479,9 @@ export function granaryPill(
      * colony did not grow.
      */
     const full = ready && g.fillsIn <= 0;
-    pill.classList.toggle("undug", undug);
-    pill.classList.toggle("ready", ready);
-    pill.classList.toggle("full", full);
+    page.classList.toggle("undug", undug);
+    page.classList.toggle("ready", ready);
+    page.classList.toggle("full", full);
     /*
      * ONE FIGURE AND NOTHING ELSE — "let's remove word collect and foraging there". The
      * words were doing what the figure already does: "+469" is plainly something waiting
@@ -538,9 +494,9 @@ export function granaryPill(
       iconSlot("gp-ic", "swords", 14),
       el("b", "gp-n", ready ? `+${compact(g.stored)}` : `+${perHourLabel(g.rate)}/h`),
     );
-    pill.append(left);
+    page.append(left);
     // Full, it says so underneath, one thing and then the other, round and round (skin.css).
-    if (full) for (const say of ["Garrison full", "Collect now"]) pill.appendChild(el("span", "gp-say", say));
+    if (full) for (const say of ["Garrison full", "Collect now"]) page.appendChild(el("span", "gp-say", say));
     /*
      * ...AND THE BLUE ARROW WHEN THE ROOM COULD BE DUG DEEPER — "add upgrade tag to
      * foraging on the home screen, as well as when it's resting if a player can upgrade
@@ -551,8 +507,8 @@ export function granaryPill(
      * in hand. It rides the RESTING pill too, which is the one place it matters most —
      * an undug granary that could be dug is a room a player does not know they have.
      */
-    if (store.canUpgradeGranary()) pill.appendChild(upTag());
-  };
+    if (store.canUpgradeGranary()) page.appendChild(upTag());
+  });
 
   pill.onclick = (): void => {
     const { level, stored } = store.granary();
@@ -567,7 +523,7 @@ export function granaryPill(
 
   // It fills while the app is away, which is when nothing here is being drawn.
   pill.addEventListener("wake", draw);
-  draw();
+  drawWith(pill, draw);
   return pill;
 }
 
@@ -800,20 +756,17 @@ export const ANSWER_MS = 2200;
 /** What was pressed says what came of it, in its own place, and is then itself again. */
 export function answer(on: HTMLElement | null, said: string): void {
   if (!on) return;
-  const last = answering.get(on);
-  clearTimeout(last?.timer);
+  const shown = live(on);
+  clearTimeout(answering.get(shown));
+  shown.setAttribute("aria-live", "polite");
   // A second answer over the first still goes back to what it was before either.
-  const was = last && on.textContent === last.said ? last.was : Array.from(on.childNodes);
-  on.setAttribute("aria-live", "polite");
-  on.replaceChildren(said);
-  const timer = setTimeout(() => {
-    answering.delete(on);
-    // Unless it has been given something else to say by then.
-    if (on.textContent === said) on.replaceChildren(...was);
-  }, ANSWER_MS);
-  answering.set(on, { said, was, timer });
+  hold(shown, said);
+  answering.set(shown, setTimeout(() => {
+    answering.delete(shown);
+    release(shown, said);
+  }, ANSWER_MS));
 }
-const answering = new WeakMap<HTMLElement, { said: string; was: Node[]; timer: ReturnType<typeof setTimeout> }>();
+const answering = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 
 /** A mark in a wrapper, so the flex row can size it without the SVG shrinking. */
 /**

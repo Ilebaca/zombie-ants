@@ -262,6 +262,19 @@ describe("the end of one", () => {
     expect($("#modeInfinite")!.getAttribute("aria-label")).toContain("Best score 11");
   });
 
+  it("is heard, once the music has stopped for it, and the music comes back", () => {
+    const heard: string[] = [];
+    const { feedback } = app as unknown as { feedback: { play: (cue: string) => void; setMusic: (bed: string | null) => void } };
+    vi.spyOn(feedback, "play").mockImplementation((cue) => { heard.push(cue); });
+    vi.spyOn(feedback, "setMusic").mockImplementation((bed) => { heard.push(`music ${bed}`); });
+    toClimb();
+    drown();
+    const end = heard.filter((one) => one === "lose" || one.startsWith("music"));
+    expect(end.slice(-2)).toEqual(["music null", "lose"]);
+    $("#overHome")!.click();
+    expect(heard.filter((one) => one.startsWith("music")).pop()).toBe("music menu");
+  });
+
   it("never lowers the best, and starts again on a board of its own", () => {
     store.recordClimb(5000, 90);
     toClimb();

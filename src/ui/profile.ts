@@ -29,7 +29,8 @@ import {
   CHAMBERS, RESEARCH_TOTAL_MAX, SPECIES_ORDER, TRAIT_SLOTS, avatarProgress, compact, exact, scoreFor,
 } from "../platform";
 import type { ProfileStore, TraitScope } from "../platform";
-import { antPortrait, avatarFace, clockOf, el, levelRewardChip, redraw, screenEl, screenHeader } from "./chrome";
+import { antPortrait, avatarFace, clockOf, el, levelRewardChip, screenEl, screenHeader } from "./chrome";
+import { live, redraw } from "./patch";
 import { collecting } from "./collect";
 import { icon } from "./icons";
 
@@ -50,12 +51,11 @@ export interface ProfileOptions {
 export function buildProfile(store: ProfileStore, opts: ProfileOptions): HTMLElement {
   const root = screenEl("profile");
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const profile = store.get();
     const s = profile.stats;
 
-    redraw(root);
-    screenHeader(root, { title: "Profile", onBack: opts.onBack });
+    screenHeader(page, { title: "Profile", onBack: opts.onBack });
 
     const body = el("div", "screenbody sb-top");
     const scroll = el("div", "antscroll");
@@ -152,9 +152,9 @@ export function buildProfile(store: ProfileStore, opts: ProfileOptions): HTMLEle
     scroll.append(el("div", "secthead", "Collection"), collection(store, opts));
 
     body.appendChild(scroll);
-    root.appendChild(body);
-    groupSections(root);
-  };
+    page.appendChild(body);
+    groupSections(page);
+  });
 
   render();
   return root;
@@ -230,7 +230,7 @@ function who(
     for (const level of unclaimed) {
       const chip = levelRewardChip(level);
       chip.onclick = () => {
-        const land = collecting(root, store), at = chip.getBoundingClientRect();
+        const land = collecting(root, store), at = live(chip).getBoundingClientRect();
         if (store.claimLevel(level)) {
           render();
           land(() => at);

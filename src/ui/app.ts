@@ -73,6 +73,8 @@ import type { MatchmakingOptions } from "./matchmaking";
 import type { Recap } from "./result";
 import { buildColonyRoad } from "./road";
 import { Deck } from "./deck";
+import { drawWith, redraw } from "./patch";
+import { whenDrawn } from "./pictures";
 import { cancelCollect } from "./collect";
 import { buildWeekend, timeLeft } from "./weekend";
 import { HomeGainAnimation } from "./home-gain";
@@ -719,6 +721,7 @@ export class App {
     this.clearOverlay();
     this.deck?.destroy();
     this.deck = null;
+    this.arriving?.();
     this.screens.clear();
     this.nav = null;
     this.menu = null;
@@ -1076,33 +1079,47 @@ export class App {
     // Navigating away abandons a search in flight — the finder is told, so a promise that
     // resolves after the player left cannot start a match behind the screen they went to.
     this.clearMatchmaking();
-    this.clearOverlay();
-    this.closeMenu();
-    this.syncNav(id);
 
     // The five tabs are not five screens the router swaps between — they are one deck the
     // player scrolls through, with the bar underneath standing still. Everything else is a
     // page ON TOP of that deck: the setup flow, the drawer's screens, the species page.
     if (isDeck(id)) {
+      this.clearOverlay();
+      this.closeMenu();
+      this.syncNav(id);
       this.hideOverlayScreens();
       this.slideTo(id, this.deckShowing);
       return;
     }
 
-    if (this.deck) this.deck.hidden = true;
-    for (const [key, el] of this.screens) el.classList.toggle("hidden", key !== id);
-    if (!this.screens.has(id)) {
-      const el = this.build(id);
-      this.screens.set(id, el);
-      this.host.appendChild(el);
-    } else {
-      // Rebuild on entry: the pickers reflect current choices and faction colours.
-      const fresh = this.build(id);
-      this.screens.get(id)?.replaceWith(fresh);
-      this.screens.set(id, fresh);
-    }
-    for (const [key, el] of this.screens) el.classList.toggle("hidden", key !== id);
+    // Built again on entry: the pickers reflect current choices and faction colours.
+    this.arriving?.();
+    const page = this.build(id), old = this.screens.get(id);
+    this.screens.set(id, page);
+    if (old) old.replaceWith(page); else this.host.appendChild(page);
+    const enter = (): void => {
+      this.arriving = null;
+      page.classList.remove("arriving");
+      if (this.deck) this.deck.hidden = true;
+      for (const [key, el] of this.screens) el.classList.toggle("hidden", key !== id);
+      this.clearOverlay();
+      this.closeMenu();
+      this.syncNav(id);
+    };
+    // What is on the glass stays there until the page that takes its place is whole.
+    const under = this.deckShowing || [...this.screens.values()].some((el) => el !== page && !el.classList.contains("hidden"));
+    if (!under) { enter(); return; }
+    page.classList.add("arriving");
+    const cancel = whenDrawn(page, enter);
+    if (page.classList.contains("arriving")) this.arriving = () => {
+      cancel();
+      this.arriving = null;
+      page.classList.replace("arriving", "hidden");
+    };
   }
+
+  /** Put down the page that is on its way in, if there is one. */
+  private arriving: (() => void) | null = null;
 
   /* ---------------------------------------------------------------------- DECK */
 
@@ -1112,6 +1129,7 @@ export class App {
   }
 
   private hideOverlayScreens(): void {
+    this.arriving?.();
     for (const [, el] of this.screens) el.classList.add("hidden");
   }
 
@@ -1310,7 +1328,7 @@ export class App {
     // and a drawer built once would still be advertising them after they had been read.
     this.menu?.remove();
     this.menu = buildMenu(
-      (id) => { this.closeMenu(); this.show(id as ScreenId); },
+      (id) => this.show(id as ScreenId),
       () => this.closeMenu(),
       this.profile.unread(),
       this.mailbox.unread(this.live?.messages ?? []),
@@ -1634,23 +1652,20 @@ export class App {
   private buildHome(): HTMLElement {
     const root = screenEl("home");
 
-    this.paintHome(root);
-
     /*
      * The bar, and the granary emptied directly under the figure it pays into.
      *
-     * Collecting refreshes the chapter artwork and bar in place. The Home screen and
-     * deck stay mounted while the already-credited troops count into the new header.
+     * It is brought up to date where it stands: Home is never taken down and built again,
+     * and already-credited troops count into the header that is there.
      */
-    let bar = this.homeBar();
+    const bar = el("div", "tophead");
     root.appendChild(bar);
-    this.rebuildHomeBar = (): void => {
+    this.rebuildHomeBar = (): void => drawWith(root, () => {
       this.paintHome(root);
-      const fresh = this.homeBar();
-      bar.replaceWith(fresh);
-      bar = fresh;
+      redraw(bar, (page) => page.append(...Array.from(this.homeBar().childNodes)));
       this.syncMailBadge();
-    };
+    });
+    this.rebuildHomeBar();
 
     // THE ARTWORK IS THE TITLE SCREEN, and it carries no title. The name and the tagline
     // used to sit here, over the picture; what is left is the ONE action the screen exists
@@ -1990,7 +2005,7 @@ export class App {
   ): MatchmakingScreen {
     this.clearMatchmaking();
     this.syncNav(null);
-    for (const el of this.screens.values()) el.classList.add("hidden");
+    this.hideOverlayScreens();
     const me = this.profile.get();
     const { species } = this.choices;
     const screen = new MatchmakingScreen(this.host, {
@@ -2023,7 +2038,7 @@ export class App {
     if (!canReplay(log)) return;
     this.clearReplay();
     this.syncNav(null);
-    for (const el of this.screens.values()) el.classList.add("hidden");
+    this.hideOverlayScreens();
     if (this.deck) this.deck.hidden = true;
     this.replay = new ReplayScreen(this.host, {
       log,
@@ -2074,7 +2089,11 @@ export class App {
       species, mods: this.profile.modsFor(species).you,
       seed: (Date.now() ^ (Math.random() * 0xffffffff)) | 0,
       best,
-      play: (cue) => this.feedback.play(cue),
+      play: (cue) => {
+        // The run is over: the bed stops for it, as it does at the end of a match.
+        if (cue === "lose") this.feedback.setMusic(null);
+        this.feedback.play(cue);
+      },
       onOver: (end) => {
         this.profile.recordClimb(climbScore(end), end.best, end.most, { tiles: end.tiles });
         this.overlay = this.host.appendChild(buildClimbResult(end, best, {
@@ -2277,7 +2296,7 @@ export class App {
       });
     };
 
-    for (const el of this.screens.values()) el.classList.add("hidden");
+    this.hideOverlayScreens();
     // AND THE DECK, which is not one of them.
     //
     // A match reached through the setup flow was already over a hidden deck, because

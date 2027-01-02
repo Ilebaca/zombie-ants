@@ -1,5 +1,5 @@
 /* A level going up, and a room of the Anthill opening (ui/level-up.ts, ui/anthill.ts). Somebody who
-   asked for less movement gets the end of both at once. `--since` is how long ago it began. */
+   asked for less movement gets the end of both at once. */
 .lv-shine, .hz-unlock { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -14,7 +14,7 @@
     inset: 0;
     background: var(--full);
     transform-origin: bottom;
-    animation: lv-rise 380ms cubic-bezier(.3, 0, .2, 1) calc(0ms - var(--since)) backwards;
+    animation: lv-rise 380ms cubic-bezier(.3, 0, .2, 1) backwards;
   }
   @keyframes lv-rise { from { transform: scaleY(0); } }
 
@@ -36,7 +36,7 @@
     background: #fff;
     filter: blur(3px);
     opacity: 0;
-    animation: lv-shine 650ms cubic-bezier(.4, 0, .5, 1) calc(400ms - var(--since));
+    animation: lv-shine 650ms cubic-bezier(.4, 0, .5, 1) 400ms;
   }
   /* `left` and not a transform: how far it goes is the width of the levels, which only `left` knows. */
   @keyframes lv-shine {
@@ -47,8 +47,8 @@
   /* ---- A ROOM OPENS ----
      The lock shakes, springs open and goes; its card grows to the room's own size while the picture
      and the name come up over it, and then what is inside arrives. Until the lock goes it is the
-     locked room exactly, so nothing jumps when the screen is drawn again. */
-  #app #anthill .hz.opens { --at: calc(450ms - var(--since)); }
+     locked room exactly, so nothing jumps. */
+  #app #anthill .hz.opens { --at: 450ms; }
   #app #anthill .opens .hz-head {
     animation: hz-head-in 420ms cubic-bezier(.3, 0, .2, 1) calc(var(--at) + 750ms) backwards;
   }

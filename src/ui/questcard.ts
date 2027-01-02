@@ -32,6 +32,7 @@ import { isClaimable, isComplete, msUntilRollover, questDef } from "../platform"
 import type { ProfileStore, QuestDef, QuestReward, QuestState } from "../platform";
 import { el, resourceMark } from "./chrome";
 import { icon } from "./icons";
+import { live } from "./patch";
 import { questPicture } from "./quest-art";
 
 /**
@@ -114,9 +115,9 @@ export function questCard(state: QuestState, opts: QuestCardOptions): HTMLElemen
     (card as HTMLButtonElement).type = "button";
     card.setAttribute("aria-label", `Claim: ${def.text}`);
     card.onclick = () => {
-      const land = collecting(card, opts.store);
-      const at = card.querySelector(".dqc-chip")?.getBoundingClientRect() ?? null;
-      const down = (getComputedStyle(card).translate || "").split(" ")[1] ?? "0px";
+      const tile = live(card), land = collecting(tile, opts.store);
+      const at = tile.querySelector(".dqc-chip")?.getBoundingClientRect() ?? null;
+      const down = (getComputedStyle(tile).translate || "").split(" ")[1] ?? "0px";
       if (!opts.store.claimQuest(state.id)) return;
       opts.onClaimed(def, down);
       land(() => at);

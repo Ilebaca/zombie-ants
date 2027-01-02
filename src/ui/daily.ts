@@ -17,7 +17,8 @@ import {
   QUESTS_PER_DAY, QUEST_REFRESH_COST, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover, questDef, weekendAt,
 } from "../platform";
 import type { ProfileStore, QuestState } from "../platform";
-import { el, hudMark, redraw, resourceMark, resourcePrice, screenEl, screenHeader } from "./chrome";
+import { el, hudMark, resourceMark, resourcePrice, screenEl, screenHeader } from "./chrome";
+import { drawWith, redraw } from "./patch";
 import { groupSections } from "./groups";
 import { icon } from "./icons";
 import { questPicture } from "./quest-art";
@@ -48,12 +49,11 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
    */
   const root = screenEl("challenges");
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const quests = [...store.dailyQuests()];
-    redraw(root);
     // No way back, like the other four tabs: what is at the top left is ten new ones.
-    screenHeader(root, { title: "Daily challenges" });
-    root.querySelector(".screentop")?.prepend(refresh());
+    screenHeader(page, { title: "Daily challenges" });
+    page.querySelector(".screentop")?.prepend(refresh());
 
     const body = el("div", "screenbody sb-top");
     const list = el("div", "antscroll");
@@ -73,9 +73,9 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
     list.append(grid, sweepNote(quests));
 
     body.appendChild(list);
-    root.appendChild(body);
-    groupSections(root);
-  };
+    page.appendChild(body);
+    groupSections(page);
+  });
 
   const refresh = (): HTMLElement => {
     const b = el("button", "action-button secondary dqnew");
@@ -115,20 +115,24 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
    * paid for and written down before any of it, so leaving in the middle loses nothing.
    */
   const swap = (): void => {
-    const old = root.querySelector(".dqgrid"), again = root.querySelector<HTMLButtonElement>(".dqnew");
+    const grid = root.querySelector(".dqgrid"), again = root.querySelector<HTMLButtonElement>(".dqnew");
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (!old || still) { render(); return; }
+    if (!grid || still) { render(); return; }
     // Fetched while the old ones go, so the new ones come with their pictures on.
     for (const q of store.dailyQuests()) {
       const def = questDef(q.id);
       if (def) questPicture(def);
     }
     if (again) again.disabled = true;
-    old.classList.add("going");
+    grid.classList.add("going");
+    const lasts = SWAP_MS + SWAP_STEP_MS * (grid.childElementCount - 1);
     setTimeout(() => {
       render();
-      root.querySelector(".dqgrid")?.classList.add("coming");
-    }, SWAP_MS + SWAP_STEP_MS * (old.childElementCount - 1));
+      grid.classList.replace("going", "coming");
+      if (again) again.disabled = false;
+      // There, they are tiles like any: nothing is left on them to play again with the screen.
+      setTimeout(() => grid.classList.remove("coming"), lasts);
+    }, lasts);
   };
 
   /**
@@ -177,7 +181,7 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
     return note;
   };
 
-  render();
+  drawWith(root, render);
   return root;
 }
 

@@ -9,6 +9,7 @@
  * width (1024 here). Distances below are in those pixels.
  */
 import { describe, expect, it, beforeEach } from "vitest";
+import { drawWith } from "../patch";
 import { Deck } from "../deck";
 
 const IDS = ["a", "b", "c"] as const;
@@ -222,6 +223,22 @@ describe("dragging the deck", () => {
 
     drag(deck, -600);
     expect(built, "the arriving screen was left as it was built").toBe(afterConstruction + 1);
+  });
+
+  /** ...and one that can draw itself does that, in front of the player, without going anywhere. */
+  it("has a screen that can draw itself do it where it stands", () => {
+    const drawn: string[] = [];
+    const deck = new Deck<Id>(IDS, (id) => {
+      const one = document.createElement("div");
+      drawWith(one, () => { drawn.push(id); });
+      return one;
+    }, () => {});
+    document.body.appendChild(deck.el);
+    const was = Array.from(deck.el.querySelectorAll("div"));
+    drawn.length = 0;
+    drag(deck, -600);
+    expect(drawn).toEqual([deck.at]);
+    expect(Array.from(deck.el.querySelectorAll("div")).every((one, i) => one === was[i])).toBe(true);
   });
 
 });

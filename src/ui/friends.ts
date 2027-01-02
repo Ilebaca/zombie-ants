@@ -15,7 +15,8 @@
  */
 import { FRIEND_MAX, compact, faceOf } from "../platform";
 import type { Friend, Invite, Online, Person, ProfileStore, Rivalry } from "../platform";
-import { answer, avatarFace, el, hudMark, redraw, screenEl, screenHeader } from "./chrome";
+import { answer, avatarFace, el, hudMark, screenEl, screenHeader } from "./chrome";
+import { redraw } from "./patch";
 import { icon } from "./icons";
 import "./friends.css";
 
@@ -57,16 +58,16 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
   let results: Person[] | "silent" | null = null;
   /** Whose page is open, or null for the lists. */
   let open: string | null = null;
+  /** Whether taking them off the list has been pressed once, and is being asked. */
+  let asking = false;
 
-  const render = (): void => {
-    // Typing is not interrupted by a friend coming online.
-    const typing = root.querySelector("#frQuery") === document.activeElement && tab === "find";
-    redraw(root);
+  const render = (): void => redraw(root, (screen) => {
     const friend = online.circle.friends.find((f) => f.id === open);
-    if (friend && online.up) { page(friend); return; }
+    if (friend && online.up) { page(screen, friend); return; }
     open = null;
-    if (tab === "find") screenHeader(root, { title: "Add a friend", onBack: () => { tab = "list"; render(); } });
-    else root.append(folders(), band());
+    asking = false;
+    if (tab === "find") screenHeader(screen, { title: "Add a friend", onBack: () => { tab = "list"; render(); } });
+    else screen.append(folders(), band());
     const body = el("div", "screenbody sb-top frbody");
 
     const panel = el("div", "frpanel");
@@ -82,13 +83,8 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
       panel.appendChild(invite);
     }
     body.appendChild(panel);
-    root.appendChild(body);
-    if (typing) {
-      const field = root.querySelector<HTMLInputElement>("#frQuery");
-      field?.focus();
-      field?.setSelectionRange(field.value.length, field.value.length);
-    }
-  };
+    screen.appendChild(body);
+  });
 
   /* ---------------------------------------------------------------------- THE TOP */
 
@@ -200,8 +196,8 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
 
   /* ------------------------------------------------------------------ ONE FRIEND */
 
-  const page = (friend: Friend): void => {
-    screenHeader(root, { title: friend.name, onBack: () => { open = null; render(); } });
+  const page = (screen: HTMLElement, friend: Friend): void => {
+    screenHeader(screen, { title: friend.name, onBack: () => { open = null; asking = false; render(); } });
     const body = el("div", "screenbody sb-top frbody");
 
     const card = el("div", "frhero frrow");
@@ -235,18 +231,16 @@ export function buildFriends({ online, profile, onBack, onInvite, onJoin }: Frie
 
     // Asked where it was pressed: the question takes the place of the button.
     const foot = el("div", "frfoot");
-    const ask = button("Remove friend", "frbtn frghost", () => {
-      foot.replaceChildren(
+    if (asking) {
+      foot.append(
         el("span", "frask", `Remove ${friend.name}?`),
-        button("Remove", "frbtn frdrop armed", () => { open = null; if (online.unfriend(friend.id)) render(); }),
-        button("Keep", "frbtn frghost frkeep", render),
+        button("Remove", "frbtn frdrop armed", () => { open = null; asking = false; if (online.unfriend(friend.id)) render(); }),
+        button("Keep", "frbtn frghost frkeep", () => { asking = false; render(); }),
       );
-    });
-    ask.classList.add("frremove");
-    foot.appendChild(ask);
+    } else foot.appendChild(button("Remove friend", "frbtn frghost frremove", () => { asking = true; render(); }));
 
     body.append(card, score, act, foot);
-    root.appendChild(body);
+    screen.appendChild(body);
   };
 
   const requestPanel = (panel: HTMLElement): void => {

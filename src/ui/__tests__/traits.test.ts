@@ -178,6 +178,24 @@ describe("the trait picker", () => {
     expect(changes).toBe(1);
   });
 
+  /** On an ant and on the Anthill alike, and only once it has happened. */
+  it.each(["hill", "fire"] as const)("is heard going into a slot and coming out of it (%s)", (scope) => {
+    const s = store(), one = s.findTrait(UNIVERSAL[0]!.id, "mythic")!, heard: string[] = [];
+    const play = (cue: string): void => { heard.push(cue); };
+    const root = document.createElement("div"); root.id = "app";
+    root.appendChild(scope === "hill" ? buildAnthill(s, play) : buildSpeciesPage(s, { species: scope, onBack: () => {}, play }));
+    document.body.replaceChildren(root);
+    choose(root);
+    inspect(root, one.uid);
+    expect(heard).toEqual([]);
+    equip(root);
+    expect(heard).toEqual(["equip"]);
+    choose(root);
+    root.querySelector<HTMLButtonElement>(".trait-picker-remove")!.click();
+    expect(s.bench(scope)[0]).toBeNull();
+    expect(heard).toEqual(["equip", "unequip"]);
+  });
+
   /*
    * A TRAIT WORN SOMEWHERE ELSE IS DIMMED, SAYS "EQUIP HERE", AND ASKS FIRST — "if a
    * trait is already equipped, when showing all available trait when wanting to add

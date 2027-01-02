@@ -205,7 +205,7 @@ function seatCard(seat: Seat): HTMLElement {
     body.className = "mmk-body";
     body.src = art;
     body.alt = SPECIES[seat.species].name;
-    body.decoding = "async";
+    body.decoding = "sync";
     body.draggable = false;
     card.appendChild(body);
   }

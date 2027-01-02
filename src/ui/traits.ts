@@ -7,8 +7,9 @@ import {
   ATK_CAP, DEF_CAP, FUSE_DEALS, LUCK_CAP, SPECIES_ORDER,
   TRAIT_TIER, byRarity, effectFigure, effectText, fitsScope, itemDef, scopeName, slotChapter,
 } from "../platform";
-import type { ProfileStore, TraitItem, TraitScope } from "../platform";
-import { answer, buyButton, el, redraw, screenEl, screenHeader } from "./chrome";
+import type { Cue, ProfileStore, TraitItem, TraitScope } from "../platform";
+import { answer, buyButton, el, screenEl, screenHeader } from "./chrome";
+import { drawWith, live, redraw } from "./patch";
 import { icon } from "./icons";
 import { traitEmblem, traitSocket } from "./trait-emblem";
 import { mountTraitPicker, traitPopupHost } from "./trait-popovers";
@@ -17,7 +18,8 @@ export interface TraitSlotsOptions {
   scope: TraitScope;
   /** Species pages show individual slots below the upgrade panel. */
   standalone?: boolean;
-  onChanged?: (change: "equip" | "remove") => void;
+  onChanged?: () => void;
+  play?: ((cue: Cue) => void) | undefined;
 }
 
 export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): HTMLElement {
@@ -50,8 +52,9 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
   const changed = (change: "equip" | "remove"): void => {
     closeDetail();
     selectedSlot = null;
+    opts.play?.(change === "equip" ? "equip" : "unequip");
     render();
-    opts.onChanged?.(change);
+    opts.onChanged?.();
   };
 
   const openDetail = (item: TraitItem, source: HTMLElement): void => {
@@ -290,23 +293,24 @@ export function buildTraitSlots(store: ProfileStore, opts: TraitSlotsOptions): H
   const render = (): void => {
     unmountPicker();
     unmountPicker = () => {};
-    root.replaceChildren();
+    const row = slotRow();
     const heading = el("div", "trait-slots-head");
     heading.append(el("span", undefined, "Traits"), el("span", "trait-slots-count",
       `${store.bench(scope).slice(0, store.slotsOpen()).filter(Boolean).length} / ${store.slotsOpen()}`));
-    const row = slotRow();
-    if (opts.standalone) {
-      root.setAttribute("aria-label", "Traits");
-      root.appendChild(row);
-    } else root.append(heading, row, totalsBox());
+    redraw(root, (page) => {
+      if (opts.standalone) {
+        page.setAttribute("aria-label", "Traits");
+        page.appendChild(row);
+      } else page.append(heading, row, totalsBox());
+    });
     if (selectedSlot !== null) {
       const panel = picker();
       panel.addEventListener("dismiss-trait-popup", closePicker);
-      unmountPicker = mountTraitPicker(root, row, selectedSlot, panel, closePicker);
+      unmountPicker = mountTraitPicker(root, live(row), selectedSlot, panel, closePicker);
     }
   };
 
-  render();
+  drawWith(root, render);
   return root;
 }
 
@@ -347,10 +351,9 @@ export function buildInventory(store: ProfileStore, opts: InventoryOptions): HTM
     destinations.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
   };
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     closePicker();
-    redraw(root);
-    screenHeader(root, {
+    screenHeader(page, {
       title: "Inventory", onBack: opts.onBack,
       backId: "invBack",
     });
@@ -369,7 +372,7 @@ export function buildInventory(store: ProfileStore, opts: InventoryOptions): HTM
     for (let i = 0; i < capacity; i++) {
       const item = bag[i];
       if (item) {
-        const cell = readOnlyTile(item, () => openItem(item, cell, grid));
+        const cell = readOnlyTile(item, () => openItem(item, live(cell), live(grid)));
         cell.classList.add("inventory-slot");
         // A small tick on the ones in use, so the spares can be told from them at a glance.
         const owner = Object.entries(store.get().wearing)
@@ -392,9 +395,9 @@ export function buildInventory(store: ProfileStore, opts: InventoryOptions): HTM
     wrap.appendChild(grid);
 
     body.appendChild(wrap);
-    root.appendChild(body);
-    groupSections(root);
-  };
+    page.appendChild(body);
+    groupSections(page);
+  });
 
   /**
    * WHAT THE DUPLICATES ARE FOR.

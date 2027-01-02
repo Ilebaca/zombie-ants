@@ -39,6 +39,6 @@ export function settingsIcon(rowId: string): HTMLImageElement | null {
   image.setAttribute("aria-hidden", "true");
   image.width = 34;
   image.height = 34;
-  image.decoding = "async";
+  image.decoding = "sync";
   return image;
 }

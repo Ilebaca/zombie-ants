@@ -10,7 +10,8 @@ import {
   SKINS,
 } from "../platform";
 import type { Cue, ProfileStore, TraitKind } from "../platform";
-import { antPortrait, buyButton, el, redraw, screenEl, screenHeader } from "./chrome";
+import { antPortrait, buyButton, el, screenEl, screenHeader } from "./chrome";
+import { live, redraw } from "./patch";
 import { researchPips } from "./research";
 import { levelUp } from "./level-up";
 import { abilityArtFor } from "./abilityart";
@@ -21,7 +22,7 @@ import { combatStatIcon } from "./trait-emblem";
 import { buildTraitSlots } from "./traits";
 import { mountTraitPicker } from "./trait-popovers";
 import { skinsIcon } from "./skins-icon";
-import { powerTag, updatePowerTag } from "./power-tag";
+import { powerTag } from "./power-tag";
 import "./species.css";
 
 export interface SpeciesPageOptions {
@@ -36,17 +37,16 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
   const species = SPECIES[id];
   let unmountSkins = (): void => {};
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (screen) => {
     unmountSkins();
     unmountSkins = () => {};
     const profile = store.get();
     const level = profile.research[id]?.level ?? 0;
     const tier = tierOf(id);
-    redraw(root);
-    root.dataset.species = id;
-    root.style.setProperty("--species-cover-background", SPECIES_SCREEN_BACKGROUNDS[id]);
+    screen.dataset.species = id;
+    screen.style.setProperty("--species-cover-background", SPECIES_SCREEN_BACKGROUNDS[id]);
 
-    screenHeader(root, {
+    screenHeader(screen, {
       title: species.name, onBack: opts.onBack,
       backId: "aupBack",
       titleId: "aupTitle",
@@ -72,7 +72,7 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
       onBuy: () => {
         if (!store.buyResearch(id)) return;
         render();
-        levelUp(root.querySelector(".spgdone .rb-seg"), 0);
+        levelUp(root.querySelector<HTMLElement>(".spgdone .rb-seg"));
         opts.play?.("levelUp");
       },
     });
@@ -100,9 +100,7 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
     tags.append(tagActions, rating);
     main.prepend(tags);
     main.appendChild(upgrade);
-    page.append(main, buildTraitSlots(store, { scope: id, standalone: true, onChanged: () => {
-      updatePowerTag(rating, store.powerFor(id).total, {level:store.get().research[id]?.level ?? 0, owned:store.isUnlocked(id)});
-    } }));
+    page.append(main, buildTraitSlots(store, { scope: id, standalone: true, play: opts.play, onChanged: () => render() }));
 
     page.append(
       detailBlock(abilityCard(id), species.ability.name),
@@ -110,11 +108,12 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
     );
 
     body.appendChild(page);
-    root.appendChild(body);
-    groupSections(root);
+    screen.appendChild(body);
+    groupSections(screen);
 
     let open = false;
     skins.onclick = () => {
+      const toggle = live(skins);
       if (open) { unmountSkins(); return; }
       const panel = el("section", "trait-picker skin-picker");
       panel.id = "speciesSkinsPicker";
@@ -130,19 +129,19 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
       let cleanup = (): void => {};
       const close = (): void => {
         open = false;
-        skins.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-expanded", "false");
         cleanup();
-        if (skins.isConnected) skins.focus({preventScroll:true});
+        if (toggle.isConnected) toggle.focus({preventScroll:true});
       };
       panel.addEventListener("dismiss-trait-popup", close);
       closeButton.onclick = close;
-      cleanup = mountTraitPicker(root, main, 0, panel, close, skins);
+      cleanup = mountTraitPicker(root, live(main), 0, panel, close, toggle);
       unmountSkins = close;
       open = true;
-      skins.setAttribute("aria-expanded", "true");
+      toggle.setAttribute("aria-expanded", "true");
       closeButton.focus({preventScroll:true});
     };
-  };
+  });
 
   /**
    * THE THREE LOOKS, AS THE THINGS THEY ARE.
@@ -220,7 +219,7 @@ function cover(id: SpeciesId, look: Look): HTMLElement {
     img.alt = `${SPECIES[id].name}`;
     // It is the first thing on the page and the page is reached by a tap, so it is
     // already in the viewport: loading it lazily would show the plate and then swap.
-    img.decoding = "async";
+    img.decoding = "sync";
     box.appendChild(img);
   } else {
     box.classList.add("plain");
@@ -293,7 +292,7 @@ function abilityCard(id: SpeciesId): HTMLElement {
     img.className = "spgability-art";
     img.alt = "";
     img.setAttribute("aria-hidden", "true");
-    img.decoding = "async";
+    img.decoding = "sync";
     box.classList.add("painted");
     box.appendChild(img);
   }

@@ -8,6 +8,7 @@ import type { Loadout } from "../platform/online/loadout";
 import type { SpeciesId } from "../engine";
 import { avatarFace, el, hudMark, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
+import { redraw } from "./patch";
 import { rankMask } from "./ranked";
 import { buildTabs } from "./tabs";
 import { timeLeft } from "./weekend";
@@ -76,9 +77,10 @@ export function buildLeaderboard({ profile, online, entry, onBack, board: first 
     rows.style.setProperty("--way", String(way));
     rows.setAttribute("role", "list");
     for (const one of list) rows.appendChild(placeRow(one, show, board));
-    body.replaceChildren(rows);
-    foot.replaceChildren(mine ? placeRow(mine, show, board)
-      : el("p", "lb-none", ranked ? "Play Ranked to get a place here." : board === "climb" ? "Play Infinite to get a place here." : "Win a match to get a place here."));
+    // Another list comes in from its side. The same one again only says what is new.
+    if (way) body.replaceChildren(rows); else redraw(body, (page) => page.append(rows));
+    redraw(foot, (page) => page.append(mine ? placeRow(mine, show, board)
+      : el("p", "lb-none", ranked ? "Play Ranked to get a place here." : board === "climb" ? "Play Infinite to get a place here." : "Win a match to get a place here.")));
   };
 
   /** The server's word for it, when it comes. Until then, and without one, the page stands. */

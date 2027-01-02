@@ -15,9 +15,10 @@ import { chamberCost } from "../engine";
 import { granaryHourPct } from "../platform";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
 import type { ChamberDef, Cue, GranaryState, Horizon, ProfileStore } from "../platform";
-import { buyButton, el, pips, redraw, screenEl, screenHeader } from "./chrome";
+import { buyButton, el, pips, screenEl, screenHeader } from "./chrome";
+import { drawWith, live, redraw } from "./patch";
 import { icon } from "./icons";
-import { LEVEL_UP_MS, ROOM_OPENS_MS, levelUp, recently } from "./level-up";
+import { ROOM_OPENS_MS, levelUp } from "./level-up";
 import { say } from "./says";
 import { buildTraitSlots } from "./traits";
 import { chamberArt, roomArt } from "./anthill-art";
@@ -29,11 +30,10 @@ const GRANARY_SAYS = "Your colony grows by itself, even when you are not playing
 
 export function buildAnthill(store: ProfileStore, play: (cue: Cue) => void = () => {}): HTMLElement {
   const root = screenEl("anthill");
-  const levelled = recently(), opened = recently();
+  const room = (id: string): HTMLElement | null => root.querySelector(`[data-chamber="${id}"]`);
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const profile = store.get();
-    redraw(root);
 
     const column = el("div", "hzs");
 
@@ -45,7 +45,7 @@ export function buildAnthill(store: ProfileStore, play: (cue: Cue) => void = () 
      * nothing else between them they were the first thing on the screen — a table of
      * percentages where the screen is meant to open on the nest.
      */
-    surface.appendChild(buildTraitSlots(store, { scope: "hill", standalone: true }));
+    surface.appendChild(buildTraitSlots(store, { scope: "hill", standalone: true, play }));
     column.appendChild(surface);
 
     for (const horizon of HORIZONS) {
@@ -53,38 +53,33 @@ export function buildAnthill(store: ProfileStore, play: (cue: Cue) => void = () 
         ? granaryBand(horizon, store.granary(), profile.mycel, profile.colony, {
           onBuy: () => {
             if (!store.buyGranary()) return;
-            levelled.now(GRANARY);
             play("levelUp");
             render();
+            levelUp(room(GRANARY)?.querySelector(".pips"));
           },
         })
         : chamberBand(horizon, store, {
           onBuy: (ch) => {
             const shut = CHAMBERS.filter((c) => !store.chamberUnlocked(c.id));
             if (!store.buyChamber(ch.id)) return;
-            levelled.now(ch.id);
             play("levelUp");
+            render();
+            levelUp(room(ch.id)?.querySelector(".pips"));
             for (const c of shut) {
               if (!store.chamberUnlocked(c.id)) continue;
-              opened.now(c.id);
+              opens(room(c.id));
               play("unlock");
             }
-            render();
           },
         });
       if (band) column.appendChild(band);
     }
 
-    root.appendChild(column);
-    groupSections(root);
-    for (const band of Array.from(column.querySelectorAll<HTMLElement>("[data-chamber]"))) {
-      const id = band.dataset.chamber ?? "";
-      levelUp(band.querySelector(".pips"), levelled.since(id, LEVEL_UP_MS));
-      opens(band, opened.since(id, ROOM_OPENS_MS));
-    }
-  };
+    page.appendChild(column);
+    groupSections(page);
+  });
 
-  render();
+  drawWith(root, render);
   return root;
 }
 
@@ -105,11 +100,10 @@ function lockOver(need: ChamberDef): HTMLElement {
 }
 
 /** The room this one's third level has just opened: its lock goes, and it grows into what it is. */
-function opens(band: HTMLElement, since: number | null): void {
-  const head = band.querySelector<HTMLElement>(".hz-head"), card = band.querySelector<HTMLElement>(".hz-block");
-  const above = CHAMBERS[CHAMBERS.findIndex((c) => c.id === band.dataset.chamber) - 1];
-  if (since === null || !head || !card || !above) return;
-  band.style.setProperty("--since", `${Math.round(since)}ms`);
+function opens(band: HTMLElement | null): void {
+  const head = band?.querySelector<HTMLElement>(".hz-head"), card = band?.querySelector<HTMLElement>(".hz-block");
+  const above = CHAMBERS[CHAMBERS.findIndex((c) => c.id === band?.dataset.chamber) - 1];
+  if (!band || !head || !card || !above) return;
   band.style.setProperty("--head", `${head.offsetHeight}px`);
   band.style.setProperty("--card", `${card.offsetHeight}px`);
   const lock = el("div", "hz-unlock"), marks = el("span", "hz-locks");
@@ -118,6 +112,8 @@ function opens(band: HTMLElement, since: number | null): void {
   lock.append(marks, el("span", undefined, `${above.name} Lv ${CHAMBER_UNLOCK_AT}`));
   card.appendChild(lock);
   band.classList.add("opens");
+  // Over, it is a room like the others: what has played must not play again when the tab comes back.
+  setTimeout(() => { lock.remove(); band.classList.remove("opens"); }, ROOM_OPENS_MS);
 }
 
 interface BandHandlers { onBuy: (ch: ChamberDef) => void }
@@ -189,7 +185,7 @@ function bandHead(room: RoomId, name: string, does: string, level: number, max: 
     const img = el("img", cls);
     img.src = src;
     img.alt = "";
-    img.decoding = "async";
+    img.decoding = "sync";
     img.width = width;
     img.height = height;
     return img;
@@ -199,8 +195,9 @@ function bandHead(room: RoomId, name: string, does: string, level: number, max: 
   info.type = "button";
   info.setAttribute("aria-label", `What the ${name} does`);
   info.onclick = () => {
-    say(info, { title: name, body: does, over: `Level ${level} of ${max}`, colour: "var(--gold)", art: picture(roomArt[room], "hz-scene", 1400, 1120) },
-      () => info.focus({ preventScroll: true }));
+    const from = live(info);
+    say(from, { title: name, body: does, over: `Level ${level} of ${max}`, colour: "var(--gold)", art: picture(roomArt[room], "hz-scene", 1400, 1120) },
+      () => from.focus({ preventScroll: true }));
   };
   head.append(picture(chamberArt[room], "hz-art", 48, 48), el("b", "hz-nm", name), info);
   return head;

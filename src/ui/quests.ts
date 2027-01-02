@@ -9,7 +9,8 @@
  */
 import { groupSections } from "./groups";
 import type { ProfileStore, QuestState } from "../platform";
-import { el, levelRewardChip, redraw, screenEl, screenHeader } from "./chrome";
+import { el, levelRewardChip, screenEl, screenHeader } from "./chrome";
+import { live, redraw } from "./patch";
 import { collecting } from "./collect";
 import { icon } from "./icons";
 
@@ -18,11 +19,10 @@ export function buildQuests(
 ): HTMLElement {
   const root = screenEl("quests");
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const quests = store.dailyQuests();
     const profile = store.get();
-    redraw(root);
-    screenHeader(root, { title: "Colony", onBack });
+    screenHeader(page, { title: "Colony", onBack });
 
     const body = el("div", "screenbody sb-top");
     const list = el("div", "antscroll");
@@ -42,9 +42,9 @@ export function buildQuests(
     list.append(hero(), streakLine(profile.questStreak), dailyRow(quests));
 
     body.appendChild(list);
-    root.appendChild(body);
-    groupSections(root);
-  };
+    page.appendChild(body);
+    groupSections(page);
+  });
 
   /** Level badge, name, and the XP bar toward the next level. */
   const hero = (): HTMLElement => {
@@ -77,7 +77,7 @@ export function buildQuests(
       for (const level of unclaimed) {
         const chip = levelRewardChip(level);
         chip.onclick = () => {
-          const land = collecting(root, store), at = chip.getBoundingClientRect();
+          const land = collecting(root, store), at = live(chip).getBoundingClientRect();
           if (store.claimLevel(level)) {
             render();
             land(() => at);

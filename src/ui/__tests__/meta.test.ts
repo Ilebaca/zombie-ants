@@ -322,16 +322,15 @@ describe("anthill screen", () => {
     const hill = (royal: number) => {
       const s = store(100_000);
       for (let i = 0; i < royal; i++) s.buyChamber("royal");
-      let now = 5_000;
-      vi.spyOn(performance, "now").mockImplementation(() => now);
+      vi.useFakeTimers();
       const heard: string[] = [], root = buildAnthill(s, (cue) => heard.push(cue));
       const room = (id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-chamber="${id}"]`)!;
-      return { s, root, room, heard, later: (ms: number) => { now += ms; },
+      return { s, root, room, heard, later: (ms: number) => { vi.advanceTimersByTime(ms); },
         buy: (id: string) => { room(id).querySelector<HTMLButtonElement>(".buybtn")!.click(); } };
     };
     const rows = (root: HTMLElement): string[] =>
       Array.from(root.querySelectorAll<HTMLElement>(".lv-up"), (r) => r.closest<HTMLElement>("[data-chamber]")!.dataset.chamber!);
-    afterEach(() => { vi.restoreAllMocks(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it("fills the square that was bought, and runs its light over the levels there are", () => {
       const { root, room, buy } = hill(3);
@@ -346,16 +345,25 @@ describe("anthill screen", () => {
     });
 
     it("is not cut short by the next thing bought", () => {
-      const { root, room, buy, later } = hill(3);
+      const { s, root, room, buy, later } = hill(3);
       buy("royal");
+      const line = room("royal").querySelector(".lv-shine");
       later(300);
       buy("brood");
       expect(rows(root)).toEqual(["royal", "brood"]);
-      expect(room("royal").querySelector<HTMLElement>(".pips")!.style.getPropertyValue("--since")).toBe("300ms");
-      expect(room("brood").querySelector<HTMLElement>(".pips")!.style.getPropertyValue("--since")).toBe("0ms");
+      expect(room("royal").querySelector(".lv-shine"), "it began again").toBe(line);
       later(LEVEL_UP_MS - 300);
+      expect(rows(root), "it was left on, and would play again with the screen").toEqual(["brood"]);
+      expect(room("royal").querySelector(".lv-new, .lv-shine")).toBeNull();
+      // Two in one room: the first is full, and the second is the one that fills.
       buy("brood");
-      expect(rows(root), "it began again after it was over").toEqual(["brood"]);
+      later(100);
+      buy("brood");
+      expect(room("brood").querySelectorAll(".lv-shine")).toHaveLength(1);
+      const squares = Array.from(room("brood").querySelectorAll(".pip"), (p) => p.classList.contains("lv-new"));
+      expect([squares.filter(Boolean).length, squares.indexOf(true)]).toEqual([1, s.get().hill.brood! - 1]);
+      later(LEVEL_UP_MS);
+      expect(rows(root)).toEqual([]);
     });
 
     it("is heard, and so is the room that opens", () => {
@@ -381,19 +389,18 @@ describe("anthill screen", () => {
       later(500);
       buy("royal");
       expect(room("brood").className, "buying on cut it short").toContain("opens");
-      expect(room("brood").style.getPropertyValue("--since")).toBe("500ms");
-      later(ROOM_OPENS_MS);
-      buy("royal");
+      expect(room("brood").querySelector(".hz-unlock"), "it began again").toBe(lock);
+      later(ROOM_OPENS_MS - 500);
       expect(root.querySelector(".opens, .hz-unlock")).toBeNull();
     });
 
     it("is over when it says it is, starts as the locked room was, and is only for who wants movement", () => {
       const sheet = readFileSync(resolve(__dirname, "..", "level-up.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       const ends = (of: string): number => Math.max(...[...sheet.matchAll(
-        new RegExp(`animation: ${of}-[\\w-]+ (\\d+)ms[^;]*?(?:calc\\((?:var\\(--at\\) \\+ )?(\\d+)ms|var\\(--at\\))`, "g"))]
-        .map(([, lasts, after]) => Number(lasts) + Number(after ?? 0)));
+        new RegExp(`animation: ${of}-[\\w-]+ (\\d+)ms[^;]*?(?:calc\\(var\\(--at\\) \\+ (\\d+)ms|var\\(--at\\)| (\\d+)ms)`, "g"))]
+        .map(([, lasts, after, plain]) => Number(lasts) + Number(after ?? plain ?? 0)));
       expect(ends("lv")).toBe(LEVEL_UP_MS);
-      const begins = Number(/--at: calc\((\d+)ms/.exec(sheet)![1]), last = Number(/animation-delay: calc\(var\(--at\) \+ (\d+)ms/.exec(sheet)![1]);
+      const begins = Number(/--at: (\d+)ms/.exec(sheet)![1]), last = Number(/animation-delay: calc\(var\(--at\) \+ (\d+)ms/.exec(sheet)![1]);
       expect(begins + Math.max(ends("hz"), last + 320)).toBeLessThanOrEqual(ROOM_OPENS_MS);
       // The sound has its parts where the picture does.
       const after = (name: string): number => Number(new RegExp(`${name} [^;]*?var\\(--at\\) \\+ (\\d+)ms`).exec(sheet)![1]);

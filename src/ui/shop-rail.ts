@@ -13,9 +13,8 @@ export interface Rail {
 
 const TAP_PX = 8;
 
-export function buildRail(cards: readonly HTMLElement[]): Rail {
+export function buildRail(): Rail {
   const rail = el("div", "shoprail");
-  rail.append(...cards);
 
   // A mouse has no finger to pull with: it drags the row, and its wheel goes along it.
   let from: { x: number; left: number } | null = null, dragged = false;
@@ -45,5 +44,6 @@ export function buildRail(cards: readonly HTMLElement[]): Rail {
     rail.scrollLeft += e.deltaY;
   }, { passive: false });
 
-  return { el: rail, to: (card) => { rail.scrollLeft = (cards[card]?.offsetLeft ?? 0) - (cards[0]?.offsetLeft ?? 0); } };
+  const left = (card: number): number => (rail.children[card] as HTMLElement | undefined)?.offsetLeft ?? 0;
+  return { el: rail, to: (card) => { rail.scrollLeft = left(card) - left(0); } };
 }

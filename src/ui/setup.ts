@@ -33,6 +33,7 @@ import { say } from "./says";
 import { el, hudMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { showRewardReveal } from "./reward-reveal";
 import { icon } from "./icons";
+import { redraw } from "./patch";
 import { powerTag, updatePowerTag } from "./power-tag";
 
 /** What a match is built from. The setup screen is the only thing that writes it. */
@@ -224,21 +225,15 @@ export function buildSetup(o: SetupOptions): HTMLElement {
   };
 
   const render = (): void => {
-    head.replaceChildren();
-    screenHeader(head, {
+    redraw(head, (page) => screenHeader(page, {
       title: step === "shape" ? "Formation" : "Colony",
       onBack: () => (step === "shape" || o.climb ? o.onBack() : back()),
       backId: "setupBack",
-    });
+    }));
     tell.setAttribute("aria-label", `What the ${SPECIES[o.choices.species].name}'s ability does`);
-    label.replaceChildren();
-    // NO HEAD BESIDE THE NAME. It was there because a colony is a face everywhere else it
-    // is named — but the picture above the name is now that colony, at the size the art
-    // was painted for, so the little drawn head was the same fact twice on one line and
-    // the smaller of the two.
-    label.appendChild(el("span", "picktext", step === "shape"
+    redraw(label, (page) => page.append(el("span", "picktext", step === "shape"
       ? shapeName(o.choices.shape)
-      : SPECIES[o.choices.species].name));
+      : SPECIES[o.choices.species].name)));
     /*
      * THE BUTTON IS WHATEVER THE COLONY UNDER IT NEEDS — "play should just turn into
      * buying button. Same size and everything just with price."
@@ -248,33 +243,34 @@ export function buildSetup(o: SetupOptions): HTMLElement {
      * the PRICE on one they do not, and the way to the shop on the one colony mycelium
      * cannot buy at all (profile.canUnlock — premium is sold for money).
      */
-    go.replaceChildren();
-    go.classList.remove("off", "buycta");
     const id = o.choices.species;
-    if (step === "shape") {
-      go.textContent = "Next";
-      go.disabled = false;
-      go.removeAttribute("aria-label");
-    } else if (owns(id)) {
-      go.textContent = "Play";
-      go.disabled = false;
-      go.removeAttribute("aria-label");
-    } else if (o.profile.canUnlock(id)) {
-      const cost = SPECIES_UNLOCK[id];
-      const affordable = o.profile.get().mycel >= cost;
-      go.classList.add("buycta");
-      if (!affordable) go.classList.add("off");
-      const amount = resourcePrice(cost, !affordable);
-      amount.classList.add("ant-price");
-      go.append(hudMark("mycel", 22), amount);
-      go.disabled = !affordable;
-      go.setAttribute("aria-label", `Unlock ${SPECIES[id].name} for ${cost} mycelium`);
-    } else {
-      const product = productForSpecies(id);
-      go.textContent = product ? `Buy in shop · ${product.price}` : "In the shop";
-      go.disabled = !product || !o.onShop;
-      go.removeAttribute("aria-label");
-    }
+    redraw(go, (page) => {
+      page.classList.remove("off", "buycta");
+      if (step === "shape") {
+        page.textContent = "Next";
+        page.disabled = false;
+        page.removeAttribute("aria-label");
+      } else if (owns(id)) {
+        page.textContent = "Play";
+        page.disabled = false;
+        page.removeAttribute("aria-label");
+      } else if (o.profile.canUnlock(id)) {
+        const cost = SPECIES_UNLOCK[id];
+        const affordable = o.profile.get().mycel >= cost;
+        page.classList.add("buycta");
+        if (!affordable) page.classList.add("off");
+        const amount = resourcePrice(cost, !affordable);
+        amount.classList.add("ant-price");
+        page.append(hudMark("mycel", 22), amount);
+        page.disabled = !affordable;
+        page.setAttribute("aria-label", `Unlock ${SPECIES[id].name} for ${cost} mycelium`);
+      } else {
+        const product = productForSpecies(id);
+        page.textContent = product ? `Buy in shop · ${product.price}` : "In the shop";
+        page.disabled = !product || !o.onShop;
+        page.removeAttribute("aria-label");
+      }
+    });
     // A DEAD ARROW HAS TO LOOK DEAD. Clamping without this is a control that answers a
     // press by doing nothing, which is the one thing this app keeps being bitten by —
     // from the outside it is indistinguishable from a button that has stopped working.
@@ -505,7 +501,7 @@ function coverPane(id: SpeciesId, look: Look, locked: boolean): HTMLElement {
     // the same thing said twice to a screen reader (§ EVERY CONTROL SAYS WHAT IT IS).
     img.alt = "";
     img.setAttribute("aria-hidden", "true");
-    img.decoding = "async";
+    img.decoding = "sync";
     pane.appendChild(img);
   } else {
     pane.classList.add("plain");

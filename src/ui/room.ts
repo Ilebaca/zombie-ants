@@ -11,7 +11,8 @@ import type { ShapeId, SpeciesId } from "../engine";
 import { SPECIES_ORDER, chapterOf, faceOf } from "../platform";
 import { groundReady, setFactionColor } from "../render";
 import type { Online, Party, Person, ProfileStore } from "../platform";
-import { avatarFace, el, redraw, screenEl, screenHeader } from "./chrome";
+import { avatarFace, el, screenEl, screenHeader } from "./chrome";
+import { redraw } from "./patch";
 import { cutCoverFor } from "./covers";
 import { scoreline } from "./friends";
 import { groundFor } from "./regions";
@@ -56,7 +57,7 @@ export function buildRoom(o: RoomOptions): HTMLElement {
     const art = el("div", "rm-ant"), cover = cutCoverFor(species);
     if (cover) {
       const img = el("img");
-      img.src = cover; img.alt = ""; img.decoding = "async";
+      img.src = cover; img.alt = ""; img.decoding = "sync";
       art.appendChild(img);
     }
     box.append(name, art, el("div", "rm-species", SPECIES[species].name));
@@ -84,8 +85,6 @@ export function buildRoom(o: RoomOptions): HTMLElement {
     const { party } = online;
     const friend = party?.friend ?? { ...o.friend, power: 0, level: 0, ready: false };
     const here = party?.guest === "here", ready = !!party?.ready;
-    redraw(body);
-    redraw(foot);
 
     const me = profile.get(), rival = online.circle.friends.find((f) => f.id === friend.id);
     const seats = el("div", "rm-seats");
@@ -112,13 +111,13 @@ export function buildRoom(o: RoomOptions): HTMLElement {
     const ant = el("img", "rm-board"), cover = cutCoverFor(choices.species);
     if (cover) ant.src = cover;
     ant.alt = "";
-    body.append(seats, score,
+    redraw(body, (page) => page.append(seats, score,
       picker("rmAnt", "Your ant", SPECIES[choices.species].name, ant, species, mine.length,
         (by) => change(() => { choices.species = mine[species + by] ?? choices.species; })(), ready),
       picker("rmShape", "Formation", shapeName(choices.shape), board, shape, SHAPES.length,
-        (by) => change(() => { choices.shape = SHAPES[shape + by] ?? choices.shape; })(), ready));
+        (by) => change(() => { choices.shape = SHAPES[shape + by] ?? choices.shape; })(), ready)));
 
-    foot.append(el("p", "rm-says", party && !online.up ? "No connection. Trying again…" : line(party, friend.name, ready)), action(party, ready));
+    redraw(foot, (page) => page.append(el("p", "rm-says", party && !online.up ? "No connection. Trying again…" : line(party, friend.name, ready)), action(party, ready)));
   };
 
   const action = (party: Party | null, ready: boolean): HTMLElement => {

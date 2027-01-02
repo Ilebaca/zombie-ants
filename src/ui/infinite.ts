@@ -19,6 +19,7 @@ import { ClimbView, LAND_ROWS } from "../render";
 import { abilityArtFor } from "./abilityart";
 import { el } from "./chrome";
 import { icon } from "./icons";
+import { redraw } from "./patch";
 import { regionArt } from "./regions";
 import "./infinite.css";
 
@@ -221,12 +222,12 @@ export class InfiniteScreen {
       c.append(icon(name, 13), el("span", undefined, text));
       return c;
     };
-    this.chips.replaceChildren(
+    redraw(this.chips, (page) => page.append(
       ...(state.cool ? [chip("clock", `Lava rests ${state.cool}`, true)] : []),
       ...(state.shield ? [chip("defence", `Shield ${state.shield}`, true)] : []),
       ...(!state.cool && state.quake ? [chip("arrow-up", `Lava x2 for ${state.quake}`, false)] : []),
       ...(state.storm ? [chip("clock", `${INFINITE.stormSeconds}s moves ${state.storm}`, false)] : []),
-    );
+    ));
     const ready = climbReady(state);
     this.ability.classList.toggle("ready", ready);
     this.ability.classList.toggle("on", state.dug || state.shield > 0);

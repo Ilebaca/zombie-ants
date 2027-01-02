@@ -9,30 +9,33 @@ import "./level-up.css";
 /** All of it, in ms, and all of a room opening (level-up.css has the parts). */
 export const LEVEL_UP_MS = 1_050, ROOM_OPENS_MS = 1_900;
 
-/**
- * WHAT HAS JUST HAPPENED, AND HOW LONG AGO. A screen is drawn again by every purchase, and somebody
- * buying quickly must not cut short what the one before began: it goes on from where it was.
- */
-export function recently(): { now: (what: string) => void; since: (what: string, lasts: number) => number | null } {
-  const at = new Map<string, number>();
-  return {
-    now: (what) => { at.set(what, performance.now()); },
-    since: (what, lasts) => {
-      const ago = performance.now() - (at.get(what) ?? -Infinity);
-      return ago < lasts ? ago : null;
-    },
-  };
-}
+/** The squares that are moving, and what puts them to rest. */
+const moving = new WeakMap<HTMLElement, () => void>();
 
-/** Show the last of these squares as the one just bought. `row` is the squares, already drawn with it. */
-export function levelUp(row: HTMLElement | null, since: number | null): void {
-  const on = Array.from(row?.querySelectorAll<HTMLElement>(".on") ?? []), last = on[on.length - 1];
-  if (!row || !last || since === null) return;
+/**
+ * Show the last of these squares as the one just bought. A level bought on top of one that is still
+ * filling ends that one and starts its own. Over, nothing of it is left on the squares: an animation
+ * that is still on them plays again each time their screen comes back.
+ */
+export function levelUp(row: HTMLElement | null | undefined): void {
+  if (!row) return;
+  moving.get(row)?.();
+  const on = Array.from(row.querySelectorAll<HTMLElement>(".on")), last = on[on.length - 1];
+  if (!last) return;
   const line = el("i", "lv-shine");
   line.setAttribute("aria-hidden", "true");
   row.classList.add("lv-up");
-  row.style.setProperty("--since", `${Math.round(since)}ms`);
   row.style.setProperty("--share", String(on.length / row.childElementCount));
   last.classList.add("lv-new");
   row.appendChild(line);
+  const rest = (): void => {
+    clearTimeout(timer);
+    moving.delete(row);
+    line.remove();
+    last.classList.remove("lv-new");
+    row.classList.remove("lv-up");
+    row.style.removeProperty("--share");
+  };
+  const timer = setTimeout(rest, LEVEL_UP_MS);
+  moving.set(row, rest);
 }

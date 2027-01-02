@@ -25,8 +25,8 @@ import { shelfArt } from "./shelf";
 import { SPECIES_SCREEN_BACKGROUNDS, speciesCoverFor } from "./species-covers";
 import { buildRail } from "./shop-rail";
 import { buildTabs } from "./tabs";
-import type { Rail } from "./shop-rail";
 import { collecting } from "./collect";
+import { drawWith, live, redraw } from "./patch";
 import { traitEmblem } from "./trait-emblem";
 import { showRewardReveal } from "./reward-reveal";
 import "./shop.css";
@@ -64,15 +64,16 @@ const span = ([least, most]: readonly [number, number]): string => least === mos
 
 export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLElement {
   const root = screenEl("shop");
-  let tab: ShopTab = "resources", rail: Rail | null = null;
+  const rail = buildRail();
+  let tab: ShopTab = "resources";
   /** Guards against a second tap while a purchase is in flight. */
   let busy = false;
 
   const open = (next: ShopTab, card = ""): void => {
     tab = next;
     render();
-    const at = Array.from(rail?.el.children ?? []).findIndex((c) => (c as HTMLElement).dataset.product === card);
-    rail?.to(Math.max(0, at));
+    const at = Array.from(rail.el.children).findIndex((c) => (c as HTMLElement).dataset.product === card);
+    rail.to(Math.max(0, at));
   };
 
   /*
@@ -87,22 +88,18 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     { id: "chests", label: "Chests", mark: chestPicture("worker", "") },
     { id: "offers", label: "Offers", mark: hudMark("star", 26) },
   ], (id) => open(id), { label: "Parts of the shop" });
-  body.appendChild(tabs.el);
+  body.append(tabs.el, rail.el);
   if (!gateway.live) body.appendChild(el("p", "shopnote-test", "Test shop. Nothing is charged."));
   root.querySelector(".screentop")?.appendChild(coins);
   root.appendChild(body);
 
   const render = (): void => {
     tabs.set(tab);
-    // Whatever was bought, the row stays where it was.
-    const left = rail?.el.scrollLeft ?? 0, was = rail?.el;
-    rail = buildRail(shelf(tab));
-    if (was) was.replaceWith(rail.el); else tabs.el.after(rail.el);
-    rail.el.scrollLeft = left;
+    redraw(rail.el, (row) => row.append(...shelf(tab)));
     // How much there is to spend, where something is sold for it. Everything else here is money.
     const { honey } = store.get();
     coins.hidden = tab !== "chests";
-    coins.replaceChildren(hudMark("honey", 22), el("b", undefined, honey >= 10_000 ? compact(honey) : String(honey)));
+    redraw(coins, (chip) => chip.append(hudMark("honey", 22), el("b", undefined, honey >= 10_000 ? compact(honey) : String(honey))));
     coins.setAttribute("aria-label", `${honey} honey`);
   };
 
@@ -186,7 +183,7 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
     take.setAttribute("aria-label", "Daily gift");
     take.disabled = !ready;
     take.onclick = () => {
-      const land = collecting(root, store), from = holds.getBoundingClientRect();
+      const land = collecting(root, store), from = live(holds).getBoundingClientRect();
       if (!store.claimDailyGift()) return;
       render();
       land(() => from);
@@ -273,6 +270,6 @@ export function buildShop(store: ProfileStore, gateway: PurchaseGateway): HTMLEl
   };
 
   doors.set(root, (place) => open(PLACES[place].tab, PLACES[place].card));
-  render();
+  drawWith(root, render);
   return root;
 }

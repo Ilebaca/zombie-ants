@@ -1939,9 +1939,8 @@ war, and the store is emptied into the colony from the home screen.
 - **It is dug in the Anthill and collected on HOME.** The room belongs in the nest — it is
   the first level down, and it is *not* a chamber, because a chamber changes a match and
   this changes the colony between them. But a payout waiting behind two taps is a payout
-  nobody takes, so the pill sits directly under the figure it pays into. Collecting rebuilds
-  the top bar in place; rebuilding the screen would re-run the artwork and throw away the
-  deck's slide for one number.
+  nobody takes, so the pill sits directly under the figure it pays into. Collecting brings
+  the top bar up to date where it stands (A SCREEN CHANGES ONLY WHERE SOMETHING CHANGED).
 - **The pill always says something.** Full, it offers the store; filling, it states the
   rate. A control that reads as blank when there is nothing to take looks broken rather
   than patient — and a rate below one troop an hour is written as a fraction, or the first
@@ -4360,12 +4359,12 @@ war bed's drum kit, on the one moment a whole match was played for.
   cue table carries a waveform, a pitch and an envelope and nothing that could hold a
   filter, which is why `fanfare()` is BUILT rather than listed — the same reason the noise
   cues are. A phone with no biquad gets the notes unfiltered: thinner, never silent.
-- **It ARRIVES.** Three short notes climbing and one that lands, dotted so it reads as a
-  CALL rather than as a scale — and the landing is a CHORD, because one horn is a signal
-  and three are a celebration. It is the only thing in the file allowed past a second: it
-  plays over the winner's colour washing the whole board, and a shorter cue leaves the
-  finale in silence. Measured against the other cues in a browser: **−7.3 dBFS peak**,
-  beside `jackpot` at −6.5 and the match bed at −1.6.
+- **It ARRIVES.** Three short calls on one note, four chords climbing, and the last of them
+  held with a cymbal on it, a drum under each: about 2.3 s, −3.3 dBFS peak. It was one call of
+  four notes over in a second, and "add sound for finishing a game" was asked for with it there.
+- **A DEFEAT IS THE SAME HORNS GOING DOWN** (`lament`): three steps down to a low minor chord and
+  a slow drum, about 2.2 s, −5.1 dBFS. It is never a buzzer. Infinite ends with it too, and the
+  app stops the bed for it there as `finish` does for a match.
 - **THE BED STOPS BEFORE THE CUE, and that is `MatchScreen.finish`'s job.** A fanfare over
   a drum kit is two pieces of music at once and neither of them wins. What comes next is
   the app's: the menu bed on the way home (`clearMatch`), the war bed on the next match.
@@ -4775,10 +4774,9 @@ mine"; this answers the harder one — the browser deciding the save is disposab
   after it lands underneath them — which put the dismiss button behind the menu button,
   unreachable. `rebuildHomeBar` re-runs `syncFabs` for the same reason: collecting the
   granary or dismissing the guard changes the block's height.
-- **Home is a DECK slide, so it is rebuilt through `Deck.refresh`** when the persistence
-  answer lands. `show("home")` while home is already the slide on screen only moves the
-  rail and rebuilds nothing — and `refresh` is the one path a deck screen is ever rebuilt
-  by, which stops this becoming a second one.
+- **Home is a DECK slide, so it is brought up to date through `Deck.refresh`** when the
+  persistence answer lands. `show("home")` while home is already the slide on screen only moves
+  the rail — and `refresh` is the one path a deck screen is ever drawn again by.
 - **The screen leads with the FIX and puts the code second.** Installing is what saves an
   iPhone colony; the code is what saves it afterwards. The Share-sheet steps are spelled
   out because that is exactly where somebody gives up, and they are shown ONLY on the
@@ -4951,6 +4949,29 @@ screens, the species page — is still a page shown on top, and hides the deck w
 - **The screen the deck arrives on is REBUILT.** These screens read the profile: spend
   mycelium in the shop and the anthill two panels over is showing a stale balance. That is
   the same rule the router had — rebuild on entry — applied to a strip.
+
+## 9b. A screen changes only where something on it changed
+
+"It feels like it loads a new screen." It did: a tap threw the whole screen away and built another,
+so every picture was loaded again and every animation began again. `src/ui/patch.ts` is what
+replaced that, and every screen draws through it.
+
+- **`redraw(root, (page) => …)`**: the drawing function still says what the WHOLE screen looks like.
+  It fills `page`, which is never on show, and only what is different is put on the nodes that are
+  there. Append to `page`; find things and hang popups on `root`.
+- **A handler may be holding a node that was drawn and not needed.** `live(node)` is the one on the
+  screen. Anything a handler does to a node it captured goes through it.
+- **Give a node its press as `onclick` and the like**, never `addEventListener`: a listener cannot be
+  seen from outside, so it is not carried over. (A popup that is made new each time is fine.)
+- **A part with something in it to keep** (the trait slots, the granary pill, a deck slide) is drawn
+  with `drawWith(root, draw)`, and then draws itself where it stands instead of being replaced.
+  `Deck.refresh` does this for every slide, so arriving on a tab takes nothing down.
+- **Rows that come and go need a name**: `id`, or one of the `data-` names in `KEYS`.
+- **What a screen did not draw stays**: a popup, or a class that runs an animation. So whoever adds
+  one takes it off again (`levelUp`, `opens`), or it plays again with the screen.
+- **A page comes up with its pictures open** (`src/ui/pictures.ts`): what is there stays until they
+  are, and never for longer than `WAIT_MS`. `warm()` opens what the next tap is likely to show.
+- In a test, compare nodes with `===`. `toEqual` takes a node that only looks the same.
 
 ## 10. Staying identical to the legacy build
 

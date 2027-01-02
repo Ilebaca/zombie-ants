@@ -28,7 +28,8 @@ import {
   avatarName, avatarProgress, rankFace,
 } from "../platform";
 import type { ProfileStore } from "../platform";
-import { avatarFace, el, redraw, screenEl, screenHeader } from "./chrome";
+import { avatarFace, el, screenEl, screenHeader } from "./chrome";
+import { live, redraw } from "./patch";
 
 export interface AvatarPickerOptions {
   onBack: () => void;
@@ -161,10 +162,9 @@ export function buildAvatarPicker(
 ): HTMLElement {
   const root = screenEl("avatars");
 
-  const render = (): void => {
-    redraw(root);
+  const render = (): void => redraw(root, (page) => {
     const { has, of } = avatarProgress(store.avatars);
-    screenHeader(root, {
+    screenHeader(page, {
       title: "Avatars", onBack: opts.onBack,
       backId: "avBack",
     });
@@ -246,26 +246,23 @@ export function buildAvatarPicker(
      * path, takes it straight back down.
      */
     wrap.onclick = (e: Event): void => {
-      const target = e.target as Element | null;
+      const target = e.target as Element | null, faces = live(grid);
       const tile = target?.closest?.(".av-t") as HTMLButtonElement | null;
       const id = tile?.dataset.av ?? "";
       // A press on the page that is not a face at all puts the bubble away.
-      if (!tile || !id) { grid.querySelector(".av-hint")?.remove(); return; }
+      if (!tile || !id) { faces.querySelector(".av-hint")?.remove(); return; }
       if (store.hasAvatar(id)) {
-        // AND WEARING ONE PUTS IT AWAY BY REBUILDING, not by clearing it here. A second
-        // `remove()` on this branch was unreachable code dressed as a rule — `render()`
-        // throws the whole grid out and the bubble with it, and the mutation that deleted
-        // the line passed every test (the ability card's clock guard, again).
         // THE DEFAULT IS STORED BY CLEARING THE FIELD, never by writing its id — the
         // same rule wearing a basic look follows. "Has not chosen" and "chose the one
         // every colony starts with" look identical on screen, and two ways to spell
         // one state is two states to keep in step.
         if (!store.wearAvatar(id === DEFAULT_AVATAR ? null : id)) return;
+        faces.querySelector(".av-hint")?.remove();
         opts.onChanged?.();
         render();
         return;
       }
-      showHint(grid, tile, route(id).how);
+      showHint(faces, tile, route(id).how);
     };
 
     /**
@@ -281,8 +278,8 @@ export function buildAvatarPicker(
     wrap.appendChild(el("div", "av-note", note));
 
     body.appendChild(wrap);
-    root.appendChild(body);
-  };
+    page.appendChild(body);
+  });
 
   render();
   return root;

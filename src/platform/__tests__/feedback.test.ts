@@ -122,7 +122,8 @@ afterEach(() => vi.useRealTimers());
 const CUES: Cue[] = [
   "tap", "move", "travel", "fight", "destroy", "blow", "cast-fire", "cast-venom", "cast-swarm", "cast-fortify",
   "cast-leaf", "cast-bud", "cast-flee", "cast-tunnel", "hive", "endTurn",
-  "win", "lose", "claim", "collect", "deny", "levelUp", "unlock", "hatch", "prize", "jackpot",
+  "win", "lose", "claim", "collect", "deny", "levelUp", "unlock", "equip", "unequip",
+  "hatch", "prize", "jackpot",
 ];
 
 describe("before the first gesture", () => {
@@ -180,14 +181,14 @@ describe("before the first gesture", () => {
  * row clears — on the one moment a whole match was played for.
  */
 describe("the end of a match", () => {
-  const win = (full = true) => {
+  const win = (full = true, cue: Cue = "win") => {
     const fake = fakeAudio("running", full);
     const fb = new WebFeedback(() => fake.ctx as unknown as AudioContext, () => {});
     fb.unlock();
     fake.started.length = 0;
     fake.freqs.length = 0;
     fake.nodes.filters = 0;
-    fb.play("win");
+    fb.play(cue);
     return fake;
   };
 
@@ -220,11 +221,26 @@ describe("the end of a match", () => {
     expect(new Set(landing.map((n) => n.f)).size).toBeGreaterThanOrEqual(3);
   });
 
-  it("is a phrase, not a chord — the notes are spaced across a second", () => {
-    const { started } = win();
-    const span = Math.max(...started) - Math.min(...started);
-    expect(span, "every note started together").toBeGreaterThan(0.2);
-    expect(span, "the call runs longer than the wash it plays over").toBeLessThan(1.2);
+  /** Both were over in half a second or so, and were asked for as if neither was there. */
+  it.each(["win", "lose"] as const)("is a whole phrase for a %s, with a drum under it", (cue) => {
+    const fake = win(true, cue), at = fake.started, notes = phrase(fake);
+    const span = Math.max(...at) - Math.min(...at);
+    expect(span, "every note started together").toBeGreaterThan(1);
+    expect(span, "it is still starting when the card is up").toBeLessThan(1.5);
+    expect(new Set(notes.map((n) => Math.round(n.t * 100))).size).toBeGreaterThanOrEqual(4);
+    const last = Math.max(...notes.map((n) => n.t));
+    expect(new Set(notes.filter((n) => n.t === last).map((n) => n.f)).size, "it does not end on a chord").toBeGreaterThanOrEqual(4);
+    expect(notes.filter((n) => n.f === 130), "no drum").not.toHaveLength(0);
+  });
+
+  /** Told apart without looking: one climbs to where it ends, and the other goes down to it. */
+  it("goes up for a win and down for a defeat", () => {
+    const top = (cue: Cue, last: boolean): number => {
+      const notes = phrase(win(true, cue)), at = notes.map((n) => n.t), edge = last ? Math.max(...at) : Math.min(...at);
+      return Math.max(...notes.filter((n) => n.t === edge).map((n) => n.f));
+    };
+    expect(top("win", true)).toBeGreaterThan(top("win", false) * 2);
+    expect(top("lose", true)).toBeLessThan(top("lose", false));
   });
 
   /**
@@ -242,19 +258,6 @@ describe("the end of a match", () => {
     const { started, nodes } = win(false);
     expect(nodes.filters).toBe(0);
     expect(started.length, "a device without a filter went silent").toBeGreaterThan(4);
-  });
-
-  // A defeat is disappointing, not triumphant: it must not be the same phrase.
-  it("does not play the fanfare for a defeat", () => {
-    const fake = fakeAudio("running", true);
-    const fb = new WebFeedback(() => fake.ctx as unknown as AudioContext, () => {});
-    fb.unlock();
-    fake.started.length = 0;
-    fb.play("lose");
-    const lost = fake.started.length;
-    fake.started.length = 0;
-    fb.play("win");
-    expect(fake.started.length, "a loss sounds like a win").toBeGreaterThan(lost);
   });
 });
 
@@ -330,6 +333,23 @@ describe("the cues themselves", () => {
       fb.play(c);
       expect(started.length, `${c} made no sound`).toBeGreaterThan(before);
     }
+  });
+
+  /** A trait going in rises and one coming out falls, so the two are told apart with the eyes shut. */
+  it("says a trait going in and coming out differently", () => {
+    const heard = (cue: Cue): number[] => {
+      const { ctx, freqs } = fakeAudio("running", true);
+      const fb = new WebFeedback(() => ctx as unknown as AudioContext, () => {});
+      fb.unlock();
+      fb.setMusicEnabled(false);
+      const before = freqs.length;
+      fb.play(cue);
+      return freqs.slice(before);
+    };
+    const on = heard("equip"), off = heard("unequip");
+    expect(on).toEqual([...on].sort((a, b) => a - b));
+    expect(off).toEqual([...off].sort((a, b) => b - a));
+    expect(on.length).toBeGreaterThan(off.length);
   });
 
   /** A level is steps up and then bells, and a room opening comes after them, not on top. */

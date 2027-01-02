@@ -6,7 +6,8 @@
  */
 import { WEEKEND_STEPS, weekendAt, weekendOwed } from "../platform";
 import type { ProfileStore } from "../platform";
-import { el, hudMark, redraw, screenEl, screenHeader } from "./chrome";
+import { el, hudMark, screenEl, screenHeader } from "./chrome";
+import { live, redraw } from "./patch";
 import { collecting } from "./collect";
 import { icon } from "./icons";
 import { rewardChips } from "./questcard";
@@ -25,10 +26,9 @@ export interface WeekendOptions { onBack: () => void; onPlay: () => void }
 export function buildWeekend(store: ProfileStore, opts: WeekendOptions): HTMLElement {
   const root = screenEl("weekend");
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const held = store.weekend(), event = weekendAt(), owed = weekendOwed(held);
-    redraw(root);
-    screenHeader(root, { title: "Wild Weekend", onBack: opts.onBack });
+    screenHeader(page, { title: "Wild Weekend", onBack: opts.onBack });
     const body = el("div", "screenbody sb-top"), list = el("div", "antscroll");
 
     const poster = el("div", "panel-group wk-poster");
@@ -69,7 +69,7 @@ export function buildWeekend(store: ProfileStore, opts: WeekendOptions): HTMLEle
       if (step instanceof HTMLButtonElement) {
         step.type = "button";
         step.onclick = () => {
-          const land = collecting(root, store), at = pay.getBoundingClientRect();
+          const land = collecting(root, store), at = live(pay).getBoundingClientRect();
           if (!store.claimWeekend(i)) return;
           render();
           land(() => at);
@@ -86,8 +86,8 @@ export function buildWeekend(store: ProfileStore, opts: WeekendOptions): HTMLEle
     play.onclick = opts.onPlay;
 
     body.append(list, play);
-    root.appendChild(body);
-  };
+    page.appendChild(body);
+  });
 
   render();
   return root;

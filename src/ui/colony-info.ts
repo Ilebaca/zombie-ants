@@ -6,6 +6,7 @@ import { abilityArtFor } from "./abilityart";
 import { cardArt } from "./cards";
 import { el } from "./chrome";
 import { icon } from "./icons";
+import { whenDrawn } from "./pictures";
 import { combatStatIcon } from "./trait-emblem";
 import { traitPopupHost } from "./trait-popovers";
 import "./colony-info.css";
@@ -80,6 +81,9 @@ export function showColonyInfo(owner: HTMLElement, id: SpeciesId, level: number,
   };
   // Hardware Back and a change of screen close it the way they close every other popup.
   layer.addEventListener("dismiss-trait-popup", dismiss);
-  traitPopupHost(owner).appendChild(layer);
-  close.focus({ preventScroll: true });
+  whenDrawn(layer, () => {
+    if (!owner.isConnected) return;
+    traitPopupHost(owner).appendChild(layer);
+    close.focus({ preventScroll: true });
+  });
 }

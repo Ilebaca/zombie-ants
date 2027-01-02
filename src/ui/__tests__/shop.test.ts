@@ -10,6 +10,8 @@
  * the screen a gateway that behaves that way — which is also the proof that swapping in
  * RevenueCat needs no change here.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHESTS, DAILY_GIFT, DemoGateway, MemoryStore, ProfileStore, SHOP_PRODUCTS, TRAIT_TIER, TRAIT_TIERS, productById, savingOf,
@@ -319,6 +321,13 @@ describe("the row", () => {
 });
 
 describe("a chest", () => {
+  /** A share of a row that shrinks to fit is a trait narrower than its name, and names on top of each other. */
+  it("gives its traits the whole row to take a share of", () => {
+    const css = readFileSync(resolve(__dirname, "..", "chest-open.css"), "utf8");
+    expect(css).toMatch(/\.co-trait \{[^}]*width: min\(30%/);
+    expect(css).toMatch(/\.co-traits \{[^}]*[ ;]width: 100%;/);
+  });
+
   const rich = (honey = 5000): ProfileStore => {
     const s = store();
     s.update((p) => { p.honey = honey; p.colony = 5000; });

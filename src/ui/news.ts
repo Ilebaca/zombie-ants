@@ -18,7 +18,8 @@ import { agoOf, newsFeed } from "../platform";
 import type { NewsArt, NewsPost, ProfileStore } from "../platform";
 import { createGame } from "../engine";
 import { drawSnapshot } from "../render";
-import { el, redraw, screenEl, screenHeader } from "./chrome";
+import { el, screenEl, screenHeader } from "./chrome";
+import { redraw } from "./patch";
 import { icon } from "./icons";
 
 const TAG_LABEL: Record<NewsPost["tag"], string> = {
@@ -35,12 +36,11 @@ export function buildNews(store: ProfileStore, onBack: () => void): HTMLElement 
   // before it has told them anything.
   let open = posts[0]?.id ?? "";
 
-  const render = (): void => {
-    redraw(root);
+  const render = (): void => redraw(root, (page) => {
     // Whatever is open has been read, the post that stands open on arrival included.
     if (open) store.readPost(open);
     const read = store.postsRead();
-    screenHeader(root, { title: "News", onBack });
+    screenHeader(page, { title: "News", onBack });
 
     const body = el("div", "screenbody sb-top");
     const list = el("div", "newswrap");
@@ -57,8 +57,8 @@ export function buildNews(store: ProfileStore, onBack: () => void): HTMLElement 
       }));
     }
     body.appendChild(list);
-    root.appendChild(body);
-  };
+    page.appendChild(body);
+  });
 
   render();
   // Read on arrival. The badge is about posts the player has not SEEN, and they are

@@ -13,6 +13,8 @@
  * vertical is yours, horizontal is mine.
  */
 
+import { drawAgain } from "./patch";
+
 /**
  * How far a finger must travel before the deck decides whose gesture this is.
  *
@@ -147,9 +149,14 @@ export class Deck<T extends string> {
     if (changed || !animate) this.arrive();
   }
 
-  /** Rebuild one screen in place — they read the profile, which changes under them. */
+  /**
+   * Bring one screen up to date — they read the profile, which changes under them. It is drawn
+   * again where it stands, because this runs as the screen slides in: what is thrown away there is
+   * loaded again in front of the player.
+   */
   refresh(id: T): void {
-    this.slots.get(id)?.replaceChildren(this.build(id));
+    const slot = this.slots.get(id);
+    if (!drawAgain(slot?.firstElementChild)) slot?.replaceChildren(this.build(id));
   }
 
   private arrive(): void {

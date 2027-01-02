@@ -15,7 +15,8 @@
 import { groupSections } from "./groups";
 import { BUILD, FAQ, SUPPORT_EMAIL, TICKET_KINDS, TICKET_MAX, mailLink } from "../platform";
 import type { ProfileStore, SupportGateway, TicketKind } from "../platform";
-import { answer, el, redraw, screenEl, screenHeader } from "./chrome";
+import { answer, el, screenEl, screenHeader } from "./chrome";
+import { live, redraw } from "./patch";
 import { icon } from "./icons";
 import { displayReport } from "./display-report";
 
@@ -26,13 +27,10 @@ export function buildSupport(
   /** Which answer is open. One at a time — an accordion of eight open answers is a page. */
   let openQ = -1;
   let kind: TicketKind = "bug";
-  /** Kept across renders: choosing a subject must not wipe what has been typed. */
-  let draft = "";
 
-  const render = (): void => {
+  const render = (): void => redraw(root, (page) => {
     const profile = store.get();
-    redraw(root);
-    screenHeader(root, { title: "Support", onBack });
+    screenHeader(page, { title: "Support", onBack });
 
     const body = el("div", "screenbody sb-top");
     const wrap = el("div", "spwrap");
@@ -65,8 +63,6 @@ export function buildSupport(
       chip.dataset.kind = k.id;
       chip.append(icon(k.icon, 14), el("span", undefined, k.label));
       chip.onclick = () => {
-        // Read the box back first: choosing a subject must not throw away the message.
-        draft = root.querySelector<HTMLTextAreaElement>("#spText")?.value ?? draft;
         kind = k.id;
         render();
       };
@@ -78,7 +74,6 @@ export function buildSupport(
     box.id = "spText";
     box.rows = 4;
     box.maxLength = TICKET_MAX;
-    box.value = draft;
     box.placeholder = kind === "bug"
       ? "What happened, and what were you doing when it did?"
       : kind === "idea" ? "What would you like to see?" : "What do you need a hand with?";
@@ -88,9 +83,9 @@ export function buildSupport(
     const send = el("button", "cta spsend", "Send");
     send.id = "spSend";
     send.onclick = () => {
-      const ticket = store.fileTicket(kind, box.value, gateway);
-      if (!ticket) { answer(send, "Write something first"); box.focus(); return; }
-      draft = "";
+      const written = live(box), ticket = store.fileTicket(kind, written.value, gateway);
+      if (!ticket) { answer(send, "Write something first"); written.focus(); return; }
+      written.value = "";
       // Kept first, THEN the mail app. If the link does not open — a browser with no mail
       // handler — the message is still saved rather than gone.
       openMail(mailLink(ticket));
@@ -194,9 +189,9 @@ export function buildSupport(
     wrap.appendChild(diagnostics);
 
     body.appendChild(wrap);
-    root.appendChild(body);
-    groupSections(root);
-  };
+    page.appendChild(body);
+    groupSections(page);
+  });
 
   render();
   return root;

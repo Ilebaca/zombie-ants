@@ -22,6 +22,7 @@ import type { Cue, Feedback, HatchPrize, ProfileStore } from "../platform";
 import { TIER_IDS } from "../engine";
 import { el, resourceMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
+import { redraw } from "./patch";
 import { buildOdds } from "./odds";
 import { buildRewardReveal, hatchReward } from "./reward-reveal";
 import LARVA_ART from "./backdrops/larva.webp";
@@ -113,9 +114,8 @@ export function buildHatch(store: ProfileStore, opts: HatchOptions): HTMLElement
   /** True while the larva is wriggling: the button must not be tapped twice into one roll. */
   let busy = false;
 
-  const render = (): void => {
-    root.replaceChildren();
-    screenHeader(root, {
+  const draw = (page: HTMLElement): void => {
+    screenHeader(page, {
       title: "Lucky hatch", onBack: opts.onBack,
       backId: "hatchBack",
     });
@@ -127,7 +127,11 @@ export function buildHatch(store: ProfileStore, opts: HatchOptions): HTMLElement
     wrap.append(purse(), trade(), stage(), foot(), odds());
 
     body.appendChild(wrap);
-    root.appendChild(body);
+    page.appendChild(body);
+  };
+
+  const render = (): void => {
+    redraw(root, draw);
 
     // THE PRIZE IS OVER THE SCREEN, AND IT RIDES INSIDE IT. Appended to `root` rather
     // than to the body, so leaving the hatch takes the pop-up with it — a full-screen
@@ -141,6 +145,7 @@ export function buildHatch(store: ProfileStore, opts: HatchOptions): HTMLElement
     // screen rather than the card, because the card is the thing that is trapped.
     const up = !busy && revealedPrizes().length > 0;
     root.classList.toggle("popped", up);
+    root.querySelector("#hatchPop")?.remove();
     if (up) root.appendChild(popup());
   };
 
@@ -254,7 +259,7 @@ export function buildHatch(store: ProfileStore, opts: HatchOptions): HTMLElement
     // so a name here is the same fact a third time (§ EVERY CONTROL SAYS WHAT IT IS).
     img.alt = "";
     img.setAttribute("aria-hidden", "true");
-    img.decoding = "async";
+    img.decoding = "sync";
     return img;
   };
 
