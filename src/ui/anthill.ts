@@ -14,7 +14,7 @@ import { groupSections } from "./groups";
 import { chamberCost } from "../engine";
 import { granaryHourPct } from "../platform";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, GRANARY_MAX, HORIZONS, compact } from "../platform";
-import type { ChamberDef, GranaryState, Horizon, ProfileStore } from "../platform";
+import type { ChamberDef, Cue, GranaryState, Horizon, ProfileStore } from "../platform";
 import { buyButton, el, pips, redraw, screenEl, screenHeader } from "./chrome";
 import { icon } from "./icons";
 import { LEVEL_UP_MS, ROOM_OPENS_MS, levelUp, recently } from "./level-up";
@@ -26,7 +26,7 @@ const GRANARY = "granary";
 const GRANARY_SAYS = "Your colony grows by itself, even when you are not playing, and each level makes it grow faster. "
   + "Collect the new ants on the home screen. It stops when 5% of your colony is waiting there.";
 
-export function buildAnthill(store: ProfileStore): HTMLElement {
+export function buildAnthill(store: ProfileStore, play: (cue: Cue) => void = () => {}): HTMLElement {
   const root = screenEl("anthill");
   const levelled = recently(), opened = recently();
 
@@ -53,6 +53,7 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
           onBuy: () => {
             if (!store.buyGranary()) return;
             levelled.now(GRANARY);
+            play("levelUp");
             render();
           },
         })
@@ -61,7 +62,12 @@ export function buildAnthill(store: ProfileStore): HTMLElement {
             const shut = CHAMBERS.filter((c) => !store.chamberUnlocked(c.id));
             if (!store.buyChamber(ch.id)) return;
             levelled.now(ch.id);
-            for (const c of shut) if (store.chamberUnlocked(c.id)) opened.now(c.id);
+            play("levelUp");
+            for (const c of shut) {
+              if (!store.chamberUnlocked(c.id)) continue;
+              opened.now(c.id);
+              play("unlock");
+            }
             render();
           },
         });

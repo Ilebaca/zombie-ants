@@ -21,7 +21,7 @@ import {
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
 import { buildAnthill } from "../anthill";
-import { CHAMBERS, CHAMBER_UNLOCK_AT } from "../../platform";
+import { CHAMBERS, CHAMBER_UNLOCK_AT, UNLOCK_PARTS } from "../../platform";
 import { buildProfile } from "../profile";
 import { clockOf, colonyBanner, granaryPill } from "../chrome";
 import { LEVEL_MAX, buildAntarium, levelOf } from "../antarium";
@@ -322,9 +322,9 @@ describe("anthill screen", () => {
       for (let i = 0; i < royal; i++) s.buyChamber("royal");
       let now = 5_000;
       vi.spyOn(performance, "now").mockImplementation(() => now);
-      const root = buildAnthill(s);
+      const heard: string[] = [], root = buildAnthill(s, (cue) => heard.push(cue));
       const room = (id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-chamber="${id}"]`)!;
-      return { s, root, room, later: (ms: number) => { now += ms; },
+      return { s, root, room, heard, later: (ms: number) => { now += ms; },
         buy: (id: string) => { room(id).querySelector<HTMLButtonElement>(".buybtn")!.click(); } };
     };
     const rows = (root: HTMLElement): string[] =>
@@ -356,6 +356,17 @@ describe("anthill screen", () => {
       expect(rows(root), "it began again after it was over").toEqual(["brood"]);
     });
 
+    it("is heard, and so is the room that opens", () => {
+      const { heard, buy, root } = hill(CHAMBER_UNLOCK_AT - 2);
+      expect(heard).toEqual([]);
+      buy("royal");
+      expect(heard).toEqual(["levelUp"]);
+      buy("royal");
+      expect(heard.splice(0)).toEqual(["levelUp", "levelUp", "unlock"]);
+      root.querySelector<HTMLButtonElement>('[data-chamber="granary"] .buybtn')!.click();
+      expect(heard).toEqual(["levelUp"]);
+    });
+
     it("opens the room under it from the lock it was, once", () => {
       const { root, room, buy, later } = hill(CHAMBER_UNLOCK_AT - 1);
       const said = room("brood").textContent;
@@ -382,6 +393,10 @@ describe("anthill screen", () => {
       expect(ends("lv")).toBe(LEVEL_UP_MS);
       const begins = Number(/--at: calc\((\d+)ms/.exec(sheet)![1]), last = Number(/animation-delay: calc\(var\(--at\) \+ (\d+)ms/.exec(sheet)![1]);
       expect(begins + Math.max(ends("hz"), last + 320)).toBeLessThanOrEqual(ROOM_OPENS_MS);
+      // The sound has its parts where the picture does.
+      const after = (name: string): number => Number(new RegExp(`${name} [^;]*?var\\(--at\\) \\+ (\\d+)ms`).exec(sheet)![1]);
+      expect([begins, begins + after("hz-sprung"), begins + after("hz-card-in")])
+        .toEqual([UNLOCK_PARTS.rattle, UNLOCK_PARTS.spring, UNLOCK_PARTS.room].map((t) => t * 1000));
       const tall = /\.hz-lock \{[^}]*min-height: (\d+px)/.exec(readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8"))![1]!;
       expect(sheet).toContain(`@keyframes hz-card-in { from { height: ${tall}; }`);
       expect(/\.opens \.hz-unlock \{[^}]*\sheight: (\d+px)/.exec(sheet)![1]).toBe(tall);
@@ -1113,8 +1128,10 @@ describe("species page", () => {
 
   it("buys all three gains together and rerenders the price, balance and squares", () => {
     const s = store(500, researchCost(0));
-    const root = openPage(s);
+    const heard: string[] = [];
+    const root = buildSpeciesPage(s, { species: "fire", onBack: () => {}, play: (cue) => heard.push(cue) });
     click(root.querySelector("#spgUpgrade"));
+    expect(heard).toEqual(["levelUp"]);
     expect(s.get().research.fire?.level).toBe(1);
     expect(s.get().pheromone).toBe(0);
     expect(s.get().mycel).toBe(500);

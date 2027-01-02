@@ -71,6 +71,7 @@ export {
 } from "./granary";
 export type { GranaryLevel } from "./granary";
 export { SilentFeedback, WebFeedback, makeFeedback } from "./feedback";
+export { UNLOCK_PARTS } from "./feedback";
 export type { Cue, Feedback, Track } from "./feedback";
 export {
   FUSE_COST, FUSE_DEALS, FUSE_FUEL, LARVA_MYCEL, fuseDeal, nextTier,

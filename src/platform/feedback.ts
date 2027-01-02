@@ -42,6 +42,8 @@ export type Cue =
   | "claim"      // a reward collected: quest, road, granary, gift
   | "collect" // crystals, mycelium, larva or honey credited to the purse
   | "deny"       // a tap the game refused
+  | "levelUp"    // a level bought: the square filling, and then the light going across
+  | "unlock"     // a room of the Anthill opening: the lock rattles, springs, and the room is there
   // THE HATCH IS THREE CUES, NOT ONE, and that is the point of it. The whole feature is a
   // moment (PROJECT_GUIDE.md — the lucky hatch): the egg gives way, and then the TIER arrives
   // before the trait is named. The colour says it and so should the sound — a mythic that
@@ -100,6 +102,12 @@ export interface Feedback {
   close(): void;
 }
 
+/**
+ * WHEN THE PARTS OF `unlock` ARE HEARD, in seconds from the press. They are the moments of the
+ * animation it goes with (ui/level-up.css), and a test holds the two together.
+ */
+export const UNLOCK_PARTS = { rattle: 0.45, spring: 0.85, room: 1.2 } as const;
+
 /** Milliseconds of vibration per cue. Zero means this cue does not buzz. */
 const BUZZ: Record<Cue, number | number[]> = {
   tap: 0,                 // far too often to be anything but irritating
@@ -123,6 +131,10 @@ const BUZZ: Record<Cue, number | number[]> = {
   claim: 14,
   collect: 14,
   deny: [8, 30, 8],
+  levelUp: 16,
+  // The press, the rattle, and then the lock giving: a second buzz replaces the first, so the
+  // level's own is in here too.
+  unlock: [16, 434, 10, 50, 10, 50, 10, 270, 45],
   hatch: [10, 40, 16],
   prize: 22,
   // Long, and in three: the buzz is the other half of saying this one is rare.
@@ -189,6 +201,29 @@ const VOICES: Record<Exclude<Cue, `cast-${string}`>, Voice[]> = {
   ],
   // Flat and short. A refusal should be felt and forgotten, not announced.
   deny: [{ type: "square", from: 160, to: 120, dur: 0.09, gain: 0.192 }],
+  // IT FILLS, AND THEN IT SHINES: four steps up while the square does (380 ms), and four small bells
+  // over them while the light crosses the levels. Steps and not one slide, which was over in half the
+  // time: a note here falls away at once, so what lasts has to be played again.
+  levelUp: [
+    { type: "triangle", from: 392, to: 392, dur: 0.18, gain: 0.26 },
+    { type: "triangle", from: 523, to: 523, dur: 0.18, gain: 0.26, at: 0.1 },
+    { type: "triangle", from: 659, to: 659, dur: 0.18, gain: 0.27, at: 0.2 },
+    { type: "triangle", from: 784, to: 784, dur: 0.3, gain: 0.28, at: 0.3 },
+    { type: "sine", from: 1046, to: 1046, dur: 0.26, gain: 0.24, at: 0.42 },
+    { type: "sine", from: 1318, to: 1318, dur: 0.26, gain: 0.22, at: 0.54 },
+    { type: "sine", from: 1568, to: 1568, dur: 0.28, gain: 0.2, at: 0.66 },
+    { type: "sine", from: 2093, to: 2093, dur: 0.5, gain: 0.18, at: 0.78 },
+  ],
+  // The rattle and the clack are noise (`unlatch`). What is a pitch is the ring of the shackle and
+  // then the room itself, a warm chord that opens upward as the card does.
+  unlock: [
+    { type: "triangle", from: 1568, to: 1976, dur: 0.22, gain: 0.26, at: UNLOCK_PARTS.spring },
+    { type: "sine", from: 196, to: 262, dur: 0.5, gain: 0.2, at: UNLOCK_PARTS.room },
+    { type: "triangle", from: 523, to: 523, dur: 0.75, gain: 0.18, at: UNLOCK_PARTS.room },
+    { type: "triangle", from: 659, to: 659, dur: 0.72, gain: 0.16, at: UNLOCK_PARTS.room + 0.09 },
+    { type: "triangle", from: 784, to: 784, dur: 0.7, gain: 0.16, at: UNLOCK_PARTS.room + 0.18 },
+    { type: "triangle", from: 1046, to: 1046, dur: 0.85, gain: 0.18, at: UNLOCK_PARTS.room + 0.27 },
+  ],
   // The shell giving way: a snap (built as noise below) with a low body under it. Not a
   // note going up — nothing has been revealed yet, and a rising figure here would answer
   // the question the next half-second is supposed to be asking.
@@ -1260,6 +1295,15 @@ export class WebFeedback implements Feedback {
     }
   }
 
+  /** A lock shaken, six small knocks of metal, and then its shackle let go with one clack. */
+  private unlatch(ctx: AudioContext, out: AudioNode, at: number): void {
+    for (let i = 0; i < 6; i++) {
+      this.tick(ctx, out, at + UNLOCK_PARTS.rattle + i * 0.06, i % 2 ? 2300 : 2900, 0.035, 1.5, 5);
+    }
+    this.tick(ctx, out, at + UNLOCK_PARTS.spring, 3400, 0.05, 2.6, 3, 1500);
+    this.tick(ctx, out, at + UNLOCK_PARTS.spring, 420, 0.09, 2.2, 1.4, 180);
+  }
+
   private crack(ctx: AudioContext, out: AudioNode, at: number, size: number): void {
     const rand = this.rand;
     this.tick(ctx, out, at, 1400 * size, 0.07 * size, 3.4, 0.7, 200 * size);
@@ -1385,6 +1429,7 @@ export class WebFeedback implements Feedback {
       // The shell breaking is a snap, like a twig — the note in the table is the body
       // under it, not the break itself.
       else if (cue === "hatch") this.crack(ctx, master, now, 0.55);
+      else if (cue === "unlock") this.unlatch(ctx, master, now);
       // The one cue that is a whole phrase, and the only one that earns it.
       else if (cue === "win") this.fanfare(ctx, master, now);
       if (isCast(cue)) { this.cast(ctx, master, now, cue); return; }

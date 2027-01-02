@@ -11,7 +11,7 @@
  *   - muted means silent, and it must still buzz if haptics are on, and the reverse.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { SilentFeedback, WebFeedback } from "../feedback";
+import { SilentFeedback, UNLOCK_PARTS, WebFeedback } from "../feedback";
 import type { Cue } from "../feedback";
 
 /**
@@ -122,7 +122,7 @@ afterEach(() => vi.useRealTimers());
 const CUES: Cue[] = [
   "tap", "move", "travel", "fight", "destroy", "blow", "cast-fire", "cast-venom", "cast-swarm", "cast-fortify",
   "cast-leaf", "cast-bud", "cast-flee", "cast-tunnel", "hive", "endTurn",
-  "win", "lose", "claim", "collect", "deny",
+  "win", "lose", "claim", "collect", "deny", "levelUp", "unlock", "hatch", "prize", "jackpot",
 ];
 
 describe("before the first gesture", () => {
@@ -330,6 +330,26 @@ describe("the cues themselves", () => {
       fb.play(c);
       expect(started.length, `${c} made no sound`).toBeGreaterThan(before);
     }
+  });
+
+  /** A level is steps up and then bells, and a room opening comes after them, not on top. */
+  it("climbs for a level, and rings the lock and the room after the press", () => {
+    const heard = (cue: Cue) => {
+      const { ctx, started, freqs } = fakeAudio("running", false);
+      const fb = new WebFeedback(() => ctx as unknown as AudioContext, () => {});
+      fb.unlock();
+      fb.setMusicEnabled(false);
+      const before = started.length, pitched = freqs.length;
+      fb.play(cue);
+      return { at: started.slice(before), notes: freqs.slice(pitched) };
+    };
+    const level = heard("levelUp");
+    expect(level.notes).toEqual([...level.notes].sort((a, b) => a - b));
+    expect(level.at[0]).toBe(0);
+    expect(level.at.filter((t) => t < 0.38), "nothing is heard while the square fills").toHaveLength(4);
+    const room = heard("unlock");
+    expect(Math.min(...room.at)).toBe(UNLOCK_PARTS.spring);
+    expect(room.at.filter((t) => t >= UNLOCK_PARTS.room)).toHaveLength(5);
   });
 
   /**

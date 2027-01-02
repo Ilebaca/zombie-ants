@@ -4387,7 +4387,11 @@ silence. Three cues: `hatch` (the shell giving way, under the rocking), `prize`,
 - **The end of a match was NOT silent** — `MatchScreen.finish()` has always played `win` or
   `lose` as the wash begins. `ui/__tests__/moments.test.ts` holds the whole path a player
   takes to it, because the way that breaks is not the cue failing but the app ceasing to
-  reach it. Still silent, and open: the Colony Road, the quests, and every purchase.
+  reach it. Still silent, and open: the Colony Road, the quests, and the other purchases.
+
+**A LEVEL AND A ROOM OPENING HAVE A SOUND** (`levelUp`, `unlock`), asked for directly: steps up while the square
+fills and bells while the light crosses, and then the lock rattling, its clack and a chord as the room grows.
+`UNLOCK_PARTS` is when each part of the second is heard, and a test holds it to the animation's own times.
 
 **THE WINNINGS FLY HOME, AND THE BAR FILLS ON ITS OWN CLOCK** (`ui/home-gain.ts`). A win
 is credited the moment the match ends; what home does is SHOW it — a handful of crossed

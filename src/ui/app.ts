@@ -1412,7 +1412,7 @@ export class App {
       });
     }
     if (id === "anthill") {
-      return buildAnthill(this.profile);
+      return buildAnthill(this.profile, (cue) => this.feedback.play(cue));
     }
     if (id === "keepsafe") {
       return buildKeepSafe(this.profile, {
@@ -1607,6 +1607,7 @@ export class App {
       return buildSpeciesPage(this.profile, {
         species: this.speciesPage,
         onBack: () => this.show("antarium"),
+        play: (cue) => this.feedback.play(cue),
       });
     }
     return buildAntarium(this.profile, {

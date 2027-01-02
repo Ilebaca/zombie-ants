@@ -9,7 +9,7 @@ import {
   SPECIES_NOTES, tierOf,
   SKINS,
 } from "../platform";
-import type { ProfileStore, TraitKind } from "../platform";
+import type { Cue, ProfileStore, TraitKind } from "../platform";
 import { antPortrait, buyButton, el, redraw, screenEl, screenHeader } from "./chrome";
 import { researchPips } from "./research";
 import { levelUp } from "./level-up";
@@ -27,6 +27,7 @@ import "./species.css";
 export interface SpeciesPageOptions {
   species: SpeciesId;
   onBack: () => void;
+  play?: (cue: Cue) => void;
 }
 
 export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions): HTMLElement {
@@ -72,6 +73,7 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
         if (!store.buyResearch(id)) return;
         render();
         levelUp(root.querySelector(".spgdone .rb-seg"), 0);
+        opts.play?.("levelUp");
       },
     });
     upgrade.id = "spgUpgrade";
