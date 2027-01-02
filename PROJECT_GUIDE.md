@@ -1118,7 +1118,8 @@ each day."
     impossible at ten: six buckets, ten draws, so some bucket contributes two. What is held
     instead is that a day spans at least seven kinds and no kind takes more than three.
 - **TEN NEW ONES COST TEN HONEY** (`QUEST_REFRESH_COST`, `store.refreshQuests`), asked for directly, from a button at the
-  top left where a Back would be. The button is the icon alone and the price is in the question. As often as anybody likes; none of the ten was on the list it replaces, and the roll is
+  top left where a Back would be. The button is the icon alone and the price is in the question. The old ten
+  shrink away and the new ten grow in their places (`swap`), after the honey and the list are written down. As often as anybody likes; none of the ten was on the list it replaces, and the roll is
   the day's seed and `questRound`, so a reload still cannot change it. It asks first, and refuses while something finished
   is not taken. A new list cleared pays its five honey again, which is less than it cost. The days in a row count a DAY
   (`questSwept`), so a second list neither adds one nor breaks it.

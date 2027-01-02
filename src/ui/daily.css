@@ -17,3 +17,14 @@
   font-family: var(--font-display);
   font-size: var(--fs-title);
 }
+
+/* The ten swapped for ten others: the old ones shrink away and the new ones grow in their places,
+   each a moment after the one before it. The two times are SWAP_MS and SWAP_STEP_MS in daily.ts. */
+#app #challenges .dqgrid.going .dqc {
+  animation: dq-go 220ms cubic-bezier(.5, 0, .9, .4) calc(var(--n) * 35ms) forwards;
+}
+#app #challenges .dqgrid.coming .dqc {
+  animation: dq-come 220ms cubic-bezier(.2, .8, .3, 1.15) calc(var(--n) * 35ms) backwards;
+}
+@keyframes dq-go { to { scale: 0; } }
+@keyframes dq-come { from { scale: 0; } }

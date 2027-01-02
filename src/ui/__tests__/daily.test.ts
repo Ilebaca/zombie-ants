@@ -17,7 +17,7 @@ import {
   questDef,
 } from "../../platform";
 import { App } from "../app";
-import { buildDaily, untilRollover } from "../daily";
+import { SWAP_MS, SWAP_STEP_MS, buildDaily, untilRollover } from "../daily";
 import { questPicture } from "../quest-art";
 
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement["getContext"];
@@ -216,11 +216,46 @@ describe("the day's list", () => {
       expect(s.get().honey).toBe(25);
       expect(app.querySelector(".sheet .buyask-p"), "nothing is under way, so nothing is lost").toBeNull();
       const go = yes()!;
+      vi.useFakeTimers();
       go.click();
       go.click();
+      // Paid for and written down at once; the old ones are still going.
       expect(s.get().honey).toBe(15);
       expect(app.querySelector(".sheet")).toBeNull();
+      expect(names()).toEqual(before);
+      expect(root.querySelector(".dqgrid")!.className).toBe("dqgrid going");
+      expect(root.querySelector<HTMLButtonElement>(".dqnew")!.disabled).toBe(true);
+      const last = SWAP_MS + SWAP_STEP_MS * (QUESTS_PER_DAY - 1);
+      vi.advanceTimersByTime(last - 1);
+      expect(names(), "cut off before the last one had gone").toEqual(before);
+      vi.advanceTimersByTime(1);
+      expect(root.querySelector(".dqgrid")!.className).toBe("dqgrid coming");
+      expect(root.querySelector<HTMLButtonElement>(".dqnew")!.disabled).toBe(false);
       expect(names()).toHaveLength(QUESTS_PER_DAY);
+      expect(names().filter((id) => before.includes(id))).toEqual([]);
+    });
+
+    it("go and come one after another, in the time the screen waits for", () => {
+      const sheet = readFileSync(resolve(__dirname, "..", "daily.css"), "utf8");
+      const s = store(), { root } = screen(s);
+      expect(Array.from(root.querySelectorAll<HTMLElement>(".dqc"), (c) => c.style.getPropertyValue("--n")))
+        .toEqual(Array.from({ length: QUESTS_PER_DAY }, (_, n) => String(n)));
+      for (const [grid, name] of [["going", "dq-go"], ["coming", "dq-come"]]) {
+        const rule = new RegExp(`\\.dqgrid\\.${grid} \\.dqc \\{([^}]*)\\}`).exec(sheet)?.[1];
+        expect(rule).toContain(`animation: ${name} ${SWAP_MS}ms`);
+        expect(rule).toContain(`calc(var(--n) * ${SWAP_STEP_MS}ms)`);
+      }
+    });
+
+    it("are simply there for somebody who asked for less movement", () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: true }));
+      const s = store();
+      s.update((p) => { p.honey = 25; });
+      const { root, press, yes, names } = screen(s), before = names();
+      press();
+      yes()!.click();
+      vi.unstubAllGlobals();
+      expect(root.querySelector(".dqgrid")!.className).toBe("dqgrid");
       expect(names().filter((id) => before.includes(id))).toEqual([]);
     });
 

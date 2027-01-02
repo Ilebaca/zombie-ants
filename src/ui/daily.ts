@@ -13,15 +13,21 @@
  * opening this screen can never award anything by itself. That rule predates the list
  * and is the whole reason the quest machinery could be pointed at this screen unchanged.
  */
-import { QUESTS_PER_DAY, QUEST_REFRESH_COST, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover, weekendAt } from "../platform";
+import {
+  QUESTS_PER_DAY, QUEST_REFRESH_COST, QUEST_SWEEP_BONUS, isClaimable, msUntilRollover, questDef, weekendAt,
+} from "../platform";
 import type { ProfileStore, QuestState } from "../platform";
 import { el, hudMark, redraw, resourceMark, resourcePrice, screenEl, screenHeader } from "./chrome";
 import { groupSections } from "./groups";
 import { icon } from "./icons";
+import { questPicture } from "./quest-art";
 import { pressIn, questCard } from "./questcard";
 import { openSheet, tell } from "./sheet";
 import { timeLeft } from "./weekend";
 import "./daily.css";
+
+/** How long one tile takes to go or to come, and how long after the one before it (daily.css). */
+export const SWAP_MS = 220, SWAP_STEP_MS = 35;
 
 /** "0h 35m" — the countdown the old scenario screen carried, kept for the same reason. */
 export function untilRollover(now: number = Date.now()): string {
@@ -56,12 +62,14 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
     list.append(weekendRow(onWeekend), banner(quests));
     // TWO IN A ROW, asked for directly — which is also what lets a tile be square.
     const grid = el("div", "dqgrid");
-    for (const q of quests) {
-      grid.appendChild(questCard(q, {
+    quests.forEach((q, n) => {
+      const card = questCard(q, {
         store,
         onClaimed: (def, down) => { render(); pressIn(root.querySelector(`[data-quest="${def.id}"]`), down); },
-      }));
-    }
+      });
+      card.style.setProperty("--n", String(n));
+      grid.appendChild(card);
+    });
     list.append(grid, sweepNote(quests));
 
     body.appendChild(list);
@@ -98,8 +106,29 @@ export function buildDaily(store: ProfileStore, onHoney: () => void, onWeekend: 
       go.onclick = null;
       close();
       if (stop) { onHoney(); return; }
-      if (store.refreshQuests()) render();
+      if (store.refreshQuests()) swap();
     };
+  };
+
+  /**
+   * THE TEN SHRINK AWAY AND THE NEW TEN GROW IN THEIR PLACES, one just after the other. They are
+   * paid for and written down before any of it, so leaving in the middle loses nothing.
+   */
+  const swap = (): void => {
+    const old = root.querySelector(".dqgrid"), again = root.querySelector<HTMLButtonElement>(".dqnew");
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!old || still) { render(); return; }
+    // Fetched while the old ones go, so the new ones come with their pictures on.
+    for (const q of store.dailyQuests()) {
+      const def = questDef(q.id);
+      if (def) questPicture(def);
+    }
+    if (again) again.disabled = true;
+    old.classList.add("going");
+    setTimeout(() => {
+      render();
+      root.querySelector(".dqgrid")?.classList.add("coming");
+    }, SWAP_MS + SWAP_STEP_MS * (old.childElementCount - 1));
   };
 
   /**
