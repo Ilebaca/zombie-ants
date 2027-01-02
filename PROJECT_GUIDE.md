@@ -6473,7 +6473,8 @@ different upgrade type we have."
   purchase draws the screen again, so each remembers when it began (`recently`) and goes on from there.
 - **A ROOM OPENS RATHER THAN SNAPPING OPEN**: the lock shakes, springs, and goes, and its card grows into the room.
 - **THE MARK AT THE END OF A ROOM'S NAME SAYS WHAT IT DOES** (`.setup-info`, `say`): the ant picker's mark and popup.
-  The words are `ChamberDef.desc`, and say what the engine does, not a story.
+  The words are `ChamberDef.desc`, and say what the engine does, not a story. Each room has a painting there
+  (`ui/room-art`, `roomArt`), supplied for it, without loss and never cut: the frame takes its 5:4 shape.
 - **A LOCKED ROOM IS A CARD WITH THE LOCK ON IT** and nothing else: no name, no squares, no price.
 - **NO UPGRADE ARROW ON A BAND.** It rode the corner, then the room's picture, and went
   ("no need for upgrade tag on the icons"): a green button with a price on it already

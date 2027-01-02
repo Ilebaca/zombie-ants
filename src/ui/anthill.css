@@ -63,13 +63,6 @@
   aspect-ratio: 1;
   object-fit: contain;
 }
-#app #anthill .hz-art--drawn {
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-btn);
-  background: var(--hud-card);
-  color: var(--hud-ink);
-}
 /* ---- THE LEVEL SQUARES ----
    The species page's row, asked for directly: "level indicator needs to be the
    same as in the species. Maybe just that yellow instead of green. But should
@@ -121,13 +114,6 @@
   height: auto;
   aspect-ratio: 1;
   object-fit: contain;
-}
-#app #anthill .hz-art--drawn {
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-btn);
-  background: var(--hud-card);
-  color: var(--hud-ink);
 }
 #app #anthill .hz-info { flex: none; margin-left: auto; }
 #app #anthill .hz-nm {
@@ -263,7 +249,5 @@
   text-transform: uppercase;
 }
 
-/* The same picture in the popup that says what the room does: all of it, and not cut to the frame. */
-#app .says-art > .hz-art { width: auto; height: 70%; aspect-ratio: 1; object-fit: contain; }
-#app .says-art > .hz-art--drawn > svg { width: 100%; height: 100%; }
-#app .says-art > .hz-art--drawn { display: grid; place-items: center; color: var(--hud-ink); }
+/* The room's painting in the popup that says what it does: the frame takes its shape, so none of it is cut. */
+#app .says-art:has(> .hz-scene) { aspect-ratio: 5 / 4; }

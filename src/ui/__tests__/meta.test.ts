@@ -20,6 +20,8 @@ import {
   QUESTS_PER_DAY, RESEARCH_TOTAL_MAX, ROAD_AVATARS, ROAD_CHAPTERS, ROAD_CHAPTER_STOPS, ROAD_STOPS, SPECIES_UNLOCK, TIERS, TOUR_VERSION, productForSpecies,
   traitDef, avatarName, chapterOf, compact, exact, freeReward, granaryFull, passReward, regionName, regionOf, roadKey, stopColony, tierOf,
 } from "../../platform";
+import { chamberArt, roomArt } from "../anthill-art";
+import type { RoomId } from "../anthill-art";
 import { buildAnthill } from "../anthill";
 import { CHAMBERS, CHAMBER_UNLOCK_AT, UNLOCK_PARTS } from "../../platform";
 import { buildProfile } from "../profile";
@@ -424,10 +426,17 @@ describe("anthill screen", () => {
       const chamber = CHAMBERS.find((c) => c.id === room.dataset.chamber);
       expect(words).toMatch(chamber ? new RegExp(`^${chamber.desc}$`) : /grows by itself.*home screen/);
       said.add(words);
+      const id = room.dataset.chamber as RoomId, scene = popup.querySelector<HTMLImageElement>(".says-art > img")!;
+      expect(scene.getAttribute("src"), "not this room's painting").toBe(roomArt[id]);
+      expect(scene.width / scene.height, "not the shape of its frame").toBe(5 / 4);
+      expect(room.querySelector(".hz-head > img.hz-art")?.getAttribute("src"), "no picture beside its name").toBe(chamberArt[id]);
       popup.querySelector<HTMLButtonElement>(".trait-detail-close")!.click();
       expect(document.querySelector(".says")).toBeNull();
     }
     expect(said.size, "two rooms say the same").toBe(rooms.length);
+    expect(new Set([...Object.values(roomArt), ...Object.values(chamberArt)]).size).toBe(2 * (CHAMBERS.length + 1));
+    expect(readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8"))
+      .toMatch(/says-art:has\(> \.hz-scene\) \{ aspect-ratio: 5 \/ 4; \}/);
     expect(root.querySelector(".hz.locked .hz-info"), "a locked room has nothing to say yet").toBeNull();
   });
 

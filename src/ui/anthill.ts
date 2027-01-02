@@ -20,7 +20,8 @@ import { icon } from "./icons";
 import { LEVEL_UP_MS, ROOM_OPENS_MS, levelUp, recently } from "./level-up";
 import { say } from "./says";
 import { buildTraitSlots } from "./traits";
-import { chamberArt } from "./anthill-art";
+import { chamberArt, roomArt } from "./anthill-art";
+import type { RoomId } from "./anthill-art";
 /** The open-state key for the granary. It has no ChamberId — it is not a chamber. */
 const GRANARY = "granary";
 const GRANARY_SAYS = "Your colony grows by itself, even when you are not playing, and each level makes it grow faster. "
@@ -166,7 +167,7 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
    * wears one, which is the job that mark has — telling a player about a screen they are
    * not looking at.
    */
-  band.appendChild(bandHead(chamberArt[ch.id], ch.icon, ch.name, ch.desc, lv, ch.max));
+  band.appendChild(bandHead(ch.id, ch.name, ch.desc, lv, ch.max));
   const card = el("div", "hz-block");
   card.appendChild(pips(lv, ch.max));
   card.appendChild(bandFoot(
@@ -182,20 +183,15 @@ function chamberBand(h: Horizon, store: ProfileStore, on: BandHandlers): HTMLEle
 }
 
 /** The room's picture, its name and the mark that says what it does, on one line above the card. */
-function bandHead(art: string | undefined, mark: string, name: string, does: string, level: number, max: number): HTMLElement {
+function bandHead(room: RoomId, name: string, does: string, level: number, max: number): HTMLElement {
   const head = el("div", "hz-head");
-  const picture = (size: number): HTMLElement => {
-    if (!art) {
-      const drawn = el("span", "hz-art hz-art--drawn");
-      drawn.appendChild(icon(mark, size));
-      return drawn;
-    }
-    const img = el("img", "hz-art");
-    img.src = art;
+  const picture = (src: string, cls: string, width: number, height: number): HTMLElement => {
+    const img = el("img", cls);
+    img.src = src;
     img.alt = "";
     img.decoding = "async";
-    img.width = 48;
-    img.height = 48;
+    img.width = width;
+    img.height = height;
     return img;
   };
   // The mark and the popup the ant picker has, asked for directly.
@@ -203,10 +199,10 @@ function bandHead(art: string | undefined, mark: string, name: string, does: str
   info.type = "button";
   info.setAttribute("aria-label", `What the ${name} does`);
   info.onclick = () => {
-    say(info, { title: name, body: does, over: `Level ${level} of ${max}`, colour: "var(--gold)", art: picture(56) },
+    say(info, { title: name, body: does, over: `Level ${level} of ${max}`, colour: "var(--gold)", art: picture(roomArt[room], "hz-scene", 1400, 1120) },
       () => info.focus({ preventScroll: true }));
   };
-  head.append(picture(26), el("b", "hz-nm", name), info);
+  head.append(picture(chamberArt[room], "hz-art", 48, 48), el("b", "hz-nm", name), info);
   return head;
 }
 
@@ -253,7 +249,7 @@ function granaryBand(
    */
   const now = granaryHourPct(g.level);
   const waiting = !!g.next && g.chapter < g.next.chapter;
-  band.appendChild(bandHead(undefined, "granary", "Granary", GRANARY_SAYS, g.level, GRANARY_MAX));
+  band.appendChild(bandHead(GRANARY, "Granary", GRANARY_SAYS, g.level, GRANARY_MAX));
 
   const card = el("div", "hz-block");
   card.appendChild(pips(g.level, GRANARY_MAX));
