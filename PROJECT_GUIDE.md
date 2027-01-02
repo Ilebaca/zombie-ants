@@ -6431,11 +6431,10 @@ different upgrade type we have."
   remember — and **home does not draw the granary pill until the room exists**, because a
   store reading "+0.0/h · foraging" over an empty hole describes something that is not
   there. `normalise` clamps a level 6 or 7 from an older save down to the new top.
-- **THE SOIL IS THE BACKGROUND, FULL BLEED, WITH WAVY BOUNDARIES.** The column is appended
+- **THE SOIL IS THE BACKGROUND, FULL BLEED, WITH STRAIGHT BOUNDARIES.** The column is appended
   to the SCREEN, not to a reading body, so each band runs the width of the glass while its
-  content keeps the same column every other screen uses. The boundary is a crest of the
-  lower soil rising into the one above, drawn as a `mask` so one wave serves all seven and
-  a recolour needs nothing.
+  content keeps the same column every other screen uses. The boundary was a
+  wavy crest until a straight line was asked for directly: one colour stops and the next starts.
 - **THE LEVEL SQUARES ARE THE SPECIES PAGE'S, IN GOLD.** "Level indicator needs to be the
   same as in the species. Maybe just that yellow instead of green. But should be clear
   squares." `.pip` is a 5px PILL everywhere else; here it is that page's row — `flex: 1 1

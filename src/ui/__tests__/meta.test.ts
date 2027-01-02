@@ -239,7 +239,7 @@ describe("anthill screen", () => {
    * it full width — and the colours are computed out of the stylesheet, so the rule is
    * the direction rather than seven hex codes nobody can check by eye.
    */
-  it("draws the layers full width, wavy, and lighter to darker into red", () => {
+  it("draws the layers full width, straight, and lighter to darker into red", () => {
     const root = buildAnthill(store());
     const column = root.querySelector(".hzs");
     expect(column?.parentElement, "the layers sit inside a reading column")
@@ -247,14 +247,9 @@ describe("anthill screen", () => {
     expect(root.querySelector(".screenbody"), "a body with gutters came back").toBeNull();
 
     const sheet = readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8");
-    // The boundary is a MASK of this layer's soil rising into the one above it.
-    // BOTH spellings, or a mutation that drops the standard one and leaves the
-    // `-webkit-` prefix passes a test whose regex matched the end of the prefixed name.
-    expect(sheet, "the layers meet on a straight line")
-      .toMatch(/\n\s*mask:\s*var\(--hz-wave\)/);
-    expect(sheet, "older WebKit gets a straight line")
-      .toMatch(/\n\s*-webkit-mask:\s*var\(--hz-wave\)/);
-    expect(sheet, "no wave to mask with").toMatch(/--hz-wave:\s*url\("data:image\/svg/);
+    // One soil stops where the next starts: nothing is drawn over the line between them.
+    expect(sheet, "the layers meet on a drawn edge").not.toMatch(/\.hz(?:-\w+)?(?::[\w-]+(?:\([^)]*\))?)*::(?:before|after)/);
+    expect(sheet, "the layers are cut to a shape").not.toMatch(/mask|clip-path/);
 
     /*
      * READ BY CLASS, IN STACKING ORDER — not in the order they happen to be written.

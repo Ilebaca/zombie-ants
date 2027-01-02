@@ -57,7 +57,8 @@
   /* ROOMIER, asked for directly: "layers are too short, give them a bit more
      hight and space." A band is a stratum of earth with a room cut into it,
      and at 14px of air it was a table row with a soil colour. */
-  padding: 22px 0 24px;
+  /* The layers meet on a STRAIGHT LINE, asked for directly, with the same air on each side. */
+  padding: 24px 0;
   color: var(--hud-ink);
   /*
    * ONE BODY OF SOIL, NOT SIX CARDS. Each band is its own earth with a dark
@@ -77,29 +78,6 @@
     linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(0, 0, 0, .18)),
     var(--hz-soil);
   box-shadow: none !important;
-}
-
-/* ---- THE WAVY BOUNDARY ----
-   Each layer wears a CREST of its own soil that rises into the one above it,
-   so the line between two soils is the shape of this one pushing up rather
-   than a rule drawn between them. It is a MASK, not a drawn shape: the wave
-   is colourless and the band's own `--hz-soil` shows through it, so one
-   definition serves all six and a recolour needs nothing here.
-
-   The top layer has none — above it is the page, not another soil. */
-#app #anthill .hz::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: -11px;
-  height: 12px;
-  background: var(--hz-soil);
-  -webkit-mask: var(--hz-wave) repeat-x bottom / 164px 12px;
-  mask: var(--hz-wave) repeat-x bottom / 164px 12px;
-}
-#app #anthill .hz:first-child::before { content: none; }
-#app #anthill .hzs {
-  --hz-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 164 12' preserveAspectRatio='none'%3E%3Cpath d='M0 12h164V6c-13 6-27-6-41-2S96 12 82 9 55 1 41 4 13 10 0 5z' fill='%23fff'/%3E%3C/svg%3E");
 }
 
 /* SEVEN SOILS, LIGHT TO DARK, DRIFTING RED — asked for directly: "i would go
@@ -122,18 +100,15 @@
 #app #anthill .hz-r { --hz-soil: #491612; }
 
 /* ---- THE SURFACE, which is the title's own layer ----
-   It wears the same soil, grain and crest as the six below it, so the screen
+   It wears the same soil and grain as the six below it, so the screen
    is ground from its first pixel rather than a page with ground under it. The
    title lands where every other screen's does and the traits fall the same
    distance below it — measured against the Shop, which is the screen this was
    asked to match. */
 #app #anthill .hz-surface {
   padding-top: var(--screen-top);
-  /* MORE AIR UNDER THE TRAITS than under an upgrade's row, asked for directly.
-     The crest of the layer below rises 11px into this one, so a band's nominal
-     floor is not the floor a player sees — the slots need the difference back
-     or they sit on the wave. */
-  padding-bottom: calc(var(--block) + 18px);
+  /* MORE AIR UNDER THE TRAITS than under an upgrade's row, asked for directly. */
+  padding-bottom: calc(var(--block) + 7px);
 }
 #app #anthill .hz-surface > .screentop {
   position: relative;
