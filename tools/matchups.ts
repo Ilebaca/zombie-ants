@@ -1,7 +1,7 @@
 /**
  * EVERY COLONY AGAINST EVERY OTHER, with the strongest player there is in both chairs.
  *
- *   npx tsx tools/matchups.ts <out.jsonl> [games a pair, 100] [worker] [of workers] [stop after seconds] [one colony]
+ *   npx tsx tools/matchups.ts <out.jsonl> [games a pair, 100] [worker] [of workers] [stop after seconds] [one colony, or two: ghost,fire]
  *
  * Nobody has an upgrade of any kind, and both of them play to win: the same leaning as a raider's in
  * the campaign, towards the enemy nest, in what they value and in when they set off for it. So what
@@ -78,13 +78,13 @@ if (/matchups\.m?[jt]s$/.test(process.argv[1] ?? "")) {
     })].map((s) => s.padStart(8)).join(""));
     print(`${games.length} games, ${games.filter((g) => !g.winner).length} undecided`);
   } else {
-    const [count = 100, me = 0, workers = 1, stop = Infinity] = rest.slice(0, 4).map(Number), only = process.argv[7], until = Date.now() + stop * 1000;
+    const [count = 100, me = 0, workers = 1, stop = Infinity] = rest.slice(0, 4).map(Number), only = (process.argv[7] ?? "").split(",").filter(Boolean) as SpeciesId[], until = Date.now() + stop * 1000;
     toWin();
     // A fixed amount of thought, never a fixed time, or a busy machine changes the answer.
     COACH.timeBudgetMs = QUICK.timeBudgetMs = 3_600_000;
     for (const p of Object.values(PROFILES)) p.timeBudgetMs = 3_600_000;
     const done = new Set(read([out]).map((g) => g.key));
-    const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b] as const)).filter((pair) => !only || pair.includes(only as SpeciesId));
+    const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b] as const)).filter((pair) => only.every((one) => pair.includes(one)));
     // Game by game across all of the pairs, so that a run cut short is short everywhere alike.
     let n = 0;
     for (let game = 0; game < count; game++) for (const [a, b] of pairs) {

@@ -55,11 +55,12 @@ export const NEWS: readonly NewsPost[] = [
     id: "ghost-raids",
     tag: "balance",
     title: "Ghost Ants raid",
-    lead: "Tunnelling is back sooner, and its workers no longer have to stay.",
+    lead: "Tunnelling is back sooner, its workers may march on, and no ability can touch the gallery.",
     at: Date.UTC(2027, 0, 2, 12),
     art: { kind: "board", map: "small", species: "ghost" },
     body: [
       "Tunnelling recharges in four turns instead of five. The workers who dug the gallery can march on out of it, leaving one behind as on any other tile.",
+      "Fire, venom and every other ability now pass a gallery by. To be rid of one, march on it.",
       "Come up behind the enemy and cut the trail their far ground hangs on. And when you meet a Ghost Ant, mind what you leave behind you.",
     ],
   },

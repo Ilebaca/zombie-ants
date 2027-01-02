@@ -81,6 +81,11 @@ export function addEffect(
   return effect;
 }
 
+/** Put out whatever is burning on a tile. */
+export function clearHarm(state: GameState, c: number, r: number): void {
+  state.effects = state.effects.filter((e) => !(e.c === c && e.r === r && (e.kind === "fire" || e.kind === "venom")));
+}
+
 export function effectAt(state: GameState, c: number, r: number, kind: TileEffect["kind"]): TileEffect | undefined {
   return state.effects.find((e) => e.c === c && e.r === r && e.kind === kind);
 }
@@ -140,6 +145,13 @@ export function strike(t: Tile, amount: number): Hit {
   }
   return { lost: 0, wiped: false };
 }
+
+/**
+ * Ground no ability can touch: a nest, and a Ghost's tunnel mouth for as long as it is one
+ * (PROJECT_GUIDE.md §4.1). It can still be marched on, and a mouth that is taken is an
+ * ordinary tile from then on.
+ */
+export const isSheltered = (t: Tile): boolean => t.struct === "nest" || t.tunnel;
 
 /** What a tile has standing on it, whoever it belongs to. */
 export const garrisonOf = (t: Tile): number => (t.owner ? t.soldiers : t.guard > 0 ? t.guard : t.soldiers);

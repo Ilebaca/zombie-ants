@@ -22,7 +22,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
     blurb: "Stealth over strength.",
     trait: "Pheromone mask — soldier counts hidden until contact.",
     ability: { name: "Tunnelling", kind: "tunnel", cooldown: 4, startSpent: true,
-      desc: `Dig a gallery to any empty tile. The mouth is yours at once with ${DIGGERS} workers, grows ${GALLERY_GROWTH} more troops a turn than other ground, and stays linked to the colony even when surrounded. March on from it, rally to it or expand from it like any tile. Digging costs your turn.` },
+      desc: `Dig a gallery to any empty tile. The mouth is yours at once with ${DIGGERS} workers, grows ${GALLERY_GROWTH} more troops a turn than other ground, and stays linked to the colony even when surrounded. No ability can touch it. March on from it, rally to it or expand from it like any tile. Digging costs your turn.` },
   },
   pharaoh: {
     id: "pharaoh", name: "Pharaoh Ant", atk: 0.97, def: 1.1,
@@ -64,7 +64,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
     blurb: "Hits hardest, holds least.",
     trait: "Pain gland — chemical barrage.",
     ability: { name: "Venom Rain", kind: "venom", cooldown: 6,
-      desc: `Venom rains across the whole board at random. Enemy tiles caught in it lose ${VENOM_BITE} troops/turn for ${VENOM_TURNS} turns — your tiles and both main bases are immune.` },
+      desc: `Venom rains across the whole board at random. Enemy tiles caught in it lose ${VENOM_BITE} troops/turn for ${VENOM_TURNS} turns — your tiles, both main bases and tunnels are immune.` },
   },
   demon: {
     id: "demon", name: "Demon Ant", atk: 1.02, def: 0.94, premium: true,

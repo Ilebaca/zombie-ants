@@ -95,6 +95,9 @@ These were each decided deliberately, several after bugs. Changing one silently 
    (captured tiles *or* veins) links it back to that player's nest. Anything detached from
    the queen produces nothing and earns no income.
    - Tunnel galleries are their own roots — they can never be cut off.
+   - **And no ability can touch a tunnel mouth**, asked for directly. `isSheltered()` in `effects.ts` is a
+     nest or a mouth, and fire, venom, the swarm and the flee all ask it. Digging puts out whatever was
+     already burning on that ground. It can still be marched on, and a taken mouth is an ordinary tile.
    - Hive tiles are never considered cut off.
    - Recompute connectivity after every action **and immediately after effects tick**, so
      venom/fire that severs a colony deactivates the far part at once. `startTurn` prunes

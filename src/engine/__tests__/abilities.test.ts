@@ -548,6 +548,60 @@ describe("tunnel (Ghost)", () => {
     expect(s.cooldown.you).toBe(4);
   });
 
+  /** A mouth and a plain tile side by side, both bordering the colony that is casting. */
+  const beside = (species: SpeciesId): GameState => {
+    const s = withSpecies(species);
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 20 });
+    put(s, 1, 2, { owner: "you", struct: "stable", soldiers: 20 });
+    put(s, 2, 2, { owner: "you", struct: "stable", soldiers: 20 });
+    put(s, 1, 3, { owner: "ai", struct: "stable", soldiers: 20, tunnel: true });
+    put(s, 2, 3, { owner: "ai", struct: "stable", soldiers: 20 });
+    put(s, 7, 7, { owner: "ai", struct: "nest", soldiers: 20 });
+    recomputeConnectivity(s);
+    return s;
+  };
+
+  it.each(["fire", "army", "demon"] as const)("is passed by when the %s ant strikes the tile beside it", (species) => {
+    const s = beside(species);
+    expect(activateAbility(s, "you", mods()).length).toBeGreaterThan(0);
+    expect(tile(s, 1, 3)).toMatchObject({ owner: "ai", tunnel: true, soldiers: 20 });
+    expect(s.effects.some((e) => e.c === 1 && e.r === 3)).toBe(false);
+    expect(tile(s, 2, 3)).not.toMatchObject({ owner: "ai", soldiers: 20 });
+  });
+
+  it("is never caught in the venom, wherever it lands", () => {
+    const s = withSpecies("bullet");
+    for (const t of allTiles(s)) if (t.terrain === "ground") put(s, t.c, t.r, { owner: "ai", struct: "stable", soldiers: 20, tunnel: true });
+    const plain = put(s, 4, 7, { tunnel: false });
+    put(s, 0, 8, { owner: "you", struct: "nest", soldiers: 10 });
+    put(s, 8, 0, { owner: "ai", struct: "nest", soldiers: 50, tunnel: false });
+    recomputeConnectivity(s);
+    activateAbility(s, "you", mods());
+    expect(allTiles(s).filter((t) => t.tunnel && t.owner === "ai" && t.soldiers !== 20)).toEqual([]);
+    expect(s.effects.filter((e) => tile(s, e.c, e.r).tunnel)).toEqual([]);
+    expect(plain.soldiers).toBe(20 - VENOM_BITE);
+  });
+
+  it("puts out what was burning where it comes up, and nothing beside it", () => {
+    const s = withSpecies("ghost"), both = { you: mods(), ai: mods() };
+    put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 20 });
+    put(s, 7, 7, { owner: "ai", struct: "nest", soldiers: 20 });
+    recomputeConnectivity(s);
+    for (const c of [5, 6]) addEffect(s, c, 5, "venom", "ai", 3);
+    addEffect(s, 5, 5, "fire", "ai", 3);
+    activateAbility(s, "you", mods(), { target: { c: 5, r: 5 } });
+    expect(s.effects.map((e) => [e.c, e.r, e.kind])).toEqual([[6, 5, "venom"]]);
+    const hurt = Array.from({ length: 4 }, () => endTurn(s, both)).flat();
+    expect(hurt.some((e) => e.type === "effectDamage" && e.owner === "you")).toBe(false);
+  });
+
+  it("is an ordinary tile once it is taken", () => {
+    const s = beside("fire");
+    put(s, 1, 3, { soldiers: 1 });
+    moveOrAttack(s, { c: 1, r: 2 }, { c: 1, r: 3 }, defaultContext());
+    expect(tile(s, 1, 3)).toMatchObject({ owner: "you", tunnel: false });
+  });
+
   it("refuses when the colony cannot spare five workers", () => {
     const s = withSpecies("ghost");
     put(s, 1, 1, { owner: "you", struct: "nest", soldiers: 4 });

@@ -4,7 +4,7 @@ import {
   endTurn,
   snapshot, restore,
   abilityOf, abilityReady, abilitySpendsTurn, activateAbility, frontline,
-  nestTile, rally,
+  isSheltered, nestTile, rally,
 } from "../engine";
 import type {
   ActionContext, Coord, EngineEvent, GameState, Move, Player, PlayerMods,
@@ -575,7 +575,7 @@ function abilityWorthCasting(state: GameState, me: Player, ctx: ActionContext): 
       let touching = 0, weak = 0;
       for (const t of front) {
         for (const n of neighbours(state, t)) {
-          if (n.owner === opp) { touching++; if (n.soldiers <= 5) weak++; }
+          if (n.owner === opp && !isSheltered(n)) { touching++; if (n.soldiers <= 5) weak++; }
           if (isHiveTerrain(n)) touching++;
         }
       }
@@ -584,7 +584,7 @@ function abilityWorthCasting(state: GameState, me: Player, ctx: ActionContext): 
     case "venom": return oppTiles >= 3;
     case "swarm": {
       let food = 0;
-      for (const t of front) for (const n of neighbours(state, t)) if (n.owner === opp) food += n.soldiers;
+      for (const t of front) for (const n of neighbours(state, t)) if (n.owner === opp && !isSheltered(n)) food += n.soldiers;
       return food >= 20;
     }
     case "bud":

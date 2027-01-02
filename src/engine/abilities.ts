@@ -16,7 +16,7 @@ import {
   allTiles, isHiveTerrain, neighbours, nestTile, otherPlayer, tileAt,
 } from "./board";
 import { isConnected, pruneAllVeins, recomputeConnectivity } from "./connectivity";
-import { addEffect, effectAt, garrisonOf, strike, strikeEffect, takesArmour } from "./effects";
+import { addEffect, clearHarm, effectAt, garrisonOf, isSheltered, strike, strikeEffect, takesArmour } from "./effects";
 import { speciesOf } from "./species";
 import { shuffle } from "./random";
 import { NEUTRAL_MODS, PERMANENT } from "./types";
@@ -296,7 +296,7 @@ function castFire(state: GameState, p: Player, foe: PlayerMods, events: EngineEv
     if (t.owner !== p || !isConnected(state, t)) continue;
     for (const n of neighbours(state, t)) {
       if (n.terrain === "blocked") continue;
-      if (n.struct === "nest") continue;                  // bases are immune to abilities
+      if (isSheltered(n)) continue;                       // nests and tunnel mouths
       if (n.owner === p) continue;
       caught.add(n);
     }
@@ -321,7 +321,7 @@ function castSwarm(state: GameState, p: Player, mods: PlayerMods, events: Engine
   const targets: Array<{ from: Tile; into: Tile }> = [];
 
   for (const t of allTiles(state)) {
-    if (t.struct === "nest" || t.terrain === "blocked") continue;    // bases are immune
+    if (isSheltered(t) || t.terrain === "blocked") continue;         // nests and tunnel mouths
     const vein = t.owner === enemy && t.struct === "vein";
     const meat = (t.owner === enemy || t.owner === null) && garrisonOf(t) > 0;
     if (!vein && !meat) continue;
@@ -382,10 +382,10 @@ function castFortify(state: GameState, p: Player, mods: PlayerMods, events: Engi
 
 /**
  * Bullet Ant — a scattershot barrage over the whole board, unreliable on purpose.
- * Your own tiles are immune and no nest can be hit.
+ * Your own tiles are immune, and no nest or tunnel mouth can be hit.
  */
 function castVenom(state: GameState, p: Player, mods: PlayerMods, foe: PlayerMods, events: EngineEvent[]): boolean {
-  const pool = allTiles(state).filter((t) => t.terrain !== "blocked" && t.struct !== "nest");
+  const pool = allTiles(state).filter((t) => t.terrain !== "blocked" && !isSheltered(t));
   shuffle(state, pool);
   const hits = Math.max(8, Math.min(20, Math.round(pool.length * 0.10)));
   const turns = VENOM_TURNS + bonus(mods);
@@ -444,8 +444,8 @@ function castFlee(state: GameState, p: Player, mods: PlayerMods, events: EngineE
   };
 
   const fleers = allTiles(state).filter((t) => {
-    if (t.owner !== enemy || t.struct === "nest") return false;
-    if (t.struct === "vein" || t.tunnel) return false;              // trails and galleries stay put
+    if (t.owner !== enemy || isSheltered(t)) return false;
+    if (t.struct === "vein") return false;                          // trails stay put
     if (isHiveTerrain(t) || t.terrain === "blocked") return false;
     if (t.terrain === "resource") return false;                     // dug-in resources can't be pushed
     return distanceToMe(t.c, t.r) <= reach;
@@ -546,6 +546,7 @@ function castTunnel(state: GameState, p: Player, target: Coord | null, events: E
   best.struct = "stable";
   best.soldiers = DIGGERS;
   best.hidden = false;
+  clearHarm(state, best.c, best.r);                        // dug through ground already burning
   events.push({ type: "tunnelDug", at: { c: best.c, r: best.r }, owner: p });
   return true;
 }

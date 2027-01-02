@@ -317,3 +317,25 @@ describe("tunnelling", () => {
     expect(events.length, "it did nothing at all").toBeGreaterThan(0);
   });
 });
+
+describe("an ability that would be spent on a tunnel mouth", () => {
+  const beside = (species: "fire" | "army", tunnel: boolean) => {
+    const s = blankGame("small", { you: "ghost", ai: species });
+    put(s, 0, 0, { owner: "ai", struct: "nest", soldiers: 20 });
+    put(s, 0, 1, { owner: "ai", struct: "stable", soldiers: 20 });
+    put(s, 1, 1, { owner: "ai", struct: "stable", soldiers: 20 });
+    put(s, 0, 2, { owner: "you", struct: "stable", soldiers: 15, tunnel });
+    put(s, 1, 2, { owner: "you", struct: "stable", soldiers: 15 });
+    put(s, 7, 7, { owner: "you", struct: "nest", soldiers: 10 });
+    s.cooldown.ai = 0;
+    s.current = "ai";
+    recomputeConnectivity(s);
+    return s;
+  };
+
+  it.each(["fire", "army"] as const)("is kept by the %s ant, which cannot hurt one", (species) => {
+    const cast = (tunnel: boolean) => aiTurn(beside(species, tunnel), "ai", "normal", ctx).some((e) => e.type === "abilityCast");
+    expect(cast(false)).toBe(true);
+    expect(cast(true)).toBe(false);
+  });
+});

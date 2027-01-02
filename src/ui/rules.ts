@@ -292,7 +292,8 @@ const SECTIONS: Section[] = [
       ] },
       { p: [
         "This is what makes cutting a trail worth more than the one tile you took. Tunnel ",
-        "galleries are the exception: they are their own root and can never be cut off.",
+        "galleries are the exception: they are their own root and can never be cut off. No ",
+        "ability can touch one either, so a gallery has to be marched on.",
       ] },
       { figure: {
         build: (s) => {
