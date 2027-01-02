@@ -6036,7 +6036,8 @@ daily gift, shop purchases, challenges. Nothing announces them, not even a toast
 
 `ui/reward-reveal.ts` is for what is not a number: an avatar or a trait (Lucky Hatch, Colony
 Road), which goes by itself after `REVEAL_MS` (three seconds), and a colony that was bought,
-which waits to be closed. A single avatar has **Equip now** and **See all** under its
+which waits to be closed. The name is UNDER the picture, and a trait says how
+much it gives ("+3%"), both asked for directly. A single avatar has **Equip now** and **See all** under its
 picture: put it on, or go to the avatars screen. Every tap closes it, and so does hardware Back.
 
 The caller settles first; showing or closing never grants anything, spends resources or rolls
@@ -6463,6 +6464,12 @@ different upgrade type we have."
   about what can be bought.
 - **ITS BLOCKS WEAR THE SHARED FRAME** (`panels.css`): a line all round and the ledge, as the buttons and the
   challenges have. They had only the ledge.
+- **A LEVEL GOING UP FILLS ITS SQUARE FROM THE BOTTOM**, and then one line of light crosses all the levels there are
+  (`ui/level-up.ts`, `.css`), asked for directly for every row of levels: the rooms here and an ant's page. A
+  purchase draws the screen again, so each remembers when it began (`recently`) and goes on from there.
+- **A ROOM OPENS RATHER THAN SNAPPING OPEN**: the lock shakes, springs, and goes, and its card grows into the room.
+- **THE MARK AT THE END OF A ROOM'S NAME SAYS WHAT IT DOES** (`.setup-info`, `say`): the ant picker's mark and popup.
+  The words are `ChamberDef.desc`, and say what the engine does, not a story.
 - **A LOCKED ROOM IS A CARD WITH THE LOCK ON IT** and nothing else: no name, no squares, no price.
 - **NO UPGRADE ARROW ON A BAND.** It rode the corner, then the room's picture, and went
   ("no need for upgrade tag on the icons"): a green button with a price on it already

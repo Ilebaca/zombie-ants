@@ -46,6 +46,12 @@
   text-shadow: none !important;
 }
 .reward-name { font-size: var(--fs-hero); }
+.reward-said { display: grid; justify-items: center; gap: 6px; }
+.reward-worth {
+  color: var(--reward-colour, var(--ink));
+  font: 400 var(--fs-hero)/1.1 var(--font-display);
+}
+.multiple .reward-said { gap: 2px; }
 .reward-art {
   position: relative;
   display: grid;
@@ -86,10 +92,13 @@
 }
 .reward-content.multiple:not(.haul) > .reward-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .multiple .reward-item { --reward-size: min(36vw, calc(24 * var(--game-vh, 1vh)), 200px); gap: 12px; }
-.multiple .reward-name { font-size: var(--fs-title); }
+.multiple :is(.reward-name, .reward-worth) { font-size: var(--fs-title); }
 .haul .reward-item { --reward-size: min(20vw, calc(10 * var(--game-vh, 1vh)), 86px); gap: 6px; }
-.haul .reward-name { font-size: var(--fs-body); }
-.reward-content.haul { gap: min(calc(2 * var(--game-vh, 1vh)), 16px) 12px; }
+/* Ten have no room for a line each, so the two are side by side. */
+.haul .reward-said { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.haul :is(.reward-name, .reward-worth) { font-size: var(--fs-body); }
+/* Well apart from the row under it, asked for directly: a name must not look like the next one's. */
+.reward-content.haul { gap: min(calc(4.5 * var(--game-vh, 1vh)), 44px) 12px; }
 @media (orientation: landscape) and (max-height: 600px) {
   .reward-item { --reward-size: min(42vw, calc(45 * var(--game-vh, 1vh)), 260px); gap: 12px; }
   .reward-content.multiple { grid-template-columns: repeat(var(--reward-columns, 2), minmax(0, 1fr)); }

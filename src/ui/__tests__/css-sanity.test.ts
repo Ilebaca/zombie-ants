@@ -634,6 +634,12 @@ describe("the hatch button while it is hatching", () => {
    * which is what the button above it looks like while it is working. Nothing a jsdom
    * test can see says a word about this: the attribute is set either way.
    */
+  it("fills the handful with the levels' gold, and only while it can be pressed", () => {
+    const css = read("buttons.css"), gold = "#app button.hatchbtn.bulk {";
+    expect(css.slice(css.indexOf(gold)).split("}")[0]).toMatch(/--action-fill: var\(--gold\)/);
+    expect(css.split(gold)[0], "it is still in the list of gray ones").not.toContain(".hatchbtn.bulk");
+    expect(css).toMatch(/:is\(:disabled,[^{]*\{\s*--action-fill: var\(--action-neutral\) !important/);
+  });
   it("dims the handful's border as well as its ink", () => {
     const rule = rulesFor(read("skin.css"), ".hatchbtn.bulk[disabled]");
     expect(rule, "the ink is still the live green").toMatch(/color\s*:\s*var\(--muted\)/);

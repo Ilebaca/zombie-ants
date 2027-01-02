@@ -44,12 +44,16 @@
 /* Secondary actions share the reference's dark face and gray lettering. */
 #app button:is(.action-button.secondary, .ghostbtn, .restorebtn, .setbtn, .setval,
     .si-alt, .sg-x, .frghost, .frmark, .replaybtn.ghost,
-    .replayrate, .chalagain, .hatchbtn.bulk, .hatchbtn.out, .btn:not(.end),
+    .replayrate, .chalagain, .hatchbtn.out, .btn:not(.end),
     .backbtn, .pickarrow, .hatchpop-x,
     .navitem, .settingsfab, .dailyfab) {
   --action-fill: var(--action-neutral);
   --action-ink: var(--action-muted);
 }
+
+/* Ten at once, in the gold of the levels, with the ink that gold is read in. Out of reach it is
+   disabled, and gray like anything else that is (below). */
+#app button.hatchbtn.bulk { --action-fill: var(--gold); --action-ink: #3a2600; }
 
 /* Selected navigation keeps the game's green active-tab cue. */
 #app button.navitem.active { --action-fill: var(--action-primary); }

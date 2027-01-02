@@ -131,7 +131,7 @@ const stepOf = (gain: (level: number) => number, level: number, max: number): st
 export const CHAMBERS: readonly ChamberDef[] = [
   {
     id: "royal", icon: "crown", name: "Royal Chamber", max: CHAMBER_MAX.royal,
-    desc: "A deeper chamber lets the queen lay a slightly larger brood before the war begins.",
+    desc: "Your nest starts every match with more soldiers in it.",
     gain: {
       // TEN LEVELS PAYING WHAT FIVE DID: a soldier every OTHER level (chamberGain), so
       // the room ends up near where it ended before. "It's ok that some level give 0 so
@@ -143,7 +143,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
   },
   {
     id: "brood", icon: "brood", name: "Brood Nursery", max: CHAMBER_MAX.brood,
-    desc: "Nurse workers tend eggs around the clock, hatching replacements.",
+    desc: "New soldiers hatch in your nest every turn.",
     gain: {
       icon: "swords", label: "Per turn",
       at: (l) => `${chamberGain.brood(l)}`, step: (l, max) => stepOf(chamberGain.brood, l, max),
@@ -151,7 +151,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
   },
   {
     id: "soldierCaste", icon: "attack", name: "Soldier Caste", max: CHAMBER_MAX.soldierCaste,
-    desc: "Major workers with oversized heads plug the nest entrance.",
+    desc: "Your nest is harder to capture. Only the nest itself: your other tiles defend as before.",
     gain: {
       // TEN LEVELS AT HALF A STEP each, so the room ends exactly where five whole ones
       // ended: 2.5% a level to the same 25%. The ladder got longer, not stronger.
@@ -161,7 +161,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
   },
   {
     id: "gland", icon: "flask", name: "Metapleural Gland", max: CHAMBER_MAX.gland,
-    desc: "Secretes antibiotics that suppress fungal and chemical attack.",
+    desc: "Fire and venom kill fewer of your soldiers.",
     gain: {
       // It counts DOWNWARD and the step is still a gain: less damage taken is the thing
       // bought, so the green figure reads "−5%" and means "better by five".
@@ -171,7 +171,7 @@ export const CHAMBERS: readonly ChamberDef[] = [
   },
   {
     id: "cultivate", icon: "leaf", name: "Fungal Cultivation", max: CHAMBER_MAX.cultivate,
-    desc: "Research lets the colony cultivate captured resource tiles — each upgrade makes every resource yield more.",
+    desc: "Every resource tile you hold makes more soldiers each turn.",
     gain: {
       icon: "leaf", label: "Per tile",
       at: (l) => `${chamberGain.cultivate(l)}`,

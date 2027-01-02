@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, questDef, SPECIES_UNLOCK } from "../../platform";
+import { DAILY_GIFT, MemoryStore, ProfileStore, QUEST_SWEEP_BONUS, TRAITS, TRAIT_TIER, questDef, SPECIES_UNLOCK } from "../../platform";
 import { avatarArt } from "../avatars";
 import { buildDaily } from "../daily";
 import { buildQuests } from "../quests";
@@ -34,6 +34,19 @@ describe("full-screen reward reveals", () => {
       expect(closed).toBe(1);
       expect(reveal.isConnected).toBe(false);
     }
+  });
+
+  it("names it under its picture, and says how much a trait gives", () => {
+    const said = (reward: RevealedReward): (string | null)[] => {
+      const item = buildRewardReveal([reward], () => {}).querySelector(".reward-item")!;
+      expect(item.firstElementChild!.className, "the name is over the picture").toBe("reward-art");
+      return Array.from(item.querySelectorAll(".reward-said > *"), (e) => e.textContent);
+    };
+    expect(said(TRAIT)).toEqual(["Attack", `+${TRAIT_TIER.rare.stat}%`]);
+    expect(said({ kind: "trait", item: { uid: "c", def: TRAITS.find((t) => t.kind === "cooldown")!.id, tier: "common" } }))
+      .toEqual(["CDR chance", `${TRAIT_TIER.common.luck}%`]);
+    expect(said(AVATAR)).toHaveLength(1);
+    expect(said({ kind: "species", species: "ghost" })).toEqual([SPECIES.ghost.name]);
   });
 
   it("goes by itself after three seconds, once", () => {
@@ -72,7 +85,7 @@ describe("full-screen reward reveals", () => {
       document.body.appendChild(reveal);
       const buttons = Array.from(reveal.querySelectorAll<HTMLButtonElement>("button")), button = buttons[at]!;
       expect(buttons.map((b) => b.textContent)).toEqual(["Equip now", "See all"]);
-      expect(button.parentElement?.previousElementSibling?.className, "they are not under the picture").toBe("reward-art");
+      expect(button.parentElement?.previousElementSibling?.className, "they are not under the picture and its name").toBe("reward-said");
       for (let i = 0; i <= at; i++) {
         (document.activeElement === document.body ? reveal : document.activeElement!)
           .dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));

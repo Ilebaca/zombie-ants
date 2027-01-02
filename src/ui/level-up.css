@@ -1,0 +1,103 @@
+/* A level going up, and a room of the Anthill opening (ui/level-up.ts, ui/anthill.ts). Somebody who
+   asked for less movement gets the end of both at once. `--since` is how long ago it began. */
+.lv-shine, .hz-unlock { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #app .lv-up { position: relative; --hollow: rgba(0, 0, 0, .34); --full: var(--gold); }
+  #app .rb-seg.lv-up { --hollow: var(--hud-well); --full: var(--hud-go); }
+
+  /* THE SQUARE FILLS FROM THE BOTTOM: empty as it was, with its colour rising inside it. */
+  #app .lv-up .lv-new { position: relative; overflow: hidden; background: var(--hollow) !important; }
+  #app .lv-up .lv-new::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--full);
+    transform-origin: bottom;
+    animation: lv-rise 380ms cubic-bezier(.3, 0, .2, 1) calc(0ms - var(--since)) backwards;
+  }
+  @keyframes lv-rise { from { transform: scaleY(0); } }
+
+  /* THE LINE OF LIGHT, as wide a way as there are levels: one line across all of them, not one each. */
+  #app .lv-up .lv-shine {
+    display: block;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc((100% + 2px) * var(--share) - 2px);
+    overflow: hidden;
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  #app .lv-up .lv-shine::before {
+    content: "";
+    position: absolute;
+    inset: -20% auto -20% 0;
+    width: 14px;
+    background: #fff;
+    filter: blur(3px);
+    opacity: 0;
+    animation: lv-shine 650ms cubic-bezier(.4, 0, .5, 1) calc(400ms - var(--since));
+  }
+  /* `left` and not a transform: how far it goes is the width of the levels, which only `left` knows. */
+  @keyframes lv-shine {
+    0% { left: -24px; opacity: .95; transform: skewX(-18deg); }
+    100% { left: calc(100% + 10px); opacity: .95; transform: skewX(-18deg); }
+  }
+
+  /* ---- A ROOM OPENS ----
+     The lock shakes, springs open and goes; its card grows to the room's own size while the picture
+     and the name come up over it, and then what is inside arrives. Until the lock goes it is the
+     locked room exactly, so nothing jumps when the screen is drawn again. */
+  #app #anthill .hz.opens { --at: calc(450ms - var(--since)); }
+  #app #anthill .opens .hz-head {
+    animation: hz-head-in 420ms cubic-bezier(.3, 0, .2, 1) calc(var(--at) + 750ms) backwards;
+  }
+  @keyframes hz-head-in {
+    from { height: 0; margin-bottom: 0; opacity: 0; scale: .7; visibility: hidden; }
+    to { height: var(--head); }
+  }
+  #app #anthill .opens .hz-block {
+    position: relative;
+    align-content: start;
+    overflow: hidden;
+    animation: hz-card-in 420ms cubic-bezier(.3, 0, .2, 1) calc(var(--at) + 750ms) backwards;
+  }
+  @keyframes hz-card-in { from { height: 72px; } to { height: var(--card); } }
+  #app #anthill .opens .hz-block > :not(.hz-unlock) {
+    animation: hz-inside-in 320ms cubic-bezier(.2, .8, .3, 1.15) calc(var(--at) + 1000ms) backwards;
+  }
+  #app #anthill .opens .hz-block > .hz-foot { animation-delay: calc(var(--at) + 1100ms); }
+  @keyframes hz-inside-in { from { opacity: 0; scale: .8; visibility: hidden; } }
+
+  #app #anthill .opens .hz-unlock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 72px;
+    color: var(--hud-mute);
+    font-size: var(--fs-label);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    pointer-events: none;
+    animation: hz-lock-go 240ms cubic-bezier(.5, 0, .9, .4) calc(var(--at) + 660ms) both;
+  }
+  @keyframes hz-lock-go { to { scale: 0; visibility: hidden; } }
+  #app #anthill .hz-unlock .hz-locks { position: relative; display: grid; animation: hz-lock-shake 380ms linear var(--at); }
+  #app #anthill .hz-unlock .hz-locks > svg { grid-area: 1 / 1; }
+  @keyframes hz-lock-shake {
+    0%, 100% { rotate: 0deg; }
+    15%, 45%, 75% { rotate: -11deg; }
+    30%, 60%, 90% { rotate: 11deg; }
+  }
+  /* Shut, and then open and gold, with a spring. */
+  #app #anthill .hz-locks > :first-child { animation: hz-shut 1ms linear calc(var(--at) + 400ms) both; }
+  #app #anthill .hz-locks > :last-child {
+    color: var(--gold);
+    animation: hz-sprung 240ms cubic-bezier(.2, .8, .3, 1.15) calc(var(--at) + 400ms) backwards;
+  }
+  @keyframes hz-shut { to { visibility: hidden; } }
+  @keyframes hz-sprung { from { visibility: hidden; scale: .8; } 1% { visibility: visible; } 60% { scale: 1.3; } }
+}

@@ -12,6 +12,7 @@ import {
 import type { ProfileStore, TraitKind } from "../platform";
 import { antPortrait, buyButton, el, redraw, screenEl, screenHeader } from "./chrome";
 import { researchPips } from "./research";
+import { levelUp } from "./level-up";
 import { abilityArtFor } from "./abilityart";
 import { SPECIES_SCREEN_BACKGROUNDS, speciesCoverFor } from "./species-covers";
 import HEADER_SHADE from "./species-header-shade.svg";
@@ -70,6 +71,7 @@ export function buildSpeciesPage(store: ProfileStore, opts: SpeciesPageOptions):
       onBuy: () => {
         if (!store.buyResearch(id)) return;
         render();
+        levelUp(root.querySelector(".spgdone .rb-seg"), 0);
       },
     });
     upgrade.id = "spgUpgrade";

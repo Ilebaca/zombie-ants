@@ -32,6 +32,7 @@ import { scoreQuestEvents } from "../../platform";
 import { AVATAR_IDS, FREE_AVATARS } from "../../platform";
 import { buildQuests } from "../quests";
 import { buildDaily } from "../daily";
+import { LEVEL_UP_MS, ROOM_OPENS_MS } from "../level-up";
 import { buildColonyRoad } from "../road";
 import { shelfArt } from "../shelf";
 import { buildRules } from "../rules";
@@ -313,6 +314,106 @@ describe("anthill screen", () => {
       .not.toContain("locked");
     expect(bandFor(root, "soldierCaste")?.className, "it opened the whole nest")
       .toContain("locked");
+  });
+
+  describe("a level going up", () => {
+    const hill = (royal: number) => {
+      const s = store(100_000);
+      for (let i = 0; i < royal; i++) s.buyChamber("royal");
+      let now = 5_000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      const root = buildAnthill(s);
+      const room = (id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-chamber="${id}"]`)!;
+      return { s, root, room, later: (ms: number) => { now += ms; },
+        buy: (id: string) => { room(id).querySelector<HTMLButtonElement>(".buybtn")!.click(); } };
+    };
+    const rows = (root: HTMLElement): string[] =>
+      Array.from(root.querySelectorAll<HTMLElement>(".lv-up"), (r) => r.closest<HTMLElement>("[data-chamber]")!.dataset.chamber!);
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it("fills the square that was bought, and runs its light over the levels there are", () => {
+      const { root, room, buy } = hill(3);
+      expect(root.querySelector(".lv-up, .lv-new, .lv-shine"), "opening the screen is not a level").toBeNull();
+      buy("royal");
+      expect(rows(root)).toEqual(["royal"]);
+      const squares = Array.from(room("royal").querySelectorAll(".pip"));
+      expect(squares.map((p) => p.classList.contains("lv-new")).indexOf(true)).toBe(3);
+      expect(squares.filter((p) => p.classList.contains("lv-new"))).toHaveLength(1);
+      expect(room("royal").querySelectorAll(".lv-shine")).toHaveLength(1);
+      expect(room("royal").querySelector<HTMLElement>(".pips")!.style.getPropertyValue("--share")).toBe("0.4");
+    });
+
+    it("is not cut short by the next thing bought", () => {
+      const { root, room, buy, later } = hill(3);
+      buy("royal");
+      later(300);
+      buy("brood");
+      expect(rows(root)).toEqual(["royal", "brood"]);
+      expect(room("royal").querySelector<HTMLElement>(".pips")!.style.getPropertyValue("--since")).toBe("300ms");
+      expect(room("brood").querySelector<HTMLElement>(".pips")!.style.getPropertyValue("--since")).toBe("0ms");
+      later(LEVEL_UP_MS - 300);
+      buy("brood");
+      expect(rows(root), "it began again after it was over").toEqual(["brood"]);
+    });
+
+    it("opens the room under it from the lock it was, once", () => {
+      const { root, room, buy, later } = hill(CHAMBER_UNLOCK_AT - 1);
+      const said = room("brood").textContent;
+      buy("royal");
+      expect(Array.from(root.querySelectorAll<HTMLElement>(".opens"), (r) => r.dataset.chamber)).toEqual(["brood"]);
+      const lock = room("brood").querySelector(".hz-block > .hz-unlock")!;
+      expect(lock.textContent).toBe(said);
+      expect(lock.querySelectorAll("svg")).toHaveLength(2);
+      expect(lock.getAttribute("aria-hidden")).toBe("true");
+      later(500);
+      buy("royal");
+      expect(room("brood").className, "buying on cut it short").toContain("opens");
+      expect(room("brood").style.getPropertyValue("--since")).toBe("500ms");
+      later(ROOM_OPENS_MS);
+      buy("royal");
+      expect(root.querySelector(".opens, .hz-unlock")).toBeNull();
+    });
+
+    it("is over when it says it is, starts as the locked room was, and is only for who wants movement", () => {
+      const sheet = readFileSync(resolve(__dirname, "..", "level-up.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      const ends = (of: string): number => Math.max(...[...sheet.matchAll(
+        new RegExp(`animation: ${of}-[\\w-]+ (\\d+)ms[^;]*?(?:calc\\((?:var\\(--at\\) \\+ )?(\\d+)ms|var\\(--at\\))`, "g"))]
+        .map(([, lasts, after]) => Number(lasts) + Number(after ?? 0)));
+      expect(ends("lv")).toBe(LEVEL_UP_MS);
+      const begins = Number(/--at: calc\((\d+)ms/.exec(sheet)![1]), last = Number(/animation-delay: calc\(var\(--at\) \+ (\d+)ms/.exec(sheet)![1]);
+      expect(begins + Math.max(ends("hz"), last + 320)).toBeLessThanOrEqual(ROOM_OPENS_MS);
+      const tall = /\.hz-lock \{[^}]*min-height: (\d+px)/.exec(readFileSync(resolve(__dirname, "..", "anthill.css"), "utf8"))![1]!;
+      expect(sheet).toContain(`@keyframes hz-card-in { from { height: ${tall}; }`);
+      expect(/\.opens \.hz-unlock \{[^}]*\sheight: (\d+px)/.exec(sheet)![1]).toBe(tall);
+      const still = sheet.split("@media (prefers-reduced-motion: no-preference) {")[0]!;
+      expect(still).toMatch(/\.lv-shine, \.hz-unlock \{ display: none; \}/);
+      expect(still).not.toContain("animation");
+    });
+  });
+
+  it("says what each room does from the mark at the end of its name", () => {
+    const s = store(100_000), root = buildAnthill(s), said = new Set<string>();
+    document.body.replaceChildren(root);
+    for (let i = 0; i < CHAMBER_UNLOCK_AT; i++) for (const c of CHAMBERS) s.buyChamber(c.id);
+    const all = buildAnthill(s);
+    document.body.replaceChildren(all);
+    const rooms = Array.from(all.querySelectorAll<HTMLElement>("[data-chamber]:not(.locked)"));
+    expect(rooms.length).toBeGreaterThan(2);
+    for (const room of rooms) {
+      const mark = room.querySelector(".hz-head")!.lastElementChild as HTMLButtonElement;
+      expect(mark.className, "not the mark the ant picker has").toContain("setup-info");
+      mark.click();
+      const popup = document.querySelector(".says")!;
+      expect(popup.querySelector("h2")?.textContent).toBe(room.querySelector(".hz-nm")?.textContent);
+      const words = popup.querySelector(".trait-detail-note")!.textContent!;
+      const chamber = CHAMBERS.find((c) => c.id === room.dataset.chamber);
+      expect(words).toMatch(chamber ? new RegExp(`^${chamber.desc}$`) : /grows by itself.*home screen/);
+      said.add(words);
+      popup.querySelector<HTMLButtonElement>(".trait-detail-close")!.click();
+      expect(document.querySelector(".says")).toBeNull();
+    }
+    expect(said.size, "two rooms say the same").toBe(rooms.length);
+    expect(root.querySelector(".hz.locked .hz-info"), "a locked room has nothing to say yet").toBeNull();
   });
 
   /**
@@ -1018,6 +1119,8 @@ describe("species page", () => {
     expect(s.get().pheromone).toBe(0);
     expect(s.get().mycel).toBe(500);
     expect(root.querySelectorAll(".spgdone .rb-pip.on")).toHaveLength(1);
+    expect(root.querySelector(".spgdone .rb-seg.lv-up > .rb-pip.on.lv-new"), "the new level did not fill").toBeTruthy();
+    expect(openPage(s).querySelector(".lv-up"), "opening the page is not a level").toBeNull();
     expect(root.querySelector(".spgdone-v")?.textContent).toBe("1 / 10");
     expect(Array.from(root.querySelectorAll(".spgstat-v")).map((n) => n.textContent))
       .toEqual([(SPECIES.fire.atk * 1.025).toFixed(2), (SPECIES.fire.def * 1.025).toFixed(2), "1%"]);

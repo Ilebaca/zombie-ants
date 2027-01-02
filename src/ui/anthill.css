@@ -129,6 +129,7 @@
   background: var(--hud-card);
   color: var(--hud-ink);
 }
+#app #anthill .hz-info { flex: none; margin-left: auto; }
 #app #anthill .hz-nm {
   min-width: 0;
   font-size: var(--fs-title);
@@ -261,3 +262,8 @@
   letter-spacing: .06em;
   text-transform: uppercase;
 }
+
+/* The same picture in the popup that says what the room does: all of it, and not cut to the frame. */
+#app .says-art > .hz-art { width: auto; height: 70%; aspect-ratio: 1; object-fit: contain; }
+#app .says-art > .hz-art--drawn > svg { width: 100%; height: 100%; }
+#app .says-art > .hz-art--drawn { display: grid; place-items: center; color: var(--hud-ink); }

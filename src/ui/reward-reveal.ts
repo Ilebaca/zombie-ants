@@ -5,7 +5,7 @@
  * Home keeps them (collect.ts). An avatar or a trait is shown and goes by itself; a colony,
  * which was bought, waits to be put away.
  */
-import { avatarName, hatchAvatarTier, itemDef } from "../platform";
+import { avatarName, hatchAvatarTier, itemDef, effectFigure } from "../platform";
 import type { HatchPrize, TraitItem } from "../platform";
 import { SPECIES, TIERS } from "../engine";
 import type { SpeciesId } from "../engine";
@@ -29,7 +29,7 @@ export function hatchReward(prize: HatchPrize): RevealedReward | null {
 function rewardItem(reward: RevealedReward): HTMLElement {
   const item = el("section", "reward-item");
   item.dataset.kind = reward.kind;
-  let name: string;
+  let name: string, worth = "";
   const art = el("div", "reward-art");
   if (reward.kind === "avatar") {
     name = avatarName(reward.id);
@@ -42,6 +42,7 @@ function rewardItem(reward: RevealedReward): HTMLElement {
   } else if (reward.kind === "trait") {
     const def = itemDef(reward.item);
     name = def?.name ?? "Trait";
+    worth = def ? effectFigure(def, reward.item.tier) : "";
     item.dataset.tier = reward.item.tier;
     item.style.setProperty("--reward-colour", TIERS[reward.item.tier].colour);
     item.style.setProperty("--reward-fill", TIERS[reward.item.tier].fill);
@@ -59,7 +60,10 @@ function rewardItem(reward: RevealedReward): HTMLElement {
     } else art.appendChild(antPortrait(reward.species, 240, "reward-portrait"));
   }
   art.setAttribute("aria-hidden", "true");
-  item.append(el("h2", "reward-name", name), art);
+  // Under the picture, asked for directly, and how much a trait gives with it.
+  const said = el("div", "reward-said");
+  said.append(el("h2", "reward-name", name), ...(worth ? [el("b", "reward-worth", worth)] : []));
+  item.append(art, said);
   return item;
 }
 
